@@ -1,0 +1,153 @@
+# Learning log
+
+A running record of what we got wrong and what we learned. Newest first. Agents read this at the start of work and add to it whenever a belief changes.
+
+## When to add an entry
+
+- The founder corrects research or a decision.
+- An interview contradicts a document.
+- A source turns out wrong or out of date.
+- A build mistake reveals a rule we should have had.
+- An assumption in the brief did not survive research.
+
+## Format
+
+```
+### YYYY-MM-DD: short title
+- **We believed:** what was assumed, and where it was written
+- **We learned:** what is true, with the source (person, document, URL)
+- **Source of correction:** founder | interview | research | incident | review
+- **Changed:** files updated
+- **Rule going forward:** the behaviour that prevents a repeat; add it to `.claude/rules/` if it applies to code or research
+```
+
+Use the `log-learning` skill to add entries.
+
+---
+
+## Entries
+
+### 2026-12-06: The founder set the stack; MongoDB removes the database-level isolation layer
+- **We believed:** Next.js on Vercel with Postgres row-level security, and private S3 for documents (ADR-0001, ADR-0002).
+- **We learned:** the founder chose Vite and TanStack on the web, Node.js with Pino, MongoDB through Prisma, Cloudinary for files, and Docker. MongoDB has no row-level security, so tenant isolation is one guarded client in `apps/api/src/platform/db` plus tests, with nothing behind it.
+- **Source of correction:** founder.
+- **Changed:** ADR-0013; `docs/05-architecture-and-stack.md`, `04-data-model.md`, `08-security-soc2.md`, `10-roadmap.md`; `.claude/rules/` (multi-tenancy, security, backend, frontend, dependencies, testing, code standards); `CLAUDE.md`.
+- **Rule going forward:** `tenant-scope.ts` and `database.ts` change only in their own reviewed change, tests first. The first tests added beyond unit level run the isolation cases against a real MongoDB.
+
+### 2026-12-06: Cloudinary is used for documents after all, with limits
+- **We believed:** Cloudinary should hold only public marketing media (entry of 2026-12-05).
+- **We learned:** the founder decided documents go to Cloudinary. The risks in the earlier entry still hold. They are narrowed by storing every document as `authenticated`, issuing only private download links capped at 300 seconds, never using ordinary signed delivery URLs (they do not expire), and keeping the SDK behind one interface.
+- **Source of correction:** founder.
+- **Changed:** `apps/api/src/platform/storage/`; `.claude/rules/security.md`; ADR-0002 marked not adopted.
+- **Rule going forward:** only `platform/storage` imports `cloudinary`. Region, data processing agreement, access logs and backups on the account are open points for the founder.
+
+### 2026-12-06: The newest version of a package is not always usable
+- **We believed:** install the latest of everything.
+- **We learned:** Prisma 7 has no MongoDB support and its `latest` tag pointed at a release candidate of 8; TypeScript 7 is not supported by the linter. Prisma is pinned to 6.19 and TypeScript to 6.0.
+- **Source of correction:** research (package registry and vendor documentation), during set-up.
+- **Changed:** `.claude/allowed-deps.json`, `.claude/rules/dependencies.md`.
+- **Rule going forward:** check that a major version supports what we use before installing. One upgrade per change.
+
+### 2026-12-06: Full Zod cost a sixth of the first-load budget
+- **We believed:** one validation import everywhere.
+- **We learned:** with full `zod` the initial script was 133.5 kB gzip, over budget. Using `zod/mini` in the web app and the shared package brought it to 114.1 kB.
+- **Source of correction:** measurement (`pnpm size`).
+- **Changed:** `packages/shared`, `apps/web`, lint rule, `.claude/rules/frontend.md`.
+- **Rule going forward:** `zod/mini` in anything the browser loads. The size check runs in the Docker build.
+
+### 2026-12-06: Guard hooks match text, so they can block harmless commands
+- **We believed:** a pattern for "install a package" or "push the schema" would only match those commands.
+- **We learned:** the install guard flagged `2>&1`, the workspace scope `@aos/shared` and ordinary prose inside a heredoc; the database guard blocked a script that merely contained the command text.
+- **Source of correction:** incident, during set-up.
+- **Changed:** `.claude/hooks/guard-bash.py`, new `.claude/hooks/test-hooks.py`.
+- **Rule going forward:** every hook pattern gets a blocked case and an allowed case in the self-test. Write multi-line files with the file tool, not shell heredocs.
+
+### 2026-12-05: The first research pass missed the 2 October 2026 student visa rules
+- **We believed:** the Australia research was current to December 2026; the funds worksheet and portal assumed a student could include a partner or children.
+- **We learned:** from 2 October 2026 most student visa applicants cannot include family, family cannot join later, and current student visa holders must generally apply from outside Australia. Nepal is not in the exempt country groups. Found only because the founder shared a screenshot of another product that mentioned "new 2 Oct 2026 rules".
+- **Source of correction:** founder (screenshot), then research (A27, A28). Official factsheet (A26) not readable; confidence `[M]`.
+- **Changed:** `research/australia-regulation.md`, `docs/country-packs/au-australia.md` (new application rules), `research/sources.md`.
+- **Rule going forward:** for each destination, search "changes" plus the current and previous quarter before calling research current. A rule that changed five times in a year will change again.
+
+### 2026-12-05: A hook pointing at a missing script locks the whole session
+- **We believed:** hook wiring in `.claude/settings.json` could be written before the scripts it calls.
+- **We learned:** settings take effect immediately. `python3 missing-file.py` exits with code 2, which the harness reads as "block", so every Write, Edit and Bash call was refused, including the ones needed to create the scripts. Recovery needed a process outside the session to rename the settings file.
+- **Source of correction:** incident, during setup of this folder.
+- **Changed:** each hook command in `.claude/settings.json` now checks the script exists and exits 0 if not; `.claude/README.md` documents it.
+- **Rule going forward:** write and test hook scripts first, wire them in settings last. A hook command must fail open when its script is missing and fail closed only on its own decision.
+
+### 2026-12-05: Nepali consultancies cannot be billed in USD by card
+- **We believed:** USD 199 to 499 per branch per month, paid like any SaaS (the brief).
+- **We learned:** Nepali businesses pay foreign software through prepaid dollar cards with low annual limits (reported USD 3,000 to 5,000 for IT firms; older reports say USD 500). Stripe and PayPal do not serve Nepali merchants. A consultancy is unlikely to sustain a USD subscription.
+- **Source of correction:** research (N15, N16). Confidence low on exact limits; the direction is clear.
+- **Changed:** `marketing/02-pricing.md`, `docs/05-architecture-and-stack.md`, `docs/11-open-questions.md` (F1, C2).
+- **Rule going forward:** every pricing or billing proposal states how a customer in that country actually pays.
+
+### 2026-12-05: Dodo Payments prohibits visa and document-preparation services
+- **We believed:** Dodo is a drop-in billing choice.
+- **We learned:** Dodo's acceptance policy lists "Travel, Immigration & Visa services", advisory work and document preparation as prohibited. B2B SaaS is welcome. We sit close to the line.
+- **Source of correction:** research (Dodo merchant acceptance policy).
+- **Changed:** `research/integrations-research.md`, `docs/09-compliance-and-legal.md`, `docs/10-roadmap.md` (Phase 0).
+- **Rule going forward:** get written acceptance from a payment provider before building on it. Never process student payments. Describe the product as workflow and compliance software for consultancies.
+
+### 2026-12-05: Cloudinary is the wrong home for student documents
+- **We believed:** Cloudinary for file storage (the brief).
+- **We learned:** Cloudinary signed URLs do not expire by default and the product is built for public media delivery. Identity and financial documents need private storage, short-lived access, our own keys and access logs.
+- **Source of correction:** research (Cloudinary documentation).
+- **Changed:** ADR-0002; `docs/05-architecture-and-stack.md`.
+- **Rule going forward:** choose storage by the most sensitive thing it will hold.
+
+### 2026-12-05: "Agents pre-fill university portals" is not safe to build as stated
+- **We believed:** software agents log in and fill provider portals (the brief).
+- **We learned:** provider terms commonly restrict automation and credential sharing, and providers now report on agents and can drop them. Could not retrieve specific portal terms.
+- **Source of correction:** research; needs confirmation from real terms.
+- **Changed:** `docs/00-vision-and-scope.md` (never-build list), `docs/10-roadmap.md` (application pack in R1, assisted fill in R3).
+- **Rule going forward:** no automation against a third-party system without reading its terms or getting written permission.
+
+### 2026-12-05: An AI SOP writer would hurt customers
+- **We believed:** AI SOP preparation is a headline feature (the brief).
+- **We learned:** Australian universities state that Genuine Student answers must be the applicant's own words and not AI-generated; Home Affairs is issuing integrity alerts; Nepal is at Evidence Level 3 with about 64% refusals.
+- **Source of correction:** research (A6, A10, A11).
+- **Changed:** `docs/07-ai-system.md` (GS workspace), never-build list.
+- **Rule going forward:** AI features must make genuine applications better, never make applications look genuine.
+
+### 2026-12-05: The market changed in July 2026
+- **We believed:** the pitch is "CRMs track work; we do the work".
+- **We learned:** Nepal's 2083 regulations (deposit, agreements, cash ban, quarterly reports) and the fraud crackdown make compliance the most urgent buyer problem. The original pitch still holds but is second.
+- **Source of correction:** research (N1 to N4, N7 to N9).
+- **Changed:** positioning in `marketing/`, compliance hub moved into Release 1.
+- **Rule going forward:** re-check regulator news for each country pack monthly.
+
+### 2026-12-05: Visa fee and corridor assumptions were stale
+- **We believed:** subclass 500 costs AUD 2,000 and Nepal is a normal-risk source country (general knowledge before research).
+- **We learned:** the charge is reported as AUD 2,500 from 1 July 2026; Nepal has been Evidence Level 3 since 8 January 2026.
+- **Source of correction:** research (A1, A2, A8). Official site not readable; figures are `[M]`.
+- **Changed:** `docs/country-packs/au-australia.md`.
+- **Rule going forward:** never state a visa figure from memory. Cite a pack entry with a source and date.
+
+---
+
+## Founder corrections
+
+Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-05: The back office was one line; the founder needs a real admin portal
+- **We believed:** a single paragraph in the product map was enough for our own back office.
+- **We learned:** the founder wants to control every tenant and change plans by hand. (Credits were mentioned and then dropped on 6 December 2026: the plans already cover it.) With a manual NPR rail this portal is how money is recorded, so it is core, not an afterthought.
+- **Source of correction:** founder.
+- **Changed:** new `docs/12-platform-admin.md`; ADR-0011; `02-product-map.md`, `04-data-model.md`, `08-security-soc2.md`, `10-roadmap.md`.
+- **Rule going forward:** specify our own operating tools with the same care as customer screens. Admin power over accounts never includes standing access to student data.
+
+### 2026-12-05: Do not wait for real templates
+- **We believed:** the commission fields, the quarterly report and the student agreement should wait until a consultancy shows us theirs.
+- **We learned:** the founder wants to build on the best published or designed template and replace it later. Published agent agreements exist and were read; no ministry report form or Nepali agreement template was found online.
+- **Source of correction:** founder.
+- **Changed:** new `research/templates-and-forms.md`; `10-roadmap.md` (no longer blockers); `11-open-questions.md` (P1).
+- **Rule going forward:** a missing real-world document is a reason to design an editable default and label it, not a reason to stop. Never describe a default as the official format.
+
+### 2026-12-05: Founder asked for a tools hub
+- Build the easy tools first and show the rest as Coming soon (`docs/13-tools-hub.md`). Open: F9, F10.
+
+### 2026-12-05: Founder decisions recorded
+- NPR pricing for Nepal accepted (ADR-0005, F1).
+- No AI writer for GS statements confirmed (ADR-0012, F4).

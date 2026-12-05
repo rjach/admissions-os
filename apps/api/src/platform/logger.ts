@@ -1,0 +1,69 @@
+import { pino, type DestinationStream, type Logger } from 'pino';
+
+export const REDACTED = '[redacted]';
+
+/**
+ * Field names that hold secrets or personal data. They are removed wherever
+ * they appear at the top level of a log entry or one level down, which covers
+ * `logger.info({ student })` and `logger.info({ body: { student } })`.
+ *
+ * Adding a field that holds personal data: add its name here in the same change.
+ * See .claude/rules/personal-data.md.
+ */
+const SENSITIVE_FIELDS = [
+  'password',
+  'token',
+  'secret',
+  'authorization',
+  'cookie',
+  'email',
+  'phone',
+  'name',
+  'fullName',
+  'address',
+  'dateOfBirth',
+  'passportNumber',
+  'citizenshipNumber',
+  'accountNumber',
+  'balance',
+  'income',
+  'documentText',
+];
+
+const REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'res.headers["set-cookie"]',
+  ...SENSITIVE_FIELDS.flatMap((field) => [field, `*.${field}`, `*.*.${field}`]),
+];
+
+interface LoggerOptions {
+  level: string;
+  /** Readable output for a developer's terminal. Never in production: it is slow. */
+  pretty: boolean;
+}
+
+/**
+ * Creates the application logger. This is the only place pino is configured,
+ * so redaction cannot be skipped by creating a second logger.
+ *
+ * @param options - Level and output format
+ * @param destination - Where to write. Tests pass a stream to read entries back
+ * @returns A logger that removes secrets and personal data from every entry
+ */
+export function createLogger(options: LoggerOptions, destination?: DestinationStream): Logger {
+  const config = {
+    level: options.level,
+    redact: { paths: REDACT_PATHS, censor: REDACTED },
+    // Query strings can carry search terms such as a student's name, so only the path is logged.
+    serializers: {
+      req: (request: { method: string; url: string; id: string }) => ({
+        method: request.method,
+        path: request.url.split('?')[0],
+        requestId: request.id,
+      }),
+    },
+    ...(options.pretty ? { transport: { target: 'pino-pretty' } } : {}),
+  };
+  return destination ? pino(config, destination) : pino(config);
+}

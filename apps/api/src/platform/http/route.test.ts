@@ -1,0 +1,206 @@
+import type { Role } from '@aos/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import type { SessionResolver } from '../auth/session';
+import { currentContext, type Actor } from '../context';
+import type { Database } from '../db/database';
+import { AppError } from '../errors';
+import { createLogger } from '../logger';
+import { buildApp } from './app';
+import { healthRoute } from './health';
+import { tenantRoute, type RegisteredRoute } from './route';
+
+const ORG_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+const SYNTHETIC_SECRET = 'x'.repeat(32);
+
+function actorWithRole(role: Role): Actor {
+  return { userId: 'cccccccccccccccccccccccc', orgId: ORG_A, role, branchIds: [] };
+}
+
+/** A stand-in database that records audit writes and runs transactions inline. */
+function fakeDatabase() {
+  const auditCreate = vi.fn().mockResolvedValue({});
+  const transaction = { auditEvent: { create: auditCreate } };
+  const tenant = {
+    ...transaction,
+    $transaction: vi.fn((work: (tx: typeof transaction) => Promise<unknown>) => work(transaction)),
+  };
+  const db = {
+    tenant,
+    global: {},
+    ping: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn(),
+  } as unknown as Database;
+  return { db, auditCreate, runTransaction: tenant.$transaction };
+}
+
+async function appWith(routes: RegisteredRoute[], actor: Actor | null, db: Database) {
+  const resolveSession: SessionResolver = () => Promise.resolve(actor);
+  return buildApp({
+    env: { WEB_ORIGIN: 'http://localhost:5173', COOKIE_SECRET: SYNTHETIC_SECRET },
+    logger: createLogger({ level: 'silent', pretty: false }),
+    db,
+    resolveSession,
+    routes,
+  });
+}
+
+const BranchSchema = z.object({ id: z.string(), name: z.string() });
+
+const readRoute = tenantRoute({
+  method: 'GET',
+  url: '/organisation',
+  action: 'organisation.read',
+  output: z.object({ orgId: z.string() }),
+  handler: () => Promise.resolve({ orgId: currentContext()?.actor?.orgId ?? 'none' }),
+});
+
+const createRoute = tenantRoute({
+  method: 'POST',
+  url: '/branches',
+  action: 'branch.manage',
+  input: { body: z.strictObject({ name: z.string().min(1) }) },
+  output: BranchSchema,
+  audit: { action: 'branch.create', resource: (branch) => ({ type: 'branch', id: branch.id }) },
+  handler: ({ body }) =>
+    Promise.resolve({ id: 'branch-1', name: body.name, internalNote: 'must not be sent' }),
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('tenantRoute pipeline', () => {
+  it('refuses a request with no session', async () => {
+    const app = await appWith([readRoute], null, fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/organisation' });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: 'unauthenticated' } });
+  });
+
+  it('refuses a role the permission matrix does not list', async () => {
+    const { db, runTransaction } = fakeDatabase();
+    const app = await appWith([createRoute], actorWithRole('counsellor'), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      payload: { name: 'Main' },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid input with the field path and never the value', async () => {
+    const app = await appWith([createRoute], actorWithRole('owner'), fakeDatabase().db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      payload: { name: '', unexpected: 'synthetic-value' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).toContain('body.name');
+    expect(response.body).not.toContain('synthetic-value');
+  });
+
+  it('runs the handler inside the tenant context', async () => {
+    const app = await appWith([readRoute], actorWithRole('finance'), fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/organisation' });
+    expect(response.json()).toEqual({ orgId: ORG_A });
+  });
+
+  it('writes the audit event in the same transaction as the change', async () => {
+    const { db, auditCreate, runTransaction } = fakeDatabase();
+    const app = await appWith([createRoute], actorWithRole('owner'), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      payload: { name: 'Main' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(runTransaction).toHaveBeenCalledOnce();
+    expect(auditCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: ORG_A,
+        action: 'branch.create',
+        resourceType: 'branch',
+        resourceId: 'branch-1',
+      }) as unknown,
+    });
+  });
+
+  it('does not open a transaction for a read', async () => {
+    const { db, runTransaction } = fakeDatabase();
+    const app = await appWith([readRoute], actorWithRole('owner'), db);
+    await app.inject({ method: 'GET', url: '/api/organisation' });
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('sends only the fields in the output schema', async () => {
+    const app = await appWith([createRoute], actorWithRole('owner'), fakeDatabase().db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      payload: { name: 'Main' },
+    });
+    expect(response.json()).toEqual({ id: 'branch-1', name: 'Main' });
+  });
+
+  it('refuses at start-up a route that changes data without an audit event', () => {
+    expect(() =>
+      tenantRoute({
+        method: 'DELETE',
+        url: '/branches/:id',
+        action: 'branch.manage',
+        output: z.object({}),
+        handler: () => Promise.resolve({}),
+      }),
+    ).toThrow(/audit/);
+  });
+});
+
+describe('error handling', () => {
+  it('hides the details of an unexpected error', async () => {
+    const failing = tenantRoute({
+      method: 'GET',
+      url: '/fails',
+      action: 'organisation.read',
+      output: z.object({}),
+      handler: () => Promise.reject(new Error('connection string leaked here')),
+    });
+    const app = await appWith([failing], actorWithRole('owner'), fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/fails' });
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toContain('connection string');
+    expect(response.json()).toMatchObject({ error: { code: 'internal' } });
+  });
+
+  it('returns the code of an expected error', async () => {
+    const missing = tenantRoute({
+      method: 'GET',
+      url: '/missing',
+      action: 'organisation.read',
+      output: z.object({}),
+      handler: () => Promise.reject(new AppError('not_found', 'Branch not found')),
+    });
+    const app = await appWith([missing], actorWithRole('owner'), fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/missing' });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      error: { code: 'not_found', message: 'Branch not found' },
+    });
+  });
+
+  it('answers an unknown path with not_found', async () => {
+    const app = await appWith([], null, fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/nothing-here' });
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('public routes', () => {
+  it('serves the health check without a session', async () => {
+    const app = await appWith([healthRoute], null, fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/health' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'ok' });
+  });
+});

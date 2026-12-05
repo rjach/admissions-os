@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admissions OS: draft for your feedback</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --ink: #14213d; --muted: #5b6475; --line: #d9dde5; --paper: #fbfaf7; --card: #ffffff;
+    --teal: #0f766e; --teal-soft: #e3f3f1; --amber: #b45309; --amber-soft: #fdf1df;
+    --red: #b42318; --red-soft: #fde8e6; --green: #1a7f4b; --green-soft: #e4f4ea; --blue-soft: #e8eefb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; counter-reset: page; }
+  .page { width: 210mm; height: 297mm; padding: 16mm 16mm 18mm; position: relative; background: var(--paper); page-break-after: always; overflow: hidden; counter-increment: page; }
+  .page:last-child { page-break-after: auto; }
+  .page::after { content: "Admissions OS  ·  Draft for feedback  ·  December 2026  ·  " counter(page); position: absolute; left: 16mm; right: 16mm; bottom: 8mm; font-size: 7.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 2mm; }
+  h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 6mm; letter-spacing: -0.5px; }
+  h2 { font-size: 17pt; margin: 0 0 1.5mm; letter-spacing: -0.2px; }
+  h3 { font-size: 10.5pt; margin: 0 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  .eyebrow { font-size: 8pt; letter-spacing: 1.4px; text-transform: uppercase; color: var(--teal); font-weight: 700; margin-bottom: 1.5mm; }
+  .lede { font-size: 11.5pt; color: #2b3650; max-width: 160mm; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.4pt; }
+  .tiny { font-size: 7.4pt; }
+  .row { display: flex; gap: 5mm; }
+  .col { flex: 1; min-width: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 3mm; padding: 4mm; }
+  .card h3 { color: var(--ink); }
+  ul { margin: 0; padding-left: 4.5mm; }
+  li { margin-bottom: 1.1mm; }
+  .tag { display: inline-block; font-size: 7.2pt; font-weight: 700; padding: 0.5mm 2mm; border-radius: 10mm; white-space: nowrap; }
+  .t-teal { background: var(--teal-soft); color: var(--teal); }
+  .t-amber { background: var(--amber-soft); color: var(--amber); }
+  .t-red { background: var(--red-soft); color: var(--red); }
+  .t-green { background: var(--green-soft); color: var(--green); }
+  .t-grey { background: #eceef2; color: #4a5263; }
+  .t-blue { background: var(--blue-soft); color: #2747a8; }
+
+  /* feedback boxes */
+  .ask { border: 1.5px dashed #9aa3b5; border-radius: 3mm; padding: 3.5mm 4mm; background: #fffef9; }
+  .ask h3 { color: var(--amber); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.8px; }
+  .ask ol, .ask ul { margin: 0; padding-left: 4.5mm; }
+  .ask li { margin-bottom: 1.4mm; }
+  .lines { height: 21mm; margin-top: 1mm; background-image: linear-gradient(to bottom, transparent 6.5mm, #b9c1cf 6.5mm); background-size: 100% 7mm; background-repeat: repeat-y; }
+  .lines.l2 { height: 14mm; } .lines.l3 { height: 21mm; } .lines.l4 { height: 28mm; } .lines.l5 { height: 35mm; } .lines.l6 { height: 42mm; }
+  .cover .lines { background-image: linear-gradient(to bottom, transparent 6.5mm, rgba(255,255,255,0.45) 6.5mm); }
+  .tick { display: inline-block; width: 3.2mm; height: 3.2mm; border: 1.2px solid #6b7385; border-radius: 0.6mm; vertical-align: -0.5mm; margin-right: 1.5mm; background: #fff; }
+  .opts span { margin-right: 5mm; white-space: nowrap; }
+
+  /* mock-ups */
+  .mock { background: #fff; border: 1px solid #c9cfda; border-radius: 2.5mm; overflow: hidden; box-shadow: 0 1mm 3mm rgba(20,33,61,0.07); }
+  .bar { background: #eef0f4; border-bottom: 1px solid #d5dae3; padding: 1.6mm 3mm; display: flex; align-items: center; gap: 1.5mm; font-size: 7.4pt; color: var(--muted); }
+  .dot { width: 2mm; height: 2mm; border-radius: 50%; background: #c5cbd6; }
+  .url { margin-left: 3mm; background: #fff; border: 1px solid #d5dae3; border-radius: 2mm; padding: 0.3mm 3mm; flex: 1; }
+  .app { display: flex; min-height: 60mm; }
+  .side { width: 31mm; background: var(--ink); color: #c8d0e0; padding: 3mm 2.5mm; font-size: 7.6pt; flex-shrink: 0; }
+  .side b { color: #fff; display: block; font-size: 8.6pt; margin-bottom: 2.5mm; }
+  .side div { padding: 1.1mm 1.8mm; border-radius: 1.2mm; margin-bottom: 0.4mm; }
+  .side .on { background: rgba(255,255,255,0.14); color: #fff; font-weight: 600; }
+  .main { flex: 1; padding: 3.5mm 4mm; min-width: 0; font-size: 8.2pt; }
+  .main h4 { margin: 0 0 2mm; font-size: 10pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.8pt; }
+  th { text-align: left; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-bottom: 1px solid var(--line); padding: 1.2mm 1.5mm; font-weight: 700; }
+  td { border-bottom: 1px solid #edf0f4; padding: 1.4mm 1.5mm; vertical-align: top; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .find { border: 1px solid var(--line); border-left: 1.2mm solid var(--amber); border-radius: 1.5mm; padding: 1.8mm 2.5mm; margin-bottom: 1.6mm; background: #fff; }
+  .find.red { border-left-color: var(--red); } .find.ok { border-left-color: var(--green); }
+  .find b { display: block; font-size: 8.2pt; }
+  .find span { color: var(--muted); font-size: 7.4pt; }
+  .btn { display: inline-block; border: 1px solid #b9c0cd; border-radius: 1.2mm; padding: 0.4mm 2mm; font-size: 6.8pt; color: #3b4558; margin-right: 1mm; background: #f7f8fa; }
+  .btn.p { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .kpi { border: 1px solid var(--line); border-radius: 2mm; padding: 2mm 2.5mm; flex: 1; background: #fff; }
+  .kpi b { display: block; font-size: 13pt; line-height: 1.1; }
+  .kpi span { font-size: 6.9pt; color: var(--muted); }
+  .phone { width: 52mm; border: 1.6mm solid #1c2434; border-radius: 6mm; background: #fff; overflow: hidden; flex-shrink: 0; }
+  .phone .top { background: var(--teal); color: #fff; padding: 2.5mm 3mm; font-size: 8pt; font-weight: 700; }
+  .phone .body { padding: 2.5mm 3mm; font-size: 7.3pt; min-height: 88mm; }
+  .phone .item { border: 1px solid var(--line); border-radius: 1.5mm; padding: 1.5mm 2mm; margin-bottom: 1.4mm; display: flex; justify-content: space-between; gap: 1mm; align-items: center; }
+  .progress { height: 2mm; background: #e6e9ef; border-radius: 2mm; overflow: hidden; margin: 1.5mm 0 2.5mm; }
+  .progress i { display: block; height: 100%; background: var(--teal); }
+  .board { display: flex; gap: 2mm; }
+  .lane { flex: 1; background: #f3f5f8; border-radius: 1.5mm; padding: 1.5mm; min-width: 0; }
+  .lane h5 { margin: 0 0 1.2mm; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 1.2mm; padding: 1.2mm 1.5mm; margin-bottom: 1.2mm; font-size: 7pt; }
+  .tile b { display: block; font-size: 7.4pt; }
+  .chat { border-radius: 2mm; padding: 1.4mm 2.2mm; margin-bottom: 1.4mm; max-width: 88%; font-size: 7.5pt; }
+  .chat.in { background: #f0f2f6; } .chat.out { background: #dcf3e4; margin-left: auto; }
+  .sugg { border: 1px dashed var(--teal); background: var(--teal-soft); border-radius: 2mm; padding: 1.6mm 2.2mm; font-size: 7.4pt; }
+
+  /* flow */
+  .flow { display: flex; flex-wrap: wrap; gap: 2.5mm; }
+  .step { width: calc(20% - 2mm); background: #fff; border: 1px solid var(--line); border-radius: 2.5mm; padding: 2.8mm; position: relative; min-height: 31mm; }
+  .step .n { width: 5.5mm; height: 5.5mm; border-radius: 50%; background: var(--ink); color: #fff; font-size: 7.5pt; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5mm; }
+  .step b { display: block; font-size: 8.8pt; margin-bottom: 0.8mm; }
+  .step span { font-size: 7.5pt; color: var(--muted); display: block; line-height: 1.35; }
+  .gate { display: inline-block; margin-top: 1.2mm; font-size: 6.6pt; font-weight: 700; color: var(--amber); background: var(--amber-soft); border-radius: 1mm; padding: 0.2mm 1.4mm; }
+
+  .cover { background: var(--ink); color: #fff; padding: 26mm 20mm; }
+  .cover::after { color: #9fb0cf; border-top-color: rgba(255,255,255,0.2); left: 20mm; right: 20mm; }
+  .cover h1 { font-size: 40pt; }
+  .cover .eyebrow { color: #7fd6cb; }
+  .cover .lede { color: #d6deef; font-size: 13pt; max-width: 150mm; }
+  .cover .box { border: 1px solid rgba(255,255,255,0.28); border-radius: 3mm; padding: 5mm 6mm; margin-top: 10mm; background: rgba(255,255,255,0.05); }
+  .cover .box h3 { color: #7fd6cb; font-size: 9pt; text-transform: uppercase; letter-spacing: 1px; }
+  .cover .box li { margin-bottom: 1.8mm; color: #e7ecf7; }
+  .three { display: flex; gap: 4mm; margin-top: 9mm; }
+  .three div { flex: 1; border-top: 2px solid #7fd6cb; padding-top: 3mm; }
+  .three b { display: block; font-size: 12.5pt; margin-bottom: 1mm; }
+  .three span { color: #c3cde2; font-size: 9pt; }
+  .cap { font-size: 7.4pt; color: var(--muted); margin: 1.2mm 0 0; }
+  .mt2 { margin-top: 2mm; } .mt3 { margin-top: 3.5mm; } .mt5 { margin-top: 5mm; }
+</style>
+</head>
+<body>
+
+<!-- 1 COVER -->
+<section class="page cover">
+  <div class="eyebrow">Draft for your feedback · Not a finished product</div>
+  <h1>Admissions OS</h1>
+  <p class="lede">One office system for a study-abroad consultancy: enquiries, student documents, applications, visa steps, ministry paperwork and commission. Starting with Nepal to Australia.</p>
+
+  <div class="three">
+    <div><b>Every file checked</b><span>It reads the documents and shows what is missing or does not match, before the university sees it.</span></div>
+    <div><b>Every rule met</b><span>Agreement, receipts, staff records and the quarterly report, ready when the ministry asks.</span></div>
+    <div><b>Every commission claimed</b><span>What each university owes you, what was claimed, and what has not arrived.</span></div>
+  </div>
+
+  <div class="box">
+    <h3>Why you are holding this</h3>
+    <p style="color:#e7ecf7">Nothing in this booklet has been built yet. We have done the research and drawn how the system would work. Before writing software, we want people who actually run consultancies to tell us where we are wrong.</p>
+    <ul>
+      <li><b>Please write on it.</b> Every page has a box for your comments. Cross things out. Add what is missing.</li>
+      <li><b>Be blunt.</b> "My staff would never use this" is the most useful thing you can tell us.</li>
+      <li><b>The screens are drawings</b> with invented students. The numbers are examples.</li>
+      <li>It takes about 20 minutes to read.</li>
+    </ul>
+  </div>
+
+  <div class="box" style="margin-top:6mm">
+    <h3>What is inside</h3>
+    <div class="row" style="color:#e7ecf7; font-size:9.4pt">
+      <div class="col">1 · What changed in 2026<br>2 · One student's journey<br>3 · The office inbox<br>4 · What the student sees</div>
+      <div class="col">5 · The document check<br>6 · Applications<br>7 · Visa steps and student answers<br>8 · The compliance board</div>
+      <div class="col">9 · Commission<br>10 · Limits and data safety<br>11 · Price<br>12 · Your verdict</div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:10mm; color:#c3cde2; font-size:9pt">
+    <div class="col">Your name and role<div class="lines l2"></div></div>
+    <div class="col">Consultancy, number of offices and staff<div class="lines l2"></div></div>
+  </div>
+</section>
+
+<!-- 2 WHY -->
+<section class="page">
+  <div class="eyebrow">1 · Have we understood your year?</div>
+  <h2>What we think changed for consultancies in 2026</h2>
+  <p class="lede">This is what we learned from news, law-firm guides and official pages. You lived it. Tell us what we have wrong.</p>
+
+  <div class="row mt5">
+    <div class="col card">
+      <span class="tag t-red">January</span>
+      <h3 class="mt2">Australia tightened</h3>
+      <p class="small">Nepal was moved to the highest evidence level. Full financial and English evidence must go in with the application. Newspapers reported that about 64% of Nepali applications were refused. Universities are watching each agent's results.</p>
+    </div>
+    <div class="col card">
+      <span class="tag t-red">May to June</span>
+      <h3 class="mt2">The crackdown</h3>
+      <p class="small">Police opened fraud cases against dozens of Kathmandu consultancies and arrested operators of unregistered ones. The ministry published a list of renewed consultancies. Parents now ask about your licence.</p>
+    </div>
+    <div class="col card">
+      <span class="tag t-red">July</span>
+      <h3 class="mt2">The 2083 regulations</h3>
+      <p class="small">Rs 25 lakh deposit for each office. Yearly renewal. Written agreement with every student. No cash. Receipts and VAT invoices. Published fees. Qualified counsellors. Quarterly reports. The deposit can be forfeited.</p>
+    </div>
+  </div>
+
+  <div class="card mt3">
+    <h3>What we think this means</h3>
+    <div class="row">
+      <div class="col small"><b>Before 2026</b> a consultancy competed on how many students it could send. A contact list, WhatsApp and Excel were enough.</div>
+      <div class="col small"><b>Now</b> a consultancy competes on how clean its files are and whether it can prove it follows the rules. WhatsApp and Excel cannot show that.</div>
+    </div>
+  </div>
+
+  <div class="card mt3">
+    <h3>How offices work today, as we understand it</h3>
+    <table>
+      <tr><th style="width:26%">Job</th><th style="width:30%">Done with</th><th>What goes wrong</th></tr>
+      <tr><td>Talking to students</td><td>Each counsellor's own WhatsApp</td><td>The chats leave when the counsellor leaves</td></tr>
+      <tr><td>Collecting documents</td><td>Photos on WhatsApp, a Google Drive folder</td><td>Blurry, missing, asked for five times</td></tr>
+      <tr><td>Checking the file</td><td>A checklist in the documentation officer's head</td><td>The mismatch is found by the university</td></tr>
+      <tr><td>University applications</td><td>Typing the same details into each portal</td><td>Hours per student; typing mistakes</td></tr>
+      <tr><td>Tracking deadlines</td><td>Excel, memory</td><td>Missed offer and deposit dates</td></tr>
+      <tr><td>Ministry paperwork</td><td>Paper files, prepared when asked</td><td>Days of work at renewal</td></tr>
+      <tr><td>Commission</td><td>A spreadsheet per university</td><td>Deferred or withdrawn students not updated; money not claimed</td></tr>
+    </table>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>Which of the three events affected your business most? What did we leave out?</li>
+      <li>Which row of the table is most painful in your office? Which is not a problem at all?</li>
+    </ol>
+    <div class="lines l2"></div>
+  </div>
+</section>
+
+<!-- 3 JOURNEY -->
+<section class="page">
+  <div class="eyebrow">2 · The whole journey</div>
+  <h2>One student, from first message to commission</h2>
+  <p class="lede">Each box is a step in the system. An amber label means the system will not let the next step start until a named person in your office has done it.</p>
+
+  <div class="flow mt5">
+    <div class="step"><div class="n">1</div><b>Enquiry</b><span>WhatsApp, Facebook form, website or walk-in. Goes to a counsellor. A timer starts.</span></div>
+    <div class="step"><div class="n">2</div><b>Counselling</b><span>Courses the student qualifies for and can afford. What was advised is recorded.</span></div>
+    <div class="step"><div class="n">3</div><b>Invite</b><span>Student gets a link on their phone and agrees to how their data is used.</span><span class="gate">Consent</span></div>
+    <div class="step"><div class="n">4</div><b>Agreement</b><span>Your service agreement with fee and refund terms. Signed on phone or paper.</span><span class="gate">Signed before any work</span></div>
+    <div class="step"><div class="n">5</div><b>Documents</b><span>A checklist made for this student. Uploads from the phone. Each one is read and compared.</span><span class="gate">File approved</span></div>
+    <div class="step"><div class="n">6</div><b>Application</b><span>Everything the university form needs, laid out to copy. Your staff submit it.</span><span class="gate">University is registered</span></div>
+    <div class="step"><div class="n">7</div><b>Offer</b><span>University requests, Genuine Student check, conditions and deadlines tracked.</span></div>
+    <div class="step"><div class="n">8</div><b>NOC and fee</b><span>NOC documents gathered from the file. Tuition is paid only after the NOC.</span><span class="gate">NOC recorded</span></div>
+    <div class="step"><div class="n">9</div><b>Visa</b><span>CoE, health cover, medical, biometrics, funds worksheet. Lodged by a person.</span><span class="gate">Ready-to-lodge sign-off</span></div>
+    <div class="step"><div class="n">10</div><b>After arrival</b><span>Check-ins, visa expiry, course changes. Commission followed until it reaches your bank.</span></div>
+  </div>
+
+  <div class="row mt5">
+    <div class="col card">
+      <h3>Running alongside, for the office itself</h3>
+      <ul class="small">
+        <li>Licence and deposit records for each office, with renewal reminders</li>
+        <li>A receipt and VAT invoice for every fee, paid by bank or digital channel</li>
+        <li>Counsellor degrees and training certificates</li>
+        <li>A register of complaints and how each was resolved</li>
+        <li>The quarterly report, built from what is already recorded</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>Who uses what</h3>
+      <table>
+        <tr><td><b>Counsellor</b></td><td>Inbox, students, reminders</td></tr>
+        <tr><td><b>Documentation officer</b></td><td>Checklists, document review, visa steps</td></tr>
+        <tr><td><b>Accountant</b></td><td>Receipts, invoices, commission</td></tr>
+        <tr><td><b>Branch manager</b></td><td>Boards, approvals</td></tr>
+        <tr><td><b>Owner</b></td><td>Compliance, file quality, money</td></tr>
+        <tr><td><b>Student</b></td><td>A simple page on the phone</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>Is this the real order in your office? Draw arrows where steps happen differently.</li>
+      <li>Which amber "stops" would annoy your staff? Which would you insist on?</li>
+      <li>What step is missing?</li>
+    </ol>
+    <div class="lines l4"></div>
+  </div>
+</section>
+
+<!-- 4 INBOX -->
+<section class="page">
+  <div class="eyebrow">3 · Screen: the office inbox</div>
+  <h2>WhatsApp stays on the phone. The office keeps the conversation.</h2>
+  <p class="lede">Your office WhatsApp number is connected once. Counsellors keep using the WhatsApp Business app. Every chat also appears here, beside the student's details.</p>
+
+  <div class="mock mt3">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Office inbox</span><span>Sample data</span></div>
+    <div class="app">
+      <div class="side"><b>Admissions OS</b><div>Today</div><div class="on">Inbox</div><div>Students</div><div>Review</div><div>Applications</div><div>Visa</div><div>Fees</div><div>Commission</div><div>Compliance</div></div>
+      <div class="main" style="display:flex; gap:3mm; padding:0">
+        <div style="width:43mm; border-right:1px solid var(--line); padding:3mm 2.5mm">
+          <h4 style="font-size:8.6pt">Chats</h4>
+          <div class="tile" style="border-color:var(--teal)"><b>Sita K. <span class="tag t-amber" style="float:right">waiting 2h</span></b>Sent 3 photos</div>
+          <div class="tile"><b>Bikash T.</b>When will offer come?</div>
+          <div class="tile"><b>New enquiry <span class="tag t-blue" style="float:right">Facebook</span></b>Bachelor IT, July intake</div>
+          <div class="tile"><b>Anita G. (parent)</b>Bank letter ready</div>
+          <div class="tile"><b>Roshan M.</b>Medical done</div>
+        </div>
+        <div style="flex:1; padding:3mm 2mm">
+          <div class="chat in">Namaste sir, I have sent my father's bank statement and citizenship.</div>
+          <div class="chat in">[3 photos]</div>
+          <div class="chat out">Thank you Sita. Please upload them through your secure link so they go straight into your file.</div>
+          <div class="sugg"><b>Suggested reply</b> (you edit and send)<br>"The bank statement photo is cut off at the bottom. Could you retake it showing the full page? You still need the relationship certificate from the ward office."</div>
+          <div class="mt2"><span class="btn p">Send upload link</span><span class="btn">Use suggestion</span><span class="btn">Add note</span><span class="btn">Assign</span></div>
+        </div>
+        <div style="width:39mm; border-left:1px solid var(--line); padding:3mm 2.5mm; background:#fafbfc">
+          <h4 style="font-size:8.6pt">Sita K.</h4>
+          <div class="small">Bachelor of Nursing<br>July intake · Australia</div>
+          <div class="mt2"><span class="tag t-teal">Documents 11 of 19</span></div>
+          <div class="mt2 tiny muted">Counsellor: Pooja<br>Agreement: signed 14 Nov<br>Fee receipt: issued</div>
+          <div class="mt2 tiny"><b>Next</b><br>Relationship certificate<br>Loan sanction letter</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">A drawing, not the final design. Names and details are invented.</p>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>What it does</h3>
+      <ul class="small">
+        <li>Chats belong to the office number, so they stay when staff change</li>
+        <li>Shows who has been waiting longest</li>
+        <li>Suggests a reply in Nepali or English. A person always sends it</li>
+        <li>Asks students to send documents through a private upload link instead of chat</li>
+        <li>New enquiries from Facebook forms and your website arrive in the same list</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>What it will not do</h3>
+      <ul class="small">
+        <li>Send messages by itself</li>
+        <li>Answer "will I get the visa?"</li>
+        <li>Send bulk promotions to people who did not ask</li>
+        <li>Read your staff's personal WhatsApp</li>
+      </ul>
+      <p class="tiny muted mt2">WhatsApp charges the consultancy a small amount per message beyond a free monthly allowance. Group chats do not sync.</p>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>Do your counsellors use personal numbers or an office number today? Would they move?</li>
+      <li>Where do enquiries really come from: Facebook, TikTok, walk-ins, referrals?</li>
+      <li>Would you want suggested replies, or would staff ignore them?</li>
+    </ol>
+    <div class="lines l4"></div>
+  </div>
+</section>
+
+<!-- 5 STUDENT PORTAL -->
+<section class="page">
+  <div class="eyebrow">4 · Screen: what the student sees</div>
+  <h2>A simple page on the student's phone</h2>
+  <p class="lede">The counsellor types the student's phone number or email and sends an invite. No app to install. Nepali or English. Made for a basic Android phone on mobile data.</p>
+
+  <div class="row mt3" style="align-items:flex-start; justify-content:space-around">
+    <div class="phone">
+      <div class="top">Your documents <span style="float:right; font-weight:400">नेपाली</span></div>
+      <div class="body">
+        <div>10 of 19 received</div>
+        <div class="progress"><i style="width:53%"></i></div>
+        <div class="item"><span>Passport</span><span class="tag t-green">Accepted</span></div>
+        <div class="item"><span>Citizenship (front and back)</span><span class="tag t-green">Accepted</span></div>
+        <div class="item"><span>Father's bank statement</span><span class="tag t-amber">Retake</span></div>
+        <div class="tiny muted" style="margin:-0.5mm 0 1.5mm 1mm">The bottom of the page is cut off.</div>
+        <div class="item"><span>Relationship certificate</span><span class="tag t-red">Needed</span></div>
+        <div class="item"><span>Loan sanction letter</span><span class="tag t-red">Needed</span></div>
+        <div class="item"><span>English test report</span><span class="tag t-grey">Later</span></div>
+        <div style="text-align:center; margin-top:2mm"><span class="btn p" style="font-size:7.6pt; padding:1mm 4mm">Take photo or upload</span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="top">What to collect</div>
+      <div class="body">
+        <div class="tiny muted">A list for your family. Print or share.</div>
+        <b style="display:block; margin:2mm 0 1mm">From the ward office</b>
+        <div class="item"><span>Relationship certificate (father)</span><span class="tick"></span></div>
+        <div class="item"><span>Annual income verification</span><span class="tick"></span></div>
+        <div class="item"><span>Tax clearance</span><span class="tick"></span></div>
+        <b style="display:block; margin:2mm 0 1mm">From the bank</b>
+        <div class="item"><span>Loan sanction letter</span><span class="tick"></span></div>
+        <div class="item"><span>Balance certificate</span><span class="tick"></span></div>
+        <div class="item"><span>Statement, full pages</span><span class="tick"></span></div>
+        <b style="display:block; margin:2mm 0 1mm">Translations</b>
+        <div class="item"><span>Land ownership certificate</span><span class="tick"></span></div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="top">Where things stand</div>
+      <div class="body">
+        <div class="item"><span>Agreement signed</span><span class="tag t-green">14 Nov</span></div>
+        <div class="item"><span>Service fee paid</span><span class="tag t-green">Receipt</span></div>
+        <div class="item"><span>Documents</span><span class="tag t-amber">In progress</span></div>
+        <div class="item"><span>University application</span><span class="tag t-grey">Not yet</span></div>
+        <div class="item"><span>Offer</span><span class="tag t-grey">Not yet</span></div>
+        <div class="item"><span>NOC</span><span class="tag t-grey">Not yet</span></div>
+        <div class="item"><span>Visa</span><span class="tag t-grey">Not yet</span></div>
+        <div class="tiny muted mt2">Your counsellor: Pooja</div>
+        <div style="margin-top:2mm"><span class="btn">Message</span><span class="btn">My agreement</span><span class="btn">Raise a concern</span></div>
+        <div class="tiny muted mt2">Your documents are private. You can ask for a copy or for them to be deleted.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>What it does</h3>
+      <ul class="small">
+        <li>Tells the student exactly what is missing, and why a photo was not accepted</li>
+        <li>Gives the family a list by office: ward, bank, college</li>
+        <li>Holds the signed agreement and every receipt</li>
+        <li>Shows progress, so fewer "what is happening?" calls</li>
+        <li>A button to raise a complaint, which goes into your register</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>What it will not do</h3>
+      <ul class="small">
+        <li>Take card payments. Students pay your bank account; you issue the receipt</li>
+        <li>Show any "chance of visa"</li>
+        <li>Let one student see another's documents</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>Would your students use this, or will they keep sending photos on WhatsApp? Why?</li>
+      <li>Who really gathers the documents: the student, the father, an uncle, your staff?</li>
+      <li>Is the "what to collect" list right? Add or cross out documents.</li>
+      <li>Would showing progress reduce calls from parents, or create more questions?</li>
+    </ol>
+    <div class="lines l2"></div>
+  </div>
+</section>
+
+<!-- 6 DOCUMENT CHECK -->
+<section class="page">
+  <div class="eyebrow">5 · Screen: the document check</div>
+  <h2>It reads every document and shows what does not match</h2>
+  <p class="lede">The part we think matters most. It lists what it noticed; your documentation officer decides what to do.</p>
+
+  <div class="mock mt3">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Review · Sita K. · Australia, July intake</span><span>Sample data</span></div>
+    <div class="app">
+      <div class="side"><b>Admissions OS</b><div>Today</div><div>Inbox</div><div>Students</div><div class="on">Review</div><div>Applications</div><div>Visa</div><div>Fees</div><div>Commission</div><div>Compliance</div></div>
+      <div class="main">
+        <div class="row" style="gap:3mm">
+          <div class="kpi"><b>19</b><span>documents on checklist</span></div>
+          <div class="kpi"><b style="color:var(--green)">13</b><span>read and consistent</span></div>
+          <div class="kpi"><b style="color:var(--amber)">4</b><span>things to look at</span></div>
+          <div class="kpi"><b style="color:var(--red)">2</b><span>missing</span></div>
+        </div>
+        <div class="row mt2" style="gap:3mm">
+          <div class="col">
+            <div class="find"><b>Date of birth differs</b><span>Citizenship: 2059-04-12 BS = 28 July 2002 · Passport: 1 August 2002</span><div class="mt2"><span class="btn">Open both</span><span class="btn">Request verification letter</span><span class="btn">Mark resolved</span></div></div>
+            <div class="find"><b>Surname spelled differently</b><span>Passport: SHRESTHA · +2 transcript: SHRESTH</span><div class="mt2"><span class="btn">Open both</span><span class="btn">Accept with proof</span></div></div>
+            <div class="find"><b>Funds are short of the worksheet</b><span>On file: AUD 61,200 · Worksheet total: AUD 68,410 · Short by AUD 7,210</span><div class="mt2"><span class="btn">Open worksheet</span></div></div>
+          </div>
+          <div class="col">
+            <div class="find"><b>Large deposit shortly before certificate</b><span>Balance rose from NPR 3.1 lakh to NPR 42 lakh on 3 Nov, 11 days before the certificate date. No source document on file.</span><div class="mt2"><span class="btn">Ask for source</span><span class="btn">Add note</span></div></div>
+            <div class="find red"><b>Missing: mortgage deed translation</b><span>The Nepali original is on file. No English translation is linked.</span></div>
+            <div class="find red"><b>Missing: relationship certificate (father)</b><span>Required because the father is the sponsor.</span></div>
+            <div class="find ok"><b>Passport valid beyond course end</b><span>Expires March 2033</span></div>
+          </div>
+        </div>
+        <div class="mt2" style="text-align:right"><span class="tiny muted">File cannot be approved while items are open &nbsp;</span><span class="btn">Return to counsellor</span><span class="btn p">Approve file</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">A drawing, not the final design. Every finding shows the two documents it came from.</p>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>What it checks</h3>
+      <ul class="small">
+        <li>Names and dates of birth across all documents, including BS and AD dates</li>
+        <li>That each sponsor's relationship is supported by a certificate</li>
+        <li>Funds on file against the amount required</li>
+        <li>Income against the loan or savings shown</li>
+        <li>Gaps in study or work with no explanation</li>
+        <li>Expiry: passport, English test, medical</li>
+        <li>Every Nepali document has its translation</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>What it will not do</h3>
+      <ul class="small">
+        <li><b>It does not say a document is fake.</b> It says what differs. A person decides.</li>
+        <li>It does not change or "fix" any document</li>
+        <li>It does not approve a file. A named person does, and that is recorded</li>
+        <li>It will sometimes miss things and sometimes flag things that are fine. It does not replace your documentation officer</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>Which of these findings would have saved you trouble this year? Which are noise?</li>
+      <li>What do you check that is not here? What do universities send files back for?</li>
+      <li>How would you want to word the "large deposit" finding to a student's father?</li>
+    </ol>
+    <div class="lines l2"></div>
+  </div>
+</section>
+
+<!-- 7 APPLICATIONS -->
+<section class="page">
+  <div class="eyebrow">6 · Screen: applications</div>
+  <h2>Every application on one board, and no more retyping</h2>
+  <p class="lede">The details each university's form asks for, in the form's order, ready to copy. Your staff submit it on the university's own portal.</p>
+
+  <div class="mock mt3">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Applications · July intake · Kathmandu branch</span><span>Sample data</span></div>
+    <div style="padding:3mm">
+      <div class="board">
+        <div class="lane"><h5>Preparing · 6</h5><div class="tile"><b>Sita K.</b>Nursing · Univ. A<br><span class="tag t-amber">4 open items</span></div><div class="tile"><b>Kiran P.</b>IT · Institute C</div></div>
+        <div class="lane"><h5>Submitted · 9</h5><div class="tile"><b>Bikash T.</b>Business · Univ. B<br><span class="tag t-grey">12 days</span></div><div class="tile"><b>Nisha R.</b>Accounting · Univ. A</div></div>
+        <div class="lane"><h5>University check · 4</h5><div class="tile"><b>Roshan M.</b>IT · Univ. D<br><span class="tag t-red">Reply due Fri</span></div></div>
+        <div class="lane"><h5>Offer · 5</h5><div class="tile"><b>Anita G.</b>Nursing · Univ. B<br><span class="tag t-amber">Accept by 20 Dec</span></div></div>
+        <div class="lane"><h5>CoE issued · 7</h5><div class="tile"><b>Deepak S.</b>Engineering · Univ. A<br><span class="tag t-green">Visa stage</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mock mt3">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Application pack · Bikash T. · University B</span><span>Sample data</span></div>
+    <div class="main">
+      <div class="row" style="gap:4mm">
+        <div class="col">
+          <table>
+            <tr><th>Form field</th><th>Value</th><th></th></tr>
+            <tr><td>Family name</td><td>THAPA</td><td><span class="btn">Copy</span></td></tr>
+            <tr><td>Given names</td><td>BIKASH</td><td><span class="btn">Copy</span></td></tr>
+            <tr><td>Date of birth</td><td>14/02/2003</td><td><span class="btn">Copy</span></td></tr>
+            <tr><td>Passport number</td><td>•••••••42</td><td><span class="btn">Show and copy</span></td></tr>
+            <tr><td>Highest qualification</td><td>+2 Management, GPA 3.21</td><td><span class="btn">Copy</span></td></tr>
+            <tr><td>English test</td><td>PTE 58, 9 Oct 2026</td><td><span class="btn">Copy</span></td></tr>
+          </table>
+        </div>
+        <div class="col">
+          <b class="small">Files, named the way University B asks</b>
+          <div class="tile mt2">THAPA_Bikash_Passport.pdf</div>
+          <div class="tile">THAPA_Bikash_Academic_Transcripts.pdf</div>
+          <div class="tile">THAPA_Bikash_English_Test.pdf</div>
+          <div class="tile">THAPA_Bikash_Financials.pdf</div>
+          <span class="btn p">Download all</span><span class="btn">Record application number</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Drawings, not the final design.</p>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>Before an application can be created</h3>
+      <ul class="small">
+        <li>You have an agreement with this university, or an aggregator that does</li>
+        <li>The university's registration (CRICOS for Australia) is on record</li>
+        <li>The student's file has been approved</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>What it will not do</h3>
+      <ul class="small">
+        <li>Log in to university portals for you or keep those passwords</li>
+        <li>Submit anything by itself</li>
+      </ul>
+      <p class="tiny muted">Later, a helper in your own browser may fill the visible form for you to check, only where a university permits it.</p>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>How long does one university application take your staff today? How many per student?</li>
+      <li>Do you apply directly, through an aggregator, or as a sub-agent? Which portals?</li>
+      <li>Would "copy" buttons be enough, or do you expect the system to fill the portal itself?</li>
+    </ol>
+    <div class="lines l2"></div>
+  </div>
+</section>
+
+<!-- 8 VISA + GS -->
+<section class="page">
+  <div class="eyebrow">7 · Screens: visa steps and the Genuine Student answers</div>
+  <h2>Track the visa file. Help the student tell their own story.</h2>
+
+  <div class="row mt3">
+    <div class="col">
+      <div class="mock">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Visa · Deepak S.</span><span>Sample</span></div>
+        <div class="main">
+          <table>
+            <tr><th>Step</th><th>Status</th></tr>
+            <tr><td>CoE received</td><td><span class="tag t-green">2 Dec</span></td></tr>
+            <tr><td>NOC</td><td><span class="tag t-green">Issued 28 Nov</span></td></tr>
+            <tr><td>Health cover</td><td><span class="tag t-green">Policy on file</span></td></tr>
+            <tr><td>Medical</td><td><span class="tag t-amber">Booked 9 Dec</span></td></tr>
+            <tr><td>Biometrics</td><td><span class="tag t-grey">To book</span></td></tr>
+            <tr><td>Lodged</td><td><span class="tag t-grey">Not yet</span></td></tr>
+          </table>
+          <div class="card mt2" style="padding:2.5mm">
+            <b class="small">Funds worksheet</b>
+            <table>
+              <tr><td>Tuition, first 12 months</td><td class="num">AUD 36,700</td></tr>
+              <tr><td>Living costs, student</td><td class="num">AUD 29,710</td></tr>
+              <tr><td>Travel</td><td class="num">AUD 2,000</td></tr>
+              <tr><td><b>Total to show</b></td><td class="num"><b>AUD 68,410</b></td></tr>
+              <tr><td>Evidence on file</td><td class="num">AUD 61,200</td></tr>
+              <tr><td style="color:var(--red)"><b>Short by</b></td><td class="num" style="color:var(--red)"><b>AUD 7,210</b></td></tr>
+            </table>
+            <div class="tiny muted">Example figures. A calculation aid. Each official figure shows its source and the date it was last checked.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="mock">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Genuine Student · Deepak S.</span><span>Sample</span></div>
+        <div class="main">
+          <b class="small">Question 2: Why this course, and why Australia?</b>
+          <div class="card mt2" style="padding:2.5mm; font-size:7.8pt; background:#fafbfc">
+            <span class="tag t-blue">Written by the student</span>
+            <p class="mt2" style="margin-bottom:0">"I studied civil engineering in Pokhara and worked two years as a site supervisor for a road project. I want to study construction management because our company gives project manager jobs to people with this degree…"</p>
+          </div>
+          <div class="tiny muted mt2">118 of 150 words</div>
+          <div class="find mt2"><b>Claim without a document</b><span>"worked two years as a site supervisor": no experience letter is on file.</span></div>
+          <div class="find"><b>Not yet answered</b><span>Why this university, compared with studying in Nepal?</span></div>
+          <div class="find"><b>Very similar to another student's answer</b><span>72% the same as an answer submitted last month. Universities reject copied answers.</span></div>
+          <div class="tiny muted">There is no "write it for me" button, on purpose.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Drawings, not the final design.</p>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>Why no AI statement writer</h3>
+      <p class="small" style="margin:0">Australian universities say these answers must be the applicant's own words, not written by AI. A tool that writes them would get your students refused. So the system asks the student the questions, they write the answers, and it points out what is missing, unsupported or copied.</p>
+    </div>
+    <div class="col card">
+      <h3>What it will not do</h3>
+      <ul class="small">
+        <li>Predict whether a visa will be granted</li>
+        <li>Advise what to say to get approved</li>
+        <li>Lodge the visa application</li>
+        <li>Write or rewrite the student's answers</li>
+      </ul>
+      <p class="tiny muted" style="margin:0">For agents in Australia, visa advice stays with a registered migration agent.</p>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>Who writes the GS answers in your office today? How long does one take? Has anyone used ChatGPT, and what happened?</li>
+      <li>Would you pay less for the product because it does not write statements?
+        <span class="opts"><span><i class="tick"></i>Yes</span><span><i class="tick"></i>No</span><span><i class="tick"></i>It is the right decision</span></span></li>
+      <li>Are the visa steps right and in the right order for Nepal? What is missing?</li>
+    </ol>
+    <div class="lines l2"></div>
+  </div>
+</section>
+
+<!-- 9 COMPLIANCE -->
+<section class="page">
+  <div class="eyebrow">8 · Screen: the compliance board</div>
+  <h2>What the ministry can ask for, on one screen</h2>
+  <p class="lede">Built from news and law-firm guides on the 2083 regulations. We have not yet seen the gazette text or the ministry's report form. You may have.</p>
+
+  <div class="mock mt3">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Compliance · all offices</span><span>Sample data</span></div>
+    <div class="app">
+      <div class="side"><b>Admissions OS</b><div>Today</div><div>Inbox</div><div>Students</div><div>Review</div><div>Applications</div><div>Visa</div><div>Fees</div><div>Commission</div><div class="on">Compliance</div></div>
+      <div class="main">
+        <div class="row" style="gap:3mm">
+          <div class="kpi"><b style="color:var(--green)">212 / 214</b><span>active students with a signed agreement</span></div>
+          <div class="kpi"><b style="color:var(--green)">100%</b><span>fees with a receipt and bank reference</span></div>
+          <div class="kpi"><b style="color:var(--amber)">47 days</b><span>to Pokhara licence renewal</span></div>
+          <div class="kpi"><b style="color:var(--amber)">1</b><span>open complaint, 6 days old</span></div>
+        </div>
+        <table class="mt2">
+          <tr><th>Office</th><th>Licence</th><th>Deposit</th><th>Counsellor records</th></tr>
+          <tr><td>Kathmandu (head office)</td><td><span class="tag t-green">Valid to Ashadh 2084</span></td><td><span class="tag t-green">Rs 25 lakh · guarantee on file</span></td><td><span class="tag t-green">6 of 6</span></td></tr>
+          <tr><td>Pokhara</td><td><span class="tag t-amber">Renew in 47 days</span></td><td><span class="tag t-amber">Due at renewal</span></td><td><span class="tag t-red">3 of 4 · 1 missing</span></td></tr>
+        </table>
+        <div class="row mt2" style="gap:3mm">
+          <div class="col card" style="padding:2.5mm">
+            <b class="small">Quarterly report · Kartik to Poush</b>
+            <table>
+              <tr><td>Students sent abroad</td><td class="num">38</td></tr>
+              <tr><td>Fees paid to foreign institutions</td><td class="num">AUD 412,300</td></tr>
+              <tr><td>Income received from institutions</td><td class="num">AUD 96,450</td></tr>
+              <tr><td>Income outstanding</td><td class="num">AUD 41,200</td></tr>
+            </table>
+            <span class="btn p">Download report</span><span class="btn">See the students behind each number</span>
+          </div>
+          <div class="col card" style="padding:2.5mm">
+            <b class="small">Needs attention</b>
+            <div class="find red mt2"><b>2 students without a signed agreement</b><span>Work on their files is paused.</span></div>
+            <div class="find"><b>1 counsellor without a training certificate</b><span>Pokhara</span></div>
+            <div class="find"><b>Complaint from a student in Sydney</b><span>Assigned to branch manager</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">A drawing, not the final design. This software is not approved or endorsed by any ministry.</p>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>Each rule and what the system keeps</h3>
+      <table>
+        <tr><td>Licence and deposit per office</td><td>Records, documents, reminders</td></tr>
+        <tr><td>Written agreement before service</td><td>Signed copy per student; work blocked without it</td></tr>
+        <tr><td>No cash; receipts; VAT invoices</td><td>Numbered receipts with bank reference</td></tr>
+        <tr><td>Qualified counsellors</td><td>Degree and training certificates</td></tr>
+        <tr><td>Tuition only after NOC</td><td>Payment step locked until NOC is recorded</td></tr>
+        <tr><td>Complaints handled</td><td>Register with dates and outcome</td></tr>
+        <tr><td>Reports and records</td><td>Quarterly report; records kept</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="ask">
+        <h3>Your comments</h3>
+        <ol>
+          <li>Have we understood the rules correctly? What is wrong or missing?</li>
+          <li>What exactly has the ministry asked you to report, and how do you submit it?</li>
+          <li>Would this board be worth paying for by itself?
+            <span class="opts"><span><i class="tick"></i>Yes</span><span><i class="tick"></i>No</span><span><i class="tick"></i>Maybe</span></span></li>
+          <li>Can a student sign the agreement on a phone, or must it be on paper?</li>
+        </ol>
+        <div class="lines l3"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 COMMISSION -->
+<section class="page">
+  <div class="eyebrow">9 · Screen: commission</div>
+  <h2>What each university owes you, and what has not arrived</h2>
+  <p class="lede">When a student accepts an offer, the system creates a commission line from your agreement with that university. It follows the line until the money is in your bank.</p>
+
+  <div class="mock mt3">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">Commission · February 2026 intake</span><span>Sample data</span></div>
+    <div class="app">
+      <div class="side"><b>Admissions OS</b><div>Today</div><div>Inbox</div><div>Students</div><div>Review</div><div>Applications</div><div>Visa</div><div>Fees</div><div class="on">Commission</div><div>Compliance</div></div>
+      <div class="main">
+        <div class="row" style="gap:3mm">
+          <div class="kpi"><b>138,900</b><span>AUD expected</span></div>
+          <div class="kpi"><b>121,400</b><span>AUD claimed</span></div>
+          <div class="kpi"><b style="color:var(--green)">96,450</b><span>AUD received</span></div>
+          <div class="kpi"><b style="color:var(--red)">17,500</b><span>AUD never claimed</span></div>
+        </div>
+        <table class="mt2">
+          <tr><th>University</th><th class="num">Students</th><th class="num">Claimed</th><th class="num">Received</th><th>Position</th></tr>
+          <tr><td>University A</td><td class="num">14</td><td class="num">58,800</td><td class="num">58,800</td><td><span class="tag t-green">Paid in full</span></td></tr>
+          <tr><td>University B</td><td class="num">9</td><td class="num">36,200</td><td class="num">31,650</td><td><span class="tag t-amber">Short by 4,550</span></td></tr>
+          <tr><td>Institute C</td><td class="num">6</td><td class="num">26,400</td><td class="num">6,000</td><td><span class="tag t-red">Overdue 74 days</span></td></tr>
+          <tr><td>University D</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td><span class="tag t-red">Not claimed</span></td></tr>
+        </table>
+        <div class="row mt2" style="gap:3mm">
+          <div class="col">
+            <div class="find red"><b>4 students have a CoE and no claim</b><span>University D, February intake. Census date passed on 31 March.</span><div class="mt2"><span class="btn p">Build claim</span></div></div>
+            <div class="find"><b>University B paid AUD 4,550 less than claimed</b><span>Matches one student: Nisha R. deferred to July.</span><div class="mt2"><span class="btn">Move to July</span></div></div>
+          </div>
+          <div class="col">
+            <div class="find"><b>Second-semester instalment now claimable</b><span>University A · 11 students still enrolled</span></div>
+            <div class="find"><b>Likely not payable: transfer inside Australia</b><span>Roshan M. moved from another provider after 31 March 2026. Australian rules ban commission on these transfers.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">A drawing with invented numbers. We do not yet know how much commission consultancies actually miss.</p>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>What it does</h3>
+      <ul class="small">
+        <li>Keeps each university's rate, what it is calculated on, and when it is paid</li>
+        <li>Adjusts for scholarships, deferrals and withdrawals</li>
+        <li>Builds the claim in each university's own format</li>
+        <li>Matches money received in your bank to each claim</li>
+        <li>Works out what you owe sub-agents and referrers</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>What it will not do</h3>
+      <ul class="small">
+        <li>Do your accounts or tax. It gives clean figures to your accountant</li>
+        <li>Take a percentage of your commission. The price is a fixed amount per office</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>How do you track commission today? Who does it?</li>
+      <li>When did you last find commission you were owed and had not claimed? Roughly how much?</li>
+      <li>Do universities pay you directly, or through an aggregator or master agent?</li>
+      <li>Do you pay sub-agents or referrers? How is their share worked out?</li>
+    </ol>
+    <div class="lines l2"></div>
+  </div>
+</section>
+
+<!-- 11 NOT DO + DATA -->
+<section class="page">
+  <div class="eyebrow">10 · Limits and safety</div>
+  <h2>What it will never do, and how student data is protected</h2>
+  <p class="lede">These limits are deliberate. They protect your licence, your university agreements and your students. Tell us if any of them would stop you buying.</p>
+
+  <div class="card mt3">
+    <h3>Things we have decided never to build</h3>
+    <table>
+      <tr><th style="width:44%">We will not</th><th>Because</th></tr>
+      <tr><td>Predict visa results or show "chances"</td><td>Nobody can know, and promising outcomes is prohibited for agents</td></tr>
+      <tr><td>Advise what to write or submit to get a visa</td><td>In Australia only registered migration agents may give visa advice</td></tr>
+      <tr><td>Write GS statements, SOPs or sponsor letters</td><td>Universities reject them; they must be the student's own words</td></tr>
+      <tr><td>Create, edit or "clean up" any evidence document</td><td>That is document fraud</td></tr>
+      <tr><td>Say a document is fake</td><td>Software cannot know. It shows what differs and your staff decide</td></tr>
+      <tr><td>Log in to university or government portals for you</td><td>It breaks their terms and puts your agent agreement at risk</td></tr>
+      <tr><td>Send or submit anything without a person</td><td>A named person is responsible for everything that leaves your office</td></tr>
+      <tr><td>Collect money from students</td><td>Fees must go to your bank account, with your receipt</td></tr>
+      <tr><td>Share or sell student details, or use them to train AI</td><td>The data belongs to your students and your consultancy</td></tr>
+      <tr><td>Charge by visa or by commission</td><td>We should have no stake in whether a student is recruited</td></tr>
+    </table>
+  </div>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>How student data is protected</h3>
+      <ul class="small">
+        <li><b>Your consultancy's data is separated</b> from every other consultancy's. Another office cannot see your students.</li>
+        <li><b>Documents are locked.</b> Passports and bank statements are encrypted and opened only through links that expire in minutes.</li>
+        <li><b>Every view is recorded.</b> You can see who opened which document and when.</li>
+        <li><b>Staff see only what their job needs.</b> A counsellor sees their own students. The accountant sees money, not passports.</li>
+        <li><b>Two-step login</b> for all staff.</li>
+        <li><b>When someone leaves,</b> you switch off their access at once and hand over their students.</li>
+        <li><b>Our own staff cannot open your files</b> unless you approve a support request, and it shows in your record.</li>
+        <li><b>You can take everything out</b> or have it deleted.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h3>How AI is used</h3>
+        <ul class="small">
+          <li>To read documents and compare details</li>
+          <li>To suggest replies that a person edits and sends</li>
+          <li>To point out gaps in a student's own answers</li>
+        </ul>
+        <p class="small" style="margin:1.5mm 0 0">A person makes every decision. Students are told in plain language that their documents are read by software, and they agree to it before uploading.</p>
+      </div>
+      <div class="ask mt3">
+        <h3>Your comments</h3>
+        <ol>
+          <li>Is there anything on the "never" list you would need? Circle it.</li>
+          <li>What would worry you most about putting student documents in a system like this?</li>
+          <li>Where is student data kept in your office today, and who can open it?</li>
+        </ol>
+        <div class="lines l5"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 PRICE -->
+<section class="page">
+  <div class="eyebrow">11 · Price</div>
+  <h2>What we are thinking of charging</h2>
+  <p class="lede">A fixed monthly price for each office, in rupees, paid by bank transfer with a VAT invoice. No charge per staff member, so nobody shares a login. These numbers are a first guess and we expect you to disagree.</p>
+
+  <div class="row mt5">
+    <div class="col card">
+      <span class="tag t-grey">Office</span>
+      <h2 class="mt2" style="font-size:20pt">NPR 12,000</h2>
+      <p class="tiny muted">per office, per month, before VAT</p>
+      <ul class="small">
+        <li>Up to 6 staff</li>
+        <li>40 new student files a month</li>
+        <li>Student page on the phone</li>
+        <li>Document check</li>
+        <li>Applications and visa boards</li>
+        <li>Fees, receipts, agreements</li>
+        <li>Compliance board and quarterly report</li>
+        <li>Office WhatsApp inbox</li>
+      </ul>
+    </div>
+    <div class="col card" style="border:1.5px solid var(--teal)">
+      <span class="tag t-teal">Growth</span>
+      <h2 class="mt2" style="font-size:20pt">NPR 24,000</h2>
+      <p class="tiny muted">per office, per month, before VAT</p>
+      <ul class="small">
+        <li>Everything in Office</li>
+        <li>Up to 15 staff</li>
+        <li>120 new student files a month</li>
+        <li>Commission claims and matching</li>
+        <li>Sub-agent page and statements</li>
+        <li>Genuine Student workspace</li>
+        <li>Owner's reports by counsellor</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <span class="tag t-grey">Network</span>
+      <h2 class="mt2" style="font-size:20pt">NPR 45,000</h2>
+      <p class="tiny muted">per office, per month, before VAT</p>
+      <ul class="small">
+        <li>Everything in Growth</li>
+        <li>Unlimited staff</li>
+        <li>300 new student files a month</li>
+        <li>Reports across all branches</li>
+        <li>Approval steps between branch and head office</li>
+        <li>Setup visit and priority help</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="row mt3">
+    <div class="col card">
+      <h3>Also proposed</h3>
+      <ul class="small">
+        <li>Pay yearly, get two months free</li>
+        <li>A 30-day trial in one office at the monthly price, refunded if it does not do what we agreed</li>
+        <li><b>First 10 consultancies:</b> half price for a year, in return for a weekly conversation and honest feedback</li>
+        <li>WhatsApp's own message charges are paid by you to WhatsApp</li>
+      </ul>
+    </div>
+    <div class="col card">
+      <h3>How we think about value</h3>
+      <p class="small">Commission on one student at an Australian university can be around NPR 4 lakh. The deposit on one office is Rs 25 lakh. If the system finds one missed commission in a year, or keeps one renewal clean, has it paid for itself? You know your numbers better than we do.</p>
+    </div>
+  </div>
+
+  <div class="ask mt3">
+    <h3>Your comments</h3>
+    <ol>
+      <li>For your consultancy, the Office price is:
+        <span class="opts"><span><i class="tick"></i>Too high</span><span><i class="tick"></i>About right</span><span><i class="tick"></i>Low for what it does</span></span></li>
+      <li>What would you expect to pay per office per month? NPR ______________</li>
+      <li>What do you pay now for all your software together? NPR ______________ per month</li>
+      <li>Per office, per staff member, or per student: which feels fairest?</li>
+      <li>Monthly or yearly? Does your cash follow the intakes?</li>
+      <li>Could your company pay a foreign software bill in dollars by card?
+        <span class="opts"><span><i class="tick"></i>Yes</span><span><i class="tick"></i>No</span><span><i class="tick"></i>With difficulty</span></span></li>
+      <li>Which single feature would make you pay? Which could you live without?</li>
+    </ol>
+    <div class="lines l3"></div>
+  </div>
+</section>
+
+<!-- 13 FINAL QUESTIONS -->
+<section class="page">
+  <div class="eyebrow">12 · Your verdict</div>
+  <h2>The questions that matter most</h2>
+  <p class="lede">If you only fill in one page, please make it this one.</p>
+
+  <div class="ask mt3">
+    <h3>Rank what you would pay for</h3>
+    <p class="small">Write 1 (most valuable to you) to 8 (least) in the boxes.</p>
+    <div class="row small">
+      <div class="col">
+        <p><i class="tick"></i>Document check: finds what is missing or does not match</p>
+        <p><i class="tick"></i>Compliance board and quarterly report</p>
+        <p><i class="tick"></i>Commission tracking and matching</p>
+        <p><i class="tick"></i>Office WhatsApp inbox</p>
+      </div>
+      <div class="col">
+        <p><i class="tick"></i>Student page on the phone</p>
+        <p><i class="tick"></i>Application details ready to copy into university portals</p>
+        <p><i class="tick"></i>Visa steps and deadline reminders</p>
+        <p><i class="tick"></i>Genuine Student workspace</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="row mt3">
+    <div class="col ask">
+      <h3>Would you use it?</h3>
+      <p class="small"><i class="tick"></i>Yes, I would try it in one office<br><i class="tick"></i>Maybe, if it did one more thing (write it below)<br><i class="tick"></i>No (please tell us why)</p>
+      <div class="lines l2"></div>
+    </div>
+    <div class="col ask">
+      <h3>Who in your office would resist it, and why?</h3>
+      <div class="lines l4"></div>
+    </div>
+  </div>
+
+  <div class="row mt3">
+    <div class="col ask">
+      <h3>What have we completely misunderstood about your business?</h3>
+      <div class="lines l4"></div>
+    </div>
+    <div class="col ask">
+      <h3>What is missing that you need every day?</h3>
+      <div class="lines l5"></div>
+    </div>
+  </div>
+
+  <div class="row mt3">
+    <div class="col ask">
+      <h3>Other countries</h3>
+      <p class="small">We start with Australia. Which destination should come next for you?</p>
+      <p class="small opts"><span><i class="tick"></i>Japan</span><span><i class="tick"></i>UK</span><span><i class="tick"></i>USA</span><span><i class="tick"></i>Canada</span><span><i class="tick"></i>Other: ________</span></p>
+      <p class="small">Share of your students going to Australia this year: ______ %</p>
+    </div>
+    <div class="col ask">
+      <h3>May we come back?</h3>
+      <p class="small"><i class="tick"></i>Yes, show me when there is something to try<br><i class="tick"></i>I would consider being one of the first 10 consultancies<br><i class="tick"></i>Talk to my documentation officer too</p>
+      <p class="small" style="margin-top:2mm">Best way to reach you: ______________________________</p>
+    </div>
+  </div>
+
+  <div class="card mt3" style="background:var(--ink); color:#fff; border:none">
+    <h3 style="color:#7fd6cb">Thank you</h3>
+    <p class="small" style="margin:0; color:#dfe6f4">Your comments decide what gets built. Anything you tell us about your consultancy stays between us. This booklet is based on research carried out in December 2026 from public sources. Rules and figures change, and some details here will be wrong. Nothing in it is legal or immigration advice.</p>
+  </div>
+</section>
+
+</body>
+</html>

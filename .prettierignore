@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+**/routeTree.gen.ts
+review/
+docs/
+research/
+marketing/
+.claude/
+*.md
+*.svg

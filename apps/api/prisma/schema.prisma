@@ -1,0 +1,109 @@
+// Database schema. MongoDB through Prisma 6 (Prisma 7 has no MongoDB support).
+//
+// Rules, enforced by src/platform/db/schema-rules.test.ts:
+//   1. A model either has `orgId` (tenant data) or is listed in GLOBAL_MODELS.
+//   2. Every index and unique constraint on a tenant model starts with `orgId`.
+//   3. No tenant model has a single-field @unique other than its id.
+//
+// MongoDB has no migration files. After a change run `pnpm db:push`, and
+// follow .claude/skills/db-schema-change.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum OrganisationStatus {
+  active
+  suspended
+}
+
+enum MembershipStatus {
+  invited
+  active
+  deactivated
+}
+
+enum Role {
+  owner
+  branch_manager
+  counsellor
+  documentation_officer
+  finance
+  front_desk
+}
+
+// ---------- Global models: no orgId, reachable only through globalDb ----------
+
+/// A consultancy. The tenant.
+model Organisation {
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  slug        String             @unique
+  countryCode String
+  status      OrganisationStatus @default(active)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@map("organisations")
+}
+
+/// A person who signs in. One person can belong to more than one organisation.
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: personal
+  email     String   @unique
+  /// classification: personal
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// ---------- Tenant models: every one carries orgId ----------
+
+model Branch {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String   @db.ObjectId
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, name])
+  @@map("branches")
+}
+
+model Membership {
+  id        String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String           @db.ObjectId
+  userId    String           @db.ObjectId
+  role      Role
+  branchIds String[]         @db.ObjectId
+  status    MembershipStatus @default(invited)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([orgId, userId])
+  @@map("memberships")
+}
+
+/// Append-only record of every regulated change. Never updated or deleted by application code.
+model AuditEvent {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId        String   @db.ObjectId
+  actorUserId  String   @db.ObjectId
+  action       String
+  resourceType String
+  resourceId   String
+  requestId    String
+  occurredAt   DateTime @default(now())
+
+  @@index([orgId, occurredAt])
+  @@index([orgId, resourceType, resourceId])
+  @@map("audit_events")
+}

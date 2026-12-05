@@ -1,0 +1,47 @@
+import type { ErrorCode, FieldIssue } from '@aos/shared';
+
+const HTTP_STATUS: Record<ErrorCode, number> = {
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  invalid_input: 400,
+  conflict: 409,
+  rate_limited: 429,
+  storage_not_configured: 503,
+  internal: 500,
+};
+
+/**
+ * An expected failure with a code the client can act on.
+ *
+ * `message` is sent to the client, so it must be safe to show and must never
+ * contain personal data. Put IDs for debugging in `logContext`, which is
+ * logged and not sent.
+ */
+export class AppError extends Error {
+  readonly code: ErrorCode;
+  readonly httpStatus: number;
+  readonly issues: FieldIssue[] | undefined;
+  readonly logContext: Record<string, string> | undefined;
+
+  constructor(
+    code: ErrorCode,
+    message: string,
+    details: { issues?: FieldIssue[]; logContext?: Record<string, string> } = {},
+  ) {
+    super(message);
+    this.name = 'AppError';
+    this.code = code;
+    this.httpStatus = HTTP_STATUS[code];
+    this.issues = details.issues;
+    this.logContext = details.logContext;
+  }
+}
+
+/**
+ * A record in another organisation is reported exactly like a record that does
+ * not exist, so a caller cannot learn which IDs are real.
+ */
+export function notFound(resourceType: string, logContext?: Record<string, string>): AppError {
+  return new AppError('not_found', `${resourceType} not found`, logContext ? { logContext } : {});
+}

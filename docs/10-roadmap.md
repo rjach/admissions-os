@@ -1,0 +1,99 @@
+# Roadmap
+
+Sequenced by what must be true before the next step is worth doing. No dates until Phase 0 is finished, because Phase 0 decides scope.
+
+## Phase 0: validate (before any code)
+
+| Step | Done when | Kind |
+|---|---|---|
+| Show the review PDF to 10 consultancy owners in Kathmandu | 10 interview snapshots filed | Validation |
+| Get the ministry's quarterly report form and the gazette text | Both in `research/`. Not a blocker: the founder decided to build on the default designs in `research/templates-and-forms.md` and replace them when the real ones are seen | Reference |
+| Read three agent agreements and three provider portal terms | Commission terms and automation position confirmed. Not a blocker for commission fields: three published agreements were read | Reference |
+| Verify every Australian figure on the official site | `au` pack figures at `[H]` | Reference |
+| Pre-sell | 3 signed letters of intent with a price | Validation |
+| Dodo pre-check | Written confirmation the product is accepted | Gate for USD billing only |
+| Meta | Business verification submitted; Tech Provider application started | Gate for the WhatsApp inbox |
+| Company and tax | Entity that will invoice in NPR confirmed with an accountant; VAT position known | Gate for charging anyone |
+| Legal | Counsel engaged in Nepal; questions in `11-open-questions.md` sent | Risk reduction |
+| Collect evaluation documents | 30 consented or synthetic examples per core document type | Gate for AI features |
+
+**What "Kind" means.** *Reference:* a document we read so the product matches reality. Nobody approves us; we only need a copy. *Validation:* evidence that owners will pay. *Gate:* a third party must say yes before that part of the product can work. *Risk reduction:* not a permit, but skipping it is how we get a rule wrong.
+
+As far as the research shows, no ministry approval, licence or deposit applies to us as a software company: the 2083 regulations license consultancies, and we are not one `[L]`. Confirm with counsel (L11).
+
+**Kill or change criteria:** fewer than 3 of 10 owners name a price at or above NPR 10,000 per branch; or the compliance report is trivial and owners do not value document checks. Then revisit positioning before building.
+
+## Phase 1: foundation
+
+Nothing a customer sees. Everything later depends on it.
+
+Status on 6 December 2026: the items marked "done" were set up ahead of Phase 0 at the founder's request. No screens or features are built.
+
+- Repository, linting with the security rules, hooks from `.claude/`, Docker. Done. CI is not set up.
+- Roles, permission function, request wrapper. Done. Sign-in with two-factor is not built; every tenant route answers "unauthenticated" until it is.
+- Tenant guard on the database client, with its tests. Done. Tests against a real MongoDB are not written.
+- Audit log. Done (the event and the same-transaction write).
+- Storage wrapper. Done for upload tickets and expiring download links. Quarantine checks and scanning are not built.
+- Redacting logger. Done. Error tracking is not chosen.
+- Country pack loader and rule engine with the `np` and `au` drafts.
+- AI gateway with purpose registry, metering and the evaluation harness.
+- Platform admin portal, first cut: tenants, plans, flags, admin users, admin audit (`12-platform-admin.md`).
+
+**Exit:** isolation and permission tests pass; a seeded passport number cannot be found in any log or error report.
+
+## Release 1: "Clean files, compliant office"
+
+The smallest product an owner would pay for.
+
+- Student records, tasks, timeline.
+- Student portal: invite, consent, profile, documents, agreement, receipts, status.
+- Document vault, checklists, extraction and consistency findings, review queue, file approval.
+- Providers with the registration gate; applications board; application pack.
+- Visa board with checklist, funds worksheet, NOC.
+- Fees: schedule, invoices, receipts.
+- Compliance hub: licences, staff register, agreements coverage, grievances, quarterly report, audit viewer.
+- WhatsApp inbox with coexistence, templates, suggested replies, upload-link button.
+- Tools hub with the first set of tools and Coming soon cards (`13-tools-hub.md`).
+- Billing: NPR invoicing for Nepal; Dodo for others.
+- Platform admin portal: NPR payments, manual plan changes, suspension, support sessions.
+
+**Design partners:** 3 to 5 consultancies in Kathmandu, visited weekly.
+
+**Exit:** each partner has run 20 real files end to end; documentation officers report time saved; one quarterly report produced from the system.
+
+## Release 2: "Get paid, scale the team"
+
+- Commission terms, lines, claims, reconciliation, the unclaimed-students list.
+- Sub-agent portal, splits, statements.
+- Genuine Student workspace.
+- Course records and shortlisting.
+- Lead routing, Facebook lead ads, imports.
+- After-arrival tracking; onshore transfer rule.
+- Owner dashboards: file quality by counsellor, outcomes, commission position.
+- Conflict register and per-sub-agent exports for Australian networks.
+
+**Exit:** 20 paying branches; first Australian network in pilot; first measured commission recovery written up as a case study.
+
+## Release 3: "Less typing, more corridors"
+
+- Browser extension for assisted form filling, per provider, with permission.
+- Aggregator and provider integrations where APIs exist.
+- Ask-the-rules assistant.
+- Second destination pack (decide from customer data: Japan, UK, USA or Canada).
+- Second source pack (India or Bangladesh).
+- SOC 2 Type I audit window, then Type II.
+
+## Running alongside from Phase 0
+
+- Public site, free tools and content (`marketing/`).
+- Pack monitoring and monthly reviews.
+- Learning log.
+
+## Order of risk
+
+Build the riskiest unknowns first within each release:
+
+1. Extraction accuracy on Nepali documents.
+2. WhatsApp onboarding approval and coexistence in real offices.
+3. Whether documentation officers trust and act on findings.
+4. Commission terms being regular enough to model.

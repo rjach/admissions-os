@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto';
+import compress from '@fastify/compress';
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import type { ApiErrorBody } from '@aos/shared';
+import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
+import type { Env } from '../../config/env';
+import { AppError } from '../errors';
+import type { RegisteredRoute, RouteDependencies } from './route';
+
+const BODY_LIMIT_BYTES = 1024 * 1024;
+const RATE_LIMIT_MAX_REQUESTS = 300;
+const RATE_LIMIT_WINDOW = '1 minute';
+const HTTP_TOO_MANY_REQUESTS = 429;
+const HTTP_INTERNAL_ERROR = 500;
+export const API_PREFIX = '/api';
+
+export interface AppDependencies extends RouteDependencies {
+  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET'>;
+  logger: FastifyBaseLogger;
+  routes: readonly RegisteredRoute[];
+}
+
+function errorBody(code: ApiErrorBody['error']['code'], message: string, requestId: string) {
+  return { error: { code, message, requestId } } satisfies ApiErrorBody;
+}
+
+function registerErrorHandling(app: FastifyInstance): void {
+  app.setNotFoundHandler((request, reply) => {
+    return reply.status(404).send(errorBody('not_found', 'Not found', request.id));
+  });
+
+  app.setErrorHandler((error: FastifyError | AppError, request, reply) => {
+    if (error instanceof AppError) {
+      request.log.info({ code: error.code, ...error.logContext }, 'request refused');
+      const body: ApiErrorBody = errorBody(error.code, error.message, request.id);
+      if (error.issues) body.error.issues = error.issues;
+      return reply.status(error.httpStatus).send(body);
+    }
+
+    if ('statusCode' in error && error.statusCode === HTTP_TOO_MANY_REQUESTS) {
+      return reply
+        .status(HTTP_TOO_MANY_REQUESTS)
+        .send(errorBody('rate_limited', 'Too many requests. Try again shortly', request.id));
+    }
+
+    // Anything else is a bug or an outage. The client gets a code and the request ID
+    // to quote to support, and never a stack trace, a query or an internal name.
+    request.log.error({ err: error }, 'unhandled error');
+    return reply
+      .status(HTTP_INTERNAL_ERROR)
+      .send(errorBody('internal', 'Something went wrong', request.id));
+  });
+}
+
+/**
+ * Builds the HTTP server. Takes everything it needs as arguments, so tests can
+ * build one with a fake database and a fake session.
+ *
+ * @param dependencies - Configuration, logger, database, session resolver and the routes to serve
+ * @returns The server, not yet listening
+ */
+export async function buildApp(dependencies: AppDependencies): Promise<FastifyInstance> {
+  const { env, logger, routes, db, resolveSession } = dependencies;
+
+  const app: FastifyInstance = Fastify({
+    loggerInstance: logger,
+    genReqId: () => randomUUID(),
+    bodyLimit: BODY_LIMIT_BYTES,
+    // Behind a reverse proxy in every deployed environment; needed for the real client address.
+    trustProxy: true,
+  });
+
+  await app.register(helmet);
+  await app.register(cors, { origin: env.WEB_ORIGIN, credentials: true });
+  await app.register(cookie, { secret: env.COOKIE_SECRET });
+  await app.register(compress);
+  await app.register(rateLimit, { max: RATE_LIMIT_MAX_REQUESTS, timeWindow: RATE_LIMIT_WINDOW });
+
+  registerErrorHandling(app);
+
+  await app.register(
+    (api, _options, done) => {
+      for (const register of routes) register(api, { db, resolveSession });
+      done();
+    },
+    { prefix: API_PREFIX },
+  );
+
+  return app;
+}

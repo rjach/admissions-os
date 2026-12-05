@@ -1,0 +1,29 @@
+# Build from the repository root:  docker build -f apps/web/Dockerfile .
+
+# ---------- build ----------
+FROM node:24-slim AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /repo
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --frozen-lockfile
+
+COPY tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY apps/web apps/web
+
+# The size check runs in the image build, so an over-budget bundle cannot be shipped.
+RUN pnpm --filter @aos/web build && pnpm --filter @aos/web size
+
+# ---------- run: static files behind nginx, as a non-root user ----------
+FROM nginxinc/nginx-unprivileged:1.29-alpine AS run
+COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1:8080/healthz || exit 1
