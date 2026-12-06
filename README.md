@@ -39,3 +39,9 @@ review/            the PDF for practitioner feedback, and its HTML source
 ## Before any code
 
 Phase 0 in `docs/10-roadmap.md`: ten owner interviews with the PDF, the ministry's report form, three letters of intent, written acceptance from the payment provider, and a lawyer's read of the 2083 regulations.
+
+## Licence and contributing
+
+The code is source-available under the [Functional Source License 1.1, Apache 2.0 future licence](LICENSE.md). You may read, run and change it for any purpose except offering a competing product or service. Two years after each version is published, that version is also available under Apache 2.0.
+
+Read `CONTRIBUTING.md` before opening a pull request. Report security problems privately, as described in `SECURITY.md`.
