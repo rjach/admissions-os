@@ -48,6 +48,7 @@ export {
   PopoverTrigger,
   Tooltip,
 } from './components/overlays';
+export { Progress } from './components/progress';
 export { Select, type SelectOption } from './components/select';
 export { TabBar, TabBarItem } from './components/tab-bar';
 export { toast } from './components/toaster';
