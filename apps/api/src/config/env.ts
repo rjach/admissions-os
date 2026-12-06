@@ -24,6 +24,10 @@ const EnvSchema = z
     }),
     // Checks new passwords against the Have I Been Pwned range API. Off only where there is no network.
     PASSWORD_BREACH_CHECK: z.enum(['on', 'off']).default('on'),
+    // How many proxies sit in front of the API. The client address is read that
+    // many hops from the right of X-Forwarded-For; anything further left is
+    // written by the client and ignored. One: the web container's nginx.
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),

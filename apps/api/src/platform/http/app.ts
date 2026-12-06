@@ -14,6 +14,7 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const RATE_LIMIT_MAX_REQUESTS = 300;
 const RATE_LIMIT_WINDOW = '1 minute';
 const HTTP_TOO_MANY_REQUESTS = 429;
+const DEFAULT_PROXY_HOPS = 1;
 const HTTP_INTERNAL_ERROR = 500;
 const HTTP_BAD_REQUEST = 400;
 export const API_PREFIX = '/api';
@@ -22,7 +23,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const PRODUCTION = 'production';
 
 export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'> {
-  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'>;
+  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> &
+    Partial<Pick<Env, 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
 }
@@ -75,6 +77,11 @@ function registerErrorHandling(app: FastifyInstance): void {
   });
 }
 
+/** Trusts the given number of proxy hops, counted from the connection inwards. */
+function trustNearestHops(hops: number): (address: string, hop: number) => boolean {
+  return (_address, hop) => hop < hops;
+}
+
 function originOf(value: string | undefined): string | null {
   if (!value) return null;
   try {
@@ -120,8 +127,9 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     loggerInstance: logger,
     genReqId: () => randomUUID(),
     bodyLimit: BODY_LIMIT_BYTES,
-    // Behind a reverse proxy in every deployed environment; needed for the real client address.
-    trustProxy: true,
+    // A number, never true: true would trust every address in X-Forwarded-For,
+    // including ones the client wrote, and let it choose its own rate-limit key.
+    trustProxy: trustNearestHops(env.TRUST_PROXY_HOPS ?? DEFAULT_PROXY_HOPS),
   });
 
   await app.register(helmet);

@@ -39,14 +39,51 @@ function setUp(options: { breached?: boolean } = {}) {
     checkPasswordBreached,
   });
   const routes = authRoutes({ auth });
+  answerUpdates(fake);
   return { ...fake, routes, checkPasswordBreached };
 }
+
+const isClaim = (data: Record<string, unknown>) =>
+  typeof data.failedSignInCount === 'object' &&
+  data.failedSignInCount !== null &&
+  'increment' in data.failedSignInCount;
+
+/**
+ * How the fake answers conditional user updates: the claim of an attempt
+ * (refused when the account is locked or out of attempts), the claim of a
+ * TOTP step (refused for a replay), and anything else.
+ */
+function answerUpdates(
+  fake: ReturnType<typeof fakeDatabase>,
+  answers: { attemptClaimed?: boolean; stepClaimed?: boolean } = {},
+) {
+  fake.global.user.updateMany?.mockImplementation((args: { data: Record<string, unknown> }) => {
+    if (isClaim(args.data))
+      return Promise.resolve({ count: answers.attemptClaimed === false ? 0 : 1 });
+    if ('lastTotpStep' in args.data) {
+      return Promise.resolve({ count: answers.stepClaimed === false ? 0 : 1 });
+    }
+    return Promise.resolve({ count: 1 });
+  });
+}
+
+const attemptClaim = expect.objectContaining({
+  where: expect.objectContaining({
+    id: USER,
+    failedSignInCount: { lt: MAX_FAILED_ATTEMPTS },
+  }) as unknown,
+  data: { failedSignInCount: { increment: 1 } },
+}) as unknown;
+
+const lockAtLimit = expect.objectContaining({
+  where: { id: USER, failedSignInCount: { gte: MAX_FAILED_ATTEMPTS } },
+  data: { lockedUntil: new Date(NOW.getTime() + LOCKOUT_MS), failedSignInCount: 0 },
+}) as unknown;
 
 function user(overrides: Record<string, unknown> = {}) {
   return {
     id: USER,
     passwordHash,
-    lockedUntil: null,
     totpEnabledAt: null,
     membershipOrgIds: [ORG],
     ...overrides,
@@ -133,11 +170,12 @@ describe('POST /auth/sign-in', () => {
   });
 
   it.each([
-    ['an unknown email', () => null],
-    ['a person who never set a password', () => user({ passwordHash: null })],
-    ['a locked account', () => user({ lockedUntil: new Date(NOW.getTime() + 1000) })],
-  ])('gives the same refusal for %s', async (_case, found) => {
+    ['an unknown email', () => null, true],
+    ['a person who never set a password', () => user({ passwordHash: null }), true],
+    ['a locked account', () => user(), false],
+  ])('gives the same refusal for %s', async (_case, found, attemptClaimed) => {
     const fake = setUp();
+    answerUpdates(fake, { attemptClaimed });
     fake.global.user.findUnique?.mockResolvedValue(found());
     fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
     const response = await signIn(fake);
@@ -149,27 +187,34 @@ describe('POST /auth/sign-in', () => {
     expect(fake.global.session.create).not.toHaveBeenCalled();
   });
 
-  it('gives the same refusal for a wrong password and counts it', async () => {
+  it('claims the attempt before checking the password, and keeps the claim when it is wrong', async () => {
     const fake = setUp();
     fake.global.user.findUnique?.mockResolvedValue(user());
-    fake.global.user.update?.mockResolvedValue({ failedSignInCount: 1 });
     const response = await signIn(fake, { email: SYNTHETIC.email, password: 'wrong-password-000' });
     expect(response.json()).toMatchObject({ error: { message: 'Email or password is wrong' } });
-    expect(fake.global.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { failedSignInCount: { increment: 1 } } }),
-    );
+    expect(fake.global.user.updateMany).toHaveBeenNthCalledWith(1, attemptClaim);
+    expect(fake.global.user.updateMany).toHaveBeenLastCalledWith(lockAtLimit);
   });
 
-  it('locks the account for 15 minutes on the fifth failure in a row', async () => {
+  it('gives back the claim of a correct password, without forgiving earlier failures', async () => {
     const fake = setUp();
     fake.global.user.findUnique?.mockResolvedValue(user());
-    fake.global.user.update?.mockResolvedValue({ failedSignInCount: MAX_FAILED_ATTEMPTS });
-    await signIn(fake, { email: SYNTHETIC.email, password: 'wrong-password-000' });
-    expect(fake.global.user.update).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        data: { lockedUntil: new Date(NOW.getTime() + LOCKOUT_MS), failedSignInCount: 0 },
-      }),
-    );
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    await signIn(fake);
+    expect(fake.global.user.updateMany).toHaveBeenCalledWith({
+      where: { id: USER, failedSignInCount: { gt: 0 } },
+      data: { failedSignInCount: { decrement: 1 } },
+    });
+  });
+
+  it('does not check the password when no attempt can be claimed', async () => {
+    const fake = setUp();
+    answerUpdates(fake, { attemptClaimed: false });
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    const response = await signIn(fake);
+    expect(response.statusCode).toBe(401);
+    expect(fake.global.user.updateMany).toHaveBeenLastCalledWith(lockAtLimit);
   });
 
   it('refuses a correct password with no active membership', async () => {
@@ -195,11 +240,8 @@ describe('POST /auth/two-factor', () => {
       totpSecretEncrypted: encryptSecret(encryptionKey, totpSecret, USER),
       totpEnabledAt: new Date('2026-01-01'),
       lastTotpStep: null,
-      lockedUntil: null,
       ...overrides,
     });
-    fake.global.user.updateMany?.mockResolvedValue({ count: 1 });
-    fake.global.user.update?.mockResolvedValue({ failedSignInCount: 1 });
   }
 
   const verify = async (
@@ -255,7 +297,7 @@ describe('POST /auth/two-factor', () => {
   it('refuses a code another request used a moment earlier', async () => {
     const fake = setUp();
     withTwoFactor(fake);
-    fake.global.user.updateMany?.mockResolvedValue({ count: 0 });
+    answerUpdates(fake, { stepClaimed: false });
     const response = await verify(fake, totpAt(totpSecret, NOW));
     expect(response.statusCode).toBe(401);
     expect(fake.global.session.update).not.toHaveBeenCalled();
@@ -269,16 +311,17 @@ describe('POST /auth/two-factor', () => {
     expect(response.json()).toMatchObject({
       error: { code: 'unauthenticated', message: 'That code is not valid' },
     });
-    expect(fake.global.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { failedSignInCount: { increment: 1 } } }),
-    );
+    expect(fake.global.user.updateMany).toHaveBeenNthCalledWith(1, attemptClaim);
+    expect(fake.global.user.updateMany).toHaveBeenLastCalledWith(lockAtLimit);
     expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
-  it('refuses a correct code while the account is locked', async () => {
+  it('refuses a correct code while the account is locked, without checking it', async () => {
     const fake = setUp();
-    withTwoFactor(fake, { lockedUntil: new Date(NOW.getTime() + 1000) });
+    withTwoFactor(fake);
+    answerUpdates(fake, { attemptClaimed: false });
     expect((await verify(fake, totpAt(totpSecret, NOW))).statusCode).toBe(401);
+    expect(fake.global.session.update).not.toHaveBeenCalled();
   });
 
   it('refuses without a session cookie', async () => {

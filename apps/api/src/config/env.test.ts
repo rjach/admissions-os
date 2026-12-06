@@ -73,4 +73,12 @@ describe('loadEnv', () => {
       'off',
     );
   });
+
+  it('trusts one proxy hop by default', () => {
+    expect(loadEnv(validEnv).TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it('refuses a negative number of proxy hops', () => {
+    expect(() => loadEnv({ ...validEnv, TRUST_PROXY_HOPS: '-1' })).toThrow(/TRUST_PROXY_HOPS/);
+  });
 });

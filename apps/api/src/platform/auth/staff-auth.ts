@@ -22,7 +22,7 @@ import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from './t
 import type { Actor } from '../context';
 import type { Database, GlobalDb } from '../db/database';
 import { AppError, notFound } from '../errors';
-import { isLocked, recordFailedAttempt } from './lockout';
+import { claimAttempt, releaseAttempt, settleFailedAttempt } from './lockout';
 
 /**
  * Staff sign-in: password, then a TOTP code, then a session. Every refusal a
@@ -90,23 +90,19 @@ export async function signIn(
 ): Promise<SignInResult & IssuedSessionToken> {
   const user = await db.global.user.findUnique({
     where: { email: body.email },
-    select: {
-      id: true,
-      passwordHash: true,
-      lockedUntil: true,
-      totpEnabledAt: true,
-      membershipOrgIds: true,
-    },
+    select: { id: true, passwordHash: true, totpEnabledAt: true, membershipOrgIds: true },
   });
-  if (!user?.passwordHash || isLocked(user, context.now)) {
+  if (!user?.passwordHash || !(await claimAttempt(db.global, user.id, context.now))) {
+    if (user) await settleFailedAttempt(db.global, user.id, context.now);
     // The same work as a real check, so the response time does not say which case this was.
     await spendPasswordCheckTime(body.password);
     throw wrongCredentials();
   }
   if (!(await verifyPassword(body.password, user.passwordHash))) {
-    await recordFailedAttempt(db.global, user.id, context.now);
+    await settleFailedAttempt(db.global, user.id, context.now);
     throw wrongCredentials();
   }
+  await releaseAttempt(db.global, user.id);
 
   const memberships = await findActiveMemberships(
     db,
@@ -117,8 +113,6 @@ export async function signIn(
   const newest = memberships[0];
   if (!newest) throw wrongCredentials();
 
-  // The failure count is not reset here. Only a correct code resets it, so a
-  // stolen password does not buy unlimited guesses at the code.
   const session = await startPendingSession(
     db.global,
     { userId: user.id, activeOrgId: newest.orgId },
@@ -179,27 +173,26 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   const { session, code, enrolling } = check;
   const user = await db.global.user.findUnique({
     where: { id: session.userId },
-    select: {
-      totpSecretEncrypted: true,
-      totpEnabledAt: true,
-      lastTotpStep: true,
-      lockedUntil: true,
-    },
+    select: { totpSecretEncrypted: true, totpEnabledAt: true, lastTotpStep: true },
   });
   if (!user) throw signInFirst();
-  if (isLocked(user, context.now)) throw wrongCode();
   const enabled = user.totpEnabledAt !== null;
   if (enrolling && enabled) throw new AppError('conflict', 'Two-factor is already set up');
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
   if (!user.totpSecretEncrypted) throw new AppError('conflict', 'Start two-factor setup first');
 
+  if (!(await claimAttempt(db.global, session.userId, context.now))) {
+    await settleFailedAttempt(db.global, session.userId, context.now);
+    throw wrongCode();
+  }
   const secret = decryptSecret(context.encryptionKey, user.totpSecretEncrypted, session.userId);
   const step = verifyTotp(secret, code, context.now, user.lastTotpStep);
-  const claimed =
+  // A correct code clears the failure count and any lock in the same update.
+  const accepted =
     step !== null &&
     (await claimTotpStep(db.global, session.userId, step, enrolling ? context.now : null));
-  if (!claimed) {
-    await recordFailedAttempt(db.global, session.userId, context.now);
+  if (!accepted) {
+    await settleFailedAttempt(db.global, session.userId, context.now);
     throw wrongCode();
   }
 }
