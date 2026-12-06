@@ -1,0 +1,53 @@
+import type { StudentStageGate } from '@aos/shared';
+import type { TenantTransaction } from '../../platform/db/database';
+import { AppError } from '../../platform/errors';
+
+/**
+ * Whether one gate is passed, read from the records a named person completes
+ * (`docs/03-workflows.md`): a signed service agreement, and a file approval
+ * that still counts.
+ */
+async function isGatePassed(
+  db: TenantTransaction,
+  studentId: string,
+  gate: StudentStageGate,
+): Promise<boolean> {
+  switch (gate) {
+    case 'signed_agreement':
+      return (await db.serviceAgreement.count({ where: { studentId, status: 'signed' } })) > 0;
+    case 'file_approval':
+      return (
+        (await db.fileApproval.count({
+          where: {
+            studentId,
+            // On MongoDB `{ revokedAt: null }` alone misses a field never written (L-003).
+            OR: [{ revokedAt: { isSet: false } }, { revokedAt: null }],
+          },
+        })) > 0
+      );
+  }
+}
+
+/**
+ * Refuses a stage move whose gates are not passed. The issue names each
+ * gate still open, as a code the web app words.
+ *
+ * @param gates - From gatesForMove
+ * @throws AppError conflict listing the gates not passed
+ */
+export async function assertGatesPassed(
+  db: TenantTransaction,
+  studentId: string,
+  gates: readonly StudentStageGate[],
+): Promise<void> {
+  const open: StudentStageGate[] = [];
+  for (const gate of gates) {
+    // At most two gates per move, each one count query.
+    if (!(await isGatePassed(db, studentId, gate))) open.push(gate);
+  }
+  if (open.length === 0) return;
+  throw new AppError('conflict', 'This stage needs a step a named person has not completed yet', {
+    issues: open.map((gate) => ({ path: 'gate', message: gate })),
+    logContext: { studentId, gates: open.join(',') },
+  });
+}

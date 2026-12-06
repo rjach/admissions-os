@@ -2,6 +2,7 @@ import {
   can,
   canMoveStage,
   DESTINATION_COUNTRIES,
+  gatesForMove,
   nextStages,
   ObjectIdSchema,
   STUDENT_STAGE_MACHINE,
@@ -29,6 +30,7 @@ import {
 } from '../members';
 import { assertUsableBranch } from '../organisation';
 import { phoneKey } from './phone-key';
+import { assertGatesPassed } from './student-gates';
 import { loadVisibleStudent, studentScope, type StudentWhere } from './student-scope';
 
 const STUDENT_MODEL = 'Student';
@@ -420,8 +422,11 @@ export async function assignStudent(
  * records the move for the timeline. The write is conditional on the stage
  * read, so two people moving the same student at once cannot both succeed.
  *
+ * Gated moves (STUDENT_STAGE_GATES) also need the signed agreement or the file
+ * approval they name.
+ *
  * @throws AppError not_found outside scope; forbidden for a move the table does not
- *   give the role; conflict when the student changed stage meanwhile
+ *   give the role; conflict when a gate is not passed or the student changed stage meanwhile
  */
 export async function changeStudentStage(
   db: TenantTransaction,
@@ -435,6 +440,7 @@ export async function changeStudentStage(
       logContext: { studentId: student.id, from: student.stage, to: change.stage },
     });
   }
+  await assertGatesPassed(db, student.id, gatesForMove(student.stage, change.stage));
   const moved = await db.student.updateMany({
     where: { id: student.id, stage: student.stage },
     data: { stage: change.stage },

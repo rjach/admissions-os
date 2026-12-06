@@ -304,8 +304,14 @@ describe('POST /students/:studentId/stage', () => {
       body: { stage },
     });
 
+  /** A student with a signed agreement, so the onboarding gate is passed. */
+  const withSignedAgreement = (fake: Fake): Fake => {
+    fake.tenant.serviceAgreement?.count?.mockResolvedValue(1);
+    return fake;
+  };
+
   it('moves along the table, records the change and audits', async () => {
-    const fake = withStudent(fakeWithMember());
+    const fake = withSignedAgreement(withStudent(fakeWithMember()));
     const response = await move(fake, 'counsellor', 'documents');
     expect(response.json()).toEqual({ studentId: RECORD });
     expect(fake.tenant.studentStageChange?.create).toHaveBeenCalledWith(
@@ -330,10 +336,61 @@ describe('POST /students/:studentId/stage', () => {
   });
 
   it('reports a conflict when the stage changed meanwhile', async () => {
-    const fake = withStudent(fakeWithMember());
+    const fake = withSignedAgreement(withStudent(fakeWithMember()));
     fake.tenant.student?.updateMany?.mockResolvedValue({ count: 0 });
     const response = await move(fake, 'counsellor', 'documents');
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(fake.tenant.student?.updateMany).toHaveBeenCalled();
+  });
+
+  it('keeps a student in onboarding until an agreement is signed', async () => {
+    const fake = withStudent(fakeWithMember());
+    const response = await move(fake, 'counsellor', 'documents');
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'gate', message: 'signed_agreement' }] },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('keeps a file out of applications until it is approved', async () => {
+    const fake = withSignedAgreement(withStudent(fakeWithMember()));
+    fake.tenant.student?.findFirst?.mockResolvedValue({
+      id: RECORD,
+      branchId: BRANCH,
+      stage: 'documents',
+      leadId: null,
+    });
+    const response = await move(fake, 'documentation_officer', 'applications');
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'gate', message: 'file_approval' }] },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('lets an approved file with a signed agreement move to applications', async () => {
+    const fake = withSignedAgreement(withStudent(fakeWithMember()));
+    fake.tenant.fileApproval?.count?.mockResolvedValue(1);
+    fake.tenant.student?.findFirst?.mockResolvedValue({
+      id: RECORD,
+      branchId: BRANCH,
+      stage: 'documents',
+      leadId: null,
+    });
+    const response = await move(fake, 'documentation_officer', 'applications');
+    expect(response.json()).toEqual({ studentId: RECORD });
+  });
+
+  it('never gates a move back', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.student?.findFirst?.mockResolvedValue({
+      id: RECORD,
+      branchId: BRANCH,
+      stage: 'documents',
+      leadId: null,
+    });
+    const response = await move(fake, 'counsellor', 'onboarding');
+    expect(response.json()).toEqual({ studentId: RECORD });
   });
 });
 
