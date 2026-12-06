@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const MIN_COOKIE_SECRET_LENGTH = 32;
 const DEFAULT_PORT = 4000;
+const MAX_TCP_PORT = 65_535;
 
 const EnvSchema = z
   .object({
@@ -17,15 +18,20 @@ const EnvSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+    // clamd, the malware scanner. Without it every upload stays in quarantine.
+    CLAMAV_HOST: z.string().min(1).optional(),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(MAX_TCP_PORT).optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== 'production') return;
-    const storageKeys = [
+    const requiredInProduction = [
       'CLOUDINARY_CLOUD_NAME',
       'CLOUDINARY_API_KEY',
       'CLOUDINARY_API_SECRET',
+      'CLAMAV_HOST',
+      'CLAMAV_PORT',
     ] as const;
-    for (const key of storageKeys) {
+    for (const key of requiredInProduction) {
       if (env[key] === undefined) {
         context.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
       }

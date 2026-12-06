@@ -42,4 +42,22 @@ describe('loadEnv', () => {
   it('does not require storage settings in development', () => {
     expect(loadEnv(validEnv).CLOUDINARY_API_KEY).toBeUndefined();
   });
+
+  it('requires the malware scanner in production', () => {
+    expect(() => loadEnv({ ...validEnv, NODE_ENV: 'production' })).toThrow(/CLAMAV_HOST/);
+  });
+
+  it('does not require the malware scanner in development', () => {
+    expect(loadEnv(validEnv).CLAMAV_HOST).toBeUndefined();
+  });
+
+  it('reads the scanner port as a number', () => {
+    expect(loadEnv({ ...validEnv, CLAMAV_HOST: 'clamav', CLAMAV_PORT: '3310' }).CLAMAV_PORT).toBe(
+      3310,
+    );
+  });
+
+  it.each(['0', '65536', 'clamd'])('refuses the scanner port %s', (port) => {
+    expect(() => loadEnv({ ...validEnv, CLAMAV_PORT: port })).toThrow(/CLAMAV_PORT/);
+  });
 });
