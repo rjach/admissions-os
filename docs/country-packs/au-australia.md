@@ -19,9 +19,9 @@ Draft content for the pack files. Status: **unreviewed**. Every figure must be c
 | `au.living.student` | AUD 29,710 per year | | `[M]` |
 | `au.living.partner` | AUD 10,394 per year | | `[M]` |
 | `au.living.child` | AUD 4,449 per year | | `[M]` |
-| `au.income.alternative` | AUD 87,856 annual income (single applicant) | | `[M]` |
-| `au.schooling.child` | To confirm | | none |
-| `au.travel.allowance` | To confirm | | none |
+| `au.income.alternative` | Deferred, not in the pack: the research row has no source ID (AUD 87,856 annual income, single applicant) | | `[M]` |
+| `au.schooling.child` | Deferred, not in the pack: to confirm | | none |
+| `au.travel.allowance` | Deferred, not in the pack: to confirm | | none |
 | `au.gs.word_limit` | 150 words per answer | 23 March 2024 | `[M]` |
 | `au.npl.2027` | 295,000 new commencements | 2027 | `[H]` |
 | `au.commission.onshore_transfer_ban_from` | Acceptances after 31 March 2026 | | `[M]` |
@@ -32,8 +32,8 @@ Added 5 December 2026. Confidence `[M]`: two law-firm sources agree (A27, A28); 
 
 | Key | Rule | Product behaviour |
 |---|---|---|
-| `au.apply.location` | Current subclass 500 holders, and holders of a listed set of other visas, must apply from outside Australia unless an exemption applies | Student visa checker asks current visa and location and states the rule; visa board shows "offshore only" |
-| `au.apply.onshore_exemptions` | Defence or Foreign Affairs; school; doctoral; provider default; completing current course; progression to one higher-level course | Checker lists the exemption that may apply. A person confirms it |
+| `au.apply.location` | Current subclass 500 holders, and holders of a listed set of other visas, must apply from outside Australia unless an exemption applies | Student visa checker states the rule and lists the exemptions; it never decides whether one applies to a student. Visa board shows "offshore only" |
+| `au.apply.onshore_exemptions` | Defence or Foreign Affairs; school; doctoral; provider default; completing current course; progression to one higher-level course | Checker lists every exemption as written. It never matches an exemption to a student; a person decides (open question L12) |
 | `au.family.include` | Family can be included only for listed exceptions. Nepali passport holders are not in a listed country group | Family members are off by default for Nepali students; turning them on requires choosing an exception |
 | `au.family.subsequent` | No joining later; family apply at the same time and place | Portal and templates never say a partner "can follow later" |
 | `au.apply.transition` | Applications made before 2 October 2026 follow the old rules | Rule set chosen by lodgement date |
@@ -82,8 +82,8 @@ Provider GS forms differ. Store each provider's own form requirements on the pro
 - English test validity at lodgement: to confirm (commonly two years).
 - Passport validity: flag if it expires before the course end date.
 - Funds history: flag large credits within a configurable window before the certificate date. The window is a consultancy setting with a pack default; this is a review prompt, not a requirement stated by Home Affairs.
-- Study gap: flag unexplained gaps over a configurable length.
-- Course progression: flag when the proposed course is at a lower level than the highest completed qualification, so the counsellor makes sure the student addresses it in their own answer.
+- Study gap: flag study gaps over a configurable length.
+- Course progression: flag when the proposed course is at a lower level than the highest completed qualification.
 
 ## Agent rules (`agent-rules.json`)
 
@@ -106,6 +106,7 @@ Terms are per provider, never global. A `commission_term` holds: rate; base (tui
 2. GS question text from the live form.
 3. Exceptions in Standard 4.8 to the onshore transfer ban.
 4. The 2 October 2026 application rules against the Home Affairs factsheet (A26): the full list of visas barred from onshore application, the listed countries for family inclusion, and whether a separate onshore charge applies from 28 November 2026.
-4. English test minimums and accepted tests.
-5. Health examination and biometrics steps for applicants in Nepal.
-6. Three real agent agreements for commission term variety.
+5. English test minimums and accepted tests.
+6. Health examination and biometrics steps for applicants in Nepal.
+7. Three real agent agreements for commission term variety.
+8. The deferred figures: `au.income.alternative` (needs a source ID), `au.schooling.child` and `au.travel.allowance` (need values).
