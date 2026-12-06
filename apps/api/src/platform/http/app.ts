@@ -7,6 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import type { ApiErrorBody } from '@aos/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import type { Env } from '../../config/env';
+import { usesSecureCookies } from '../auth/session-cookie';
 import { AppError } from '../errors';
 import type { RegisteredRoute, RouteDependencies } from './route';
 
@@ -20,7 +21,6 @@ const HTTP_BAD_REQUEST = 400;
 export const API_PREFIX = '/api';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const PRODUCTION = 'production';
 
 export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'> {
   env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> &
@@ -141,7 +141,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   registerErrorHandling(app);
   refuseCrossSiteChanges(app, env.WEB_ORIGIN);
 
-  const secureCookies = env.NODE_ENV === PRODUCTION;
+  const secureCookies = usesSecureCookies(env);
   await app.register(
     (api, _options, done) => {
       for (const register of routes) register(api, { db, resolveSession, secureCookies });

@@ -1,6 +1,7 @@
 import { loadEnv } from './config/env';
 import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
+import { usesSecureCookies } from './platform/auth/session-cookie';
 import { createDatabase } from './platform/db/database';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
@@ -13,7 +14,7 @@ async function main(): Promise<void> {
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
-  const resolveSession = createSessionResolver(db, clock);
+  const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
   const routes = createRoutes({
     db,
     clock,

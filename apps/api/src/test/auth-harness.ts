@@ -44,7 +44,7 @@ export function buildAuthApp(
     env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: options.logger ?? createLogger({ level: 'silent', pretty: false }),
     db,
-    resolveSession: options.resolveSession ?? createSessionResolver(db, clock.now),
+    resolveSession: options.resolveSession ?? createSessionResolver(db, clock.now, false),
     routes: createRoutes({
       db,
       clock: clock.now,

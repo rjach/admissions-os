@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { currentContext } from '../context';
 import type { Database } from '../db/database';
 import { createSessionResolver, sessionIsUsable, STAFF_IDLE_TIMEOUT_MS } from './session';
-import { SESSION_COOKIE_NAME } from './session-cookie';
+import { SECURE_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from './session-cookie';
 import { hashToken } from './tokens';
 
 const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -44,10 +44,10 @@ function fakeDatabase(session: unknown, membership: unknown) {
 
 const activeMembership = { role: 'counsellor', branchIds: ['dddddddddddddddddddddddd'] };
 
-function requestWith(token: string | undefined): FastifyRequest {
+function requestWith(token: string | undefined, name = SESSION_COOKIE_NAME): FastifyRequest {
   return {
     id: 'request-1',
-    cookies: token === undefined ? {} : { [SESSION_COOKIE_NAME]: token },
+    cookies: token === undefined ? {} : { [name]: token },
   } as unknown as FastifyRequest;
 }
 
@@ -56,7 +56,7 @@ const clock = () => NOW;
 describe('createSessionResolver', () => {
   it('returns the actor from the active membership in the session organisation', async () => {
     const { db, findUnique, membershipOrgSeen } = fakeDatabase(storedSession(), activeMembership);
-    const actor = await createSessionResolver(db, clock)(requestWith(TOKEN));
+    const actor = await createSessionResolver(db, clock, false)(requestWith(TOKEN));
     expect(actor).toEqual({
       userId: USER,
       orgId: ORG,
@@ -71,7 +71,7 @@ describe('createSessionResolver', () => {
 
   it('asks only for an active membership', async () => {
     const { db, findFirst } = fakeDatabase(storedSession(), activeMembership);
-    await createSessionResolver(db, clock)(requestWith(TOKEN));
+    await createSessionResolver(db, clock, false)(requestWith(TOKEN));
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER, status: 'active' } }),
     );
@@ -79,13 +79,13 @@ describe('createSessionResolver', () => {
 
   it('returns nobody when there is no cookie', async () => {
     const { db, findUnique } = fakeDatabase(storedSession(), activeMembership);
-    expect(await createSessionResolver(db, clock)(requestWith(undefined))).toBeNull();
+    expect(await createSessionResolver(db, clock, false)(requestWith(undefined))).toBeNull();
     expect(findUnique).not.toHaveBeenCalled();
   });
 
   it('returns nobody for an unknown token', async () => {
     const { db } = fakeDatabase(null, activeMembership);
-    expect(await createSessionResolver(db, clock)(requestWith(TOKEN))).toBeNull();
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
   });
 
   it.each([
@@ -95,25 +95,34 @@ describe('createSessionResolver', () => {
     ['waiting for two-factor', { twoFactorVerifiedAt: null }],
   ])('returns nobody for a session %s', async (_case, overrides) => {
     const { db, findFirst } = fakeDatabase(storedSession(overrides), activeMembership);
-    expect(await createSessionResolver(db, clock)(requestWith(TOKEN))).toBeNull();
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
     expect(findFirst).not.toHaveBeenCalled();
   });
 
   it('returns nobody when the membership is no longer active', async () => {
     const { db } = fakeDatabase(storedSession(), null);
-    expect(await createSessionResolver(db, clock)(requestWith(TOKEN))).toBeNull();
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
   });
 
   it('records activity when the last was more than a minute ago', async () => {
     const { db, update } = fakeDatabase(storedSession(), activeMembership);
-    await createSessionResolver(db, clock)(requestWith(TOKEN));
+    await createSessionResolver(db, clock, false)(requestWith(TOKEN));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: { lastSeenAt: NOW } }));
+  });
+
+  it('reads only the __Host- cookie when cookies are Secure', async () => {
+    const { db } = fakeDatabase(storedSession(), activeMembership);
+    const resolve = createSessionResolver(db, clock, true);
+    expect(await resolve(requestWith(TOKEN))).toBeNull();
+    expect(await resolve(requestWith(TOKEN, SECURE_SESSION_COOKIE_NAME))).toMatchObject({
+      userId: USER,
+    });
   });
 
   it('does not write on every request within the same minute', async () => {
     const recent = storedSession({ lastSeenAt: new Date(NOW.getTime() - 30_000) });
     const { db, update } = fakeDatabase(recent, activeMembership);
-    await createSessionResolver(db, clock)(requestWith(TOKEN));
+    await createSessionResolver(db, clock, false)(requestWith(TOKEN));
     expect(update).not.toHaveBeenCalled();
   });
 });

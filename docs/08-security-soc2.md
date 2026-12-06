@@ -34,7 +34,7 @@ Mapped to the SOC 2 common criteria so evidence is easy to find.
 ### Access control (CC6)
 - Authentication: staff two-factor mandatory (authenticator app or passkey); owners can enforce it but cannot disable it. Portal: one-time code to verified phone or email.
 - Passwords, where used: checked against breach lists; hashed with a memory-hard algorithm by the auth library.
-- Sessions: HttpOnly, Secure, SameSite cookies; idle timeout 30 minutes for the portal, 12 hours for staff; absolute timeout 7 days; revoked on role change, deactivation and password change.
+- Sessions: HttpOnly, Secure, SameSite cookies (named `__Host-aos_session` when Secure: in production and whenever the web app is served over https); idle timeout 30 minutes for the portal, 12 hours for staff; absolute timeout 7 days; revoked on role change, deactivation and password change.
 - Authorisation: deny by default. One function, `can(actor, action, resource)`, used by every service. Permission matrix is a tested table.
 - Record scoping: counsellors see their students; managers their branch; finance sees money views with identity masked where not needed.
 - Rate limiting and lockout on login, one-time codes, invite acceptance and search.

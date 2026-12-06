@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { parseEncryptionKey } from '../platform/auth/secret-box';
 
 const MIN_COOKIE_SECRET_LENGTH = 32;
+/** The placeholders in docker-compose.yml. Public, so never accepted in production. */
+export const DEVELOPMENT_COOKIE_SECRET = 'local-development-only-not-a-real-secret';
+export const DEVELOPMENT_ENCRYPTION_KEY = 'bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=';
+const PLACEHOLDER_IN_PRODUCTION = 'Is the public development placeholder; set a real secret';
 const DEFAULT_PORT = 4000;
 
 const EnvSchema = z
@@ -34,6 +38,20 @@ const EnvSchema = z
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== 'production') return;
+    if (env.COOKIE_SECRET === DEVELOPMENT_COOKIE_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['COOKIE_SECRET'],
+        message: PLACEHOLDER_IN_PRODUCTION,
+      });
+    }
+    if (env.AUTH_ENCRYPTION_KEY.equals(Buffer.from(DEVELOPMENT_ENCRYPTION_KEY, 'base64'))) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_ENCRYPTION_KEY'],
+        message: PLACEHOLDER_IN_PRODUCTION,
+      });
+    }
     const storageKeys = [
       'CLOUDINARY_CLOUD_NAME',
       'CLOUDINARY_API_KEY',

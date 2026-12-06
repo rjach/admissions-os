@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { loadEnv } from './env';
+import { DEVELOPMENT_COOKIE_SECRET, DEVELOPMENT_ENCRYPTION_KEY, loadEnv } from './env';
 
 const SYNTHETIC_SECRET = 'x'.repeat(32);
 const SYNTHETIC_ENCRYPTION_KEY = randomBytes(32).toString('base64');
@@ -72,6 +72,43 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...validEnv, PASSWORD_BREACH_CHECK: 'off' }).PASSWORD_BREACH_CHECK).toBe(
       'off',
     );
+  });
+
+  const production = {
+    ...validEnv,
+    NODE_ENV: 'production',
+    CLOUDINARY_CLOUD_NAME: 'synthetic',
+    CLOUDINARY_API_KEY: 'synthetic',
+    CLOUDINARY_API_SECRET: 'synthetic',
+  };
+
+  it('accepts real-looking secrets in production', () => {
+    expect(loadEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it.each([
+    ['COOKIE_SECRET', DEVELOPMENT_COOKIE_SECRET],
+    ['AUTH_ENCRYPTION_KEY', DEVELOPMENT_ENCRYPTION_KEY],
+  ])(
+    'refuses the docker-compose placeholder %s in production without printing it',
+    (name, value) => {
+      try {
+        loadEnv({ ...production, [name]: value });
+        expect.unreachable('loadEnv should have thrown');
+      } catch (error) {
+        expect(String(error)).toContain(name);
+        expect(String(error)).not.toContain(value);
+      }
+    },
+  );
+
+  it('allows the placeholders in development', () => {
+    const env = loadEnv({
+      ...validEnv,
+      COOKIE_SECRET: DEVELOPMENT_COOKIE_SECRET,
+      AUTH_ENCRYPTION_KEY: DEVELOPMENT_ENCRYPTION_KEY,
+    });
+    expect(env.AUTH_ENCRYPTION_KEY).toHaveLength(32);
   });
 
   it('trusts one proxy hop by default', () => {

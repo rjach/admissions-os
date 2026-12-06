@@ -155,11 +155,17 @@ export async function revokeSessionsInOrganisation(
  *
  * @param db - Both database clients
  * @param clock - The current time
+ * @param secureCookies - Whether the cookie is Secure and __Host- named, from usesSecureCookies
  */
-export function createSessionResolver(db: Database, clock: Clock): SessionResolver {
+export function createSessionResolver(
+  db: Database,
+  clock: Clock,
+  secureCookies: boolean,
+): SessionResolver {
   return async (request) => {
     const now = clock();
-    const session = await findUsableSession(db.global, readSessionToken(request), now);
+    const token = readSessionToken(request, secureCookies);
+    const session = await findUsableSession(db.global, token, now);
     if (!session?.twoFactorVerifiedAt) return null;
 
     const membership = await findActiveMembership(

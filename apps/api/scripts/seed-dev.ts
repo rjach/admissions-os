@@ -2,11 +2,13 @@
  * Development seed: a synthetic consultancy, its first branch, and an owner
  * invite. Prints the invite link. Safe to run again: it reuses the
  * organisation and branch and issues a fresh invite (an older link stops
- * working). Refuses to run in production.
+ * working). Refuses to run in production or against a database that is
+ * not local.
  *
  *   pnpm --filter @aos/api seed:dev
  */
 import { loadEnv } from '../src/config/env';
+import { assertLocalDatabase } from '../src/config/local-database';
 import { inviteMember } from '../src/modules/members';
 import { runWithContext, type Actor } from '../src/platform/context';
 import { createDatabase, type Database } from '../src/platform/db/database';
@@ -57,6 +59,7 @@ async function main(): Promise<void> {
   if (env.NODE_ENV === 'production') {
     throw new Error('The development seed never runs with NODE_ENV=production.');
   }
+  assertLocalDatabase(env.DATABASE_URL);
   const db = createDatabase(env.DATABASE_URL);
   try {
     const seededOrgId = await ensureOrganisation(db);
