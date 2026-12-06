@@ -65,11 +65,12 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
     filterable: fields('orgId', 'role', 'status', 'createdAt'),
     writable: NOTHING,
   },
-  // Only the owner contact's email is read. Never written here.
+  // Only the owner contact's email is read, one person at a time, by ID. No
+  // filter on email, so the portal cannot ask whether someone has an account.
   User: {
-    operations: ops('findUnique', 'findMany'),
+    operations: ops('findUnique'),
     readable: fields('email'),
-    filterable: fields('id', 'email'),
+    filterable: fields('id'),
     writable: NOTHING,
   },
   Subscription: {
@@ -169,9 +170,10 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
     filterable: fields('id', 'key', 'targetOrganisationId', 'key_targetOrganisationId'),
     writable: fields('key', 'scope', 'targetOrganisationId', 'enabled', 'changedByStaffId'),
   },
-  // Credentials, lockout and invite state stay in platform/admin-auth.
+  // Read only. Credentials, lockout, invite state and every staff change stay in
+  // platform/admin-auth, which writes the change and its audit event together.
   PlatformStaff: {
-    operations: ops('findUnique', 'findFirst', 'findMany', 'count', 'update', 'updateMany'),
+    operations: ops('findUnique', 'findFirst', 'findMany', 'count'),
     readable: fields('id', 'name', 'email', 'roles', 'status', 'totpEnabledAt', 'createdAt'),
     filterable: fields('id'),
     writable: NOTHING,

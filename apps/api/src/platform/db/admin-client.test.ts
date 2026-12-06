@@ -36,6 +36,10 @@ describe('the admin client allow-list', () => {
     ['Branch', 'create'],
     ['Membership', 'update'],
     ['User', 'update'],
+    ['User', 'findMany'],
+    ['User', 'findFirst'],
+    ['PlatformStaff', 'update'],
+    ['PlatformStaff', 'updateMany'],
   ])('refuses %s.%s, an operation not listed for the model', (model, operation) => {
     expect(() => assertAdminCall(model, operation, { select: { id: true } })).toThrow(
       /not allowed on the admin client/,
@@ -89,14 +93,13 @@ describe('credential fields on the handlers client', () => {
     expect(() => assertAdminCall('PlatformStaff', 'findMany', args)).toThrow(refusal);
   });
 
-  it('refuses a staff write that sets a credential', () => {
+  it('refuses finding a person by email, which would tell the portal who has an account', () => {
     expect(() =>
-      assertAdminCall('PlatformStaff', 'update', {
-        where: { id: 'a' },
-        data: { totpSecretEncrypted: 'x' },
-        select: { id: true },
+      assertAdminCall('User', 'findUnique', {
+        where: { email: 'someone@synthetic.invalid' },
+        select: { email: true },
       }),
-    ).toThrow('the data names totpSecretEncrypted');
+    ).toThrow('the filter names email');
   });
 
   it('refuses a staff read without select, which would return every field', () => {
@@ -105,7 +108,11 @@ describe('credential fields on the handlers client', () => {
 
   it('refuses include on a model with credentials', () => {
     expect(() =>
-      assertAdminCall('User', 'findMany', { select: { id: true }, include: { x: true } }),
+      assertAdminCall('User', 'findUnique', {
+        where: { id: 'a' },
+        select: { email: true },
+        include: { x: true },
+      }),
     ).toThrow('the argument include is not allowed');
   });
 
