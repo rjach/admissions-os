@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { ConfigurationError, loadEnv } from './config/env';
 import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
 import {
@@ -11,6 +12,7 @@ import { createDatabase } from './platform/db/database';
 import { createErrorReporter, scrubError, type ErrorSink } from './platform/error-report';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
+import { loadPackLibrary } from './platform/packs/load-packs';
 import { createPostHogErrorSink } from './platform/posthog-errors';
 import { createRoutes } from './routes';
 
@@ -36,6 +38,13 @@ async function main(): Promise<void> {
       void reportError(logger, error, { route: `process:${event}` }).finally(() => process.exit(1));
     });
   }
+
+  // A pack that fails validation stops start-up: the product must never serve rules it cannot cite.
+  const packs = await loadPackLibrary(resolve(env.PACKS_DIR));
+  logger.info(
+    { countryPacks: [...packs.countries.keys()], corridors: [...packs.corridors.keys()] },
+    'country packs loaded',
+  );
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
   const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));

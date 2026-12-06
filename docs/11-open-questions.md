@@ -61,6 +61,7 @@ Things we do not know yet. Each has an owner and a way to close it. When one clo
 | L9 | Retention periods we should default to |
 | L10 | Breach notification duties in Nepal |
 | L11 | Does a software company serving consultancies need any licence, registration or approval of its own under the 2083 regulations or other Nepali law, beyond company and tax registration? |
+| L12 | Does matching a student to the 2 October 2026 exemptions count as immigration assistance for Australian tenants? Ask an Australian migration lawyer before building the checker. |
 
 ## Commercial
 

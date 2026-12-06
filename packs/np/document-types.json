@@ -1,0 +1,222 @@
+[
+  {
+    "code": "np.citizenship",
+    "name_en": "Citizenship certificate",
+    "issued_by_en": "District Administration Office",
+    "languages": ["ne"],
+    "translation_required": false,
+    "notes_en": "Bikram Sambat dates. Front and back."
+  },
+  {
+    "code": "np.passport",
+    "name_en": "Passport",
+    "issued_by_en": "Department of Passports",
+    "languages": ["en"],
+    "translation_required": false,
+    "notes_en": "Name and AD date of birth as printed on the passport."
+  },
+  {
+    "code": "np.birth_certificate",
+    "name_en": "Birth registration",
+    "issued_by_en": "Ward office",
+    "languages": ["ne", "en"],
+    "translation_required": false,
+    "notes_en": "Nepali or English."
+  },
+  {
+    "code": "np.see",
+    "name_en": "SEE or SLC marksheet and certificate",
+    "issued_by_en": "National Examinations Board",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.plus2",
+    "name_en": "+2 transcript, certificate and character certificate",
+    "issued_by_en": "NEB or board",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.bachelor",
+    "name_en": "Bachelor's transcript, provisional or degree certificate",
+    "issued_by_en": "University",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.equivalence",
+    "name_en": "Equivalence certificate",
+    "issued_by_en": "Relevant authority",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "For foreign qualifications."
+  },
+  {
+    "code": "np.english_test",
+    "name_en": "English test report (IELTS, PTE or other accepted test)",
+    "issued_by_en": "Test provider",
+    "languages": ["en"],
+    "translation_required": false,
+    "notes_en": "Validity period comes from the destination pack."
+  },
+  {
+    "code": "np.relationship_cert",
+    "name_en": "Relationship verification",
+    "issued_by_en": "Ward office",
+    "languages": ["ne", "en"],
+    "translation_required": false,
+    "notes_en": "One per sponsor."
+  },
+  {
+    "code": "np.income_verification",
+    "name_en": "Annual income verification",
+    "issued_by_en": "Ward office",
+    "languages": ["ne", "en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.tax_clearance",
+    "name_en": "Tax clearance",
+    "issued_by_en": "Tax office or ward",
+    "languages": [],
+    "translation_required": false
+  },
+  {
+    "code": "np.name_verification",
+    "name_en": "Same-person or name variation verification",
+    "issued_by_en": "Ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Resolves name findings."
+  },
+  {
+    "code": "np.dob_verification",
+    "name_en": "Date of birth verification",
+    "issued_by_en": "Ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Resolves BS and AD date findings."
+  },
+  {
+    "code": "np.bank_balance_cert",
+    "name_en": "Bank balance certificate",
+    "issued_by_en": "Bank",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.bank_statement",
+    "name_en": "Bank statement",
+    "issued_by_en": "Bank",
+    "languages": ["en"],
+    "translation_required": false,
+    "notes_en": "Period set by the destination pack."
+  },
+  {
+    "code": "np.loan_sanction",
+    "name_en": "Education loan sanction letter",
+    "issued_by_en": "Bank",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.loan_deed",
+    "name_en": "Loan deed",
+    "issued_by_en": "Bank, Land Revenue Office",
+    "languages": ["ne"],
+    "translation_required": false
+  },
+  {
+    "code": "np.mortgage_deed",
+    "name_en": "Mortgage deed",
+    "issued_by_en": "Bank, Land Revenue Office",
+    "languages": ["ne"],
+    "translation_required": true
+  },
+  {
+    "code": "np.property_valuation",
+    "name_en": "Property valuation report",
+    "issued_by_en": "An engineer",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.land_ownership",
+    "name_en": "Land ownership certificate (Lalpurja)",
+    "issued_by_en": "Land Revenue Office",
+    "languages": ["ne"],
+    "translation_required": false
+  },
+  {
+    "code": "np.salary_cert",
+    "name_en": "Salary certificate",
+    "issued_by_en": "Employer, registrar or ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Income source evidence for a sponsor."
+  },
+  {
+    "code": "np.business_reg",
+    "name_en": "Business registration",
+    "issued_by_en": "Employer, registrar or ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Income source evidence for a sponsor."
+  },
+  {
+    "code": "np.rental_agreement",
+    "name_en": "Rental agreement",
+    "issued_by_en": "Employer, registrar or ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Income source evidence for a sponsor."
+  },
+  {
+    "code": "np.pension",
+    "name_en": "Pension income letter",
+    "issued_by_en": "Employer, registrar or ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Income source evidence for a sponsor."
+  },
+  {
+    "code": "np.agri_income",
+    "name_en": "Agricultural income letter",
+    "issued_by_en": "Employer, registrar or ward office",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "Income source evidence for a sponsor."
+  },
+  {
+    "code": "np.ca_report",
+    "name_en": "Chartered accountant's income and net worth summary",
+    "issued_by_en": "Chartered accountant",
+    "languages": ["en"],
+    "translation_required": false
+  },
+  {
+    "code": "np.police_report",
+    "name_en": "Police clearance",
+    "issued_by_en": "Nepal Police",
+    "languages": ["en"],
+    "translation_required": false,
+    "notes_en": "When the destination asks."
+  },
+  {
+    "code": "np.translation",
+    "name_en": "Notarised translation",
+    "issued_by_en": "Notary",
+    "languages": ["en"],
+    "translation_required": false,
+    "notes_en": "Linked to its original."
+  },
+  {
+    "code": "np.noc",
+    "name_en": "No Objection Certificate",
+    "issued_by_en": "Ministry of Education",
+    "languages": [],
+    "translation_required": false,
+    "notes_en": "After the offer. The ministry's name changed in 2026; confirm."
+  }
+]

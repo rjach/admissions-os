@@ -1,0 +1,49 @@
+[
+  {
+    "code": "au.apply.location",
+    "rule_en": "A current subclass 500 holder applying for another student visa, and holders of a listed set of other visas, must generally apply from outside Australia and be outside when it is granted, unless an exemption applies.",
+    "behaviour_en": "The student visa checker states the rule and lists the exemptions. It never decides whether an exemption applies to a student. The visa board shows \"offshore only\".",
+    "effective_from": "2026-10-02",
+    "source_ids": ["A27", "A28"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "The two sources list the other barred visas slightly differently (17 or more). The Home Affairs factsheet (A26) could not be read."
+  },
+  {
+    "code": "au.apply.onshore_exemptions",
+    "rule_en": "Exemptions for a current student: Defence or Foreign Affairs students; school students; doctoral students; provider default (within 12 months); completing the current course (within 12 months of the CoE end date); progression to no more than one further course at a higher AQF level.",
+    "behaviour_en": "The checker lists every exemption as written. It never matches an exemption to a student; a person decides. Open question L12 in docs/11-open-questions.md.",
+    "effective_from": "2026-10-02",
+    "source_ids": ["A27", "A28"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "au.family.include",
+    "rule_en": "Family members can be included only for listed exceptions: doctoral students; study fully funded by a foreign government; Defence and Foreign Affairs students; passport holders of listed Pacific and ASEAN countries. Nepali passport holders are not in a listed country group.",
+    "behaviour_en": "Family members are off by default for Nepali students; turning them on requires choosing an exception.",
+    "effective_from": "2026-10-02",
+    "source_ids": ["A27", "A28"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Confidence differs between our files: research/australia-regulation.md section 1 records the core rule (family included only if an exemption applies, none added after grant) as H from A7, while its 2 October section and docs/country-packs/au-australia.md record the detail as M from A27 and A28. The lower tag is kept because the exception list and Nepal's position come only from A27 and A28. Family already in Australia as dependants on 2 October 2026 have transitional protection."
+  },
+  {
+    "code": "au.family.subsequent",
+    "rule_en": "Family cannot join later. They apply at the same time and place as the student.",
+    "behaviour_en": "The portal and templates never say a partner can follow later.",
+    "effective_from": "2026-10-02",
+    "source_ids": ["A27", "A28"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "au.apply.transition",
+    "rule_en": "Applications made before 2 October 2026 are decided under the old rules.",
+    "behaviour_en": "The rule set is chosen by lodgement date.",
+    "effective_from": "2026-10-02",
+    "source_ids": ["A27", "A28"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  }
+]

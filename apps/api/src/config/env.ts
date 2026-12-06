@@ -43,6 +43,8 @@ const EnvSchema = z
     POSTHOG_API_KEY: z.string().min(1).optional(),
     // EU cloud by default, so reports stay in the EU.
     POSTHOG_HOST: z.url().default('https://eu.i.posthog.com'),
+    // Relative paths resolve from the working directory: apps/api in development, /app in Docker.
+    PACKS_DIR: z.string().min(1).default('../../packs'),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),

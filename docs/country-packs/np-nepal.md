@@ -31,19 +31,19 @@ Draft content for the pack files. Status: **unreviewed**. Confidence follows `re
 
 ### Agreement contents
 
-The template must cover: counselling fee; consultancy registration details; foreign institution's authorisation; minimum qualifications and admission conditions; level, duration and subjects; facilities and scholarships; all fees during study and how they are paid; the certificate awarded and its equivalence; refund arrangement.
+The template must state: fee; consultancy registration details; admission conditions; institution details; scholarships; all costs; refund policy `[M]` (`research/nepal-regulation.md` section 1). Any further contents need the gazette text first.
 
 ## Document types
 
 | Code | Document | Issued by | Language | Notes |
 |---|---|---|---|---|
 | `np.citizenship` | Citizenship certificate | District Administration Office | Nepali | BS dates; front and back |
-| `np.passport` | Passport | Department of Passports | English | Canonical name and AD date of birth |
+| `np.passport` | Passport | Department of Passports | English | Name and AD date of birth as printed on the passport |
 | `np.birth_certificate` | Birth registration | Ward office | Nepali or English | |
 | `np.see` | SEE or SLC marksheet and certificate | National Examinations Board | English | |
 | `np.plus2` | +2 transcript, certificate, character certificate | NEB or board | English | |
 | `np.bachelor` | Transcript, provisional or degree certificate | University | English | |
-| `np.equivalence` | Equivalence certificate | Relevant authority | | For foreign or non-NEB qualifications |
+| `np.equivalence` | Equivalence certificate | Relevant authority | | For foreign qualifications |
 | `np.english_test` | IELTS, PTE or other accepted test report | Test provider | English | Validity period from the destination pack |
 | `np.relationship_cert` | Relationship verification | Ward office | Nepali, English | One per sponsor |
 | `np.income_verification` | Annual income verification | Ward office | Nepali, English | |
@@ -53,14 +53,14 @@ The template must cover: counselling fee; consultancy registration details; fore
 | `np.bank_balance_cert` | Balance certificate | Bank | English | |
 | `np.bank_statement` | Statement | Bank | English | Period set by destination pack |
 | `np.loan_sanction` | Education loan sanction letter | Bank | English | |
-| `np.loan_deed`, `np.mortgage_deed` | Loan and mortgage deeds | Bank, Land Revenue Office | Nepali | Translation required |
-| `np.property_valuation` | Valuation report | Licensed valuer | English | |
+| `np.loan_deed`, `np.mortgage_deed` | Loan and mortgage deeds | Bank, Land Revenue Office | Nepali | Mortgage deed needs an English translation (research section 4). Loan deed translation not stated |
+| `np.property_valuation` | Valuation report | An engineer | English | |
 | `np.land_ownership` | Land ownership certificate (Lalpurja) | Land Revenue Office | Nepali | Translation required |
 | `np.salary_cert`, `np.business_reg`, `np.rental_agreement`, `np.pension`, `np.agri_income` | Income source evidence | Employer, registrar, ward | | |
 | `np.ca_report` | Chartered accountant's income and net worth summary | CA | English | |
-| `np.sponsor_letter` | Sponsorship or affidavit of support | Sponsor | English | |
-| `np.work_experience` | Experience letters | Employer | English | Covers study gaps |
-| `np.marriage_cert` | Marriage certificate | Ward office | | If married |
+| `np.sponsor_letter` | Sponsorship or affidavit of support | Sponsor | English | Not in the pack: no source yet |
+| `np.work_experience` | Experience letters | Employer | English | Not in the pack: no source yet |
+| `np.marriage_cert` | Marriage certificate | Ward office | | Not in the pack: no source yet |
 | `np.police_report` | Police clearance | Nepal Police | English | When the destination asks |
 | `np.translation` | Notarised translation | Notary | English | Linked to its original |
 | `np.noc` | No Objection Certificate | Ministry | | After offer |
@@ -79,6 +79,18 @@ Inputs: citizenship, academic documents, offer letter (subject, level, duration)
 ## Report templates
 
 `np-quarterly`: students sent abroad in the period (name, destination, institution, level, course, date); fees paid to foreign institutions (amount, date, bank); income from foreign institutions (received, outstanding). Layout to be matched to the ministry's actual form when obtained.
+
+## Not in the pack: no source yet
+
+Removed from the draft pack on 6 December 2026 because no research file supports them. Each needs a source before it returns.
+
+| Rule | Would require | Condition it had |
+|---|---|---|
+| `np-au-sponsor-letter` | `np.sponsor_letter` | Student has sponsors |
+| `np-au-marriage` | `np.marriage_cert` | Student is married |
+| `np-au-study-gap-work` | `np.work_experience` | Study gap with work history |
+
+Also not in the pack: a translation of the citizenship certificate for the visa file, and of the loan deed. Section 4 of `research/nepal-regulation.md` states a translation only for the mortgage deed.
 
 ## To confirm before release
 
