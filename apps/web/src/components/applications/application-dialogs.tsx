@@ -70,7 +70,7 @@ function CourseFields({
           onChange={(event) => onChange({ courseName: event.target.value })}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field
           label="Course code"
           hint="Optional. As the provider writes it."
