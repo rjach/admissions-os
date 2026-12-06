@@ -27,12 +27,19 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: Prisma's conditional updateMany is not atomic on MongoDB
+- **We believed:** a job could be claimed with one `updateMany` filtered on its due state, as a compare-and-set, the way a conditional update works on a SQL database. The area 2 conditional writes on stages and checklist items lean on the same idea.
+- **We learned:** on MongoDB, Prisma's `updateMany` first reads the matching IDs and then updates by ID, so two workers can both read the job as due and both "claim" it. Inside an interactive transaction the second writer gets a write conflict (`P2034`) instead. Found while building the job runner (area 2b); proved by `platform/jobs/job-runner.int.test.ts`, where 6 workers race for one job and it runs once.
+- **Source of correction:** review (area 2b build)
+- **Changed:** `apps/api/src/platform/jobs/job-store.ts` (claim and every held write run in a transaction; `P2034` means another worker won), `docs/04-data-model.md`, `docs/08-security-soc2.md`
+- **Rule going forward:** a compare-and-set on MongoDB through Prisma runs inside `db.$transaction` and treats `P2034` as "someone else won". A conditional `updateMany` outside a transaction is a filter, not a lock. Conditional writes already inside a route's transaction are covered; ones outside need a transaction.
+
 ### 2026-12-06: A model call does not fit inside a request transaction
 - **We believed:** "Read this document" would be one staff route that calls the gateway, as the area 3 brief and `docs/07-ai-system.md` describe, and that the gateway could send any document a purpose needs.
 - **We learned:** every route that changes data runs its handler inside a Prisma interactive transaction with a five-second limit (`platform/http/route.ts`), and a model reading a passport takes longer; the area 2 upload check has the same limit. The gateway also sent text only, so a document file could not reach a model, and no consent record exists to satisfy the consent check `docs/07` requires before the first purpose that sends student data.
 - **Source of correction:** review (area 3 build)
 - **Changed:** `apps/api/src/modules/ai` (file attachments, `hasAiConsent`, `consent_missing`, `aiRunId` on results), `modules/documents/document-reading.service.ts` (built, not routed), `docs/07-ai-system.md`, `docs/04-data-model.md`, `docs/vendors.md`, `.rstack/plans/release-1.md`
-- **Rule going forward:** never call a model, a scanner or another slow vendor inside a route's transaction. Until a reviewed route option or a job runner exists, such work is built as a service and left unrouted, and the report names the decision.
+- **Rule going forward:** never call a model, a scanner or another slow vendor inside a route's transaction. Since area 2b (6 December 2026) such work runs as a background job (`platform/jobs`, rules in `.claude/rules/backend.md`).
 
 ### 2026-12-06: The fake directory client accepts fields the real one refuses
 - **We believed:** a handler could read any field of the global `Organisation` through `context.directory`, since the unit test's fake directory returned `countryCode` happily.

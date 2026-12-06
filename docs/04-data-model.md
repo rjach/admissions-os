@@ -154,7 +154,7 @@ The `document_file` and `document` entities above are one model here, `Document`
 
 Rules as built:
 
-- **Uploads** go straight from the browser to storage with a ticket for `org/{orgId}/quarantine/{documentId}`. Completing runs `checkUpload`; only a clean file is released to `documents` and becomes the item's current version. A rejected or unreadable file stays out. A new upload supersedes the current version; nothing is overwritten.
+- **Uploads** go straight from the browser to storage with a ticket for `org/{orgId}/quarantine/{documentId}`. Completing queues a `document.check` job, which runs `checkUpload` (area 2b, below); only a clean file is released to `documents` and becomes the item's current version. A rejected or unreadable file stays out. A new upload supersedes the current version; nothing is overwritten.
 - **Downloads** are a POST that writes `document.download` and returns a link that lives 120 seconds, only for a current or superseded document the tenant client returned.
 - **Item statuses** move only through `CHECKLIST_ITEM_TRANSITIONS`; agreements through `AGREEMENT_TRANSITIONS` (`packages/shared`). Writes are conditional, so two people cannot both change one record.
 - **File approval** needs every current item approved or not applicable, no undetermined rule and no open finding. A new upload, a returned document or a checklist whose requirements changed revokes it, with an audit event.
@@ -177,6 +177,21 @@ Rules as built:
 - **Masked by default.** Views show which fields were read, how surely and where. Values are read with a POST that writes `extraction.reveal` or `finding.reveal` in the same transaction.
 - **Findings** move from `open` to `resolved`, `accepted` or `document_requested` by a named person with a reason (`finding.decide`), with a conditional write; a decision is final. The consistency run marks an open finding `outdated` when a document it names was replaced, or when code no longer raises it. It never raises a finding again that is open or decided.
 - **Retention:** readings and findings go with the student's documents (row below).
+
+## Built: background jobs (Release 1, area 2b, 6 December 2026)
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `Job` | One unit of work queued for the job runner: `kind` (`document.check`, `document.extract`, `document.compare`), `payload` (record IDs only, checked against the kind's schema on every run), `resourceType` and `resourceId` (the record it is about), `status` (`queued`, `running`, `succeeded`, `failed`), `attempts` and `maxAttempts`, `runAfter`, `leaseOwner` and `leaseExpiresAt`, `lastErrorCode` (a plain code, never a message), who queued it (`enqueuedByUserId`), the request that queued it, and when it finished | none. The payload holds IDs; error codes hold no values | `orgId, status, runAfter` (due jobs); `orgId, status, leaseExpiresAt` (abandoned leases); `orgId, resourceType, resourceId, id` (the latest job on a record, for the status the screen polls) |
+| `Document` (changed) | Adds `uploadReceivedAt`: when the person said the upload finished and the check was queued | none | unchanged |
+| `AuditEvent` (changed) | `actorKind` gains `system`. Adds `onBehalfOfUserId`: for a system event, the person whose action queued the work. `actorUserId` holds a fixed system ID for system events | none | unchanged |
+
+Rules as built:
+
+- **A job is queued in the transaction of the change that needs it**, so a rolled-back request leaves no job and a committed one always has its job.
+- **Claiming is a compare-and-set in a transaction.** Prisma's conditional `updateMany` on MongoDB reads the IDs and then writes them; on its own it is not atomic. A lost write conflict means another worker took the job.
+- **A job's writes and its end commit together.** Every write a handler makes under a job checks, in the same transaction, that this worker still holds the lease. A worker whose lease ran out has its writes rolled back.
+- **Status changes** are queued, running, then succeeded, retried (back to queued with a later `runAfter`) or failed. There is no route that changes a job.
 
 ## Key relationships
 
@@ -221,3 +236,4 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Audit events | 7 years | Archive |
 | WhatsApp message content | 24 months | Delete, keep metadata |
 | AI run metadata | 13 months | Delete |
+| Background jobs (`Job`) | 30 days after the job finished | Delete. Not enforced until the retention service exists |

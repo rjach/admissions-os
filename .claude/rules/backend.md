@@ -63,4 +63,14 @@ Every model call goes through `runAi` from `modules/ai` (its `index.ts` only; ES
 
 ## Not here yet
 
-Background jobs, WhatsApp and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.
+WhatsApp and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.
+
+## Background jobs
+
+Slow work, vendor calls and model calls run as jobs from `platform/jobs` (`docs/05-architecture-and-stack.md`, "Background jobs"). Never call a model or the scanner inside a request transaction.
+
+- Declare a kind with `defineJob`: a payload of record IDs only, never values. Register its handler with `handleJob` in the module's job list, which `server.ts` passes to the runner.
+- Queue with `enqueueJob` inside the transaction of the change that needs it. The organisation comes from the actor.
+- A handler gets the tenant client and a system actor for the job's organisation. Do slow work outside a transaction, then write in a short `db.$transaction` that calls `holdLeaseIn` (or `completeIn` for the last write) and writes the audit event with `systemAuditActor`.
+- Fail with `JobError(code, retry)`: a plain code, never a message. Add `{ report: true }` when only a person can put the result right.
+- Never catch `TenantScopeError` or `TenantContextMissingError` in a handler.
