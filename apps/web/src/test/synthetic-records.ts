@@ -118,3 +118,88 @@ export function first<Item>(items: Item[]): Item {
   if (item === undefined) throw new Error('Expected at least one match, found none.');
   return item;
 }
+
+/* ---------- Documents (area 2) ---------- */
+
+export const ITEM_ID = '00000000000000000000f001';
+export const SECOND_ITEM_ID = '00000000000000000000f002';
+export const DOCUMENT_ID = '00000000000000000000f101';
+export const TEMPLATE_ID = '00000000000000000000f201';
+export const AGREEMENT_ID = '00000000000000000000f301';
+
+export const SYNTHETIC_VERSION = {
+  id: DOCUMENT_ID,
+  version: 1,
+  status: 'current',
+  rejectionReason: null,
+  uploadedBy: { kind: 'member', member: { id: COUNSELLOR_ID, name: 'Synthetic Counsellor' } },
+  uploadedAt: '2026-12-02T10:00:00.000Z',
+  checkedAt: '2026-12-02T10:00:05.000Z',
+  bytes: 1000,
+  format: 'pdf',
+  pages: 2,
+  sha256: 'synthetic-sha',
+  decision: null,
+  decisionReason: null,
+  decidedBy: null,
+  decidedAt: null,
+} as const;
+
+const REASON = {
+  ruleId: 'np.synthetic_rule',
+  packCode: 'np',
+  reasonEn: 'Synthetic reason: every student gives this document.',
+  sourceIds: ['N0'],
+  retrievedOn: '2026-12-01',
+  confidence: 'M',
+} as const;
+
+/** One checklist item; override the fields a test cares about. */
+export function checklistItem(overrides: Record<string, unknown> = {}) {
+  return {
+    id: ITEM_ID,
+    documentType: 'np.synthetic_passport',
+    nameEn: 'Synthetic passport',
+    withTranslation: false,
+    source: 'pack',
+    reasons: [REASON],
+    status: 'missing',
+    statusReason: null,
+    inCurrentChecklist: true,
+    reviewer: null,
+    currentDocument: null,
+    openFindingCount: 0,
+    ...overrides,
+  };
+}
+
+/** A built checklist; override the fields a test cares about. */
+export function checklistOf(overrides: Record<string, unknown> = {}) {
+  return {
+    studentId: STUDENT_ID,
+    checklist: {
+      id: '00000000000000000000f401',
+      corridor: 'np-au',
+      generation: 1,
+      generatedAt: '2026-12-01T10:00:00.000Z',
+      generatedBy: { id: OFFICER_ID, name: 'Synthetic Officer' },
+      packVersions: [
+        {
+          code: 'np',
+          version: '0.1.0',
+          status: 'released',
+          nextReview: '2027-03-01',
+          isPastReview: false,
+        },
+      ],
+      recordedFacts: [],
+      undetermined: [],
+      items: [checklistItem()],
+      fileApproval: null,
+      fileReviewState: 'none',
+      ...overrides,
+    },
+  };
+}
+
+export const NO_CHECKLIST = { studentId: STUDENT_ID, checklist: null };
