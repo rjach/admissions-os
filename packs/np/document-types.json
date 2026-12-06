@@ -13,7 +13,7 @@
     "issued_by_en": "Department of Passports",
     "languages": ["en"],
     "translation_required": false,
-    "notes_en": "Holds the canonical name and the AD date of birth."
+    "notes_en": "Name and AD date of birth as printed on the passport."
   },
   {
     "code": "np.birth_certificate",
@@ -50,7 +50,7 @@
     "issued_by_en": "Relevant authority",
     "languages": [],
     "translation_required": false,
-    "notes_en": "For foreign or non-NEB qualifications."
+    "notes_en": "For foreign qualifications."
   },
   {
     "code": "np.english_test",
@@ -137,7 +137,7 @@
   {
     "code": "np.property_valuation",
     "name_en": "Property valuation report",
-    "issued_by_en": "Licensed valuer",
+    "issued_by_en": "An engineer",
     "languages": ["en"],
     "translation_required": false
   },

@@ -28,7 +28,7 @@ export const StudentFactsSchema = z.strictObject({
   'visa_history.prior_refusal': z.optional(z.boolean()),
   'provider.type': z.optional(z.enum(PROVIDER_TYPES)),
   'education.bachelor_completed': z.optional(z.boolean()),
-  'education.foreign_or_non_neb_qualification': z.optional(z.boolean()),
+  'education.foreign_qualification': z.optional(z.boolean()),
   'offer.received': z.optional(z.boolean()),
 });
 
@@ -54,7 +54,7 @@ export const FACTS: Readonly<Record<FactName, FactDefinition>> = {
   'visa_history.prior_refusal': { kind: 'boolean' },
   'provider.type': { kind: 'enum', values: PROVIDER_TYPES },
   'education.bachelor_completed': { kind: 'boolean' },
-  'education.foreign_or_non_neb_qualification': { kind: 'boolean' },
+  'education.foreign_qualification': { kind: 'boolean' },
   'offer.received': { kind: 'boolean' },
 };
 

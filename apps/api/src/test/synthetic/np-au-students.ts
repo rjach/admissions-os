@@ -102,7 +102,7 @@ export const NP_AU_STUDENTS: SyntheticStudent[] = [
       'visa_history.prior_refusal': false,
       'provider.type': 'university',
       'education.bachelor_completed': false,
-      'education.foreign_or_non_neb_qualification': false,
+      'education.foreign_qualification': false,
       'offer.received': false,
     },
     expectedItems: [CITIZENSHIP, SEE, PLUS2, OSHC, PASSPORT, ENGLISH_TEST, ...SAVINGS_DOCUMENTS],
@@ -122,7 +122,7 @@ export const NP_AU_STUDENTS: SyntheticStudent[] = [
       'visa_history.prior_refusal': false,
       'provider.type': 'university',
       'education.bachelor_completed': false,
-      'education.foreign_or_non_neb_qualification': false,
+      'education.foreign_qualification': false,
       'offer.received': true,
     },
     expectedItems: [
@@ -166,7 +166,7 @@ export const NP_AU_STUDENTS: SyntheticStudent[] = [
       'visa_history.prior_refusal': true,
       'provider.type': 'university',
       'education.bachelor_completed': true,
-      'education.foreign_or_non_neb_qualification': false,
+      'education.foreign_qualification': false,
       'offer.received': true,
     },
     expectedItems: [

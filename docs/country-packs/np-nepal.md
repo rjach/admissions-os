@@ -38,12 +38,12 @@ The template must state: fee; consultancy registration details; admission condit
 | Code | Document | Issued by | Language | Notes |
 |---|---|---|---|---|
 | `np.citizenship` | Citizenship certificate | District Administration Office | Nepali | BS dates; front and back |
-| `np.passport` | Passport | Department of Passports | English | Canonical name and AD date of birth |
+| `np.passport` | Passport | Department of Passports | English | Name and AD date of birth as printed on the passport |
 | `np.birth_certificate` | Birth registration | Ward office | Nepali or English | |
 | `np.see` | SEE or SLC marksheet and certificate | National Examinations Board | English | |
 | `np.plus2` | +2 transcript, certificate, character certificate | NEB or board | English | |
 | `np.bachelor` | Transcript, provisional or degree certificate | University | English | |
-| `np.equivalence` | Equivalence certificate | Relevant authority | | For foreign or non-NEB qualifications |
+| `np.equivalence` | Equivalence certificate | Relevant authority | | For foreign qualifications |
 | `np.english_test` | IELTS, PTE or other accepted test report | Test provider | English | Validity period from the destination pack |
 | `np.relationship_cert` | Relationship verification | Ward office | Nepali, English | One per sponsor |
 | `np.income_verification` | Annual income verification | Ward office | Nepali, English | |
@@ -54,7 +54,7 @@ The template must state: fee; consultancy registration details; admission condit
 | `np.bank_statement` | Statement | Bank | English | Period set by destination pack |
 | `np.loan_sanction` | Education loan sanction letter | Bank | English | |
 | `np.loan_deed`, `np.mortgage_deed` | Loan and mortgage deeds | Bank, Land Revenue Office | Nepali | Mortgage deed needs an English translation (research section 4). Loan deed translation not stated |
-| `np.property_valuation` | Valuation report | Licensed valuer | English | |
+| `np.property_valuation` | Valuation report | An engineer | English | |
 | `np.land_ownership` | Land ownership certificate (Lalpurja) | Land Revenue Office | Nepali | Translation required |
 | `np.salary_cert`, `np.business_reg`, `np.rental_agreement`, `np.pension`, `np.agri_income` | Income source evidence | Employer, registrar, ward | | |
 | `np.ca_report` | Chartered accountant's income and net worth summary | CA | English | |
