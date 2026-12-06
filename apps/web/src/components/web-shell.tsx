@@ -25,9 +25,11 @@ import {
   Contact,
   FileText,
   GraduationCap,
+  Landmark,
   ListChecks,
   MapPin,
   SearchCheck,
+  SquareKanban,
   Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -39,6 +41,8 @@ type Place =
   | '/dashboard'
   | '/leads'
   | '/students'
+  | '/applications'
+  | '/providers'
   | '/review'
   | '/tasks'
   | '/templates'
@@ -73,6 +77,18 @@ const WORK: NavItem[] = [
     label: 'Students',
     icon: <GraduationCap aria-hidden="true" />,
     action: 'student.read',
+  },
+  {
+    to: '/applications',
+    label: 'Applications',
+    icon: <SquareKanban aria-hidden="true" />,
+    action: 'application.read',
+  },
+  {
+    to: '/providers',
+    label: 'Providers',
+    icon: <Landmark aria-hidden="true" />,
+    action: 'provider.read',
   },
   {
     to: '/review',
