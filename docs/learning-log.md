@@ -31,8 +31,8 @@ Use the `log-learning` skill to add entries.
 - **We believed:** screens load as lazy chunks, so the initial script "should barely move as the product grows" (`apps/web/scripts/check-bundle-size.mjs`).
 - **We learned:** each route still puts its configuration in the first download: `createFileRoute` with `validateSearch`, the `pendingComponent` skeleton and its crumbs, the loader stub, and one entry per split chunk in the preload table. The five area 4 routes and the Applications tab loader took the web initial script from 227.3 kB to 229.2 kB gzip (about 0.35 kB per route), 0.8 kB under the 230 kB budget. Merging the error component into the component chunk, or dropping the tab loader, saved under 0.05 kB.
 - **Source of correction:** measurement (`pnpm build && pnpm size`), area 4 screens.
-- **Changed:** nothing yet; reported to the founder.
-- **Rule going forward:** budget about 0.35 kB of initial script per new route. Before area 5 adds screens, the initial script needs room made (a smaller shell, fewer eager imports in `@aos/ui`) or the founder's decision on the budget.
+- **Changed:** the founder raised the web initial script budget from 230 kB to 250 kB on 6 December 2026 (`apps/web/scripts/check-bundle-size.mjs`, `.claude/rules/frontend.md`).
+- **Rule going forward:** budget about 0.35 kB of initial script per new route. The new limit leaves about 20 kB, roughly 55 routes; check the number after each area and make room before asking again.
 
 ### 2026-12-06: Prisma's conditional updateMany is not atomic on MongoDB
 - **We believed:** a job could be claimed with one `updateMany` filtered on its due state, as a compare-and-set, the way a conditional update works on a SQL database. The area 2 conditional writes on stages and checklist items lean on the same idea.

@@ -16,8 +16,10 @@ const BUDGET_KB = {
   // Measured 114 kB with no screens (React, the router, the query client). The shared
   // design system (@aos/ui: Radix primitives, motion, cmdk, sonner) took it to 216 kB on
   // 6 December 2026; the founder approved the larger budget in the same request.
-  // Screens load as lazy chunks, so this number should barely move as the product grows.
-  initialScript: 230,
+  // Each route still adds about 0.35 kB of configuration to it, even with a lazy screen
+  // (learning log, 6 December 2026). Raised to 250 kB for the rest of Release 1, founder,
+  // 6 December 2026.
+  initialScript: 250,
   // 13 kB on 6 December 2026: the theme tokens for seven accents, two modes and five fonts.
   initialStyle: 15,
   largestLazyChunk: 60,

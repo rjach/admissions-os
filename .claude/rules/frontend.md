@@ -79,7 +79,7 @@ Checked by `pnpm size` and in the Docker build. Raising a budget needs the found
 
 | What | Budget (gzip) |
 |---|---|
-| Initial script | 230 kB (raised from 120 on 6 December 2026 for `@aos/ui`, founder-approved) |
+| Initial script | 250 kB (raised from 120 to 230 on 6 December 2026 for `@aos/ui`, then to 250 the same day for the Release 1 routes; both founder-approved) |
 | Initial style | 15 kB |
 | Any lazy chunk | 60 kB |
 
