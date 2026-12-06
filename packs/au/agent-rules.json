@@ -26,7 +26,7 @@
   {
     "code": "au.agent.onshore-transfer",
     "rule_en": "Providers may not pay agent commission for recruiting a student already studying in Australia, where the student was accepted after the date in figure au.commission.onshore_transfer_ban_from.",
-    "behaviour_en": "The commission line is set to not_payable, with the reason and the source.",
+    "behaviour_en": "The commission line is flagged likely_not_payable, with the reason and the source. A named person confirms it; the system never sets not_payable by itself.",
     "effective_from": "2026-03-31",
     "source_ids": ["A15", "A17"],
     "retrieved_on": "2026-12-05",

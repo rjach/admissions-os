@@ -92,7 +92,7 @@ Provider GS forms differ. Store each provider's own form requirements on the pro
 | `au.agent.no-immigration-assistance` | Only registered migration agents and legal practitioners may give visa advice | No advice features. Australian tenants record a responsible registered agent on visa cases |
 | `au.agent.no-guarantee` | No guarantees of visa or migration outcomes | Blocked wording in templates and AI output |
 | `au.agent.no-inducement` | No gifts, vouchers, cash or rewards to induce enrolment or transfer | Blocked terms in templates |
-| `au.agent.onshore-transfer` | No commission where the student was onshore and accepted after 31 March 2026 | Commission line set to `not_payable`, with reason and source |
+| `au.agent.onshore-transfer` | No commission where the student was onshore and accepted after 31 March 2026 | Commission line flagged `likely_not_payable`, with reason and source. A named person confirms it; never set to `not_payable` automatically |
 | `au.agent.conflicts` | Declare conflicts of interest | Conflict register |
 | `au.provider.registered` | Provider and course must be CRICOS-registered | Provider gate |
 
