@@ -13,7 +13,13 @@ const UNMATCHED_ROUTE = 'unmatched';
  */
 const SENSITIVE_FIELDS = [
   'password',
+  'passwordHash',
   'token',
+  'tokenHash',
+  'inviteTokenHash',
+  'inviteUrl',
+  'totpSecretEncrypted',
+  'otpauthUri',
   'secret',
   'authorization',
   'cookie',

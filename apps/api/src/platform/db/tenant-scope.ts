@@ -12,7 +12,7 @@
 export const TENANT_FIELD = 'orgId';
 
 /** Models that hold no tenant data. Everything else must carry `orgId`. */
-export const GLOBAL_MODELS: ReadonlySet<string> = new Set(['Organisation', 'User']);
+export const GLOBAL_MODELS: ReadonlySet<string> = new Set(['Organisation', 'User', 'Session']);
 
 export class TenantScopeError extends Error {
   constructor(message: string) {
