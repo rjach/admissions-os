@@ -195,3 +195,44 @@ describe('work with no organisation', () => {
     expect(names.every((branch) => branch.orgId === orgA)).toBe(true);
   });
 });
+
+describe('sessions and credentials are reachable only through the global client', () => {
+  it('the tenant client refuses sessions', async () => {
+    const tenantClient = db.tenant as unknown as {
+      session: { findMany: () => Promise<unknown> };
+    };
+    await expect(asOrg(orgA, () => tenantClient.session.findMany())).rejects.toBeInstanceOf(
+      TenantScopeError,
+    );
+  });
+
+  it('the directory refuses sessions', async () => {
+    const directory = db.directory as unknown as {
+      session: { findMany: (args: unknown) => Promise<unknown> };
+    };
+    await expect(directory.session.findMany({ select: { id: true } })).rejects.toBeInstanceOf(
+      TenantScopeError,
+    );
+  });
+
+  it('the directory refuses a password hash', async () => {
+    const directory = db.directory as unknown as {
+      user: { findMany: (args: unknown) => Promise<unknown> };
+    };
+    await expect(
+      directory.user.findMany({ select: { passwordHash: true }, take: 1 }),
+    ).rejects.toBeInstanceOf(TenantScopeError);
+  });
+
+  it('the directory reads organisation names', async () => {
+    const organisation = await db.directory.organisation.findUnique({
+      where: { id: orgA },
+      select: { id: true, name: true },
+    });
+    expect(organisation?.id).toBe(orgA);
+  });
+
+  it('the global client, held only by platform/auth, reaches sessions', async () => {
+    await expect(db.global.session.count()).resolves.toBeGreaterThanOrEqual(0);
+  });
+});
