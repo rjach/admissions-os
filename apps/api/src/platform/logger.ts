@@ -70,6 +70,11 @@ const SENSITIVE_FIELDS = [
   // name pairs sent for comparison across scripts.
   'valueAsWritten',
   'namePairs',
+  // Providers and applications (Release 1, area 4): free text that can name people, and
+  // the provider's ID for one student's application.
+  'allocationNote',
+  'note',
+  'externalReference',
 ];
 
 const REDACT_PATHS = [
