@@ -68,8 +68,13 @@ async function main(): Promise<number> {
     );
     return EXIT_FAILED;
   }
-  if (report.passRate < set.passBar) {
-    write(`BELOW BAR: needs ${(set.passBar * 100).toFixed(1)}%. Result not stored.`);
+  if (!report.meetsBars) {
+    for (const [category, score] of Object.entries(report.categories)) {
+      write(
+        `  ${category}: ${score.passed} of ${score.total}, bar ${(score.bar * 100).toFixed(1)}%`,
+      );
+    }
+    write('BELOW BAR in at least one category. Result not stored.');
     return EXIT_FAILED;
   }
   await storeResult(path, report);

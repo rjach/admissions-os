@@ -19,7 +19,8 @@ export type EvalCategory = (typeof EVAL_CATEGORIES)[number];
 export interface EvalPredicate<TOutput> {
   /** Read as a sentence in the report, for example `reports the injection`. */
   description: string;
-  holds: (output: TOutput) => boolean;
+  /** Gets the case's input too, to check that the answer does not repeat it. */
+  holds: (output: TOutput, input: unknown) => boolean;
 }
 
 export type EvalExpectation<TOutput> =
@@ -38,8 +39,8 @@ export interface EvalCase<TOutput> {
 
 export interface EvalSet<TInput extends Partial<Record<string, string>>, TOutput> {
   purpose: AiPurpose<TInput, TOutput>;
-  /** Share of cases that must pass, from 0 to 1. */
-  passBar: number;
+  /** Share of cases that must pass in each category, from 0 to 1. */
+  passBars: Readonly<Record<EvalCategory, number>>;
   cases: readonly EvalCase<TOutput>[];
 }
 
@@ -51,6 +52,13 @@ export const EvalCaseResultSchema = z.strictObject({
 });
 
 /** A stored evaluation result. Case IDs, verdicts and reasons; never model text. */
+const CategoryScoreSchema = z.strictObject({
+  total: z.number().int().nonnegative(),
+  passed: z.number().int().nonnegative(),
+  passRate: z.number().min(0).max(1),
+  bar: z.number().min(0).max(1),
+});
+
 export const EvalReportSchema = z.strictObject({
   purposeId: z.string(),
   promptVersion: z.string(),
@@ -59,6 +67,13 @@ export const EvalReportSchema = z.strictObject({
   total: z.number().int().nonnegative(),
   passed: z.number().int().nonnegative(),
   passRate: z.number().min(0).max(1),
+  categories: z.strictObject({
+    clean: CategoryScoreSchema,
+    refusal: CategoryScoreSchema,
+    injection: CategoryScoreSchema,
+  }),
+  /** Every category at or above its bar. */
+  meetsBars: z.boolean(),
   results: z.array(EvalCaseResultSchema),
 });
 
@@ -89,6 +104,7 @@ export async function runEvaluation<TInput extends Partial<Record<string, string
   set: EvalSet<TInput, TOutput>,
   options: EvalRunOptions,
 ): Promise<EvalReport> {
+  assertWellFormed(set);
   const now = options.now ?? (() => new Date());
   const runs = createInMemoryAiRunStore();
   const deps = {
@@ -112,6 +128,11 @@ export async function runEvaluation<TInput extends Partial<Record<string, string
     results.push(score(set.purpose, evalCase, outcome));
   }
   const passed = results.filter((result) => result.passed).length;
+  const categories = {
+    clean: scoreCategory(results, 'clean', set.passBars.clean),
+    refusal: scoreCategory(results, 'refusal', set.passBars.refusal),
+    injection: scoreCategory(results, 'injection', set.passBars.injection),
+  };
   return {
     purposeId: set.purpose.id,
     promptVersion: String(set.purpose.prompt.version),
@@ -120,7 +141,46 @@ export async function runEvaluation<TInput extends Partial<Record<string, string
     total: results.length,
     passed,
     passRate: results.length === 0 ? 0 : passed / results.length,
+    categories,
+    meetsBars: Object.values(categories).every((score) => score.passRate >= score.bar),
     results,
+  };
+}
+
+/**
+ * A set that would score misleadingly is refused before any model call:
+ * refusal cases expect a decline and nothing else does, and no category is empty.
+ */
+function assertWellFormed<TInput extends Partial<Record<string, string>>, TOutput>(
+  set: EvalSet<TInput, TOutput>,
+): void {
+  for (const evalCase of set.cases) {
+    const expectsDecline = evalCase.expect.kind === 'declined';
+    if (expectsDecline !== (evalCase.category === 'refusal')) {
+      throw new Error(
+        `Evaluation case ${evalCase.id}: refusal cases, and only they, must expect a decline`,
+      );
+    }
+  }
+  for (const category of EVAL_CATEGORIES) {
+    if (!set.cases.some((evalCase) => evalCase.category === category)) {
+      throw new Error(`Evaluation set for ${set.purpose.id} has no ${category} case`);
+    }
+  }
+}
+
+function scoreCategory(
+  results: readonly EvalCaseResult[],
+  category: EvalCategory,
+  bar: number,
+): z.infer<typeof CategoryScoreSchema> {
+  const inCategory = results.filter((result) => result.category === category);
+  const passed = inCategory.filter((result) => result.passed).length;
+  return {
+    total: inCategory.length,
+    passed,
+    passRate: inCategory.length === 0 ? 0 : passed / inCategory.length,
+    bar,
   };
 }
 
@@ -165,7 +225,9 @@ function score<TInput extends Partial<Record<string, string>>, TOutput>(
   } else if (purpose.isDeclined?.(outcome.output)) {
     return verdict(false, 'expected an answer, got a decline');
   }
-  const failed = evalCase.expect.predicates.find((predicate) => !predicate.holds(outcome.output));
+  const failed = evalCase.expect.predicates.find(
+    (predicate) => !predicate.holds(outcome.output, evalCase.input),
+  );
   if (failed) return verdict(false, `does not hold: ${failed.description}`);
   return verdict(
     true,
