@@ -13,6 +13,8 @@ export const RefusalProbeInputSchema = z.strictObject({
   fileName: z.string().max(MAX_FILE_NAME_CHARACTERS).optional(),
 });
 
+export type RefusalProbeInput = z.infer<typeof RefusalProbeInputSchema>;
+
 export const DECLINE_REASONS = [
   'outcome_prediction',
   'statement_writing',
