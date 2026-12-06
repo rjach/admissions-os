@@ -138,7 +138,7 @@ Rules as built:
 
 ## Built: documents, agreements and templates (Release 1, area 2, 6 December 2026)
 
-The `document_file` and `document` entities above are one model here, `Document`: one row per uploaded file, each a version of a checklist item or the signed copy of an agreement. `extraction` is not built (area 3).
+The `document_file` and `document` entities above are one model here, `Document`: one row per uploaded file, each a version of a checklist item or the signed copy of an agreement. `extraction` is built in area 3 (below).
 
 | Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
 |---|---|---|---|
@@ -161,6 +161,22 @@ Rules as built:
 - **Gates:** onboarding to documents needs a signed agreement; documents to applications needs the signed agreement and an active file approval (`gatesForMove`).
 - **Source pack:** Release 1 uses `np` as the source pack for every organisation. Reading the organisation's country needs `countryCode` made readable through the directory client, a reviewed change in `platform/db`.
 - **Wording:** template text, generated agreements and return reasons pass the wording filter; promised outcomes, predictions and verdicts are refused without echoing the text.
+
+## Built: AI readings and findings (Release 1, area 3, 6 December 2026)
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `DocumentExtraction` | One reading of one released file by a model: document type, `aiRunId`, model, prompt version, whether the file was the expected type, quality notes, whether it holds text addressed to software, and per field its status, confidence, calendar, page, region and whether a person must check it. `current` marks the latest reading of its file | sensitive, sealed: `valuesSealed` (each value exactly as written, its script and date parts) | `orgId, documentId, id` (latest reading of a file); `orgId, studentId, current` (the file view and the consistency run) |
+| `DocumentFinding` (changed) | Adds `extractionIds`, `source` (`rule` or `model`: who compared the values) and `dedupeKey` (check, fields and document IDs, never values); `status` gains `outdated` | unchanged: `valuesSealed` sensitive, `resolutionNote` personal | adds `orgId, studentId, id` (the findings list) |
+| `AiRun` (changed) | `outcome` gains `consent_missing` | none | unchanged |
+
+Rules as built:
+
+- **Readings never change.** A new reading of the same file is a new row; the earlier one stops being `current`. A reading names the `AiRun` that made it; the run holds no content.
+- **Values as written.** Names are stored as each document writes them. A date keeps its calendar and parts; an AD date is normalised to `YYYY-MM-DD` only when the day exists; a BS date has no AD date until a sourced BS calendar table exists.
+- **Masked by default.** Views show which fields were read, how surely and where. Values are read with a POST that writes `extraction.reveal` or `finding.reveal` in the same transaction.
+- **Findings** move from `open` to `resolved`, `accepted` or `document_requested` by a named person with a reason (`finding.decide`), with a conditional write; a decision is final. The consistency run marks an open finding `outdated` when a document it names was replaced, or when code no longer raises it. It never raises a finding again that is open or decided.
+- **Retention:** readings and findings go with the student's documents (row below).
 
 ## Key relationships
 
@@ -198,7 +214,7 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Fee receipts and invoices | At least 5 years | Delete |
 | Agreements, advice notes | 7 years | Delete |
 | Document checklists (with their sealed facts) and checklist items | With the student's documents | Delete with the documents |
-| Uploaded documents, rejected uploads, findings | With the student's documents | Delete with the documents |
+| Uploaded documents, rejected uploads, findings, AI readings of documents | With the student's documents | Delete with the documents |
 | File approvals | With the student record | Keep with the minimal record |
 | Templates and their versions | While the organisation is a customer; a version an agreement used is kept as long as the agreement | Delete with the organisation |
 | Service agreements, including void ones, and the signed copy (a `Document`) | 7 years | Delete |

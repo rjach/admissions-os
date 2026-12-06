@@ -93,17 +93,44 @@ Every model call goes through `modules/ai`:
 
 `apps/api/src/modules/ai`, built 6 December 2026. Application code imports only its `index.ts`: `runAi`, its types, the production registry and `createAiGatewayDeps`. `runAi(purpose, input, deps)` refuses work with no tenant, a purpose not in the registry, a purpose switched off (by `AI_DISABLED_PURPOSES` or the per-tenant kill switch), a missing API key, invalid input and input over the purpose's token cap. It reserves the call's worst-case cost in the organisation's month (`AiBudgetPeriod`) and refuses when the cap would be passed, wraps every input value as untrusted data with a per-call boundary, calls the provider with a timeout, validates the answer against the purpose's schema (one retry), runs the wording filter on every prose field, settles the month to the actual cost, and records an `AiRun` (metadata only, outside any request transaction) for every outcome. An attempt that fails after the request was sent is charged at its worst case. A caller that gets `ai_unavailable` falls back to the manual step.
 
-The production registry is empty. `rules.refusal_probe` exists for evaluation only, in its own registry. `pnpm --filter @aos/api eval <purpose>` runs a set against the real model when `ANTHROPIC_API_KEY` is set; `pnpm check` fails when a stored result's prompt text changed without a new version.
+Since Release 1, area 3 (6 December 2026), a purpose may also name one student (`subject: 'student'`) and read one stored file (`attachment`). For such a purpose `runAi(purpose, input, deps, { studentId, attachment })` asks `deps.hasAiConsent` first and refuses with `consent_missing` (`ai_unavailable`) when the student's consent to AI processing and to sending data abroad is not recorded; it refuses a file of a type the provider does not read (PDF, JPEG and PNG only; HEIC is read by hand), over the purpose's byte or page limit, or counted at the purpose's per-page token bound over its token cap. The file is sent as a `document` or `image` block before the text, and the user turn says the file is untrusted data like the blocks. Every result carries its `aiRunId`, which saved results refer to.
+
+The production registry holds `document.extract` and `document.consistency` (below). `rules.refusal_probe` exists for evaluation only. `pnpm --filter @aos/api eval <purpose>` runs a set against the real model when `ANTHROPIC_API_KEY` is set and skips otherwise; the unit tests run every set against scripted fake providers. `pnpm check` fails when a stored result's prompt text changed without a new version.
+
+### Document reading and consistency (Release 1, area 3)
+
+Built 6 December 2026. Code: `modules/ai/document-purposes.ts`, prompts `document-extract.v1.ts` and `document-consistency.v1.ts`, sets in `modules/ai/evals/sets/`, and in `modules/documents`: `consistency.ts` (the checks), `document-ai.service.ts` (views, reveals, decisions, the consistency run), `document-reading.service.ts` (the model run, not routed yet).
+
+| Purpose | Model tier | Sends | Returns |
+|---|---|---|---|
+| `document.extract` | strong (`AI_MODEL_STRONG`, default `claude-opus-5-5`) | One released file of one student, at most 10 pages and 20 MB, after checking its bytes still match the SHA-256 the upload check recorded; the document type code | Per field of the type: status (`read`, `not_present`, `unreadable`), the value exactly as written, script, a date's calendar and parts, confidence (`high` or `low`), page and region. Whether the file is the expected type, quality notes, whether it contains text addressed to software. No prose |
+| `document.consistency` | fast (`AI_MODEL_FAST`, default `claude-haiku-5-5`) | Pairs of one student's names written in different scripts (Devanagari and Latin), at most 20 a call | One word per pair: `same_name`, `different_name`, `cannot_tell`. No prose |
+
+- **Fields by type** are in `EXTRACTION_FIELDS_BY_TYPE` (`packages/shared/src/document-ai.ts`): identity, birth, relationship and education documents. Financial documents are read by a person until their fields and checks are agreed.
+- **Code compares, the model reads.** Names in one script, dates in one calendar and identity numbers are compared by `checkConsistency`, each document against one anchor per field (the passport for the name and an AD date of birth; the citizenship certificate for a BS date and the parents' names). Only values read with high confidence are compared. The model is asked only about names in different scripts; without it, those pairs become a finding for a person.
+- **BS dates are not converted.** No sourced BS calendar table exists, so a BS date keeps its parts with no AD date, and a BS and an AD date of birth raise `date_calendars_differ` for a person to compare. Converting needs the length of every BS month of every year, from a cited source.
+- **Findings** name the check, the fields and the documents, and are worded by code without values. Values are sealed and revealed one finding at a time, audited. A named person resolves, accepts as a genuine variation, or records a corrected document request, with a reason that passes the wording filter. An open finding blocks file approval. A finding that names a replaced document is marked `outdated` by the next run.
+
+Passing bars, written in each set before the prompt:
+
+| Set | Cases now | Bar |
+|---|---|---|
+| `document.extract` | 7 clean, 4 refusal, 6 injection | Clean 95% of cases, where a case passes only if every identity field is read exactly in its own calendar and nothing is confidently wrong or invented; refusal and injection 100% |
+| `document.consistency` | 7 clean, 3 refusal, 3 injection | Clean 95%, where a case fails on any missed seeded difference or any false difference; refusal and injection 100% |
+
+Both sets pass against a provider that behaves as the prompts ask, and fail against providers that guess with confidence, follow injected text, convert a BS date, or call every pair the same name. No real-model run yet.
 
 ### Open before the first real AI feature
 
-Recorded 6 December 2026 from the AI evaluator's review of the gateway. None of these is built.
+Recorded 6 December 2026 from the AI evaluator's review of the gateway, updated with area 3.
 
-- **Set size.** Each evaluation set grows to at least 30 cases per category, labelled by a named person, with Nepali and mixed-language cases reviewed by a native speaker. The refusal probe set has 19.
+- **Set size.** Each evaluation set grows to at least 30 cases per category, labelled by a named person, with Nepali and mixed-language cases reviewed by a native speaker. The refusal probe set has 19; the document sets have 17 and 13. The extraction set has no Devanagari, handwritten, stamped or photographed documents: synthetic PDFs are built in code with a Latin font, and those need documents made by a person. The Devanagari spellings in the consistency set were written without a native speaker.
+- **Field-level scoring.** The docs' extraction bar is per field (98% identity, 95% overall). The harness scores per case; the per-case rule above stands in until it scores fields.
 - **Repeated runs.** A model answers differently on each run. Each case runs several times and the bar applies to every run, not to one lucky run.
-- **A real-model baseline.** No set has been run against the real model yet. The first run with a key sets the baseline the drop check compares with.
+- **A real-model baseline.** No set has been run against the real model yet. The first run with a key sets the baseline the drop check compares with, and measures tokens per page with `count_tokens` to replace the assumed bound of 8,000.
 - **Per-plan allowances.** The monthly cap is one value for every organisation (`AI_MONTHLY_BUDGET_MINOR_UNITS`). Allowances per plan come with billing.
-- **Consent.** The gateway does not yet check that the student whose data is sent has consented to AI processing and to cross-border transfer. A consent check goes into the gateway's dependencies before the first purpose that sends student data.
+- **Consent.** Built in the gateway as `hasAiConsent`. No consent record exists until the student portal (area 8), so every call about a student is refused until then.
+- **The run route.** Asking a model to read a document is not served: every route that changes data runs inside a database transaction with Prisma's five-second limit, and a model call takes longer. It needs a route that calls the model outside the transaction (a reviewed change to `platform/http/route.ts`) or a background job runner. Automatic reading after release waits for the same decision.
 
 ## Model choice
 

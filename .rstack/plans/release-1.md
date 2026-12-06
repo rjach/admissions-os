@@ -31,6 +31,7 @@ Scope: every R1 item in `docs/10-roadmap.md` and every R1 page in `docs/02-produ
 | W | Website: `apps/website` (Next.js), pages from `marketing/`, legal, security, pricing, demo request, free tools | build, Lighthouse-style checks, browser walk |
 | 1 | Students core: leads, students list and record, tasks, timeline, `/today`, basic `/dashboard`, settings (organisation, branches, team) | unit, integration two-org, browser |
 | 2 | Documents: checklist from packs, upload to quarantine and release, review queue, file approval, templates, service agreement | same |
+| 2b | Background jobs (MongoDB-backed queue with leases, retries and per-tenant context) and the upload check moved onto it | job tests, integration |
 | 3 | AI: document extraction and consistency findings through the gateway, eval sets, findings in review | eval runner on the fake, unit |
 | 4 | Providers with the registration gate, applications board, application pack | same as 1 |
 | 5 | Visa board, checklist, funds worksheet, NOC | same |
@@ -54,7 +55,7 @@ Filled in as found.
 | 1 | Finance and front desk have no student access | Deny until fees (area 6) defines what finance needs | Read-only student list for either role |
 | 1 | `tenantRoute` cannot set a per-route rate limit, so student search has only the server-wide limit (`08-security-soc2.md` asks for one on search) | Not changed: `route.ts` is a reviewed platform change of its own | Approve that change |
 | 1 | Team: members invited before branches had a picker have no branches, so as non-owners they cannot create leads or students | `POST /members/:memberId/branches` added; the owner sets branches | |
-| 2 | The upload check runs inside the route's database transaction (Prisma default 5 seconds). A slow scan of a large file could time out after the file was released, leaving the record pending with the file already in `documents` | Not changed: needs a per-route transaction timeout in `route.ts` (a reviewed platform change) or a background job | Approve either |
+| 2 | The upload check runs inside the route's database transaction (Prisma default 5 seconds). A slow scan of a large file could time out after the file was released, leaving the record pending with the file already in `documents` | Founder chose a background job, 6 December 2026. The completion route only queues the check; a job worker runs `checkUpload` outside any request transaction and releases or rejects the file. Built as area 2b after area 3 | |
 | 2 | Source pack: the directory client cannot read the organisation's `countryCode` | `np` for every organisation in Release 1 | Make `countryCode` readable in `platform/db/directory-scope.ts` (reviewed change) |
 | 2 | Gate placement: onboarding to documents needs a signed agreement; documents to applications needs it and file approval. Uploads are not blocked by stage | As stated | Gate uploads on the signed agreement too |
 | 2 | `template.manage` is owner only | As stated | Add branch managers |
@@ -62,7 +63,16 @@ Filled in as found.
 | 2 | Default templates are English only, in code (`modules/templates/default-templates.ts`), with bracketed lines for refunds and grievances and a blank BS date line | No BS converter yet; Nepali text needs a native speaker | Ship Nepali defaults after review; move defaults into `packs/` |
 | 2 | Generated agreements are plain text; no PDF | As stated | A printable view on the web side |
 | 2 | Nothing writes `DocumentFinding` until area 3, and nothing limits how many unfinished upload tickets a file can have | As stated | A cap on open tickets |
+| 3 | "Read this document" cannot be served: every changing route runs in a Prisma transaction (5 seconds) and a model call takes longer. Same blocker as the area 2 upload check | Not routed. `extractDocument` and the model name comparer are built and unit-tested; the file view says AI reading is unavailable (`not_set_up`). Automatic reading after release waits too | Approve a `route.ts` option that runs a handler outside the transaction and writes its audit in its own short one, or a background job runner |
+| 3 | No consent record exists (area 8), and `docs/07` requires the consent check before the first purpose that sends student data | The gateway asks `hasAiConsent` for every student purpose and refuses with `consent_missing`. Nothing supplies `true` in production | Record consent on paper and in the staff app before the portal exists |
+| 3 | No sourced BS calendar table, so BS dates cannot be normalised to AD | BS dates keep calendar and parts; a BS and an AD date of birth raise `date_calendars_differ` for a person | Commission a sourced BS table through `research-update`, with conversion vectors |
+| 3 | `docs/07` says fields by type live in the country pack; the pack schema has none | `EXTRACTION_FIELDS_BY_TYPE` in `packages/shared`, identity, birth, relationship and education types only | Move the field lists into `packs/` (a pack schema change and version bump); add financial types |
+| 3 | A PDF cannot be cut to the pages needed without a PDF library | The whole file is sent, capped at 10 pages and 20 MB | Approve a PDF library, or a lower page cap |
+| 3 | Finding decisions follow `docs/03-workflows.md` (resolved, accepted as a genuine variation, corrected document requested), not "acknowledge or dismiss" | As stated. `document_requested` records the request; returning the document is the existing return route | Link the two in one action |
+| 3 | Every open finding blocks file approval, including `info` ones (calendar and script comparisons a person makes) | As stated | Let `info` findings not block |
 
 Area 1 backend: built 6 December 2026 (API contract in the area 1 report). Screens next.
 
 Area 2 backend: built 6 December 2026 (checklist, uploads, review queue, file approval, templates, agreements, gates). Screens next.
+
+Area 3 backend: built 6 December 2026 (purposes `document.extract` and `document.consistency` with evaluation sets on fakes, consent check and file input in the gateway, code consistency checks, readings and findings views, reveals, decisions, consistency run). The model run route waits on the decision above. Screens next.
