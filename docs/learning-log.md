@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: Re-exporting pack code from the shared index put it in the web bundle
+- **We believed:** anything exported from `@aos/shared` that the web app does not import is dropped by tree-shaking.
+- **We learned:** exporting the country pack modules from `packages/shared/src/index.ts` grew the web's initial script from 114.1 kB to 119.1 kB gzip, 0.9 kB under budget, although the web imports none of it. Building Zod schemas and calling the English error messages at module level are side effects the bundler keeps.
+- **Source of correction:** measurement (`pnpm build && pnpm size`), during unit 4 of the foundation plan.
+- **Changed:** `packages/shared/package.json` exports packs as `@aos/shared/packs`; `docs/06-country-packs.md`.
+- **Rule going forward:** code only the API needs goes behind its own subpath export, not the shared index. Run `pnpm build && pnpm size` after any change to `packages/shared`, not only after web changes.
+
 ### 2026-12-06: The founder set the stack; MongoDB removes the database-level isolation layer
 - **We believed:** Next.js on Vercel with Postgres row-level security, and private S3 for documents (ADR-0001, ADR-0002).
 - **We learned:** the founder chose Vite and TanStack on the web, Node.js with Pino, MongoDB through Prisma, Cloudinary for files, and Docker. MongoDB has no row-level security, so tenant isolation is one guarded client in `apps/api/src/platform/db` plus tests, with nothing behind it.

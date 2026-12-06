@@ -11,7 +11,7 @@ Draft content for the pack files. Status: **unreviewed**. Every figure must be c
 | Provider registration | CRICOS provider and course codes |
 | Regulators | Department of Home Affairs (visa); Department of Education, TEQSA and ASQA (providers and agents) |
 
-## Figures (`figures.yaml`)
+## Figures (`figures.json`)
 
 | Code | Value | Effective | Confidence |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Draft content for the pack files. Status: **unreviewed**. Every figure must be c
 | `au.npl.2027` | 295,000 new commencements | 2027 | `[H]` |
 | `au.commission.onshore_transfer_ban_from` | Acceptances after 31 March 2026 | | `[M]` |
 
-## Application rules from 2 October 2026 (`application-rules.yaml`)
+## Application rules from 2 October 2026 (`application-rules.json`)
 
 Added 5 December 2026. Confidence `[M]`: two law-firm sources agree (A27, A28); the Home Affairs factsheet (A26) could not be read. Detail and the full lists are in `research/australia-regulation.md`.
 
@@ -40,7 +40,7 @@ Added 5 December 2026. Confidence `[M]`: two law-firm sources agree (A27, A28); 
 
 Add to the wording filter: claims that a spouse or child can accompany or join a student, unless an exception is recorded on the file.
 
-## Stages (`stages.yaml`)
+## Stages (`stages.json`)
 
 **Application:** preparing → submitted → provider GS check → conditional offer → unconditional offer → accepted and deposit paid → CoE issued. Side states: deferred, withdrawn, rejected by provider, offer lapsed.
 
@@ -64,7 +64,7 @@ Displayed in AUD and NPR with the exchange rate, its date and its source. The wo
 - Evidence Level 3 since 8 January 2026 `[M]`: financial capacity and English evidence are required with the application. The checklist marks them as required, not conditional.
 - Refusal rates are high. The product does not display or estimate them for a student. The owner's dashboard shows the consultancy's own outcomes only.
 
-## Genuine Student questions (`gs.yaml`)
+## Genuine Student questions (`gs.json`, not built yet)
 
 Topics, to be replaced with the exact text from the live form:
 
@@ -85,7 +85,7 @@ Provider GS forms differ. Store each provider's own form requirements on the pro
 - Study gap: flag unexplained gaps over a configurable length.
 - Course progression: flag when the proposed course is at a lower level than the highest completed qualification, so the counsellor makes sure the student addresses it in their own answer.
 
-## Agent rules (`agent-rules.yaml`)
+## Agent rules (`agent-rules.json`)
 
 | Code | Rule | Product behaviour |
 |---|---|---|

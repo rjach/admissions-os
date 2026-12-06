@@ -40,18 +40,18 @@ Write the findings to `research/<country>-regulation.md` with confidence tags an
 
 `docs/country-packs/<code>-<name>.md`, following the existing structure: basics, figures with confidence, stages, document types, checklist rules, consistency parameters, agent rules, templates, "to confirm before release".
 
-## 4. Write the pack files (once the app exists)
+## 4. Write the pack files
 
-Under `packs/<code>/` as laid out in `docs/06-country-packs.md`. Every figure has a source ID, retrieved date and confidence. Set `next_review`.
+JSON files under `packs/<code>/`, and the corridor overlay under `packs/corridors/<source>-<destination>/`, as laid out in `docs/06-country-packs.md`. Every figure and rule has source IDs, a retrieved date and a confidence. Set `next_review`. The pack loader test in `apps/api/src/platform/packs/load-packs.test.ts` loads every pack in `packs/`; run `pnpm check` and fix every issue it names.
 
 ## 5. Fixtures
 
-At least three synthetic student files with the expected checklist and expected findings: a simple case, a complex funding case, and an awkward case (dependants, previous refusal, name variation).
+At least three synthetic student files with the expected checklist and expected findings, under `apps/api/src/test/synthetic/`: a simple case, a complex funding case, and an awkward case (dependants, previous refusal, name variation).
 
 ## 6. Review
 
 - `compliance-reviewer` on the pack.
-- A practitioner in that country reads the document list and stages. Record who and when in `pack.yaml`. A persona agent does not count as a practitioner.
+- A practitioner in that country reads the document list and stages. Record who and when in `pack.json` (`reviewed_by`, `reviewed_on`). A persona agent does not count as a practitioner.
 - A lawyer for regulator duties if the pack will drive compliance features.
 
 ## 7. Release
