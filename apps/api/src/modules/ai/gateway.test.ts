@@ -208,6 +208,32 @@ describe('runAi', () => {
     expectOneContentFreeRun(deps.runs, outcome);
   });
 
+  it('settles the month’s reservation to the actual cost of the call', async () => {
+    const deps = makeDeps({ runs: createInMemoryAiRunStore(40) });
+    await asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps));
+    expect(deps.runs.committed(ORG_A, '2026-12')).toBe(41);
+  });
+
+  it('lets only as many concurrent calls reach the model as the budget holds', async () => {
+    let reachedModel = 0;
+    const slowProvider: ModelProvider = {
+      complete: async () => {
+        reachedModel += 1;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return answer(VALID_ANSWER);
+      },
+    };
+    const deps = makeDeps({ provider: slowProvider, runs: createInMemoryAiRunStore(BUDGET - 1) });
+    const results = await Promise.allSettled([
+      asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps)),
+      asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps)),
+      asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps)),
+    ]);
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected', 'rejected']);
+    expect(reachedModel).toBe(1);
+    expect(deps.runs.committed(ORG_A, '2026-12')).toBe(BUDGET);
+  });
+
   it('refuses invalid input with paths and reasons, never values', async () => {
     const { provider, requests } = fakeProvider(answer(VALID_ANSWER));
     const deps = makeDeps({ provider });

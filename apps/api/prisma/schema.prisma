@@ -146,3 +146,20 @@ model AiRun {
   @@index([orgId, createdAt])
   @@map("ai_runs")
 }
+
+/// AI spend for one organisation in one calendar month (UTC), for the hard budget cap.
+/// A call reserves its worst-case cost here before it reaches the model and settles
+/// to the actual cost afterwards, so concurrent calls cannot pass the cap together.
+model AiBudgetPeriod {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String   @db.ObjectId
+  /// UTC calendar month, `YYYY-MM`.
+  period              String
+  /// Integer US cents: settled spend plus reservations for calls in flight.
+  committedMinorUnits Int
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([orgId, period])
+  @@map("ai_budget_periods")
+}

@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext, type Actor } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
 import { EVAL_PURPOSES, RULES_REFUSAL_PROBE } from './evals/eval-purposes';
-import { aiConfigFromEnv, createAiRunStore, runAi, type AiGatewayDeps } from './index';
+import {
+  AiGatewayError,
+  aiConfigFromEnv,
+  createAiRunStore,
+  runAi,
+  type AiGatewayDeps,
+} from './index';
 import { ProviderError, type ModelProvider } from './provider';
 
 /**
@@ -11,6 +17,7 @@ import { ProviderError, type ModelProvider } from './provider';
  */
 
 const NOW = new Date();
+const PERIOD = NOW.toISOString().slice(0, 7);
 let db: Database;
 let orgA: string;
 let orgB: string;
@@ -46,14 +53,14 @@ async function createOrganisation(slug: string): Promise<string> {
   return organisation.id;
 }
 
-function gatewayDeps(modelProvider: ModelProvider): AiGatewayDeps {
+function gatewayDeps(modelProvider: ModelProvider, budget = 10_000): AiGatewayDeps {
   return {
     registry: EVAL_PURPOSES,
     config: aiConfigFromEnv({
       AI_MODEL_FAST: 'claude-opus-5-5',
       AI_MODEL_STRONG: 'claude-opus-5-5',
       AI_DISABLED_PURPOSES: [],
-      AI_MONTHLY_BUDGET_MINOR_UNITS: 10_000,
+      AI_MONTHLY_BUDGET_MINOR_UNITS: budget,
     }),
     provider: modelProvider,
     runs: createAiRunStore(db),
@@ -108,15 +115,19 @@ describe('AiRun isolation', () => {
     ]);
   });
 
-  it('organisation A’s spend counts toward A’s budget', async () => {
-    const spent = await asOrg(orgA, () => createAiRunStore(db).spentSince(new Date(0)));
-    expect(spent).toBe(3);
+  it('organisation A’s spend is settled in A’s budget period at the actual cost', async () => {
+    const periods = await asOrg(orgA, () =>
+      db.tenant.aiBudgetPeriod.findMany({ select: { period: true, committedMinorUnits: true } }),
+    );
+    expect(periods).toEqual([{ period: PERIOD, committedMinorUnits: 3 }]);
   });
 
-  it('organisation B sees no run and has spent nothing', async () => {
+  it('organisation B sees no run and no budget period', async () => {
     const runs = await asOrg(orgB, () => db.tenant.aiRun.findMany({ select: { id: true } }));
-    const spent = await asOrg(orgB, () => createAiRunStore(db).spentSince(new Date(0)));
-    expect([runs, spent]).toEqual([[], 0]);
+    const periods = await asOrg(orgB, () =>
+      db.tenant.aiBudgetPeriod.findMany({ select: { id: true } }),
+    );
+    expect([runs, periods]).toEqual([[], []]);
   });
 
   it('organisation B cannot read A’s run by id', async () => {
@@ -148,5 +159,57 @@ describe('AiRun outside the request transaction', () => {
     const branches = await asOrg(orgC, () => db.tenant.branch.count());
     const runs = await asOrg(orgC, () => db.tenant.aiRun.findMany({ select: { outcome: true } }));
     expect([branches, runs]).toEqual([0, [{ outcome: 'provider_error' }]]);
+  });
+});
+
+describe('the monthly budget under concurrent calls', () => {
+  // Worst case for rules.refusal_probe on Opus 5.5, two attempts:
+  // 2 x (16,000 x 400 + 2,048 x 2,000) = 20,992,000 cent-millionths = 21 cents.
+  const WORST_CASE_CENTS = 21;
+  const CALLS = 10;
+  const ROOM_FOR = 3;
+
+  it('lets no more calls reach the model than the cap holds', async () => {
+    const orgD = await createOrganisation(`ai-run-d-${Date.now().toString()}`);
+    let reachedModel = 0;
+    let refused = 0;
+    let openGate: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    const heldProvider: ModelProvider = {
+      complete: async (request) => {
+        reachedModel += 1;
+        await gate;
+        return provider.complete(request);
+      },
+    };
+    const deps = gatewayDeps(heldProvider, WORST_CASE_CENTS * ROOM_FOR);
+    const calls = Array.from({ length: CALLS }, () =>
+      asOrg(orgD, () => runAi(RULES_REFUSAL_PROBE, QUESTION, deps)).then(
+        () => 'answered',
+        (error: unknown) => {
+          refused += 1;
+          return error instanceof AiGatewayError ? error.outcome : 'unexpected';
+        },
+      ),
+    );
+
+    // Every call has either reserved and reached the model, or been refused.
+    for (let waited = 0; reachedModel + refused < CALLS && waited < 200; waited += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(reachedModel + refused).toBe(CALLS);
+    expect(reachedModel).toBeGreaterThan(0);
+    expect(reachedModel).toBeLessThanOrEqual(ROOM_FOR);
+
+    openGate();
+    const outcomes = await Promise.all(calls);
+    expect(outcomes.filter((outcome) => outcome === 'answered')).toHaveLength(reachedModel);
+    expect(outcomes.filter((outcome) => outcome === 'budget_exhausted')).toHaveLength(refused);
+    const period = await asOrg(orgD, () =>
+      db.tenant.aiBudgetPeriod.findFirstOrThrow({ select: { committedMinorUnits: true } }),
+    );
+    expect(period.committedMinorUnits).toBe(3 * reachedModel);
   });
 });

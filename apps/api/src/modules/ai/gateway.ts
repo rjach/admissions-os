@@ -104,14 +104,22 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
   const model = deps.config.models[purpose.tier];
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
 
+  const period = monthOf(deps.now());
+  let reservedMinorUnits = 0;
+
   const finish = async (outcome: AiRunOutcome): Promise<void> => {
+    const costMinorUnits = costInMinorUnits(model.price, usage);
+    // Settled before the record, so a failed record cannot leave the reservation held.
+    if (reservedMinorUnits > 0) {
+      await deps.runs.settle(orgId, period, costMinorUnits - reservedMinorUnits);
+    }
     await deps.runs.record(orgId, {
       purposeId: purpose.id,
       promptVersion: String(purpose.prompt.version),
       model: model.id,
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
-      costMinorUnits: costInMinorUnits(model.price, usage),
+      costMinorUnits,
       durationMs: Math.max(0, deps.now().getTime() - startedAt),
       outcome,
     });
@@ -147,10 +155,15 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
     return fail('input_too_large');
   }
 
-  const spent = await deps.runs.spentSince(startOfMonthUtc(deps.now()));
-  if (spent + worstCaseCost(purpose, model.price) > deps.config.monthlyBudgetMinorUnits) {
-    return fail('budget_exhausted');
-  }
+  const worstCase = worstCaseCost(purpose, model.price);
+  const reserved = await deps.runs.reserve(
+    orgId,
+    period,
+    worstCase,
+    deps.config.monthlyBudgetMinorUnits,
+  );
+  if (!reserved) return fail('budget_exhausted');
+  reservedMinorUnits = worstCase;
 
   const request: Omit<ModelRequest, 'signal'> = {
     model: model.id,
@@ -233,8 +246,9 @@ function worstCaseCost<TInput extends Partial<Record<string, string>>, TOutput>(
   });
 }
 
-function startOfMonthUtc(moment: Date): Date {
-  return new Date(Date.UTC(moment.getUTCFullYear(), moment.getUTCMonth(), 1));
+/** The budget period: the UTC calendar month, `YYYY-MM`. */
+function monthOf(moment: Date): string {
+  return moment.toISOString().slice(0, 7);
 }
 
 async function callWithTimeout(
