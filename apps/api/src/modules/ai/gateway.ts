@@ -288,6 +288,52 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
   return fail('output_invalid');
 }
 
+/** Why a purpose would be refused before any input is read. */
+export type AiAvailability =
+  | { available: true }
+  | {
+      available: false;
+      reason: 'turned_off' | 'not_set_up' | 'switched_off' | 'consent_missing' | 'budget_used';
+    };
+
+/**
+ * Whether a call of this purpose for this student would get past the checks
+ * that do not depend on its input, so a screen can say so before anyone asks.
+ * Reads the same switches, consent and budget as `runAi`, in the order a
+ * person can act on them: the organisation's feature flag first.
+ *
+ * @param purpose - A registered purpose
+ * @param deps - The gateway dependencies
+ * @param options - The student the call would be about
+ * @returns Available, or the first reason it is not
+ * @throws TenantContextMissingError outside a tenant context
+ */
+export async function checkAiAvailability<TInput extends Partial<Record<string, string>>, TOutput>(
+  purpose: AiPurpose<TInput, TOutput>,
+  deps: AiGatewayDeps,
+  options: { studentId?: string } = {},
+): Promise<AiAvailability> {
+  const orgId = requireOrgId(`ai.${purpose.id}.availability`);
+  if (await deps.isKillSwitchOn(purpose.id, orgId))
+    return { available: false, reason: 'turned_off' };
+  if (!deps.provider) return { available: false, reason: 'not_set_up' };
+  if (deps.config.disabledPurposes.has(purpose.id)) {
+    return { available: false, reason: 'switched_off' };
+  }
+  if (purpose.subject === 'student') {
+    const consented =
+      options.studentId !== undefined &&
+      (await deps.hasAiConsent({ orgId, studentId: options.studentId, purposeId: purpose.id }));
+    if (!consented) return { available: false, reason: 'consent_missing' };
+  }
+  const model = deps.config.models[purpose.tier];
+  const spent = await deps.runs.committedSpend(orgId, monthOf(deps.now()));
+  if (spent + worstCaseCost(purpose, model.price) > deps.config.monthlyBudgetMinorUnits) {
+    return { available: false, reason: 'budget_used' };
+  }
+  return { available: true };
+}
+
 async function isDisabled(purposeId: string, orgId: string, deps: AiGatewayDeps): Promise<boolean> {
   if (deps.config.disabledPurposes.has(purposeId)) return true;
   return deps.isKillSwitchOn(purposeId, orgId);

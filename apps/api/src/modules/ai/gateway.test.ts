@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { runWithContext, TenantContextMissingError } from '../../platform/context';
 import { SYNTHETIC } from '../../test/synthetic';
 import { aiConfigFromEnv } from './config';
-import { AiGatewayError, runAi, type AiGatewayDeps } from './gateway';
+import { killSwitchFromFlags } from './deps';
+import { DOCUMENT_EXTRACT } from './document-purposes';
+import { AiGatewayError, checkAiAvailability, runAi, type AiGatewayDeps } from './gateway';
 import {
   ProviderError,
   type ModelProvider,
@@ -638,5 +640,110 @@ describe('aiConfigFromEnv', () => {
         AI_DISABLED_PURPOSES: [],
       }),
     ).toThrow(/claude-unknown-model has no price/);
+  });
+});
+
+describe('the AI feature flag (off by default)', () => {
+  const READ_INPUT = { documentType: 'np.passport' };
+  const READ_OPTIONS = { studentId: STUDENT_ID, attachment: ATTACHMENT };
+
+  function flagged(on: (orgId: string) => boolean, overrides: Partial<AiGatewayDeps> = {}) {
+    const fake = fakeProvider(answer(VALID_ANSWER));
+    const deps = makeDeps({
+      registry: AI_PURPOSES,
+      provider: fake.provider,
+      isKillSwitchOn: killSwitchFromFlags((_flagKey, orgId) => Promise.resolve(on(orgId))),
+      ...overrides,
+    });
+    return { deps, requests: fake.requests };
+  }
+
+  it('refuses before any provider call when the flag is not on for the organisation', async () => {
+    const { deps, requests } = flagged(() => false);
+    const error = await gatewayError(
+      asOrg(ORG_A, () => runAi(DOCUMENT_EXTRACT, READ_INPUT, deps, READ_OPTIONS)),
+    );
+    expect([error.code, error.outcome]).toEqual(['ai_unavailable', 'disabled']);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('goes on to the next check when the flag is on', async () => {
+    const { deps, requests } = flagged(() => true, {
+      hasAiConsent: () => Promise.resolve(false),
+    });
+    const error = await gatewayError(
+      asOrg(ORG_A, () => runAi(DOCUMENT_EXTRACT, READ_INPUT, deps, READ_OPTIONS)),
+    );
+    expect(error.outcome).toBe('consent_missing');
+    expect(requests).toHaveLength(0);
+  });
+
+  it('does not let one organisation’s flag turn reading on for another', async () => {
+    const { deps } = flagged((orgId) => orgId === ORG_A, {
+      hasAiConsent: () => Promise.resolve(false),
+    });
+    const ofA = await gatewayError(
+      asOrg(ORG_A, () => runAi(DOCUMENT_EXTRACT, READ_INPUT, deps, READ_OPTIONS)),
+    );
+    const ofB = await gatewayError(
+      asOrg(ORG_B, () => runAi(DOCUMENT_EXTRACT, READ_INPUT, deps, READ_OPTIONS)),
+    );
+    expect([ofA.outcome, ofB.outcome]).toEqual(['consent_missing', 'disabled']);
+  });
+});
+
+describe('checkAiAvailability', () => {
+  const ready = () =>
+    makeDeps({
+      registry: AI_PURPOSES,
+      isKillSwitchOn: () => Promise.resolve(false),
+      hasAiConsent: () => Promise.resolve(true),
+    });
+  const check = (deps: AiGatewayDeps, studentId: string | undefined = STUDENT_ID) =>
+    asOrg(ORG_A, () => checkAiAvailability(DOCUMENT_EXTRACT, deps, studentId ? { studentId } : {}));
+
+  it('is available when every switch is on, consent is recorded and the budget allows', async () => {
+    const deps = ready();
+    deps.config = { ...deps.config, monthlyBudgetMinorUnits: 1_000_000 };
+    expect(await check(deps)).toEqual({ available: true });
+  });
+
+  it('reports the feature flag first, even with nothing else set up', async () => {
+    const deps = makeDeps({
+      provider: undefined,
+      isKillSwitchOn: () => Promise.resolve(true),
+      hasAiConsent: () => Promise.resolve(false),
+    });
+    expect(await check(deps)).toEqual({ available: false, reason: 'turned_off' });
+  });
+
+  it('reports a missing provider key as not set up', async () => {
+    expect(await check(makeDeps({ provider: undefined }))).toEqual({
+      available: false,
+      reason: 'not_set_up',
+    });
+  });
+
+  it('reports a purpose switched off in configuration', async () => {
+    const deps = ready();
+    deps.config = { ...deps.config, disabledPurposes: new Set(['document.extract']) };
+    expect(await check(deps)).toEqual({ available: false, reason: 'switched_off' });
+  });
+
+  it('reports missing consent', async () => {
+    const deps = makeDeps({ hasAiConsent: () => Promise.resolve(false) });
+    expect(await check(deps)).toEqual({ available: false, reason: 'consent_missing' });
+  });
+
+  it('reports a budget that one more call would pass', async () => {
+    expect(await check(ready())).toEqual({ available: false, reason: 'budget_used' });
+  });
+
+  it('calls no model and records no run', async () => {
+    const fake = fakeProvider();
+    const deps = makeDeps({ provider: fake.provider });
+    await check(deps);
+    expect(fake.requests).toHaveLength(0);
+    expect(deps.runs.runs).toHaveLength(0);
   });
 });
