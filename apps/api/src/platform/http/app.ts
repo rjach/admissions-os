@@ -17,8 +17,11 @@ const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_INTERNAL_ERROR = 500;
 export const API_PREFIX = '/api';
 
-export interface AppDependencies extends RouteDependencies {
-  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET'>;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const PRODUCTION = 'production';
+
+export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'> {
+  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
 }
@@ -55,6 +58,37 @@ function registerErrorHandling(app: FastifyInstance): void {
   });
 }
 
+function originOf(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Refuses a request that changes data unless it comes from the web app. The
+ * session cookie is SameSite=Strict already; this is the second lock, and the
+ * one that still holds for an older browser that ignores SameSite.
+ */
+function refuseCrossSiteChanges(app: FastifyInstance, webOrigin: string): void {
+  const allowedOrigin = new URL(webOrigin).origin;
+  app.addHook('onRequest', (request, _reply, done) => {
+    if (SAFE_METHODS.has(request.method)) {
+      done();
+      return;
+    }
+    const { origin, referer } = request.headers;
+    const sender = origin === undefined ? originOf(referer) : originOf(origin);
+    if (sender === allowedOrigin) {
+      done();
+      return;
+    }
+    done(new AppError('forbidden', 'This request did not come from the Admissions OS app'));
+  });
+}
+
 /**
  * Builds the HTTP server. Takes everything it needs as arguments, so tests can
  * build one with a fake database and a fake session.
@@ -80,10 +114,12 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(rateLimit, { max: RATE_LIMIT_MAX_REQUESTS, timeWindow: RATE_LIMIT_WINDOW });
 
   registerErrorHandling(app);
+  refuseCrossSiteChanges(app, env.WEB_ORIGIN);
 
+  const secureCookies = env.NODE_ENV === PRODUCTION;
   await app.register(
     (api, _options, done) => {
-      for (const register of routes) register(api, { db, resolveSession });
+      for (const register of routes) register(api, { db, resolveSession, secureCookies });
       done();
     },
     { prefix: API_PREFIX },

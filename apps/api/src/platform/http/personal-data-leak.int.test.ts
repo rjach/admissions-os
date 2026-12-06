@@ -19,6 +19,8 @@ let app: FastifyInstance;
 let db: Database;
 let logs: CapturedLogger;
 
+const WEB_ORIGIN = 'http://localhost:5173';
+
 const studentInput = z.strictObject({ passportNumber: z.string().length(9) });
 
 const echoRoute = tenantRoute({
@@ -45,7 +47,7 @@ beforeAll(async () => {
   };
   logs = captureLogs('trace');
   app = await buildApp({
-    env: { WEB_ORIGIN: 'http://localhost:5173', COOKIE_SECRET: 'x'.repeat(32) },
+    env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: logs.logger,
     db,
     resolveSession: () => Promise.resolve(actor),
@@ -68,11 +70,21 @@ describe('a passport number never reaches the logs', () => {
     ['in a cookie', { method: 'GET', url: '/api/health', headers: { cookie: `p=${passport}` } }],
     [
       'in a body that fails validation',
-      { method: 'POST', url: '/api/students/check', payload: { passportNumber: passport } },
+      {
+        method: 'POST',
+        url: '/api/students/check',
+        headers: { origin: WEB_ORIGIN },
+        payload: { passportNumber: passport },
+      },
     ],
     [
       'in an unknown body field',
-      { method: 'POST', url: '/api/students/check', payload: { other: passport } },
+      {
+        method: 'POST',
+        url: '/api/students/check',
+        headers: { origin: WEB_ORIGIN },
+        payload: { other: passport },
+      },
     ],
     [
       'in a body that is not JSON',
@@ -80,7 +92,7 @@ describe('a passport number never reaches the logs', () => {
         method: 'POST',
         url: '/api/students/check',
         payload: `{"passportNumber": "${passport}"`,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', origin: WEB_ORIGIN },
       },
     ],
   ] as const)('when sent %s', async (_where, request) => {

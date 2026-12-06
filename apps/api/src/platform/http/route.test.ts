@@ -8,10 +8,13 @@ import { AppError } from '../errors';
 import { createLogger } from '../logger';
 import { buildApp } from './app';
 import { healthRoute } from './health';
-import { tenantRoute, type RegisteredRoute } from './route';
+import { publicRoute, tenantRoute, type RegisteredRoute } from './route';
 
 const ORG_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const SYNTHETIC_SECRET = 'x'.repeat(32);
+const WEB_ORIGIN = 'http://localhost:5173';
+// Changes are accepted only from the web app's origin (see csrf.test.ts).
+const FROM_WEB_APP = { origin: WEB_ORIGIN };
 
 function actorWithRole(role: Role): Actor {
   return { userId: 'cccccccccccccccccccccccc', orgId: ORG_A, role, branchIds: [] };
@@ -37,7 +40,7 @@ function fakeDatabase() {
 async function appWith(routes: RegisteredRoute[], actor: Actor | null, db: Database) {
   const resolveSession: SessionResolver = () => Promise.resolve(actor);
   return buildApp({
-    env: { WEB_ORIGIN: 'http://localhost:5173', COOKIE_SECRET: SYNTHETIC_SECRET },
+    env: { WEB_ORIGIN, COOKIE_SECRET: SYNTHETIC_SECRET, NODE_ENV: 'test' },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
     resolveSession,
@@ -82,6 +85,7 @@ describe('tenantRoute pipeline', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/branches',
+      headers: FROM_WEB_APP,
       payload: { name: 'Main' },
     });
     expect(response.statusCode).toBe(403);
@@ -93,6 +97,7 @@ describe('tenantRoute pipeline', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/branches',
+      headers: FROM_WEB_APP,
       payload: { name: '', unexpected: 'synthetic-value' },
     });
     expect(response.statusCode).toBe(400);
@@ -113,6 +118,7 @@ describe('tenantRoute pipeline', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/branches',
+      headers: FROM_WEB_APP,
       payload: { name: 'Main' },
     });
     expect(response.statusCode).toBe(200);
@@ -139,6 +145,7 @@ describe('tenantRoute pipeline', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/branches',
+      headers: FROM_WEB_APP,
       payload: { name: 'Main' },
     });
     expect(response.json()).toEqual({ id: 'branch-1', name: 'Main' });
@@ -202,5 +209,24 @@ describe('public routes', () => {
     const response = await app.inject({ method: 'GET', url: '/api/health' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
+  });
+});
+
+describe('per-route rate limit', () => {
+  it('refuses a public route past its own limit with rate_limited', async () => {
+    const limited = publicRoute({
+      method: 'POST',
+      url: '/limited',
+      output: z.object({}),
+      rateLimit: { max: 2, timeWindow: '1 minute' },
+      handler: () => Promise.resolve({}),
+    });
+    const app = await appWith([limited], null, fakeDatabase().db);
+    const send = () => app.inject({ method: 'POST', url: '/api/limited', headers: FROM_WEB_APP });
+    expect((await send()).statusCode).toBe(200);
+    expect((await send()).statusCode).toBe(200);
+    const refused = await send();
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toMatchObject({ error: { code: 'rate_limited' } });
   });
 });
