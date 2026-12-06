@@ -27,17 +27,18 @@ As far as the research shows, no ministry approval, licence or deposit applies t
 
 Nothing a customer sees. Everything later depends on it.
 
-Status on 6 December 2026: the items marked "done" were set up ahead of Phase 0 at the founder's request. No screens or features are built.
+Status on 6 December 2026: built and verified on stacked pull requests #1 and #3 to #9. Nothing is merged to `main` until the founder says so. Each line says how it was checked, or what blocks it.
 
-- Repository, linting with the security rules, hooks from `.claude/`, Docker. Done. CI is not set up.
-- Roles, permission function, request wrapper. Done. Sign-in with two-factor is not built; every tenant route answers "unauthenticated" until it is.
-- Tenant guard on the database client, with its tests. Done. Tests against a real MongoDB are not written.
-- Audit log. Done (the event and the same-transaction write).
-- Storage wrapper. Done for upload tickets and expiring download links. Quarantine checks and scanning are not built.
-- Redacting logger. Done. Error tracking: PostHog, chosen by the founder on 6 December 2026, receives only scrubbed reports (no message, no personal data). Built; off until the project key is set.
-- Country pack loader and rule engine with the `np` and `au` drafts.
-- AI gateway with purpose registry, metering and the evaluation harness.
-- Platform admin portal, first cut: tenants, plans, flags, admin users, admin audit (`12-platform-admin.md`).
+- **Repository, linting with the security rules, hooks, Docker, CI.** Done. GitHub Actions runs `pnpm check`, the build, the bundle budget, CodeQL, dependency review and the integration tests against MongoDB on every pull request (#1). All open pull requests are green.
+- **Roles, permission function, request wrapper, staff sign-in with two-factor.** Done (#3, #7). scrypt passwords, TOTP with a replay guard, hashed session tokens, lockout, invites with a resend limit, revocation on role change and deactivation. Checked by integration tests on a real MongoDB and by a browser walk on the Docker stack: a new person accepts an invite, sets up two-factor and signs in; an existing person signs in with two-factor and joins a second organisation.
+- **Tenant guard on the database client.** Done (#1). Integration tests on a real MongoDB: organisation A cannot read, list, change or delete B's records through any tenant route.
+- **Audit log.** Done. The event is written in the same transaction as the change. Admin changes are copied into the tenant's log as "Admissions OS support".
+- **Storage wrapper and upload checks.** Done (#5). Real file type, size, page count and a ClamAV scan before a file leaves quarantine; a real clamd flagged the EICAR test file. Blocked on the founder for one part: release and delete were not run against a real Cloudinary account (no credentials).
+- **Redacting logger and error tracking.** Done (#8). Errors are reduced to class, known code and stack frames; the leak test proves a synthetic passport number reaches no log line and no error report. PostHog, chosen by the founder on 6 December 2026, receives only these scrubbed reports. Blocked on the founder: the PostHog project key and data processing agreement. Until then reports go to the log only.
+- **Country pack loader and rule engine with the `np` and `au` drafts.** Done (#4). Three synthetic students produce their expected checklists. The pack figures still need a practitioner review before any customer sees them.
+- **AI gateway with purpose registry, metering and the evaluation harness.** Done (#6). Budget, kill switch, untrusted-data wrapping and the wording filter are tested against a fake provider. Not run against the real model: no API key, so no baseline.
+- **Platform admin portal, first cut.** Done (#9). Separate app, login, cookie and allow-listed database client; tenants, plans, flags, admin staff, admin audit. Checked by 97 integration tests, a 34-check walk on the Docker stack, and an admin sign-in with two-factor in a browser.
+- **Email.** Not built. Resend was chosen on 6 December 2026. Until it is integrated, invite links are shown once to the person who created them (T9) and admin sign-in alerts are not sent (T10).
 
 **Exit:** isolation and permission tests pass; a seeded passport number cannot be found in any log or error report.
 
