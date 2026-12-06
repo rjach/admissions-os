@@ -41,10 +41,27 @@ describe('logger redaction', () => {
     expect(output()).not.toContain('abc123');
   });
 
-  it('logs the path without the query string', () => {
+  it('logs the route pattern, never the path or query the client sent', () => {
     const { logger, output } = captureLogs();
-    logger.info({ req: { method: 'GET', url: '/students?search=synthetic-name', id: '1' } });
-    expect(output()).toContain('/students');
+    logger.info({
+      req: {
+        method: 'GET',
+        url: '/students/synthetic-path-value?search=synthetic-name',
+        id: '1',
+        routeOptions: { url: '/students/:studentId' },
+      },
+    });
+    expect(output()).toContain('/students/:studentId');
+    expect(output()).not.toContain('synthetic-path-value');
     expect(output()).not.toContain('synthetic-name');
+  });
+
+  it('logs an unmatched route without its path', () => {
+    const { logger, output } = captureLogs();
+    logger.info({
+      req: { method: 'GET', url: '/synthetic-path-value', id: '1', routeOptions: {} },
+    });
+    expect(output()).toContain('unmatched');
+    expect(output()).not.toContain('synthetic-path-value');
   });
 });

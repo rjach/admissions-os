@@ -6,7 +6,15 @@ paths:
 
 # Testing
 
-Unit tests only, for now, with Vitest. There are no end-to-end or browser tests yet; do not add a framework for them. A feature is not done until its tests exist and pass. Run them; never claim they pass from reading the code.
+Vitest for everything. Unit tests run with `pnpm test`; integration tests against a real MongoDB run with `pnpm test:integration` (start the database with `pnpm db:up` first). There are no end-to-end or browser tests yet; do not add a framework for them. A feature is not done until its tests exist and pass. Run them; never claim they pass from reading the code.
+
+## Integration tests
+
+- Files end in `.int.test.ts` and sit beside the code. They use the database URL from `inject('databaseUrl')`, a database whose name ends in `_test`.
+- Each test creates its own organisations, so leftovers from earlier runs cannot change a result. The test database is never reset.
+- Required for: every new tenant route (two organisations, A cannot read, list, change or delete B's record through it) and anything that writes logs from request input (the leak test in `platform/http/personal-data-leak.int.test.ts`).
+- Tenant work in a test goes through `runWithContext`, which awaits inside the context. Prisma queries are lazy: a query returned unawaited from the context runs with no organisation and is refused.
+- CI runs them on every pull request.
 
 ## What a unit test is here
 
@@ -44,9 +52,9 @@ Unit tests only, for now, with Vitest. There are no end-to-end or browser tests 
 - Mocks are restored automatically. Mock at the boundary (fetch, the tenant client, the clock), never the function under test.
 - Tests of `platform/db` and `platform/http` are security controls. Changing them is a reviewed change of its own.
 
-## What unit tests do not prove
+## What the tests do not prove
 
-That the scoped queries behave as intended against a real MongoDB, and that the screens work in a real browser. Until integration and end-to-end tests exist, say so in the report when a change depends on either, and check it by hand with `pnpm db:up && pnpm dev`.
+That the screens work in a real browser. Until end-to-end tests exist, say so in the report when a change depends on it, and check it by hand on the running stack.
 
 ## Reporting
 

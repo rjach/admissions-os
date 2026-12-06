@@ -21,9 +21,20 @@ const storage = new AsyncLocalStorage<RequestContext>();
  * Runs work with a request context. Everything awaited inside sees the same
  * context, so the tenant never has to be passed from function to function,
  * where it could be dropped or swapped.
+ *
+ * The work is awaited inside the context because database queries are lazy:
+ * `() => db.student.findMany()` returns a query that runs only when awaited.
+ * Awaited outside, it would run with no organisation and be refused.
+ *
+ * @param context - The request ID and, for tenant work, the actor
+ * @param work - Asynchronous work to run as that actor
+ * @returns The work's result
  */
-export function runWithContext<TResult>(context: RequestContext, work: () => TResult): TResult {
-  return storage.run(context, work);
+export function runWithContext<TResult>(
+  context: RequestContext,
+  work: () => Promise<TResult>,
+): Promise<TResult> {
+  return storage.run(context, async () => await work());
 }
 
 export function currentContext(): RequestContext | undefined {
