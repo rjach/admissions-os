@@ -5,7 +5,7 @@ import {
   type PageQuery,
   type Role,
 } from '@aos/shared';
-import { formatInviteToken } from '../../platform/auth/invite-token';
+import { formatInviteToken, MAX_INVITE_FAILURES } from '../../platform/auth/invite-token';
 import { createToken, hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
@@ -14,6 +14,8 @@ import { AppError, notFound } from '../../platform/errors';
 /** An invite link stops working after this long. */
 export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60_000;
 const INVITE_PATH = '/accept-invite';
+const INVITE_OUT_OF_TRIES =
+  'Too many wrong tries were made on this person’s invites. It cannot be sent again';
 
 export interface MemberPage {
   items: Member[];
@@ -122,7 +124,7 @@ export interface Invitation {
  * @param context - The time and the web app origin for the link
  * @returns The membership ID and the invite link, with the token in the fragment
  *   so it never reaches a server log
- * @throws AppError conflict when the person is already an active member; not_found for a branch outside the organisation
+ * @throws AppError conflict when the person is already an active member, or their invites ran out of tries; not_found for a branch outside the organisation
  */
 export async function inviteMember(
   db: TenantTransaction,
@@ -135,12 +137,16 @@ export async function inviteMember(
   const userId = await findOrCreateUser(directory, invitation.email, inviter.orgId);
   const existing = await db.membership.findFirst({
     where: { userId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, inviteFailedAttemptCount: true },
   });
   if (existing?.status === 'active') {
     throw new AppError('conflict', 'This person is already a member', {
       logContext: { memberId: existing.id },
     });
+  }
+  if (existing && existing.inviteFailedAttemptCount >= MAX_INVITE_FAILURES) {
+    // A new invite would be refused on first use: the count is never reset.
+    throw new AppError('conflict', INVITE_OUT_OF_TRIES, { logContext: { memberId: existing.id } });
   }
 
   const secret = createToken();
@@ -151,7 +157,6 @@ export async function inviteMember(
     status: 'invited' as const,
     inviteTokenHash: hashToken(secret),
     inviteExpiresAt: new Date(context.now.getTime() + INVITE_LIFETIME_MS),
-    inviteFailedAttemptCount: 0,
     invitedByUserId: inviter.userId,
   };
   const membership = existing
@@ -161,7 +166,7 @@ export async function inviteMember(
         select: { id: true },
       })
     : await db.membership.create({
-        data: { ...invite, orgId: inviter.orgId, userId },
+        data: { ...invite, orgId: inviter.orgId, userId, inviteFailedAttemptCount: 0 },
         select: { id: true },
       });
 

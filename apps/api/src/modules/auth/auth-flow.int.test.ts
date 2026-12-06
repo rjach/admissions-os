@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { formatInviteToken, parseInviteToken } from '../../platform/auth/invite-token';
+import {
+  formatInviteToken,
+  MAX_INVITE_FAILURES,
+  parseInviteToken,
+} from '../../platform/auth/invite-token';
 import { createToken, hashToken } from '../../platform/auth/tokens';
 import { totpAt } from '../../platform/auth/totp';
 import { runWithContext } from '../../platform/context';
@@ -371,6 +375,63 @@ describe('guessing an invite', () => {
     }
     owner.clock.advance(LOCKOUT_MS);
     expect((await accept(token)).json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+describe('guessing another consultancy’s staff invite', () => {
+  async function bInvitesAsOwner() {
+    const a = await ownerOfNewOrganisation('target-a');
+    const b = await ownerOfNewOrganisation('attacker-b');
+    const inviteBody = {
+      email: a.email,
+      name: 'Synthetic Person',
+      role: 'counsellor',
+      branchIds: [],
+    };
+    const sendInvite = () => post(b.app, '/members/invite', inviteBody, b.owner.cookie);
+    const invited = await sendInvite();
+    const parsed = parseInviteToken(
+      tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl),
+    );
+    if (!parsed) throw new Error('The invite link has no token');
+    const guess = () =>
+      post(b.app, '/auth/accept-invite', {
+        token: formatInviteToken({ ...parsed, secret: createToken() }),
+        name: 'Synthetic Person',
+        password: SYNTHETIC_PASSWORD,
+      });
+    return { a, b, sendInvite, guess };
+  }
+
+  it('does not lock the invited person’s account, and audits each try in the inviting organisation', async () => {
+    const { a, b, guess } = await bInvitesAsOwner();
+    const auditedInABefore = await auditedActionsIn(a.orgId);
+    for (let attempt = 0; attempt < MAX_INVITE_FAILURES + 1; attempt++) {
+      expect((await guess()).json()).toMatchObject({ error: { code: 'not_found' } });
+    }
+    const signIn = await post(a.app, '/auth/sign-in', {
+      email: a.email,
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(signIn.json()).toEqual({ next: 'two_factor' });
+    expect(await auditedActionsIn(a.orgId)).toEqual(auditedInABefore);
+    const expected = Array<string>(MAX_INVITE_FAILURES + 1).fill('member.invite_failed');
+    expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
+  });
+
+  it('gives no new tries when the invite is sent again', async () => {
+    const { guess, sendInvite } = await bInvitesAsOwner();
+    for (let attempt = 0; attempt < MAX_INVITE_FAILURES; attempt++) await guess();
+    const resent = await sendInvite();
+    expect(resent.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('keeps the wrong tries of an earlier invite when it is sent again', async () => {
+    const { guess, sendInvite } = await bInvitesAsOwner();
+    for (let attempt = 0; attempt < MAX_INVITE_FAILURES - 1; attempt++) await guess();
+    expect((await sendInvite()).statusCode).toBe(200);
+    await guess();
+    expect((await sendInvite()).json()).toMatchObject({ error: { code: 'conflict' } });
   });
 });
 

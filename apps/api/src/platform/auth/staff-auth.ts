@@ -7,7 +7,7 @@ import type {
 } from '@aos/shared';
 import { recordAudit, type AuditedChange } from '../audit/audit';
 import type { BreachCheck } from './breach-check';
-import { parseInviteToken } from './invite-token';
+import { MAX_INVITE_FAILURES, parseInviteToken } from './invite-token';
 import {
   findActiveMembership,
   findActiveMemberships,
@@ -29,7 +29,7 @@ import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from './t
 import type { Actor } from '../context';
 import type { Database, GlobalDb } from '../db/database';
 import { AppError, notFound } from '../errors';
-import { claimAttempt, MAX_FAILED_ATTEMPTS, releaseAttempt, settleFailedAttempt } from './lockout';
+import { claimAttempt, releaseAttempt, settleFailedAttempt } from './lockout';
 
 /**
  * Staff sign-in: password, then a TOTP code, then a session. Every refusal a
@@ -58,9 +58,9 @@ const SIGN_IN_FIRST = 'Sign in to continue';
 const INVALID_INVITE = 'This invite is not valid or has expired';
 const BREACHED_PASSWORD =
   'This password appears in a known data breach. Choose a different password';
-// Invite acceptance runs before the person is known. The context needs a user
-// ID to be complete; nothing is written under it.
-const NOBODY_YET = '000000000000000000000000';
+// Invite acceptance outside a session runs before anyone is known. The context
+// needs a user ID, and a failed try is audited under this one.
+const UNKNOWN_PERSON = '000000000000000000000000';
 
 const ENROLMENT_ALREADY_STARTED =
   'Two-factor setup has already started. Sign in again to start over';
@@ -479,29 +479,57 @@ interface InviteAcceptance {
 }
 
 /**
- * Counts a wrong try on an invite. At the limit the invite stops working, so
- * guessing has to start again from a new invite the organisation sends.
+ * Claims one try on an invite before its secret is checked, in one
+ * conditional update, so parallel guesses cannot exceed the limit. The count
+ * belongs to the membership and is never reset, not even by a new invite.
+ *
+ * @returns false when the invite has no tries left; refuse without checking
  */
-async function countInviteFailure(db: Database, membershipId: string): Promise<void> {
-  await db.tenant.membership.updateMany({
-    where: { id: membershipId, status: 'invited' },
-    data: { inviteFailedAttemptCount: { increment: 1 } },
-  });
-  await db.tenant.membership.updateMany({
+async function claimInviteTry(db: Database, membershipId: string): Promise<boolean> {
+  const claimed = await db.tenant.membership.updateMany({
     where: {
       id: membershipId,
       status: 'invited',
-      inviteFailedAttemptCount: { gte: MAX_FAILED_ATTEMPTS },
+      inviteFailedAttemptCount: { lt: MAX_INVITE_FAILURES },
     },
-    data: { inviteTokenHash: null, inviteExpiresAt: null },
+    data: { inviteFailedAttemptCount: { increment: 1 } },
   });
+  return claimed.count === 1;
+}
+
+async function releaseInviteTry(db: Database, membershipId: string): Promise<void> {
+  await db.tenant.membership.updateMany({
+    where: { id: membershipId, inviteFailedAttemptCount: { gt: 0 } },
+    data: { inviteFailedAttemptCount: { decrement: 1 } },
+  });
+}
+
+/** Who tried an invite, and where it was sent from. */
+interface InviteTry {
+  orgId: string;
+  /** The signed-in person, or UNKNOWN_PERSON outside a session. */
+  triedBy: string;
+}
+
+async function refuseInviteTry(
+  db: Database,
+  membershipId: string,
+  attempt: InviteTry,
+  requestId: string,
+): Promise<never> {
+  await auditInOrganisation(db, { userId: attempt.triedBy, orgId: attempt.orgId }, requestId, [
+    { action: 'member.invite_failed', resourceType: 'member', resourceId: membershipId },
+  ]);
+  throw invalidInvite();
 }
 
 /**
  * Finds the open invite a token names and checks its secret. Each check
- * claims one of the invited person's sign-in attempts first, so guessing an
- * invite locks the account like guessing a password. A wrong secret, or the
- * wrong signed-in person, also counts against the invite itself.
+ * claims one of the invite's own tries first. The invited person's sign-in
+ * attempts are never touched: the inviting organisation holds the invite, so
+ * charging the person would let it lock out another consultancy's staff.
+ * A wrong secret, or the wrong signed-in person, keeps the claim and is
+ * audited in the inviting organisation.
  *
  * @param expectedUserId - When accepting inside a session: the person signed in
  * @throws AppError not_found with one message for every refusal
@@ -509,7 +537,7 @@ async function countInviteFailure(db: Database, membershipId: string): Promise<v
 async function loadAcceptableInvite(
   db: Database,
   token: string,
-  context: AuthContext,
+  context: AuthContext & InviteTry,
   expectedUserId?: string,
 ): Promise<InviteAcceptance> {
   const { now } = context;
@@ -527,24 +555,14 @@ async function loadAcceptableInvite(
     membership.inviteExpiresAt.getTime() > now.getTime();
   if (!open) throw invalidInvite();
 
-  const invited = await db.global.user.findUnique({
-    where: { id: membership.userId },
-    select: { membershipOrgIds: true },
-  });
-  const owner = { id: membership.userId, membershipOrgIds: invited?.membershipOrgIds ?? [] };
-  if (!(await claimAttempt(db.global, membership.userId, now))) {
-    await recordFailedAttempt(db, owner, context);
-    throw invalidInvite();
+  if (!(await claimInviteTry(db, membership.id))) {
+    return refuseInviteTry(db, membership.id, context, context.requestId);
   }
   const right =
     tokenHashesMatch(storedHash, hashToken(invite.secret)) &&
     (expectedUserId === undefined || expectedUserId === membership.userId);
-  if (!right) {
-    await countInviteFailure(db, membership.id);
-    await recordFailedAttempt(db, owner, context);
-    throw invalidInvite();
-  }
-  await releaseAttempt(db.global, membership.userId);
+  if (!right) return refuseInviteTry(db, membership.id, context, context.requestId);
+  await releaseInviteTry(db, membership.id);
   return { membershipId: membership.id, userId: membership.userId, storedHash };
 }
 
@@ -636,8 +654,12 @@ export async function acceptInvite(
   const orgId = parseInviteToken(body.token)?.orgId;
   if (!orgId) throw invalidInvite();
 
-  return runInOrganisation(orgId, NOBODY_YET, context.requestId, async () => {
-    const invite = await loadAcceptableInvite(db, body.token, context);
+  return runInOrganisation(orgId, UNKNOWN_PERSON, context.requestId, async () => {
+    const invite = await loadAcceptableInvite(db, body.token, {
+      ...context,
+      orgId,
+      triedBy: UNKNOWN_PERSON,
+    });
     const user = await db.global.user.findUnique({
       where: { id: invite.userId },
       select: { passwordHash: true, createdByOrgId: true },
@@ -694,7 +716,12 @@ export async function acceptInviteAsCurrentUser(
   if (!orgId) throw invalidInvite();
 
   await runInOrganisation(orgId, session.userId, context.requestId, async () => {
-    const invite = await loadAcceptableInvite(db, inviteToken, context, session.userId);
+    const invite = await loadAcceptableInvite(
+      db,
+      inviteToken,
+      { ...context, orgId, triedBy: UNKNOWN_PERSON },
+      session.userId,
+    );
     await activateMembership(db, invite, orgId, context.requestId);
   });
   const organisation = await db.global.organisation.findUnique({

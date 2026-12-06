@@ -128,7 +128,7 @@ model Membership {
   inviteTokenHash String?
   inviteExpiresAt DateTime?
   /// classification: internal. Wrong secrets, or the wrong signed-in person, tried on this
-  /// invite. At the lockout limit the invite stops working and must be sent again.
+  /// membership's invites. Never reset: at the limit no invite to it works or can be sent again.
   inviteFailedAttemptCount Int @default(0)
   invitedByUserId String?          @db.ObjectId
   createdAt       DateTime         @default(now())
