@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { DEVELOPMENT_COOKIE_SECRET, DEVELOPMENT_ENCRYPTION_KEY, loadEnv } from './env';
+import {
+  ConfigurationError,
+  DEVELOPMENT_COOKIE_SECRET,
+  DEVELOPMENT_ENCRYPTION_KEY,
+  loadEnv,
+} from './env';
 
 const SYNTHETIC_SECRET = 'x'.repeat(32);
 const SYNTHETIC_ENCRYPTION_KEY = randomBytes(32).toString('base64');
@@ -21,6 +26,10 @@ describe('loadEnv', () => {
 
   it('names the missing variable', () => {
     expect(() => loadEnv({ ...validEnv, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
+  });
+
+  it('throws a configuration error, the one error whose message start-up prints', () => {
+    expect(() => loadEnv({ ...validEnv, WEB_ORIGIN: 'not a url' })).toThrow(ConfigurationError);
   });
 
   it('treats a blank value as missing', () => {

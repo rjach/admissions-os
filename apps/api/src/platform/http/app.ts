@@ -8,7 +8,9 @@ import type { ApiErrorBody } from '@aos/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import type { Env } from '../../config/env';
 import { usesSecureCookies } from '../auth/session-cookie';
+import { reportUnexpectedError } from '../error-report';
 import { AppError } from '../errors';
+import { UNMATCHED_ROUTE } from '../logger';
 import type { RegisteredRoute, RouteDependencies } from './route';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -70,7 +72,9 @@ function registerErrorHandling(app: FastifyInstance): void {
 
     // Anything else is a bug or an outage. The client gets a code and the request ID
     // to quote to support, and never a stack trace, a query or an internal name.
-    request.log.error({ err: error }, 'unhandled error');
+    reportUnexpectedError(request.log, error, {
+      route: request.routeOptions.url ?? UNMATCHED_ROUTE,
+    });
     return reply
       .status(HTTP_INTERNAL_ERROR)
       .send(errorBody('internal', 'Something went wrong', request.id));

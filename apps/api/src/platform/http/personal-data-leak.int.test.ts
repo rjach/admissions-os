@@ -34,6 +34,41 @@ const echoRoute = tenantRoute({
   handler: () => Promise.resolve({ ok: true }),
 });
 
+/** A bug that puts a passport number into an error, the way a failed lookup or a driver error can. */
+class SyntheticDriverError extends Error {
+  readonly code = 'P2002';
+  readonly meta = { target: ['passportNumber'], value: SYNTHETIC.passportNumber };
+}
+
+const failingRoutes = [
+  tenantRoute({
+    method: 'GET',
+    url: '/students/fail-with-message',
+    action: 'organisation.read',
+    output: z.object({ ok: z.boolean() }),
+    handler: () =>
+      Promise.reject(new Error(`No student with passport ${SYNTHETIC.passportNumber}`)),
+  }),
+  tenantRoute({
+    method: 'GET',
+    url: '/students/fail-with-driver-error',
+    action: 'organisation.read',
+    output: z.object({ ok: z.boolean() }),
+    handler: () =>
+      Promise.reject(new SyntheticDriverError(`Unique failed on ${SYNTHETIC.passportNumber}`)),
+  }),
+  tenantRoute({
+    method: 'GET',
+    url: '/students/fail-with-cause',
+    action: 'organisation.read',
+    output: z.object({ ok: z.boolean() }),
+    handler: () =>
+      Promise.reject(
+        new Error('Lookup failed', { cause: new Error(`passport ${SYNTHETIC.passportNumber}`) }),
+      ),
+  }),
+];
+
 beforeAll(async () => {
   db = createDatabase(inject('databaseUrl'));
   const organisation = await db.global.organisation.create({
@@ -52,7 +87,7 @@ beforeAll(async () => {
     logger: logs.logger,
     db,
     resolveSession: () => Promise.resolve(actor),
-    routes: [healthRoute, echoRoute],
+    routes: [healthRoute, echoRoute, ...failingRoutes],
   });
 });
 
@@ -102,6 +137,22 @@ describe('a passport number never reaches the logs', () => {
     expect(findSyntheticData(response.body)).toBeUndefined();
     expect(logs.lines.length).toBeGreaterThan(0);
     expect(findSyntheticData(logs.lines.join('\n'))).toBeUndefined();
+  });
+});
+
+describe('an unexpected error never carries a passport number into the logs', () => {
+  it.each([
+    ['in its message', '/api/students/fail-with-message'],
+    ['in driver metadata', '/api/students/fail-with-driver-error'],
+    ['in its cause', '/api/students/fail-with-cause'],
+  ])('when the passport number is %s', async (_where, url) => {
+    logs.lines.length = 0;
+    const response = await app.inject({ method: 'GET', url });
+    expect(response.statusCode).toBe(500);
+    expect(findSyntheticData(response.body)).toBeUndefined();
+    const logged = logs.lines.join('\n');
+    expect(logged).toContain('unhandled error');
+    expect(findSyntheticData(logged)).toBeUndefined();
   });
 });
 

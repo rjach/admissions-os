@@ -86,7 +86,7 @@ export type Env = z.infer<typeof EnvSchema>;
  *
  * @param source - Variables to read, normally process.env
  * @returns The typed configuration
- * @throws Error naming each invalid variable. Values are never included, because they are secrets.
+ * @throws ConfigurationError naming each invalid variable. Values are never included, because they are secrets.
  */
 export function loadEnv(source: Record<string, string | undefined>): Env {
   // An empty string in an env file means "not set", not "set to nothing".
@@ -99,5 +99,10 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
   const problems = parsed.error.issues
     .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
     .join('; ');
-  throw new Error(`Invalid configuration. ${problems}`);
+  throw new ConfigurationError(`Invalid configuration. ${problems}`);
+}
+
+/** Names the variables that are wrong and never their values, so its message is safe to print. */
+export class ConfigurationError extends Error {
+  override readonly name = 'ConfigurationError';
 }
