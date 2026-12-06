@@ -146,7 +146,7 @@
     "name_en": "Land ownership certificate (Lalpurja)",
     "issued_by_en": "Land Revenue Office",
     "languages": ["ne"],
-    "translation_required": true
+    "translation_required": false
   },
   {
     "code": "np.salary_cert",
