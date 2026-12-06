@@ -2,7 +2,7 @@ import { can, type ChecklistItemView, type DocumentVersion, type Role } from '@a
 import { Badge, Button, EmptyState, FormMessage, Section, toast } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Check, Eye, Undo2 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { NoRecordsIllustration } from '@/illustrations';
 import {
   approveDocument,
@@ -13,9 +13,14 @@ import {
 import { documentFailureMessage } from '@/lib/document-errors';
 import { ITEM_STATUS_LABELS, ITEM_STATUS_TONES } from '@/lib/document-labels';
 import { describeVersion } from './checklist-item-row';
-import { FindingsPanel } from './findings-panel';
+import { AiRegionSkeleton } from './ai-parts';
 import { BlockedLink, useOpenDocument } from './open-document';
 import { ReasonDialog } from './reason-dialog';
+
+// What AI read and the findings load on first use, so the review screen's own chunk stays small
+// and a failure in them never blocks the review (ai-guardrails.md, "Failure behaviour").
+const DocumentReading = lazy(() => import('./document-reading'));
+const FindingsPanel = lazy(() => import('./findings-panel'));
 
 /** Formats a browser shows inline. Others (PDF, HEIC) open in a new tab instead. */
 const INLINE_IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png']);
@@ -290,7 +295,26 @@ export function ItemReview({
           </ul>
         )}
       </Section>
-      <FindingsPanel openFindingCount={item.openFindingCount} />
+      {version ? (
+        <Suspense fallback={<AiRegionSkeleton label="Loading what AI read" />}>
+          <DocumentReading
+            key={`reading-${version.id}`}
+            studentId={studentId}
+            documentId={version.id}
+            role={role}
+          />
+        </Suspense>
+      ) : null}
+      {version ? (
+        <Suspense fallback={<AiRegionSkeleton label="Loading the findings" />}>
+          <FindingsPanel
+            key={`findings-${version.id}`}
+            studentId={studentId}
+            documentId={version.id}
+            role={role}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

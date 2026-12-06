@@ -7,6 +7,7 @@ import {
   FILE_REVIEW_STATE_LABELS,
   FILE_REVIEW_STATE_TONES,
 } from '@/lib/document-labels';
+import { documentTypeName } from '@/lib/document-type-names';
 import { formatDate } from '@/lib/format';
 import { settledCount } from './checklist-groups';
 
@@ -97,10 +98,14 @@ export function ChecklistSummary({
               ? 'One document is undecided because a fact is not recorded.'
               : `${String(checklist.undetermined.length)} documents are undecided because facts are not recorded.`}
           </p>
-          <ul className="text-muted-foreground grid gap-0.5">
+          <ul className="grid gap-1.5">
             {checklist.undetermined.map((rule) => (
-              <li key={rule.ruleId}>
-                {`${rule.nameEn}: needs ${rule.missingFacts.map(factLabel).join(', ').toLowerCase()}`}
+              <li key={rule.ruleId} className="grid gap-0.5">
+                <span>{documentTypeName(rule.documentType, rule.nameEn)}</span>
+                {/* The facts' labels exactly as the facts form shows them, so they are easy to find. */}
+                <span className="text-muted-foreground">
+                  {`Facts to record: ${rule.missingFacts.map(factLabel).join('; ')}`}
+                </span>
               </li>
             ))}
           </ul>

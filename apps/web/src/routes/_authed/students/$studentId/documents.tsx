@@ -7,13 +7,20 @@ import { lazy, Suspense, useState } from 'react';
 import { addableDocuments, AddItemDialog } from '@/components/documents/add-item-dialog';
 import { ChecklistItemRow, type ItemDialog } from '@/components/documents/checklist-item-row';
 import { groupChecklist } from '@/components/documents/checklist-groups';
+import { AiRegionSkeleton } from '@/components/documents/ai-parts';
 import { ChecklistSummary } from '@/components/documents/checklist-summary';
 import { NotApplicableDialog, ReopenDialog } from '@/components/documents/item-dialogs';
 import { useFileRefresh } from '@/components/documents/use-file-refresh';
 import { VersionsDialog } from '@/components/documents/versions-dialog';
 import { RecordList } from '@/components/record-list';
 import { ErrorState, NoAccessState, NoRecordsState } from '@/components/states';
+import { fileAiQueryOptions } from '@/lib/document-ai-api';
+import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { checklistQueryOptions } from '@/lib/documents-api';
+
+// The file's findings load on first use, so the tab's chunk stays small and a failure in them
+// never blocks uploads (ai-guardrails.md, "Failure behaviour").
+const FindingsPanel = lazy(() => import('@/components/documents/findings-panel'));
 
 // The facts form is the largest dialog here and is opened rarely, so it loads on first use.
 const GenerateChecklistDialog = lazy(
@@ -27,6 +34,12 @@ export const Route = createFileRoute('/_authed/students/$studentId/documents')({
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'document.read')) return;
+    // The findings start loading too, but never hold the tab: uploads work without them.
+    if (can(context.session.role, 'document_ai.read')) {
+      void context.queryClient
+        .query(fileAiQueryOptions(params.studentId))
+        .catch(ignorePrefetchFailure);
+    }
     await context.queryClient.query(checklistQueryOptions(params.studentId));
   },
   pendingComponent: DocumentsSkeleton,
@@ -178,6 +191,11 @@ function ChecklistBody({
           ))}
         </div>
       )}
+      <div className="mt-8">
+        <Suspense fallback={<AiRegionSkeleton label="Loading the findings" />}>
+          <FindingsPanel studentId={studentId} role={role} />
+        </Suspense>
+      </div>
     </>
   );
 }

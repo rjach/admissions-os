@@ -20,6 +20,8 @@ import { useFileRefresh } from '@/components/documents/use-file-refresh';
 import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
 import { NoRecordsState, RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
+import { fileAiQueryOptions } from '@/lib/document-ai-api';
+import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { checklistQueryOptions } from '@/lib/documents-api';
 import {
   FILE_REVIEW_STATE_LABELS,
@@ -59,6 +61,12 @@ export const Route = createFileRoute('/_authed/review/$fileId')({
   },
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'review.read')) return;
+    // What AI read starts loading too, but never holds the page: review works without it.
+    if (can(context.session.role, 'document_ai.read')) {
+      void context.queryClient
+        .query(fileAiQueryOptions(params.fileId))
+        .catch(ignorePrefetchFailure);
+    }
     await Promise.all([
       context.queryClient.query(studentQueryOptions(params.fileId)),
       context.queryClient.query(checklistQueryOptions(params.fileId)),
@@ -171,7 +179,13 @@ function ReviewFileBody({ role }: { role: Role }) {
         <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
           <ItemNavigator items={items} chosenId={chosen?.id} />
           {chosen ? (
-            <ItemReview key={chosen.id} studentId={fileId} item={chosen} role={role} onChanged={refresh} />
+            <ItemReview
+              key={chosen.id}
+              studentId={fileId}
+              item={chosen}
+              role={role}
+              onChanged={refresh}
+            />
           ) : null}
         </div>
       )}
@@ -184,7 +198,13 @@ function ReviewFileBody({ role }: { role: Role }) {
  * the chosen document is in the address and the back button works. On a
  * phone the list sits above the document; choosing moves focus to it.
  */
-function ItemNavigator({ items, chosenId }: { items: ChecklistItemView[]; chosenId: string | undefined }) {
+function ItemNavigator({
+  items,
+  chosenId,
+}: {
+  items: ChecklistItemView[];
+  chosenId: string | undefined;
+}) {
   // After a choice, take keyboard and screen reader focus to the document.
   useEffect(() => {
     if (!chosenId) return;
