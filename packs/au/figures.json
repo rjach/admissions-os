@@ -1,0 +1,70 @@
+[
+  {
+    "code": "au.vac.primary",
+    "label_en": "Student visa application charge, primary applicant",
+    "value": { "kind": "money", "amount_minor": 250000, "currency": "AUD" },
+    "effective_from": "2026-07-01",
+    "source_ids": ["A1", "A2", "A3"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Was AUD 2,000 before 1 July 2026. Not checked against immi.homeaffairs.gov.au, which blocked automated reading. Check the official site."
+  },
+  {
+    "code": "au.living.student",
+    "label_en": "Living costs, student",
+    "value": { "kind": "money", "amount_minor": 2971000, "currency": "AUD" },
+    "per": "year",
+    "source_ids": ["A4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Check the official site."
+  },
+  {
+    "code": "au.living.partner",
+    "label_en": "Living costs, partner",
+    "value": { "kind": "money", "amount_minor": 1039400, "currency": "AUD" },
+    "per": "year",
+    "source_ids": ["A4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "From 2 October 2026 most students cannot include a partner (application rule au.family.include). Check the official site."
+  },
+  {
+    "code": "au.living.child",
+    "label_en": "Living costs, each child",
+    "value": { "kind": "money", "amount_minor": 444900, "currency": "AUD" },
+    "per": "year",
+    "source_ids": ["A4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "From 2 October 2026 most students cannot include children (application rule au.family.include). Check the official site."
+  },
+  {
+    "code": "au.gs.word_limit",
+    "label_en": "Genuine Student answer limit, per answer",
+    "value": { "kind": "count", "count": 150, "unit": "words" },
+    "effective_from": "2024-03-23",
+    "source_ids": ["A5", "A6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "A5 is the primary source but could not be read; the confidence rests on A6."
+  },
+  {
+    "code": "au.npl.2027",
+    "label_en": "National Planning Level for 2027, new commencements",
+    "value": { "kind": "count", "count": 295000, "unit": "commencements" },
+    "source_ids": ["A12"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "H",
+    "note_en": "A planning figure, not a hard cap. Same as 2026."
+  },
+  {
+    "code": "au.commission.onshore_transfer_ban_from",
+    "label_en": "Onshore transfer commission ban applies to acceptances after",
+    "value": { "kind": "date", "date": "2026-03-31" },
+    "source_ids": ["A15", "A17"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "National Code Standard 4.7, registered 20 January 2026. The three exceptions in Standard 4.8 were not retrieved."
+  }
+]

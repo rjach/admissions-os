@@ -1,0 +1,13 @@
+{
+  "code": "np",
+  "kind": "source",
+  "name_en": "Nepal",
+  "version": "0.1.0",
+  "status": "draft",
+  "effective_from": null,
+  "reviewed_by": null,
+  "reviewed_on": null,
+  "next_review": "2027-03-05",
+  "currency": "NPR",
+  "notes_en": "Draft from docs/country-packs/np-nepal.md and research/nepal-regulation.md (5 December 2026). Unreviewed. The gazette text of the 2083 regulations has not been read: regulator items come from two newspapers and two law-firm guides (N1 to N4), cited at section level in the research, and they disagree on fees. A Nepali lawyer must check the regulatory items, and two consultancies and one bank loan officer the document list, before release."
+}

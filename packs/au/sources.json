@@ -1,0 +1,133 @@
+[
+  {
+    "id": "A1",
+    "title_en": "IDP, Australian visa fee changes",
+    "type": "secondary",
+    "urls": ["https://www.idp.com/australia/study-to-migrate/australian-visa-fee-increases/"],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A2",
+    "title_en": "SOL Migration, July 2026 visa fees",
+    "type": "secondary",
+    "urls": ["https://www.solmigration.com/blog/australia-visa-fees-july-2026/"],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A3",
+    "title_en": "Migratio, 2026 student visa fee",
+    "type": "secondary",
+    "urls": ["https://migratio.com.au/blog/australia-student-visa-fee-2026"],
+    "retrieved_on": "2026-12-05",
+    "access_note_en": "Also claims an extra onshore charge; unverified."
+  },
+  {
+    "id": "A4",
+    "title_en": "AECC, student visa requirements",
+    "type": "secondary",
+    "urls": ["https://www.aeccglobal.com/study-in-australia/visas/student"],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A5",
+    "title_en": "Home Affairs, Genuine Student requirement",
+    "type": "primary",
+    "urls": [
+      "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500/genuine-student-requirement"
+    ],
+    "retrieved_on": "2026-12-05",
+    "access_note_en": "Blocked to automated reading on 5 December 2026. Content not read."
+  },
+  {
+    "id": "A6",
+    "title_en": "University Genuine Student pages (Melbourne, Adelaide, RMIT)",
+    "type": "secondary",
+    "urls": [
+      "https://study.unimelb.edu.au/how-to-apply/genuine-student-requirement",
+      "https://adelaideuni.edu.au/partners-and-community/agency-partners/genuine-student-requirement-resources",
+      "https://www.rmit.edu.au/study-with-us/international-students/study/genuine-student-requirement-vs-statement-of-purpose"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A7",
+    "title_en": "Study Australia, student visa subclass 500 guide",
+    "type": "primary",
+    "urls": [
+      "https://www.studyaustralia.gov.au/en/plan-your-move/your-guide-to-visas/student-visa-subclass-500"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A8",
+    "title_en": "Evidence Level 3 coverage (two migration firms)",
+    "type": "secondary",
+    "urls": [
+      "https://rassociates.com.au/blog/urgent-2026-update-nepal-india-bhutan-moved-to-student-visa-evidence-level-3",
+      "https://onederland.com.au/australia-student-visa-evidence-levels-update/"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A9",
+    "title_en": "Kantipur, Australia puts Nepal on high-risk list",
+    "type": "secondary",
+    "urls": [
+      "https://ekantipur.com/world/2026/01/14/en/australia-tightens-student-visas-puts-nepal-on-high-risk-list-50-59.html"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A12",
+    "title_en": "Study Australia Agent Hub, 2027 National Planning Level",
+    "type": "primary",
+    "urls": [
+      "https://www.studyaustralia.gov.au/en/Agent-Hub/agent-news-index/australian-government-confirms-2027-national-planning-level"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A13",
+    "title_en": "Study Australia, choosing an education agent",
+    "type": "primary",
+    "urls": [
+      "https://www.studyaustralia.gov.au/en/tools-and-resources/tips-and-advice-for-students/how-to-choose-the-right-education-agent-for-you"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A15",
+    "title_en": "Department of Education, changes to the legislative framework for overseas students",
+    "type": "primary",
+    "urls": [
+      "https://www.education.gov.au/esos-framework/changes-legislative-framework-overseas-students"
+    ],
+    "retrieved_on": "2026-12-05",
+    "access_note_en": "Timed out on 5 December 2026; read through a search summary."
+  },
+  {
+    "id": "A17",
+    "title_en": "Department of Education, ban on agent commissions for onshore transfers",
+    "type": "primary",
+    "urls": [
+      "https://www.education.gov.au/esos-framework/resources/ban-payment-agent-commissions-onshore-transfers"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A27",
+    "title_en": "Hannan Tew Lawyers, student visa changes October 2026 (updated 20 October 2026)",
+    "type": "secondary",
+    "urls": [
+      "https://www.hannantew.com.au/student/student-subclass-500-visa-changes-october-2026/"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A28",
+    "title_en": "Immilex, student visa changes October 2026",
+    "type": "secondary",
+    "urls": ["https://www.immilex.com.au/insights/student-visa-changes-october-2026"],
+    "retrieved_on": "2026-12-05"
+  }
+]

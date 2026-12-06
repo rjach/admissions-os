@@ -1,0 +1,63 @@
+[
+  {
+    "id": "N1",
+    "title_en": "Kathmandu Post, 9 July 2026, new consultancy rules",
+    "type": "secondary",
+    "urls": [
+      "https://kathmandupost.com/national/2026/07/09/nepal-introduces-tough-rules-to-rein-in-educational-consultancies-foreign-linked-colleges"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "N2",
+    "title_en": "Attorney Nepal, educational consultancy registration guide 2083",
+    "type": "secondary",
+    "urls": [
+      "https://attorneynepal.com/publications/educational-consultancy-registration-nepal-2083"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "N3",
+    "title_en": "Nepal News explainer on the rules for foreign-affiliated colleges and educational consultancies",
+    "type": "secondary",
+    "urls": [
+      "https://english.nepalnews.com/s/explainers/nepal-tightens-rules-for-foreign-affiliated-colleges-and-educational-consultancies-everything-you-need-to-know/"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "N4",
+    "title_en": "Moksha Legal Group, educational consultancy licence guide",
+    "type": "secondary",
+    "urls": ["https://mokshalegalgroup.com/educational-consultancy-license-in-nepal/"],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "N5",
+    "title_en": "No Objection Certificate guides (three consultancy and tool sites)",
+    "type": "secondary",
+    "urls": [
+      "https://admizzeducation.com/how-to-get-your-noc-from-nepal-for-study-abroad",
+      "https://accessedu.net/blogs/no-objection-certificate-nepali-students",
+      "https://www.toolspasal.com/guides/nepal-noc-online-application"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "N6",
+    "title_en": "British Council, Nepal's NOC system and recent student concerns",
+    "type": "secondary",
+    "urls": [
+      "https://opportunities-insight.britishcouncil.org/short-articles/news/nepals-noc-system-and-recent-student-concerns"
+    ],
+    "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "np-practice-001",
+    "title_en": "Industry practice for the identity, academic and financial documents Nepali students assemble, as recorded in research/nepal-regulation.md section 4 and the document table in docs/country-packs/np-nepal.md. Not confirmed with any consultancy, bank or officer.",
+    "type": "practice",
+    "urls": [],
+    "retrieved_on": "2026-12-05"
+  }
+]

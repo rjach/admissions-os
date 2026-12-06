@@ -1,0 +1,103 @@
+[
+  {
+    "code": "np.deposit.amount",
+    "label_en": "Consultancy security deposit",
+    "value": { "kind": "money", "amount_minor": 250000000, "currency": "NPR" },
+    "per": "office",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Rs 2,500,000 per main office and per branch. Existing firms pay at renewal. Cash or bank guarantee: sources differ. Sources are cited at section level in research/nepal-regulation.md section 1."
+  },
+  {
+    "code": "np.licence_fee.main_office",
+    "label_en": "Licence fee, main office",
+    "value": { "kind": "money", "amount_minor": 5000000, "currency": "NPR" },
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "Do not show in the product until the gazette text is read (research/nepal-regulation.md)."
+  },
+  {
+    "code": "np.licence_fee.branch",
+    "label_en": "Licence fee, branch",
+    "value": null,
+    "candidates": [
+      { "kind": "money", "amount_minor": 5000000, "currency": "NPR" },
+      { "kind": "money", "amount_minor": 2000000, "currency": "NPR" }
+    ],
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "Sources disagree: Rs 50,000 or Rs 20,000. The research does not say which source gives which value. Do not show until the gazette text is read."
+  },
+  {
+    "code": "np.licence_fee.renewal",
+    "label_en": "Licence renewal fee",
+    "value": null,
+    "candidates": [
+      { "kind": "money", "amount_minor": 2500000, "currency": "NPR" },
+      { "kind": "money", "amount_minor": 5000000, "currency": "NPR" }
+    ],
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "Sources disagree: Rs 25,000 or Rs 50,000. The research does not say which source gives which value. Do not show until the gazette text is read."
+  },
+  {
+    "code": "np.renewal.apply_before_expiry",
+    "label_en": "How long before licence expiry to apply for renewal",
+    "value": null,
+    "candidates": [
+      { "kind": "count", "count": 1, "unit": "months" },
+      { "kind": "count", "count": 2, "unit": "months" }
+    ],
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "Sources disagree: 1 or 2 months. The research does not say which source gives which value."
+  },
+  {
+    "code": "np.renewal.late_window",
+    "label_en": "Late renewal window after expiry, before automatic cancellation",
+    "value": { "kind": "count", "count": 3, "unit": "months" },
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "code": "np.renewal.late_fine",
+    "label_en": "Fine for late renewal within the late window",
+    "value": { "kind": "money", "amount_minor": 1000000, "currency": "NPR" },
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "code": "np.retention.fee_receipts",
+    "label_en": "Minimum retention of fee receipts",
+    "value": { "kind": "count", "count": 5, "unit": "years" },
+    "source_ids": ["N2", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "From one law-firm guide; the research does not say whether it is N2 or N4."
+  },
+  {
+    "code": "np.annual_report.deadline",
+    "label_en": "Annual work report due after fiscal year end",
+    "value": { "kind": "count", "count": 6, "unit": "months" },
+    "source_ids": ["N2", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "From one law-firm guide; the research does not say whether it is N2 or N4. Nepal's fiscal year starts mid-July."
+  },
+  {
+    "code": "np.noc.fee",
+    "label_en": "No Objection Certificate fee",
+    "value": { "kind": "money", "amount_minor": 200000, "currency": "NPR" },
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Paid online. Sources are cited at section level in research/nepal-regulation.md section 3."
+  }
+]

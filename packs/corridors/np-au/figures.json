@@ -1,0 +1,16 @@
+[
+  {
+    "code": "np-au.evidence_level",
+    "label_en": "Student visa evidence level for Nepali passport holders",
+    "value": {
+      "kind": "count",
+      "count": 3,
+      "unit": "evidence_level"
+    },
+    "effective_from": "2026-01-08",
+    "source_ids": ["A8", "A9"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Evidence Level 3 is the highest-risk tier: financial capacity and English evidence are lodged with the application."
+  }
+]
