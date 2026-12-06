@@ -66,6 +66,8 @@ const ENROLMENT_ALREADY_STARTED =
   'Two-factor setup has already started. Sign in again to start over';
 const ENROLMENT_EXPIRED = 'Two-factor setup has expired. Sign in again to start over';
 const START_ENROLMENT_FIRST = 'Start two-factor setup first';
+const ENROLMENT_REPLACED =
+  'Two-factor setup was started again from another sign-in. Sign in again to start over';
 
 const wrongCredentials = () => new AppError('unauthenticated', WRONG_CREDENTIALS);
 const wrongCode = () => new AppError('unauthenticated', WRONG_CODE);
@@ -190,25 +192,33 @@ async function requirePendingSession(
  */
 async function claimTotpStep(
   globalDb: GlobalDb,
-  userId: string,
+  session: StoredSession,
   step: number,
   enableAt: Date | null,
 ): Promise<boolean> {
+  // Enabling also requires the secret to still be this session's, in the same
+  // update, so a secret swapped in after the check is never turned on.
+  const enabling = enableAt
+    ? {
+        where: { totpEnabledAt: { isSet: false }, totpEnrolmentSessionId: session.id },
+        data: { totpEnabledAt: enableAt, totpEnrolmentSessionId: null },
+      }
+    : { where: {}, data: {} };
   const claimed = await globalDb.user.updateMany({
     where: {
-      id: userId,
+      id: session.userId,
       OR: [
         { lastTotpStep: { isSet: false } },
         { lastTotpStep: null },
         { lastTotpStep: { lt: step } },
       ],
-      ...(enableAt ? { totpEnabledAt: { isSet: false } } : {}),
+      ...enabling.where,
     },
     data: {
       lastTotpStep: step,
       failedSignInCount: 0,
       lockedUntil: null,
-      ...(enableAt ? { totpEnabledAt: enableAt } : {}),
+      ...enabling.data,
     },
   });
   return claimed.count === 1;
@@ -226,6 +236,7 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
     where: { id: session.userId },
     select: {
       totpSecretEncrypted: true,
+      totpEnrolmentSessionId: true,
       totpEnabledAt: true,
       lastTotpStep: true,
       membershipOrgIds: true,
@@ -236,6 +247,9 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   if (enrolling && enabled) throw new AppError('conflict', 'Two-factor is already set up');
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
   if (!user.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
+  if (enrolling && user.totpEnrolmentSessionId !== session.id) {
+    throw new AppError('conflict', ENROLMENT_REPLACED);
+  }
 
   const owner = { id: session.userId, membershipOrgIds: user.membershipOrgIds };
   if (!(await claimAttempt(db.global, session.userId, context.now))) {
@@ -247,7 +261,7 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   // A correct code clears the failure count and any lock in the same update.
   const accepted =
     step !== null &&
-    (await claimTotpStep(db.global, session.userId, step, enrolling ? context.now : null));
+    (await claimTotpStep(db.global, session, step, enrolling ? context.now : null));
   if (!accepted) {
     await recordFailedAttempt(db, owner, context);
     throw wrongCode();
@@ -324,13 +338,19 @@ export async function startTwoFactorEnrolment(
   const secret = createTotpSecret();
   const stored = await db.global.user.updateMany({
     where: { id: session.userId, totpEnabledAt: { isSet: false } },
-    data: { totpSecretEncrypted: encryptSecret(context.encryptionKey, secret, session.userId) },
+    data: {
+      totpSecretEncrypted: encryptSecret(context.encryptionKey, secret, session.userId),
+      totpEnrolmentSessionId: session.id,
+    },
   });
   if (stored.count !== 1) throw new AppError('conflict', 'Two-factor is already set up');
   return { secret: base32Encode(secret), otpauthUri: buildOtpauthUri(secret) };
 }
 
-/** A code is only checked against a secret this session created, within the window. */
+/**
+ * Setup must have started in this session, within the window. checkCode then
+ * checks the stored secret is still the one this session created.
+ */
 function requireOpenEnrolment(session: StoredSession, now: Date): void {
   const started = session.enrolmentStartedAt;
   if (!started) throw new AppError('conflict', START_ENROLMENT_FIRST);

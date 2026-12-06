@@ -10,6 +10,7 @@ import { runWithContext } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
 import {
   acceptAndEnrol,
+  base32Decode,
   buildAuthApp,
   createOrganisation,
   get,
@@ -103,6 +104,39 @@ describe('the whole sign-in flow', () => {
     expect((await post(app, '/auth/two-factor/enrol', undefined, pending)).statusCode).toBe(200);
     const again = await post(app, '/auth/two-factor/enrol', undefined, pending);
     expect(again.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('will not confirm, from one pending sign-in, a secret a second pending sign-in swapped in', async () => {
+    const clock = new TestClock();
+    const app = await buildAuthApp(db, clock);
+    const orgId = await createOrganisation(db, 'swap');
+    const email = emailFor('swap');
+    const inviteUrl = await inviteOwner(db, orgId, email, clock.now());
+    const accepted = await post(app, '/auth/accept-invite', {
+      token: tokenFromInviteUrl(inviteUrl),
+      name: 'Synthetic Person',
+      password: SYNTHETIC_PASSWORD,
+    });
+    const realPerson = sessionCookieFrom(accepted);
+    const secondSignIn = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
+    const holderOfPassword = sessionCookieFrom(secondSignIn);
+
+    await post(app, '/auth/two-factor/enrol', undefined, realPerson);
+    const swapped = await post(app, '/auth/two-factor/enrol', undefined, holderOfPassword);
+    const swappedSecret = base32Decode(swapped.json<{ secret: string }>().secret);
+
+    const confirm = await post(
+      app,
+      '/auth/two-factor/enrol/confirm',
+      { code: totpAt(swappedSecret, clock.now()) },
+      realPerson,
+    );
+    expect(confirm.json()).toMatchObject({ error: { code: 'conflict' } });
+    const stored = await db.global.user.findUnique({
+      where: { email },
+      select: { totpEnabledAt: true },
+    });
+    expect(stored?.totpEnabledAt).toBeNull();
   });
 
   it('refuses a TOTP code that was already used', async () => {

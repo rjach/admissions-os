@@ -479,6 +479,19 @@ describe('two-factor enrolment', () => {
     expect(stored.data.totpSecretEncrypted).not.toContain(body.secret);
   });
 
+  it('records which sign-in created the secret', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(storedSession());
+    fake.global.user.updateMany?.mockResolvedValue({ count: 1 });
+    await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'POST', url: '/api/auth/two-factor/enrol', headers: withSession });
+    const stored = fake.global.user.updateMany?.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(stored.data.totpEnrolmentSessionId).toBe(SESSION);
+  });
+
   it('starts setup once per sign-in, recording when it started', async () => {
     const fake = setUp();
     fake.global.session.findUnique?.mockResolvedValue(storedSession());
@@ -529,6 +542,7 @@ describe('two-factor enrolment', () => {
     );
     fake.global.user.findUnique?.mockResolvedValue({
       totpSecretEncrypted: encryptSecret(encryptionKey, totpSecret, USER),
+      totpEnrolmentSessionId: SESSION,
       totpEnabledAt: null,
       lastTotpStep: null,
       lockedUntil: null,
@@ -544,7 +558,13 @@ describe('two-factor enrolment', () => {
     });
     expect(response.json()).toEqual({ next: 'app' });
     expect(fake.global.user.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ totpEnabledAt: NOW }) as unknown }),
+      expect.objectContaining({
+        where: expect.objectContaining({ totpEnrolmentSessionId: SESSION }) as unknown,
+        data: expect.objectContaining({
+          totpEnabledAt: NOW,
+          totpEnrolmentSessionId: null,
+        }) as unknown,
+      }),
     );
     expect(auditedActions(fake.tenant)).toEqual(['auth.two_factor_enrol', 'auth.sign_in']);
   });
@@ -560,6 +580,7 @@ describe('confirming an enrolment', () => {
     });
   const userWithSecret = {
     totpSecretEncrypted: encryptSecret(encryptionKey, totpSecret, USER),
+    totpEnrolmentSessionId: SESSION,
     totpEnabledAt: null,
     lastTotpStep: null,
     lockedUntil: null,
@@ -580,12 +601,31 @@ describe('confirming an enrolment', () => {
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
 
-  it('refuses a secret this sign-in did not create', async () => {
+  it('refuses a secret when this sign-in never started setup', async () => {
     const fake = setUp();
     fake.global.session.findUnique?.mockResolvedValue(storedSession());
     fake.global.user.findUnique?.mockResolvedValue(userWithSecret);
     expect((await confirm(fake)).json()).toMatchObject({
       error: { code: 'conflict', message: 'Start two-factor setup first' },
+    });
+    expect(fake.global.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses, without checking the code, a secret another pending sign-in swapped in', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(
+      storedSession({ enrolmentStartedAt: ENROLMENT_STARTED }),
+    );
+    fake.global.user.findUnique?.mockResolvedValue({
+      ...userWithSecret,
+      totpEnrolmentSessionId: 'ffffffffffffffffffffffff',
+    });
+    expect((await confirm(fake)).json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        message:
+          'Two-factor setup was started again from another sign-in. Sign in again to start over',
+      },
     });
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
