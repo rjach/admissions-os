@@ -9,3 +9,5 @@ export { AiGatewayError, runAi, type AiGatewayDeps, type AiResult } from './gate
 export { type AiPurpose } from './purpose';
 export { AI_PURPOSES } from './purposes';
 export { type AiRunOutcome } from './run-store';
+// The same wording rules guard text people write that students read: templates and return reasons.
+export { findForbiddenWording, type WordingCategory } from './wording-filter';
