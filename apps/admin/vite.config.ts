@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
+import { appearanceBoot } from '@aos/ui/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
@@ -28,6 +29,8 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    // Applies the saved theme before first paint, so dark mode never flashes white.
+    appearanceBoot(),
     // Files in src/icons and src/illustrations become components at build time.
     svgr(),
   ],
@@ -42,6 +45,8 @@ export default defineConfig({
     proxy: { '/api': API_DEV_ORIGIN },
   },
   build: {
+    // Fonts stay files: the Content Security Policy allows fonts from this origin, not data: URIs.
+    assetsInlineLimit: (filePath: string) => (filePath.endsWith('.woff2') ? false : undefined),
     target: 'es2023',
     sourcemap: false,
     // Fail the build output check, not the user's connection: see scripts/check-bundle-size.mjs.

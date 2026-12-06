@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { fillJsdomGaps } from '@aos/ui/test';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
@@ -12,3 +13,5 @@ afterEach(() => cleanup());
 
 // jsdom has no scrolling; the router restores scroll position on navigation.
 window.scrollTo = () => undefined;
+
+fillJsdomGaps();

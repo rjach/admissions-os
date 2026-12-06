@@ -43,7 +43,7 @@ describe('enrol two-factor screen', () => {
     renderApp('/enrol-two-factor');
     await showKey();
     fireEvent.click(await screen.findByRole('button', { name: 'Copy setup key' }));
-    expect(await screen.findByText('Copied.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith('SYNTHETICSECRETKEY23');
   });
 

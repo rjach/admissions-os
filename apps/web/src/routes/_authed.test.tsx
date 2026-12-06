@@ -1,9 +1,17 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { openMenu } from '@aos/ui/test';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
 const EMPTY_TEAM = { items: [], nextCursor: null };
+
+/** Opens the account menu, chooses Sign out, and returns the confirmation it asks for. */
+async function chooseSignOut() {
+  openMenu(await screen.findByRole('button', { name: 'Account menu for Synthetic Owner' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+  return within(await screen.findByRole('alertdialog', { name: 'Sign out?' }));
+}
 
 describe('the sign-in gate', () => {
   it('sends a person who is not signed in to the sign-in screen', async () => {
@@ -55,13 +63,25 @@ describe('the signed-in frame', () => {
     expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument();
   });
 
+  it('asks before signing out, and stays when the person cancels', async () => {
+    const api = fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
+    const { router } = renderApp('/');
+    const confirmation = await chooseSignOut();
+    expect(api.callsTo('POST /auth/sign-out')).toHaveLength(0);
+    fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(api.callsTo('POST /auth/sign-out')).toHaveLength(0);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
   it('signs out with an empty JSON object, clears the cache and goes to sign-in', async () => {
     const api = fakeApi({
       'GET /auth/session': ok(OWNER_SESSION),
       'POST /auth/sign-out': ok({ next: 'sign_in' }),
     });
     const { router, queryClient } = renderApp('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    const confirmation = await chooseSignOut();
+    fireEvent.click(confirmation.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/sign-in');
@@ -75,8 +95,9 @@ describe('the signed-in frame', () => {
       'POST /auth/sign-out': apiError('internal'),
     });
     const { router } = renderApp('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out');
+    const confirmation = await chooseSignOut();
+    fireEvent.click(confirmation.getByRole('button', { name: 'Sign out' }));
+    expect(await confirmation.findByRole('alert')).toHaveTextContent('Could not sign out');
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -84,7 +105,7 @@ describe('the signed-in frame', () => {
     fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
     renderApp('/');
     await screen.findByRole('heading', { name: 'Synthetic Consultancy' });
-    expect(screen.queryByLabelText('Organisation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Switch organisation/ })).not.toBeInTheDocument();
   });
 
   it('switches organisation, clears the cache and loads the new session', async () => {
@@ -98,17 +119,18 @@ describe('the signed-in frame', () => {
       'POST /auth/switch-organisation': ok({ organisation: twoOrganisations[1] }),
     });
     const { queryClient } = renderApp('/');
-    const switcher = await screen.findByLabelText('Organisation');
+    const switcher = await screen.findByRole('button', { name: /Switch organisation/ });
     queryClient.setQueryData(['members', 'list'], 'data of the first organisation');
 
     api.answer(
       'GET /auth/session',
       ok(sessionAs({ organisation: twoOrganisations[1], organisations: twoOrganisations })),
     );
-    fireEvent.change(switcher, { target: { value: 'org-b' } });
+    openMenu(switcher);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Second Synthetic Consultancy' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Second Synthetic Consultancy' }),
+      await screen.findByRole('heading', { level: 1, name: 'Second Synthetic Consultancy' }),
     ).toBeInTheDocument();
     expect(api.callsTo('POST /auth/switch-organisation')[0]?.body).toEqual({
       organisationId: 'org-b',

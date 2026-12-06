@@ -11,10 +11,12 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
 COPY packages/shared/package.json packages/shared/
+COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile
 
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
+COPY packages/ui packages/ui
 COPY apps/web apps/web
 
 # The size check runs in the image build, so an over-budget bundle cannot be shipped.

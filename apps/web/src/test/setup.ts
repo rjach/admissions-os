@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { fillJsdomGaps } from '@aos/ui/test';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { forgetHeldInviteToken } from '@/lib/held-invite';
@@ -13,3 +14,5 @@ afterEach(() => {
   // The held invite lives in module memory, which tests share.
   forgetHeldInviteToken();
 });
+
+fillJsdomGaps();

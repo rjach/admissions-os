@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
-import { AppShell } from '@/components/app-shell';
+import { WebShell } from '@/components/web-shell';
 import { sessionQueryOptions } from '@/lib/session';
 
 /**
@@ -23,8 +23,8 @@ export const Route = createFileRoute('/_authed')({
 function AuthedLayout() {
   const session = Route.useRouteContext({ select: (context) => context.session });
   return (
-    <AppShell session={session}>
+    <WebShell session={session}>
       <Outlet />
-    </AppShell>
+    </WebShell>
   );
 }

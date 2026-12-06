@@ -36,7 +36,6 @@ CODE_RULES = [
     (r"@ts-ignore|@ts-nocheck", "Do not silence the type checker. Fix the type."),
     (r":\s*any\b|\bas\s+any\b|<any>", "No `any`. Use a real type or `unknown` with narrowing."),
     (r"\bdangerouslySetInnerHTML\b", "Never render text as HTML."),
-    (r"\b(localStorage|sessionStorage)\b", "No tokens or personal data in browser storage."),
     (r"\bMath\.random\(\)", "Not for tokens or IDs. Use node:crypto."),
     (r"\bparseFloat\([^)]*(amount|price|fee|commission)", "Money is integer minor units. No floats."),
     (r"\b29[,_]?710\b|\b10[,_]?394\b|\b87[,_]?856\b|\b2[,_]?500[,_]?000\b", "This looks like a country figure. Read it from a country pack."),
@@ -48,8 +47,13 @@ CODE_RULES = [
 # the server, the integration test set-up (a test path), the API scripts, the eval runner (an eval path).
 ENV_ENTRY_POINTS = ("apps/api/src/server.ts", "apps/api/scripts/")
 
+# Appearance preferences are the one thing kept in browser storage: per device, never personal
+# data (founder decision, 6 December 2026). One module writes them; the boot script reads them.
+APPEARANCE_STORAGE = ("packages/ui/src/preferences/store.ts", "packages/ui/vite/appearance-boot.js")
+
 # (pattern, path fragment or fragments where it is allowed, message)
 BOUNDARY_RULES = [
+    (r"\b(localStorage|sessionStorage)\b", APPEARANCE_STORAGE, "No tokens or personal data in browser storage. Appearance preferences go through packages/ui/src/preferences/store.ts."),
     (r"from\s+['\"]@prisma/client['\"]", "platform/db", "Only platform/db may import the Prisma client. Use the tenant `db` your handler receives."),
     (r"\bnew\s+PrismaClient\b", "platform/db/database.ts", "Only platform/db/database.ts creates database clients."),
     (r"\$runCommandRaw|\bfindRaw\b|\baggregateRaw\b|\$queryRaw", "platform/db/database.ts", "Raw database commands bypass tenant scoping."),
@@ -74,7 +78,7 @@ WEB_ONLY_RULES = [
     (r"style=\{\{", "No inline style objects. Use Tailwind classes and design tokens."),
     (r"(#[0-9a-fA-F]{6}\b|\brgb\(|\bhsl\()", "No raw colours. Use the design tokens in src/styles/app.css."),
     (r"\buseEffect\([^)]*\bfetch|\buseEffect\(\s*\(\)\s*=>\s*\{\s*apiRequest", "Never load data in an effect. Use a TanStack Query."),
-    (r"from\s+['\"](axios|moment|lodash|date-fns|dayjs|framer-motion|motion|@mui/[^'\"]+|antd|styled-components|@emotion/[^'\"]+|redux|zustand|jotai|swr)['\"]", "This package is not allowed. See .claude/rules/dependencies.md."),
+    (r"from\s+['\"](axios|moment|lodash|date-fns|dayjs|@mui/[^'\"]+|antd|styled-components|@emotion/[^'\"]+|redux|zustand|jotai|swr)['\"]", "This package is not allowed. See .claude/rules/dependencies.md."),
 ]
 
 WEB_FETCH_ALLOWED = ("apps/web/src/lib/api-client.ts",)
@@ -86,7 +90,7 @@ def is_test_file(relative: str) -> bool:
 
 def check_code(relative: str, lines: list) -> list:
     problems = []
-    in_web = relative.startswith("apps/web/")
+    in_web = relative.startswith(("apps/web/", "apps/admin/", "packages/ui/"))
     in_api = relative.startswith("apps/api/")
     for number, line in enumerate(lines, start=1):
         for pattern, message in CODE_RULES:

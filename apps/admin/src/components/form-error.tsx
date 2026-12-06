@@ -1,3 +1,4 @@
+import { FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 
 /**
@@ -7,17 +8,21 @@ import { ApiError } from '@/lib/api-client';
  */
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null;
-  const message =
-    error instanceof ApiError && error.code !== 'internal'
-      ? error.message
-      : `Something went wrong. ${error instanceof ApiError && error.requestId ? `Reference: ${error.requestId}` : 'Check your connection and try again.'}`;
+  if (error instanceof ApiError && error.code !== 'internal') {
+    return <FormMessage>{error.message}</FormMessage>;
+  }
+  const reference = error instanceof ApiError ? error.requestId : undefined;
   return (
-    <p
-      role="alert"
-      className="border-destructive text-destructive rounded-md border px-3 py-2 text-sm"
-    >
-      {message}
-    </p>
+    <FormMessage>
+      Something went wrong.{' '}
+      {reference ? (
+        <>
+          Reference <span className="font-mono">{reference}</span>
+        </>
+      ) : (
+        'Check your connection and try again.'
+      )}
+    </FormMessage>
   );
 }
 

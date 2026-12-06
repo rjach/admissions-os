@@ -1,4 +1,4 @@
-import { TextField } from '@/components/text-field';
+import { Field, Input } from '@aos/ui';
 
 const CODE_LENGTH = 6;
 
@@ -19,18 +19,18 @@ export function CodeField(props: {
   autoFocus?: boolean;
 }) {
   return (
-    <TextField
-      id="code"
-      label="Six-digit code"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      pattern="[0-9]*"
-      maxLength={CODE_LENGTH}
-      autoFocus={props.autoFocus}
-      className="font-mono tracking-widest"
-      value={props.value}
-      onChange={(event) => props.onChange(normaliseCode(event.target.value))}
-      error={props.error}
-    />
+    <Field label="Six-digit code" error={props.error}>
+      <Input
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        maxLength={CODE_LENGTH}
+        autoFocus={props.autoFocus}
+        placeholder="000 000"
+        className="tabular h-11 text-center font-mono text-lg tracking-[0.4em]"
+        value={props.value}
+        onChange={(event) => props.onChange(normaliseCode(event.target.value))}
+      />
+    </Field>
   );
 }

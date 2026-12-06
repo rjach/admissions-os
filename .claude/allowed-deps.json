@@ -22,7 +22,15 @@
     "@fastify/compress": "Response compression",
     "pino": "Structured logging with redaction",
     "@prisma/client": "Database client. Pinned to 6.x: Prisma 7 has no MongoDB support",
-    "cloudinary": "File storage vendor SDK. Used only inside platform/storage"
+    "cloudinary": "File storage vendor SDK. Used only inside platform/storage",
+    "motion": "Animation (Framer Motion). Founder approved 6 December 2026 for the UI redesign. Pinned to 14.x until 15 has settled",
+    "cmdk": "Command menu and searchable pickers, the base of the shadcn Command and Combobox. Founder approved 6 December 2026",
+    "sonner": "Toasts, the base of the shadcn Sonner component. Founder approved 6 December 2026",
+    "@fontsource-variable/inter": "Self-hosted font, a choice in Appearance. Font files only, OFL. Founder approved 6 December 2026",
+    "@fontsource-variable/geist": "Self-hosted font, a choice in Appearance. Font files only, OFL. Founder approved 6 December 2026",
+    "@fontsource-variable/ibm-plex-sans": "Self-hosted font, a choice in Appearance. Font files only, OFL. Founder approved 6 December 2026",
+    "@fontsource-variable/manrope": "Self-hosted font, a choice in Appearance. Font files only, OFL. Founder approved 6 December 2026",
+    "@fontsource-variable/geist-mono": "Self-hosted monospace font for IDs, codes and keys. Font files only, OFL. Founder approved 6 December 2026"
   },
   "development": {
     "typescript": "Pinned below 6.1 until typescript-eslint supports TypeScript 7",

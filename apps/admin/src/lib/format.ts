@@ -63,3 +63,37 @@ export const LABELS: Record<string, string> = {
 };
 
 export const label = (code: string): string => LABELS[code] ?? code;
+
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+});
+const MS_PER_DAY = 86_400_000;
+
+/**
+ * The UTC day of a timestamp, as a heading: "Today", "Yesterday", or the date.
+ *
+ * @param iso - An ISO timestamp from the API
+ * @param now - The current time, for tests
+ */
+export function formatDay(iso: string, now: Date = new Date()): string {
+  const day = iso.slice(0, 10);
+  const today = now.toISOString().slice(0, 10);
+  const yesterday = new Date(now.getTime() - MS_PER_DAY).toISOString().slice(0, 10);
+  if (day === today) return 'Today';
+  if (day === yesterday) return 'Yesterday';
+  return dayFormat.format(new Date(iso));
+}
+
+/** @param iso - An ISO timestamp from the API. Shown as UTC hours and minutes, labelled. */
+export function formatTime(iso: string): string {
+  return `${timeFormat.format(new Date(iso))} UTC`;
+}

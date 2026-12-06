@@ -1,11 +1,9 @@
+import { Button, Field, Input } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard, CODE_PATTERN } from '@/components/auth-card';
-import { Field } from '@/components/field';
 import { FormError } from '@/components/form-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { adminAuth } from '@/lib/auth-api';
 
 const GROUP_SIZE = 4;
@@ -79,7 +77,7 @@ export function EnrolScreen() {
             />
           </Field>
           <FormError error={confirm.error} />
-          <Button type="submit" className="w-full" disabled={confirm.isPending}>
+          <Button type="submit" className="w-full" pending={confirm.isPending}>
             {confirm.isPending ? 'Checking' : 'Turn on two-factor'}
           </Button>
         </>

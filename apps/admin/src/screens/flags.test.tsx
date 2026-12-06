@@ -1,18 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { pickFromCombobox } from '@aos/ui/test';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, NEVER, ownerSession, renderApp } from '@/test/render-app';
 import { flag, ORG_ID, page } from '@/test/synthetic/fixtures';
 
 const signedIn = { 'GET /admin/auth/session': { body: ownerSession } };
-const change = (label: string, value: string) => {
-  fireEvent.change(
-    within(screen.getByRole('region', { name: 'Set a flag' })).getByLabelText(label),
-    {
-      target: { value },
-    },
-  );
-};
-
 describe('flags screen', () => {
   it('shows a skeleton while flags load', async () => {
     renderApp('/flags', { ...signedIn, 'GET /admin/flags': NEVER });
@@ -40,19 +32,24 @@ describe('flags screen', () => {
     );
   });
 
-  it('turns a kill switch off through the form with a reason', async () => {
+  it('turns a kill switch off from its switch, with a reason', async () => {
     const { changes } = renderApp('/flags', {
       ...signedIn,
       'GET /admin/flags': { body: page([flag]) },
       'POST /admin/flags': { body: { flagId: flag.id, organisationId: null } },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
-    const form = within(screen.getByRole('region', { name: 'Set a flag' }));
-    expect(form.getByLabelText('Key')).toHaveValue('ai.document_extraction');
-    expect(form.getByLabelText('State')).toHaveValue('off');
-    change('Reason', 'Provider outage');
-    fireEvent.click(form.getByRole('button', { name: 'Save flag' }));
-    expect(await form.findByRole('status')).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'ai.document_extraction: on. Change' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      dialog.getByRole('heading', { name: 'Turn off ai.document_extraction' }),
+    ).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'Provider outage' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
     expect(changes()[0]?.body).toEqual({
       key: 'ai.document_extraction',
       enabled: false,
@@ -60,16 +57,41 @@ describe('flags screen', () => {
     });
   });
 
-  it('refuses a malformed key and a missing reason without calling the API', async () => {
+  it('refuses a new flag with no key and no reason without calling the API', async () => {
     const { changes } = renderApp('/flags', {
       ...signedIn,
       'GET /admin/flags': { body: page([]) },
     });
     await screen.findByRole('heading', { name: 'No flags yet' });
-    change('Key', 'Not A Key');
-    fireEvent.click(screen.getByRole('button', { name: 'Save flag' }));
-    expect(await screen.findByText('A key such as ai.document_extraction')).toBeInTheDocument();
-    expect(screen.getByText(/Write why/)).toBeInTheDocument();
+    // The empty state repeats the header's button; either opens the same dialog.
+    const [newFlag] = screen.getAllByRole('button', { name: 'New flag' });
+    if (!newFlag) throw new Error('No New flag button');
+    fireEvent.click(newFlag);
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save flag' }));
+    expect(await dialog.findByText('A key such as ai.document_extraction')).toBeInTheDocument();
+    expect(dialog.getByText(/Write why/)).toBeInTheDocument();
     expect(changes()).toEqual([]);
+  });
+
+  it('sets a new flag for everyone from a key picked in the list', async () => {
+    const { changes } = renderApp('/flags', {
+      ...signedIn,
+      'GET /admin/flags': { body: page([flag]) },
+      'POST /admin/flags': { body: { flagId: flag.id, organisationId: null } },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'New flag' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await pickFromCombobox(dialog.getByRole('combobox', { name: 'Key' }), 'ai.document_extraction');
+    fireEvent.click(dialog.getByRole('switch'));
+    fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'Provider is back' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save flag' }));
+    await waitFor(() => {
+      expect(changes()[0]?.body).toEqual({
+        key: 'ai.document_extraction',
+        enabled: true,
+        reason: 'Provider is back',
+      });
+    });
   });
 });

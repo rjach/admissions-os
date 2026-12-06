@@ -1,167 +1,304 @@
+import {
+  Avatar,
+  Badge,
+  Button,
+  Combobox,
+  Crumb,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  SegmentedControl,
+  Switch,
+  toast,
+  useDebouncedValue,
+  type ComboboxOption,
+} from '@aos/ui';
 import type { FeatureFlag } from '@aos/shared';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { Globe, Plus } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { Field } from '@/components/field';
 import { FormError, issueFor } from '@/components/form-error';
 import { LoadMore } from '@/components/load-more';
-import { PageHeader, Section } from '@/components/page';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState, NoRecordsState } from '@/components/states';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
-import { ListSkeleton } from '@/components/ui/skeleton';
-import { adminChanges, adminKeys, flagsQuery } from '@/lib/admin-api';
-import { formatDateTime, label } from '@/lib/format';
+import { adminChanges, adminKeys, flagsQuery, tenantQuery, tenantsQuery } from '@/lib/admin-api';
+import { formatDateTime } from '@/lib/format';
 
 const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)*$/;
 
+/** What the dialog is about to set: one key, for everyone or one tenant, on or off. */
 interface FlagDraft {
   key: string;
-  organisationId: string;
+  organisationId: string | null;
   enabled: boolean;
-  reason: string;
+  /** An existing flag is being switched; the key and scope are fixed. */
+  existing: boolean;
 }
 
-/**
- * The one form that sets a flag, new or existing. A row's "Turn off" fills it
- * in, so every change goes through the same reason field.
- */
-function SetFlagForm({
-  draft,
+/** A key typed by hand: lower case, spaces become underscores. */
+const normaliseKey = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '_');
+
+function useTenantName(organisationId: string | null): string | undefined {
+  const tenant = useQuery({
+    ...tenantQuery(organisationId ?? ''),
+    enabled: organisationId !== null,
+  });
+  return tenant.data?.organisation.name;
+}
+
+/** Pick a tenant by name. Searches the server as the person types. */
+function TenantPicker({
+  value,
   onChange,
-  canManage,
+  id,
+  ...aria
 }: {
-  draft: FlagDraft;
-  onChange: (draft: FlagDraft) => void;
-  canManage: boolean;
+  value: string | null;
+  onChange: (organisationId: string | null) => void;
+  id?: string;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
+}) {
+  const [search, setSearch] = useState('');
+  const settled = useDebouncedValue(search.trim());
+  const tenants = useInfiniteQuery(tenantsQuery(settled));
+  const chosenName = useTenantName(value);
+  const options: ComboboxOption[] = (tenants.data?.pages[0]?.items ?? []).map((tenant) => ({
+    value: tenant.id,
+    label: tenant.name,
+    description: `${tenant.countryCode} · ${tenant.planCode ?? 'No plan'}`,
+    icon: <Avatar name={tenant.name} size="sm" shape="square" />,
+  }));
+  return (
+    <Combobox
+      {...(id ? { id } : {})}
+      {...aria}
+      value={value}
+      onChange={onChange}
+      options={options}
+      onSearchChange={setSearch}
+      loading={tenants.isFetching}
+      selectedLabel={chosenName ?? 'Loading tenant'}
+      placeholder="Choose a tenant"
+      searchPlaceholder="Search tenants by name"
+      emptyText="No tenant has that name"
+    />
+  );
+}
+
+/** The one place a flag is set, new or existing, so every change carries a reason. */
+function FlagDialog({
+  draft,
+  onClose,
+  keySuggestions,
+}: {
+  draft: FlagDraft | null;
+  onClose: () => void;
+  keySuggestions: string[];
 }) {
   const queryClient = useQueryClient();
+  const [value, setValue] = useState<FlagDraft | null>(draft);
+  const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
+  const [lastDraft, setLastDraft] = useState(draft);
+  if (draft !== lastDraft) {
+    setLastDraft(draft);
+    setValue(draft);
+    setReason('');
+    setChecked(false);
+  }
   const setFlag = useMutation({
     mutationFn: adminChanges.setFlag,
-    onSuccess: async () => {
-      setChecked(false);
-      onChange({ ...draft, reason: '' });
+    onSuccess: async (_result, body) => {
+      const sent = body as { key: string; enabled: boolean };
+      toast.success(`${sent.key} turned ${sent.enabled ? 'on' : 'off'}`);
       await queryClient.invalidateQueries({ queryKey: adminKeys.allFlags });
+      onClose();
     },
   });
-  if (!canManage) return null;
+  const tenantName = useTenantName(value?.organisationId ?? null);
+
+  if (!value) return null;
+  const current = value;
   const keyError =
-    checked && !FLAG_KEY_PATTERN.test(draft.key)
+    checked && !FLAG_KEY_PATTERN.test(current.key)
       ? 'A key such as ai.document_extraction'
-      : undefined;
-  const organisationError =
-    checked && draft.organisationId && !/^[0-9a-f]{24}$/.test(draft.organisationId)
-      ? 'A 24-character tenant ID'
-      : undefined;
+      : issueFor(setFlag.error, 'body.key');
+  const tenantError =
+    checked && current.organisationId === ''
+      ? 'Choose a tenant'
+      : issueFor(setFlag.error, 'body.organisationId');
+  const scopeWords = current.organisationId ? (tenantName ?? 'one tenant') : 'everyone';
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setChecked(true);
-    const invalid =
-      !FLAG_KEY_PATTERN.test(draft.key) ||
-      (draft.organisationId !== '' && !/^[0-9a-f]{24}$/.test(draft.organisationId)) ||
-      reasonError(draft.reason);
-    if (invalid) return;
+    if (!FLAG_KEY_PATTERN.test(current.key) || current.organisationId === '' || reasonError(reason))
+      return;
     setFlag.mutate({
-      key: draft.key,
-      enabled: draft.enabled,
-      reason: draft.reason,
-      ...(draft.organisationId ? { organisationId: draft.organisationId } : {}),
+      key: current.key,
+      enabled: current.enabled,
+      reason,
+      ...(current.organisationId ? { organisationId: current.organisationId } : {}),
     });
   }
 
   return (
-    <Section title="Set a flag">
-      <form noValidate onSubmit={submit} className="space-y-3">
-        <Field
-          label="Key"
-          hint="AI kill switches are ai.<purpose>, for example ai.document_extraction."
-          error={keyError ?? issueFor(setFlag.error, 'body.key')}
-        >
-          <Input
-            value={draft.key}
-            onChange={(event) => {
-              onChange({ ...draft, key: event.target.value.trim() });
-            }}
+    <Dialog open onOpenChange={(open) => !open && !setFlag.isPending && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <form noValidate onSubmit={submit} className="grid gap-5">
+          <DialogHeader>
+            <DialogTitle>
+              {current.existing
+                ? `Turn ${current.enabled ? 'on' : 'off'} ${current.key}`
+                : 'Set a feature flag'}
+            </DialogTitle>
+            <DialogDescription>
+              {current.existing
+                ? `For ${scopeWords}. Takes effect on the next request.`
+                : 'A feature is on only when a flag turns it on and none turns it off. Off always wins.'}
+            </DialogDescription>
+          </DialogHeader>
+          {current.existing ? null : (
+            <>
+              <Field
+                label="Key"
+                hint="AI kill switches are ai.<purpose>, for example ai.document_extraction."
+                error={keyError}
+              >
+                <Combobox
+                  value={current.key || null}
+                  onChange={(key) => setValue({ ...current, key: key ?? '' })}
+                  options={keySuggestions.map((key) => ({ value: key, label: key }))}
+                  placeholder="Choose or type a key"
+                  searchPlaceholder="Search keys or type a new one"
+                  emptyText="No flag has that key yet"
+                  allowCustom
+                  normaliseCustom={normaliseKey}
+                  className="[&_button]:font-mono [&_button]:text-[13px]"
+                />
+              </Field>
+              <Field label="Applies to">
+                <SegmentedControl
+                  value={current.organisationId === null ? 'global' : 'tenant'}
+                  onChange={(scope) =>
+                    setValue({ ...current, organisationId: scope === 'global' ? null : '' })
+                  }
+                  options={[
+                    { value: 'global', label: 'Everyone' },
+                    { value: 'tenant', label: 'One tenant' },
+                  ]}
+                />
+              </Field>
+              {current.organisationId !== null ? (
+                <Field label="Tenant" error={tenantError}>
+                  <TenantPicker
+                    value={current.organisationId || null}
+                    onChange={(organisationId) =>
+                      setValue({ ...current, organisationId: organisationId ?? '' })
+                    }
+                  />
+                </Field>
+              ) : null}
+              <label className="bg-muted/60 flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2.5">
+                <span className="grid gap-0.5">
+                  <span className="text-[13px] font-medium">Turn on</span>
+                  <span className="text-muted-foreground text-xs">
+                    Leave off to stop the feature for {scopeWords}.
+                  </span>
+                </span>
+                <Switch
+                  checked={current.enabled}
+                  onCheckedChange={(enabled) => setValue({ ...current, enabled })}
+                />
+              </label>
+            </>
+          )}
+          <ReasonField
+            value={reason}
+            onChange={setReason}
+            error={
+              (checked ? reasonError(reason) : undefined) ?? issueFor(setFlag.error, 'body.reason')
+            }
           />
-        </Field>
-        <Field
-          label="Tenant ID"
-          hint="Leave empty for everyone. Off always wins: a tenant flag that is off stops the feature for that tenant."
-          error={organisationError ?? issueFor(setFlag.error, 'body.organisationId')}
-        >
-          <Input
-            value={draft.organisationId}
-            onChange={(event) => {
-              onChange({ ...draft, organisationId: event.target.value.trim() });
-            }}
-          />
-        </Field>
-        <Field label="State">
-          <Select
-            value={draft.enabled ? 'on' : 'off'}
-            onChange={(event) => {
-              onChange({ ...draft, enabled: event.target.value === 'on' });
-            }}
-          >
-            <option value="on">On</option>
-            <option value="off">Off</option>
-          </Select>
-        </Field>
-        <ReasonField
-          value={draft.reason}
-          onChange={(reason) => {
-            onChange({ ...draft, reason });
-          }}
-          error={checked ? reasonError(draft.reason) : undefined}
-        />
-        <FormError error={setFlag.error} />
-        {setFlag.isSuccess ? (
-          <p role="status" className="text-sm font-medium">
-            Saved.
-          </p>
-        ) : null}
-        <Button type="submit" disabled={setFlag.isPending}>
-          {setFlag.isPending ? 'Saving' : 'Save flag'}
-        </Button>
-      </form>
-    </Section>
+          <FormError error={setFlag.error} />
+          <DialogFooter>
+            <Button variant="secondary" onClick={onClose} disabled={setFlag.isPending}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant={current.existing && !current.enabled ? 'destructive' : 'default'}
+              pending={setFlag.isPending}
+            >
+              {current.existing ? `Turn ${current.enabled ? 'on' : 'off'}` : 'Save flag'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ScopeLabel({ organisationId }: { organisationId: string | null }) {
+  const name = useTenantName(organisationId);
+  if (!organisationId) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Globe aria-hidden="true" className="size-3" />
+        Everyone
+      </span>
+    );
+  }
+  return (
+    <Link
+      to="/tenants/$organisationId"
+      params={{ organisationId }}
+      className="hover:text-foreground underline-offset-2 hover:underline"
+    >
+      {name ?? 'One tenant'}
+    </Link>
   );
 }
 
 function FlagRow({
   flag,
-  onEdit,
   canManage,
+  onToggle,
 }: {
   flag: FeatureFlag;
-  onEdit: (flag: FeatureFlag) => void;
   canManage: boolean;
+  onToggle: (flag: FeatureFlag) => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 p-3">
-      <div>
-        <code className="text-sm">{flag.key}</code>
-        <p className="text-muted-foreground text-xs">
-          {flag.organisationId ? `Tenant ${flag.organisationId}` : label('global')} · changed{' '}
-          {formatDateTime(flag.updatedAt)} UTC
+    <li className="flex items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <code className="block truncate font-mono text-[13px]">{flag.key}</code>
+        <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
+          <ScopeLabel organisationId={flag.organisationId} />
+          <span aria-hidden="true">·</span>
+          <span>changed {formatDateTime(flag.updatedAt)} UTC</span>
         </p>
       </div>
-      <div className="flex items-center gap-2">
-        <Badge tone={flag.enabled ? 'strong' : 'warning'}>{flag.enabled ? 'On' : 'Off'}</Badge>
-        {canManage ? (
-          <Button
-            variant="outline"
-            onClick={() => {
-              onEdit(flag);
-            }}
-          >
-            {flag.enabled ? 'Turn off' : 'Turn on'}
-          </Button>
-        ) : null}
-      </div>
+      {canManage ? (
+        <Switch
+          checked={flag.enabled}
+          aria-label={`${flag.key}: ${flag.enabled ? 'on' : 'off'}. Change`}
+          onCheckedChange={() => onToggle(flag)}
+        />
+      ) : (
+        <Badge tone={flag.enabled ? 'success' : 'neutral'} dot>
+          {flag.enabled ? 'On' : 'Off'}
+        </Badge>
+      )}
     </li>
   );
 }
@@ -175,62 +312,86 @@ export function FlagsScreen({
   canManage: boolean;
 }) {
   const flags = useInfiniteQuery(flagsQuery(organisationId));
-  const [draft, setDraft] = useState<FlagDraft>({
-    key: '',
-    organisationId: organisationId ?? '',
-    enabled: false,
-    reason: '',
-  });
+  const tenantName = useTenantName(organisationId ?? null);
+  const [draft, setDraft] = useState<FlagDraft | null>(null);
   const items = flags.data?.pages.flatMap((page) => page.items) ?? [];
+  const keySuggestions = [...new Set(items.map((flag) => flag.key))].sort();
+
+  const newFlag = canManage ? (
+    <Button
+      onClick={() =>
+        setDraft({
+          key: '',
+          organisationId: organisationId ?? null,
+          enabled: false,
+          existing: false,
+        })
+      }
+    >
+      <Plus aria-hidden="true" />
+      New flag
+    </Button>
+  ) : null;
 
   return (
-    <>
+    <Page
+      crumbs={
+        organisationId ? (
+          <>
+            <Crumb>
+              <Link to="/flags">Feature flags</Link>
+            </Crumb>
+            <Crumb current>{tenantName ?? 'One tenant'}</Crumb>
+          </>
+        ) : (
+          <Crumb current>Feature flags</Crumb>
+        )
+      }
+    >
       <PageHeader
-        title="Feature flags"
+        title={organisationId ? `Flags for ${tenantName ?? 'this tenant'}` : 'Feature flags'}
         description={
           organisationId
-            ? `Flags for tenant ${organisationId}. Global flags apply too.`
+            ? 'Flags set for this tenant only. Global flags apply too, and off always wins.'
             : 'Every flag and kill switch. A feature is on only when a flag turns it on and none turns it off.'
         }
+        actions={newFlag}
       />
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-        <div>
-          {flags.isPending ? (
-            <ListSkeleton label="Loading flags" />
-          ) : flags.isError ? (
-            <ErrorState error={flags.error} onRetry={() => void flags.refetch()} />
-          ) : items.length === 0 ? (
-            <NoRecordsState
-              title="No flags yet"
-              description="Flags you set appear here. A feature with no flag is off."
+      {flags.isPending ? (
+        <ListSkeleton label="Loading flags" />
+      ) : flags.isError ? (
+        <ErrorState error={flags.error} onRetry={() => void flags.refetch()} />
+      ) : items.length === 0 ? (
+        <NoRecordsState
+          title="No flags yet"
+          description="Flags you set appear here. A feature with no flag is off."
+          action={newFlag}
+        />
+      ) : (
+        <ul className="bg-card shadow-raised divide-y rounded-lg">
+          {items.map((flag) => (
+            <FlagRow
+              key={flag.id}
+              flag={flag}
+              canManage={canManage}
+              onToggle={(chosen) =>
+                setDraft({
+                  key: chosen.key,
+                  organisationId: chosen.organisationId,
+                  enabled: !chosen.enabled,
+                  existing: true,
+                })
+              }
             />
-          ) : (
-            <ul className="divide-y rounded-lg border">
-              {items.map((flag) => (
-                <FlagRow
-                  key={flag.id}
-                  flag={flag}
-                  canManage={canManage}
-                  onEdit={(chosen) => {
-                    setDraft({
-                      key: chosen.key,
-                      organisationId: chosen.organisationId ?? '',
-                      enabled: !chosen.enabled,
-                      reason: '',
-                    });
-                  }}
-                />
-              ))}
-            </ul>
-          )}
-          <LoadMore
-            hasMore={flags.hasNextPage}
-            loading={flags.isFetchingNextPage}
-            onLoad={() => void flags.fetchNextPage()}
-          />
-        </div>
-        <SetFlagForm draft={draft} onChange={setDraft} canManage={canManage} />
-      </div>
-    </>
+          ))}
+        </ul>
+      )}
+      <LoadMore
+        hasMore={flags.hasNextPage}
+        loading={flags.isFetchingNextPage}
+        onLoad={() => void flags.fetchNextPage()}
+      />
+      <FlagDialog draft={draft} onClose={() => setDraft(null)} keySuggestions={keySuggestions} />
+    </Page>
   );
 }

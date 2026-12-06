@@ -5,7 +5,7 @@ description: Build or change a screen in apps/web - route, data loading, every s
 
 # Build a screen
 
-Read `.claude/rules/frontend.md` first.
+Read `.claude/rules/frontend.md` first, and follow the `ui-craft` skill for layout, controls and copy.
 
 ## 1. One job
 

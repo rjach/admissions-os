@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, fill, NEVER, ownerSession, renderApp, supportSession } from '@/test/render-app';
 import { page, tenantSummary } from '@/test/synthetic/fixtures';
@@ -36,7 +36,7 @@ describe('tenants screen', () => {
   it('lists tenants with plan, status and counts', async () => {
     renderApp('/tenants', { ...signedIn, 'GET /admin/tenants': { body: page([tenantSummary]) } });
     const row = await screen.findByRole('link', { name: /Synthetic Consultancy/ });
-    expect(row).toHaveTextContent('1 branches · 3 active members');
+    expect(row).toHaveTextContent('1 branch · 3 active members');
     expect(row).toHaveTextContent('np-office-monthly');
     expect(row).toHaveTextContent('Pilot');
   });
@@ -49,8 +49,7 @@ describe('tenants screen', () => {
       }),
     });
     await screen.findByRole('link', { name: /Synthetic Consultancy/ });
-    fill('Search by name', 'Nobody');
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fill('Search tenants by name', 'Nobody');
     expect(
       await screen.findByRole('heading', { name: 'No tenant has that name' }),
     ).toBeInTheDocument();

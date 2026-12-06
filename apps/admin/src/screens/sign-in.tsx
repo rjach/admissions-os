@@ -1,11 +1,9 @@
+import { Button, Field, Input } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { Field } from '@/components/field';
 import { FormError } from '@/components/form-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { adminAuth } from '@/lib/auth-api';
 
 /** Step one: email and password. The next step is the code, or setting up an authenticator. */
@@ -55,7 +53,7 @@ export function SignInScreen() {
         />
       </Field>
       <FormError error={signIn.error} />
-      <Button type="submit" className="w-full" disabled={signIn.isPending}>
+      <Button type="submit" className="w-full" pending={signIn.isPending}>
         {signIn.isPending ? 'Signing in' : 'Continue'}
       </Button>
     </AuthCard>

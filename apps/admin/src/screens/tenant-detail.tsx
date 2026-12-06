@@ -1,16 +1,45 @@
+import {
+  Avatar,
+  Badge,
+  Button,
+  Crumb,
+  DescriptionList,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  Section,
+  Skeleton,
+} from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { PageHeader, Section } from '@/components/page';
+import { CreditCard, Flag } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { ErrorState } from '@/components/states';
-import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
-import { ListSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { tenantQuery } from '@/lib/admin-api';
+import { auditActionLabel } from '@/lib/audit-actions';
 import { formatDate, formatDateTime, formatMoney, label } from '@/lib/format';
+import { useStaffNames } from '@/lib/staff-names';
 
-function Empty({ children }: { children: string }) {
-  return <p className="text-muted-foreground text-sm">{children}</p>;
+function Quiet({ children }: { children: ReactNode }) {
+  return <p className="text-muted-foreground px-4 py-6 text-center text-[13px]">{children}</p>;
 }
+
+function CopyableId({ id }: { id: string }) {
+  return (
+    <span className="text-faint-foreground inline-flex items-center gap-1 font-mono text-xs">
+      ID {id}
+    </span>
+  );
+}
+
+const crumbsFor = (name: ReactNode) => (
+  <>
+    <Crumb>
+      <Link to="/tenants">Tenants</Link>
+    </Crumb>
+    <Crumb current>{name}</Crumb>
+  </>
+);
 
 /**
  * One tenant's account: profile, owner contact, branches, plan and its
@@ -24,173 +53,233 @@ export function TenantDetailScreen({
   canChangePlan: boolean;
 }) {
   const tenant = useQuery(tenantQuery(organisationId));
+  const staff = useStaffNames();
 
   if (tenant.isPending) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
+      <Page crumbs={crumbsFor(<Skeleton className="h-3.5 w-28" />)}>
+        <div className="mb-8 grid gap-2">
+          <Skeleton className="h-7 w-64" />
+          <Skeleton className="h-4 w-80" />
+        </div>
         <ListSkeleton rows={4} label="Loading tenant" />
-      </div>
+      </Page>
     );
   }
   if (tenant.isError) {
-    return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />;
+    return (
+      <Page crumbs={crumbsFor('Tenant')}>
+        <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />
+      </Page>
+    );
   }
 
   const { organisation, owner, branches, subscription, planChanges, flags, adminActions } =
     tenant.data;
+  const planItems = subscription
+    ? [
+        {
+          label: 'Plan',
+          value: (
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs">{subscription.planCode}</span>
+              {subscription.pendingPlanCode ? (
+                <span className="text-muted-foreground font-normal">
+                  moves to <span className="font-mono text-xs">{subscription.pendingPlanCode}</span>{' '}
+                  on {formatDate(subscription.nextBillingDate)}
+                </span>
+              ) : null}
+            </span>
+          ),
+        },
+        { label: 'Status', value: label(subscription.status) },
+        { label: 'Billing', value: label(subscription.billingRail) },
+        { label: 'Next billing date', value: formatDate(subscription.nextBillingDate) },
+        ...(subscription.pilotEndsAt
+          ? [{ label: 'Pilot ends', value: formatDate(subscription.pilotEndsAt) }]
+          : []),
+        ...(subscription.trialEndsAt
+          ? [{ label: 'Trial ends', value: formatDate(subscription.trialEndsAt) }]
+          : []),
+        ...(subscription.customPriceMinorUnits !== null && subscription.customPriceEndsAt
+          ? [
+              {
+                label: 'Custom price',
+                value: `${formatMoney(subscription.customPriceMinorUnits, subscription.currency)} until ${formatDate(subscription.customPriceEndsAt)}`,
+              },
+            ]
+          : []),
+      ]
+    : [];
+
   return (
-    <>
+    <Page crumbs={crumbsFor(organisation.name)}>
       <PageHeader
-        title={organisation.name}
-        description={`${organisation.countryCode} · ${label(organisation.status)} · created ${formatDate(organisation.createdAt)} · ID ${organisation.id}`}
-        action={
-          canChangePlan && subscription ? (
-            <Link
-              to="/tenants/$organisationId/plan"
-              params={{ organisationId }}
-              className={buttonVariants()}
-            >
-              Change plan or price
-            </Link>
-          ) : null
+        title={
+          <span className="flex items-center gap-3">
+            <Avatar name={organisation.name} size="lg" shape="square" />
+            {organisation.name}
+          </span>
+        }
+        meta={
+          <>
+            <Badge tone={organisation.status === 'active' ? 'success' : 'danger'} dot>
+              {label(organisation.status)}
+            </Badge>
+            <span>{organisation.countryCode}</span>
+            <span>Created {formatDate(organisation.createdAt)}</span>
+            <CopyableId id={organisation.id} />
+          </>
+        }
+        actions={
+          <>
+            <Button variant="secondary" asChild>
+              <Link to="/flags" search={{ organisationId }}>
+                <Flag aria-hidden="true" />
+                Flags
+              </Link>
+            </Button>
+            {canChangePlan && subscription ? (
+              <Button asChild>
+                <Link to="/tenants/$organisationId/plan" params={{ organisationId }}>
+                  <CreditCard aria-hidden="true" />
+                  Plan and price
+                </Link>
+              </Button>
+            ) : null}
+          </>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Owner contact">
-          {owner ? (
-            <p className="text-sm">
-              {owner.name} · {owner.email} · <Badge>{label(owner.status)}</Badge>
-            </p>
-          ) : (
-            <Empty>No owner yet.</Empty>
-          )}
-          <p className="text-muted-foreground text-sm">
-            {tenant.data.activeMemberCount} active members in total. Other members are not shown
-            here.
-          </p>
-        </Section>
-
+      <div className="grid gap-8 lg:grid-cols-2">
         <Section title="Plan">
-          {subscription ? (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Plan</dt>
-              <dd>
-                {subscription.planCode}
-                {subscription.pendingPlanCode
-                  ? ` (moves to ${subscription.pendingPlanCode} on ${formatDate(subscription.nextBillingDate)})`
-                  : ''}
-              </dd>
-              <dt className="text-muted-foreground">Status</dt>
-              <dd>{label(subscription.status)}</dd>
-              <dt className="text-muted-foreground">Billing</dt>
-              <dd>{label(subscription.billingRail)}</dd>
-              <dt className="text-muted-foreground">Next billing date</dt>
-              <dd>{formatDate(subscription.nextBillingDate)}</dd>
-              {subscription.pilotEndsAt ? (
-                <>
-                  <dt className="text-muted-foreground">Pilot ends</dt>
-                  <dd>{formatDate(subscription.pilotEndsAt)}</dd>
-                </>
-              ) : null}
-              {subscription.trialEndsAt ? (
-                <>
-                  <dt className="text-muted-foreground">Trial ends</dt>
-                  <dd>{formatDate(subscription.trialEndsAt)}</dd>
-                </>
-              ) : null}
-              {subscription.customPriceMinorUnits !== null && subscription.customPriceEndsAt ? (
-                <>
-                  <dt className="text-muted-foreground">Custom price</dt>
-                  <dd>
-                    {formatMoney(subscription.customPriceMinorUnits, subscription.currency)} until{' '}
-                    {formatDate(subscription.customPriceEndsAt)}
-                  </dd>
-                </>
-              ) : null}
-            </dl>
-          ) : (
-            <Empty>No subscription.</Empty>
-          )}
+          {subscription ? <DescriptionList items={planItems} /> : <Quiet>No subscription.</Quiet>}
         </Section>
 
-        <Section title={`Branches (${String(branches.length)})`}>
-          {branches.length ? (
-            <ul className="text-sm">
-              {branches.map((branch) => (
-                <li key={branch.id}>{branch.name}</li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>No branches yet.</Empty>
-          )}
-        </Section>
+        <div className="grid content-start gap-8">
+          <Section
+            title="Owner contact"
+            description={`${String(tenant.data.activeMemberCount)} active members in total. Other members are not shown here.`}
+          >
+            {owner ? (
+              <div className="flex items-center gap-3 px-4 py-3">
+                <Avatar name={owner.name} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium">{owner.name}</p>
+                  <p className="text-muted-foreground truncate text-[13px]">{owner.email}</p>
+                </div>
+                <Badge tone={owner.status === 'active' ? 'success' : 'neutral'} dot>
+                  {label(owner.status)}
+                </Badge>
+              </div>
+            ) : (
+              <Quiet>No owner yet.</Quiet>
+            )}
+          </Section>
 
-        <Section title="Feature flags for this tenant">
+          <Section
+            title="Branches"
+            actions={
+              <span className="text-faint-foreground tabular text-xs">{branches.length}</span>
+            }
+          >
+            {branches.length ? (
+              <ul className="divide-y">
+                {branches.map((branch) => (
+                  <li key={branch.id} className="px-4 py-2.5 text-[13px]">
+                    {branch.name}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Quiet>No branches yet.</Quiet>
+            )}
+          </Section>
+        </div>
+
+        <Section
+          title="Feature flags for this tenant"
+          description="Global flags apply as well. Off always wins."
+          actions={
+            <Button variant="link" size="sm" asChild>
+              <Link to="/flags" search={{ organisationId }}>
+                Manage
+              </Link>
+            </Button>
+          }
+        >
           {flags.length ? (
-            <ul className="space-y-1 text-sm">
+            <ul className="divide-y">
               {flags.map((flag) => (
-                <li key={flag.id} className="flex flex-wrap items-center gap-2">
-                  <code>{flag.key}</code>
-                  <Badge tone={flag.enabled ? 'strong' : 'warning'}>
+                <li key={flag.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
+                  <code className="truncate font-mono text-xs">{flag.key}</code>
+                  <Badge tone={flag.enabled ? 'success' : 'neutral'} dot>
                     {flag.enabled ? 'On' : 'Off'}
                   </Badge>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty>No tenant flags. Global flags apply.</Empty>
+            <Quiet>No tenant flags. Global flags apply.</Quiet>
           )}
-          <Link
-            to="/flags"
-            search={{ organisationId }}
-            className="text-primary text-sm underline underline-offset-4"
-          >
-            Manage flags for this tenant
-          </Link>
         </Section>
-      </div>
 
-      <div className="mt-4 grid gap-4">
         <Section title="Plan history">
           {planChanges.length ? (
-            <ul className="divide-y text-sm">
+            <ol className="divide-y">
               {planChanges.map((change) => (
-                <li key={change.id} className="py-2">
+                <li key={change.id} className="grid gap-1 px-4 py-3 text-[13px]">
                   <p>
-                    <span className="font-medium">{label(change.kind)}</span>:{' '}
-                    {change.fromPlanCode ? `${change.fromPlanCode} to ` : ''}
-                    {change.toPlanCode}, effective {formatDate(change.effectiveFrom)}
+                    <span className="font-medium">{label(change.kind)}</span>
+                    <span className="text-muted-foreground">
+                      {' '}
+                      {change.fromPlanCode ? `${change.fromPlanCode} to ` : ''}
+                      {change.toPlanCode}, from {formatDate(change.effectiveFrom)}
+                    </span>
                   </p>
-                  <p className="text-muted-foreground">
-                    {formatDateTime(change.at)} UTC · staff {change.changedByStaffId} ·{' '}
-                    {change.reason}
+                  <p className="text-foreground/90">“{change.reason}”</p>
+                  <p className="text-faint-foreground text-xs">
+                    {staff.nameOf(change.changedByStaffId)} · {formatDateTime(change.at)} UTC
                   </p>
                 </li>
               ))}
-            </ul>
+            </ol>
           ) : (
-            <Empty>No plan changes.</Empty>
+            <Quiet>No plan changes.</Quiet>
           )}
         </Section>
-        <Section title="Admin actions on this tenant">
+
+        <Section title="Admin actions on this tenant" className="lg:col-span-2">
           {adminActions.length ? (
-            <ul className="divide-y text-sm">
-              {adminActions.map((event) => (
-                <li key={event.id} className="py-2">
-                  <p className="font-medium">{event.action}</p>
-                  <p className="text-muted-foreground">
-                    {formatDateTime(event.occurredAt)} UTC · staff {event.staffId}
-                    {event.reason ? ` · ${event.reason}` : ''}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <ol className="divide-y">
+              {adminActions.map((event) => {
+                const who = staff.nameOf(event.staffId);
+                return (
+                  <li key={event.id} className="flex items-start gap-3 px-4 py-3 text-[13px]">
+                    <Avatar name={who} size="sm" className="mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                      <p>
+                        <span className="font-medium">{who}</span>{' '}
+                        <span className="text-muted-foreground">
+                          {auditActionLabel(event.action).toLowerCase()}
+                        </span>
+                      </p>
+                      {event.reason ? <p className="mt-0.5">“{event.reason}”</p> : null}
+                    </div>
+                    <time
+                      dateTime={event.occurredAt}
+                      className="text-faint-foreground tabular shrink-0 text-xs"
+                    >
+                      {formatDateTime(event.occurredAt)} UTC
+                    </time>
+                  </li>
+                );
+              })}
+            </ol>
           ) : (
-            <Empty>No admin actions.</Empty>
+            <Quiet>No admin actions.</Quiet>
           )}
         </Section>
       </div>
-    </>
+    </Page>
   );
 }

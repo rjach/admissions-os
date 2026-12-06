@@ -57,17 +57,19 @@ apps/
     src/routes.ts          the list of every route served
   web/
     src/routes/            one file per screen
-    src/components/        shared components; ui/ holds shadcn components
+    src/components/        components only this app needs
     src/lib/               api client, query client
     src/icons/             custom icon SVG files
     src/illustrations/     SVG pictures for empty and error states
 packages/
   shared/                  schemas, permission matrix, error codes used by both sides
+  ui/                      design system for apps/web and apps/admin: tokens, shadcn-style
+                           components on Radix, the sidebar shell, appearance preferences, logo
 ```
 
 Rules:
 
-1. The web app and the API never import from each other. What both need is in `packages/shared`.
+1. The web app and the API never import from each other. What both need is in `packages/shared`. What the two front ends share is in `packages/ui`, which the API never imports.
 2. A module is imported only through its `index.ts`.
 3. Each vendor SDK is used in one folder only: Prisma in `platform/db`, Cloudinary in `platform/storage`, Pino in `platform/logger`. Lint enforces this.
 4. Country rules never appear in module code. Modules ask the pack engine.

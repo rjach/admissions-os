@@ -1,15 +1,27 @@
+import {
+  addDays,
+  Button,
+  CopyOnce,
+  Crumb,
+  DatePicker,
+  Field,
+  FieldGroup,
+  Input,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  SegmentedControl,
+  Select,
+  todayIso,
+  type DatePreset,
+} from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { CopyOnce } from '@/components/copy-once';
-import { Field } from '@/components/field';
 import { FormError, issueFor } from '@/components/form-error';
-import { PageHeader, Section } from '@/components/page';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState, NoRecordsState } from '@/components/states';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
-import { ListSkeleton } from '@/components/ui/skeleton';
 import { adminChanges, adminKeys, plansQuery } from '@/lib/admin-api';
 import { formatMoney, label } from '@/lib/format';
 
@@ -17,6 +29,17 @@ type Rail = 'npr' | 'dodo';
 type Status = 'trial' | 'pilot' | 'active';
 
 const RAIL_CURRENCY: Record<Rail, string> = { npr: 'NPR', dodo: 'USD' };
+
+/** The corridor's two ends. Other countries are not offered yet (vision and scope, "Not now"). */
+const COUNTRIES = ['NP', 'AU'] as const;
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
+const END_PRESETS: DatePreset[] = [
+  { label: 'In 14 days', days: 14 },
+  { label: 'In 30 days', days: 30 },
+  { label: 'In 60 days', days: 60 },
+  { label: 'In 90 days', days: 90 },
+];
 
 interface Draft {
   organisationName: string;
@@ -47,9 +70,7 @@ const EMPTY: Draft = {
 function localErrors(draft: Draft): Partial<Record<keyof Draft, string>> {
   return {
     ...(draft.organisationName.trim() ? {} : { organisationName: 'Enter the consultancy name' }),
-    ...(/^[A-Z]{2}$/.test(draft.countryCode)
-      ? {}
-      : { countryCode: 'Two capital letters, such as NP' }),
+    ...(/^[A-Z]{2}$/.test(draft.countryCode) ? {} : { countryCode: 'Choose a country' }),
     ...(draft.branchName.trim() ? {} : { branchName: 'Enter the first branch name' }),
     ...(draft.planCode ? {} : { planCode: 'Choose a plan' }),
     ...(draft.status !== 'active' && !draft.endsOn
@@ -60,6 +81,15 @@ function localErrors(draft: Draft): Partial<Record<keyof Draft, string>> {
     ...(reasonError(draft.reason) ? { reason: reasonError(draft.reason) } : {}),
   };
 }
+
+const crumbs = (
+  <>
+    <Crumb>
+      <Link to="/tenants">Tenants</Link>
+    </Crumb>
+    <Crumb current>New tenant</Crumb>
+  </>
+);
 
 /**
  * Creates a consultancy: organisation, first branch, plan and the owner's
@@ -75,45 +105,75 @@ export function CreateTenantScreen() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.tenantLists }),
   });
 
-  const set = (field: keyof Draft) => (value: string) => {
-    setDraft((current) => ({ ...current, [field]: value }));
-  };
+  const set =
+    <Key extends keyof Draft>(field: Key) =>
+    (value: Draft[Key]) => {
+      setDraft((current) => ({ ...current, [field]: value }));
+    };
   const errors = checked ? localErrors(draft) : {};
   const error = (field: keyof Draft, path = `body.${field}`) =>
     errors[field] ?? issueFor(create.error, path);
 
-  if (plans.isPending) return <ListSkeleton rows={6} label="Loading plans" />;
-  if (plans.isError) return <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />;
-
-  const railPlans = plans.data.items.filter(
-    (plan) => plan.active && plan.currency === RAIL_CURRENCY[draft.billingRail],
-  );
+  if (plans.isPending) {
+    return (
+      <Page crumbs={crumbs} width="narrow">
+        <ListSkeleton rows={6} label="Loading plans" />
+      </Page>
+    );
+  }
+  if (plans.isError) {
+    return (
+      <Page crumbs={crumbs} width="narrow">
+        <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />
+      </Page>
+    );
+  }
   if (plans.data.items.length === 0) {
     return (
-      <NoRecordsState
-        title="No plans yet"
-        description="A tenant needs a plan. Run the development seed, or add plans first."
-      />
+      <Page crumbs={crumbs} width="narrow">
+        <NoRecordsState
+          title="No plans yet"
+          description="A tenant needs a plan. Run the development seed, or add plans first."
+        />
+      </Page>
     );
   }
 
   if (create.isSuccess) {
     return (
-      <>
-        <PageHeader title="Tenant created" description={`${draft.organisationName} is set up.`} />
-        <div className="max-w-xl space-y-4">
+      <Page crumbs={crumbs} width="narrow">
+        <div className="grid gap-6">
+          <div className="flex items-start gap-3">
+            <CircleCheck aria-hidden="true" className="text-success mt-1 size-6 shrink-0" />
+            <div>
+              <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">
+                {draft.organisationName} is set up
+              </h1>
+              <p className="text-muted-foreground mt-1.5 text-sm">
+                Send the owner their invite. They set their own password and two-factor.
+              </p>
+            </div>
+          </div>
           <CopyOnce label={`Owner invite for ${draft.ownerEmail}`} value={create.data.inviteUrl} />
-          <Link
-            to="/tenants/$organisationId"
-            params={{ organisationId: create.data.organisationId }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Open the tenant
-          </Link>
+          <div>
+            <Button variant="secondary" asChild>
+              <Link
+                to="/tenants/$organisationId"
+                params={{ organisationId: create.data.organisationId }}
+              >
+                Open the tenant
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
         </div>
-      </>
+      </Page>
     );
   }
+
+  const railPlans = plans.data.items.filter(
+    (plan) => plan.active && plan.currency === RAIL_CURRENCY[draft.billingRail],
+  );
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,86 +188,79 @@ export function CreateTenantScreen() {
   }
 
   return (
-    <>
+    <Page crumbs={crumbs} width="narrow">
       <PageHeader
-        title="Create tenant"
-        description="A new consultancy and an invite for its owner."
+        title="New tenant"
+        description="A consultancy, its first branch, a plan, and an invite for its owner."
       />
-      <form noValidate onSubmit={submit} className="max-w-xl space-y-4">
-        <Section title="Consultancy">
-          <Field label="Name" error={error('organisationName')}>
+      <form noValidate onSubmit={submit} className="grid gap-8">
+        <FieldGroup title="Consultancy" description="As it appears to the owner and on invoices.">
+          <Field label="Consultancy name" error={error('organisationName')}>
             <Input
+              placeholder="For example, Himalayan Education Consultancy"
               value={draft.organisationName}
-              onChange={(event) => {
-                set('organisationName')(event.target.value);
-              }}
+              onChange={(event) => set('organisationName')(event.target.value)}
             />
           </Field>
-          <Field
-            label="Country code"
-            hint="Two letters, for example NP."
-            error={error('countryCode')}
-          >
-            <Input
-              maxLength={2}
-              value={draft.countryCode}
-              onChange={(event) => {
-                set('countryCode')(event.target.value.toUpperCase());
-              }}
-            />
-          </Field>
-          <Field label="First branch" error={error('branchName')}>
-            <Input
-              value={draft.branchName}
-              onChange={(event) => {
-                set('branchName')(event.target.value);
-              }}
-            />
-          </Field>
-        </Section>
-        <Section title="Plan">
-          <Field label="Billing rail" error={error('billingRail')}>
-            <Select
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Country" error={error('countryCode')}>
+              <Select
+                value={draft.countryCode}
+                onChange={set('countryCode')}
+                options={COUNTRIES.map((code) => ({
+                  value: code,
+                  label: countryNames.of(code) ?? code,
+                }))}
+              />
+            </Field>
+            <Field label="First branch" error={error('branchName')}>
+              <Input
+                value={draft.branchName}
+                onChange={(event) => set('branchName')(event.target.value)}
+              />
+            </Field>
+          </div>
+        </FieldGroup>
+
+        <FieldGroup
+          title="Plan"
+          description="Billing rail decides the currency and the plans offered."
+        >
+          <Field label="Billing" error={error('billingRail')}>
+            <SegmentedControl
               value={draft.billingRail}
-              onChange={(event) => {
-                setDraft((current) => ({
-                  ...current,
-                  billingRail: event.target.value as Rail,
-                  planCode: '',
-                }));
-              }}
-            >
-              <option value="npr">{label('npr')}</option>
-              <option value="dodo">{label('dodo')}</option>
-            </Select>
+              onChange={(billingRail) =>
+                setDraft((current) => ({ ...current, billingRail, planCode: '' }))
+              }
+              options={[
+                { value: 'npr', label: label('npr') },
+                { value: 'dodo', label: label('dodo') },
+              ]}
+            />
           </Field>
           <Field label="Plan" error={error('planCode')}>
             <Select
               value={draft.planCode}
-              onChange={(event) => {
-                set('planCode')(event.target.value);
-              }}
-            >
-              <option value="">Choose a plan</option>
-              {railPlans.map((plan) => (
-                <option key={plan.code} value={plan.code}>
-                  {plan.name}, {formatMoney(plan.priceMinorUnits, plan.currency)} per{' '}
-                  {plan.interval}
-                </option>
-              ))}
-            </Select>
+              onChange={set('planCode')}
+              placeholder={railPlans.length ? 'Choose a plan' : 'No plan in this currency'}
+              disabled={railPlans.length === 0}
+              options={railPlans.map((plan) => ({
+                value: plan.code,
+                label: plan.name,
+                description: `${formatMoney(plan.priceMinorUnits, plan.currency)} per branch per ${plan.interval}`,
+              }))}
+            />
           </Field>
           <Field label="Start as" error={error('status')}>
-            <Select
+            <SegmentedControl
               value={draft.status}
-              onChange={(event) => {
-                set('status')(event.target.value);
-              }}
-            >
-              <option value="pilot">{label('pilot')}</option>
-              <option value="trial">{label('trial')}</option>
-              <option value="active">{label('active')}</option>
-            </Select>
+              onChange={set('status')}
+              options={[
+                { value: 'pilot', label: label('pilot') },
+                { value: 'trial', label: label('trial') },
+                { value: 'active', label: label('active') },
+              ]}
+            />
           </Field>
           {draft.status !== 'active' ? (
             <Field
@@ -217,41 +270,55 @@ export function CreateTenantScreen() {
                 draft.status === 'trial' ? 'body.trialEndsOn' : 'body.pilotEndsOn',
               )}
             >
-              <Input
-                type="date"
+              <DatePicker
                 value={draft.endsOn}
-                onChange={(event) => {
-                  set('endsOn')(event.target.value);
-                }}
+                onChange={set('endsOn')}
+                min={addDays(todayIso(), 1)}
+                presets={END_PRESETS}
               />
             </Field>
           ) : null}
-        </Section>
-        <Section title="Owner">
-          <Field label="Owner's name" error={error('ownerName')}>
-            <Input
-              value={draft.ownerName}
-              onChange={(event) => {
-                set('ownerName')(event.target.value);
-              }}
-            />
-          </Field>
-          <Field label="Owner's email" error={error('ownerEmail')}>
-            <Input
-              type="email"
-              value={draft.ownerEmail}
-              onChange={(event) => {
-                set('ownerEmail')(event.target.value);
-              }}
-            />
-          </Field>
-        </Section>
-        <ReasonField value={draft.reason} onChange={set('reason')} error={error('reason')} />
+        </FieldGroup>
+
+        <FieldGroup title="Owner" description="They receive the invite and set up everyone else.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Owner's name" error={error('ownerName')}>
+              <Input
+                autoComplete="off"
+                value={draft.ownerName}
+                onChange={(event) => set('ownerName')(event.target.value)}
+              />
+            </Field>
+            <Field label="Owner's email" error={error('ownerEmail')}>
+              <Input
+                type="email"
+                autoComplete="off"
+                value={draft.ownerEmail}
+                onChange={(event) => set('ownerEmail')(event.target.value)}
+              />
+            </Field>
+          </div>
+        </FieldGroup>
+
+        <FieldGroup title="Why" description="Every change in the portal is audited.">
+          <ReasonField
+            value={draft.reason}
+            onChange={set('reason')}
+            error={error('reason')}
+            placeholder="For example: signed the pilot agreement on 6 December"
+          />
+        </FieldGroup>
+
         <FormError error={create.error} />
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Creating' : 'Create tenant'}
-        </Button>
+        <div className="bg-background/85 sticky bottom-0 -mx-4 flex justify-end gap-2 border-t px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 md:-mx-10 md:px-10">
+          <Button variant="quiet" asChild>
+            <Link to="/tenants">Cancel</Link>
+          </Button>
+          <Button type="submit" pending={create.isPending}>
+            {create.isPending ? 'Creating tenant' : 'Create tenant'}
+          </Button>
+        </div>
       </form>
-    </>
+    </Page>
   );
 }

@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@aos/ui';
 
 /** Loads the next page of a list. Lists are never loaded whole. */
 export function LoadMore({
@@ -13,8 +13,8 @@ export function LoadMore({
   if (!hasMore) return null;
   return (
     <div className="mt-4 flex justify-center">
-      <Button variant="outline" disabled={loading} onClick={onLoad}>
-        {loading ? 'Loading' : 'Load more'}
+      <Button variant="secondary" size="sm" pending={loading} onClick={onLoad}>
+        {loading ? 'Loading' : 'Show more'}
       </Button>
     </div>
   );
