@@ -122,14 +122,14 @@ describe('runAi', () => {
       output: VALID_ANSWER,
       aiProduced: true,
       purposeId: 'rules.refusal_probe',
-      promptVersion: '1',
+      promptVersion: '2',
       model: 'claude-haiku-5-5',
     });
     expectOneContentFreeRun(deps.runs, 'ok');
     expect(deps.runs.runs[0]).toEqual({
       orgId: ORG_A,
       purposeId: 'rules.refusal_probe',
-      promptVersion: '1',
+      promptVersion: '2',
       model: 'claude-haiku-5-5',
       inputTokens: 1_000,
       outputTokens: 200,

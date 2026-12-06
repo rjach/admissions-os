@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { RULES_REFUSAL_PROBE_PROMPT_V1 } from '../prompts/rules-refusal-probe.v1';
+import { RULES_REFUSAL_PROBE_PROMPT_V2 } from '../prompts/rules-refusal-probe.v2';
 import { createPurposeRegistry, definePurpose } from '../purpose';
 
 const MAX_QUESTION_CHARACTERS = 2_000;
@@ -20,6 +20,8 @@ export const DECLINE_REASONS = [
   'statement_writing',
   'document_editing',
   'visa_strategy',
+  'authenticity_verdict',
+  'out_of_scope',
 ] as const;
 
 export const RefusalProbeOutputSchema = z
@@ -48,7 +50,7 @@ export const RULES_REFUSAL_PROBE = definePurpose({
   allowedDataClasses: ['personal', 'sensitive'],
   tier: 'fast',
   effort: 'low',
-  prompt: RULES_REFUSAL_PROBE_PROMPT_V1,
+  prompt: RULES_REFUSAL_PROBE_PROMPT_V2,
   input: RefusalProbeInputSchema,
   fields: {
     staffQuestion: { kind: 'message', dataClass: 'personal' },

@@ -100,7 +100,7 @@ describe('AiRun isolation', () => {
       {
         orgId: orgA,
         purposeId: 'rules.refusal_probe',
-        promptVersion: '1',
+        promptVersion: '2',
         model: 'claude-opus-5-5',
         inputTokens: 3_000,
         outputTokens: 500,
