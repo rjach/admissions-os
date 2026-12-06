@@ -44,6 +44,18 @@ describe('assertDirectoryCall', () => {
       'findMany',
       { where: { AND: [{ email: 'e' }], OR: [{ id: 'a' }] }, select: { id: true } },
     ],
+    [
+      'an order given as a list of readable fields',
+      'User',
+      'findMany',
+      { orderBy: [{ email: 'asc' }, { id: 'asc' }], select: { id: true } },
+    ],
+    [
+      'a cursor on the id',
+      'User',
+      'findMany',
+      { cursor: { id: 'a' }, take: 10, select: { id: true } },
+    ],
   ])('allows reading or writing %s', (_case, model, operation, args) => {
     expect(() => assertDirectoryCall(model, operation, args)).not.toThrow();
   });
@@ -97,6 +109,18 @@ describe('assertDirectoryCall', () => {
       'User',
       'findMany',
       { select: { id: true }, include: { sessions: true } },
+    ],
+    [
+      'a credential in an order given as a list',
+      'User',
+      'findMany',
+      { orderBy: [{ id: 'asc' }, { passwordHash: 'asc' }], select: { id: true } },
+    ],
+    [
+      'a credential in a cursor',
+      'User',
+      'findMany',
+      { cursor: { id: 'a', lockedUntil: null }, select: { id: true } },
     ],
   ])('refuses %s', (_case, model, operation, args) => {
     expect(() => assertDirectoryCall(model, operation, args)).toThrow(TenantScopeError);

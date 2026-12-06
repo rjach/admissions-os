@@ -52,6 +52,10 @@ function assertFieldsIn(
   allowed: ReadonlySet<string>,
   part: string,
 ): void {
+  if (Array.isArray(value)) {
+    for (const item of value) assertFieldsIn(model, item, allowed, part);
+    return;
+  }
   if (!isRecord(value)) return;
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) refuse(model, `${part} names ${key}`);
@@ -95,6 +99,8 @@ export function assertDirectoryCall(
   if (!isRecord(call.select)) refuse(model, 'every call must name its fields with select');
   assertFieldsIn(model, call.select, access.readable, 'the select');
   assertFieldsIn(model, call.orderBy, access.readable, 'the order');
+  // Prisma accepts any filter field beside the unique one in a cursor.
+  assertFieldsIn(model, call.cursor, access.readable, 'the cursor');
   assertFilterReadable(model, call.where, access.readable);
   assertFieldsIn(model, call.data, access.writable, 'the data');
 }
