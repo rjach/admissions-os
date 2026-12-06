@@ -7,11 +7,9 @@ import type {
   TenantListQuery,
   TenantSummary,
 } from '@aos/shared';
-import { recordSupportAuditIn, supportActor } from '../../platform/audit/audit';
-import { runWithContext } from '../../platform/context';
 import type { AdminTransaction } from '../../platform/db/admin-client';
-import type { Database } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
+import type { ProvisionNewTenant } from '../../platform/provisioning/new-tenant';
 import {
   dateOnly,
   firstBillingDate,
@@ -19,7 +17,6 @@ import {
   RAIL_CURRENCY,
   requirePlanForRail,
 } from '../admin-billing';
-import { inviteMember } from '../members';
 
 /**
  * Tenants as the admin portal sees them: account data, IDs and counts. Never
@@ -297,48 +294,11 @@ function endDateFor(
 }
 
 export interface ProvisioningContext {
-  /** The tenant client and the directory, for the branch and the owner invite. */
-  database: Pick<Database, 'tenant' | 'directory'>;
-  webOrigin: string;
+  /** Writes the first branch and the owner invite inside the new tenant. */
+  provisionNewTenant: ProvisionNewTenant;
   staffId: string;
   requestId: string;
   now: Date;
-}
-
-/**
- * The tenant side of a new organisation: its first branch and the owner's
- * invite, made exactly as the customer invite flow makes them, through the
- * tenant client scoped to the new organisation. Both are written to the
- * tenant's own audit log as Admissions OS support.
- */
-async function provisionInsideTenant(
-  organisationId: string,
-  body: CreateTenantBody,
-  context: ProvisioningContext,
-): Promise<string> {
-  const { database, requestId } = context;
-  return runWithContext({ requestId, actor: supportActor(organisationId) }, () =>
-    database.tenant.$transaction(async (transaction) => {
-      const branch = await transaction.branch.create({
-        data: { orgId: organisationId, name: body.branchName },
-        select: { id: true },
-      });
-      const invite = await inviteMember(
-        transaction,
-        database.directory,
-        { orgId: organisationId, userId: null },
-        { email: body.ownerEmail, name: body.ownerName, role: 'owner', branchIds: [] },
-        { now: context.now, webOrigin: context.webOrigin },
-      );
-      for (const change of [
-        { action: 'branch.create', resourceType: 'branch', resourceId: branch.id },
-        { action: 'member.invite', resourceType: 'member', resourceId: invite.memberId },
-      ]) {
-        await recordSupportAuditIn(transaction, organisationId, requestId, change);
-      }
-      return invite.inviteUrl;
-    }),
-  );
 }
 
 /**
@@ -391,6 +351,10 @@ export async function createTenant(
     },
     select: { id: true },
   });
-  const inviteUrl = await provisionInsideTenant(organisation.id, body, context);
+  const { inviteUrl } = await context.provisionNewTenant(
+    organisation.id,
+    { branchName: body.branchName, ownerName: body.ownerName, ownerEmail: body.ownerEmail },
+    { requestId: context.requestId, now: context.now },
+  );
   return { organisationId: organisation.id, inviteUrl };
 }

@@ -6,11 +6,12 @@ import { adminStaffRoutes } from './modules/admin-staff';
 import { adminTenantRoutes } from './modules/admin-tenants';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
-import { memberRoutes } from './modules/members';
+import { inviteMember, memberRoutes } from './modules/members';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { healthRoute, readyRoute } from './platform/http/health';
 import type { RegisteredRoute } from './platform/http/route';
+import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
 
 export interface RouteListDependencies extends StaffAuthDependencies {
   /** Invite links point at the web app. */
@@ -28,8 +29,11 @@ function adminPortalRoutes(
     ...adminStaffRoutes({ adminAccounts }),
     ...adminTenantRoutes({
       clock: dependencies.clock,
-      db: { tenant: dependencies.db.tenant, directory: dependencies.db.directory },
-      webOrigin: dependencies.webOrigin,
+      provisionNewTenant: createNewTenantProvisioning({
+        db: dependencies.db,
+        inviteOwner: inviteMember,
+        webOrigin: dependencies.webOrigin,
+      }),
     }),
     ...adminBillingRoutes({ clock: dependencies.clock }),
     ...adminFlagRoutes(),

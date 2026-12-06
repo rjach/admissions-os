@@ -40,6 +40,40 @@ const webBanned = [
   },
 ];
 
+/** What every module is refused: the database clients and sign-in internals. */
+const modulePatterns = [
+  {
+    group: ['**/platform/db/database'],
+    allowTypeImports: true,
+    message:
+      'Modules never create or hold a database client. Use the tenant client and directory a handler receives.',
+  },
+  {
+    group: ['**/platform/auth/staff-auth'],
+    allowTypeImports: true,
+    message: 'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
+  },
+];
+
+/**
+ * Admin modules also never act inside a tenant. The only tenant write the
+ * portal makes goes through platform/provisioning, which checks the tenant has
+ * no members yet.
+ */
+const adminModulePatterns = [
+  ...modulePatterns,
+  {
+    group: ['**/platform/context'],
+    allowTypeImports: true,
+    message: 'Admin modules never set or read a tenant context. Use platform/provisioning.',
+  },
+  {
+    group: ['**/platform/audit/audit'],
+    importNames: ['supportActor', 'recordSupportAuditIn', 'recordSupportAudit'],
+    message: 'Admin modules never write as Admissions OS support inside a tenant.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -137,20 +171,7 @@ export default tseslint.config(
         'error',
         {
           paths: apiBoundaries,
-          patterns: [
-            {
-              group: ['**/platform/db/database'],
-              allowTypeImports: true,
-              message:
-                'Modules never create or hold a database client. Use the tenant client and directory a handler receives.',
-            },
-            {
-              group: ['**/platform/auth/staff-auth'],
-              allowTypeImports: true,
-              message:
-                'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
-            },
-          ],
+          patterns: modulePatterns,
         },
       ],
       'no-restricted-syntax': [
@@ -160,6 +181,17 @@ export default tseslint.config(
           message:
             'Modules never use the global client. Use the directory, or an operation from platform/auth.',
         },
+      ],
+    },
+  },
+
+  {
+    files: ['apps/api/src/modules/admin-*/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: apiBoundaries, patterns: adminModulePatterns },
       ],
     },
   },

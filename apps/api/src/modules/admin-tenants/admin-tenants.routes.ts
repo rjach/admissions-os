@@ -7,27 +7,25 @@ import {
   TenantPageSchema,
 } from '@aos/shared';
 import type { Clock } from '../../platform/auth/session';
-import type { Database } from '../../platform/db/database';
 import { adminRoute } from '../../platform/http/admin-route';
 import type { RegisteredRoute } from '../../platform/http/route';
+import type { ProvisionNewTenant } from '../../platform/provisioning/new-tenant';
 import { createTenant, describeTenant, listTenants } from './admin-tenants.service';
 
 export interface AdminTenantDependencies {
   clock: Clock;
-  /** Create tenant writes the first branch and owner invite through the tenant client and directory. */
-  db: Pick<Database, 'tenant' | 'directory'>;
-  /** The owner's invite link points at the customer web app. */
-  webOrigin: string;
+  /** Create tenant writes the first branch and owner invite through this, never through a tenant client. */
+  provisionNewTenant: ProvisionNewTenant;
 }
 
 /**
  * The tenants list, tenant detail and create tenant.
  *
- * @param dependencies - Clock, tenant client and directory (for the tenant side of create) and web origin
+ * @param dependencies - Clock, and the platform function that sets up the tenant side of create
  * @returns The routes, for routes.ts
  */
 export function adminTenantRoutes(dependencies: AdminTenantDependencies): RegisteredRoute[] {
-  const { clock, db: database, webOrigin } = dependencies;
+  const { clock, provisionNewTenant } = dependencies;
 
   const listRoute = adminRoute({
     method: 'GET',
@@ -64,8 +62,7 @@ export function adminTenantRoutes(dependencies: AdminTenantDependencies): Regist
     },
     handler: ({ db, body, actor, requestId }) =>
       createTenant(db, body, {
-        database,
-        webOrigin,
+        provisionNewTenant,
         staffId: actor.staffId,
         requestId,
         now: clock(),
