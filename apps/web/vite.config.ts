@@ -9,11 +9,18 @@ const API_DEV_ORIGIN = 'http://localhost:4000';
 
 const ADMIN_API_PREFIX = '/api/admin';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     // Must come before the React plugin. `autoCodeSplitting` gives every route its own
     // chunk, so opening one screen never downloads the code for the others.
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    // Tests sit beside the screens they test; they are not routes.
+    // Not under Vitest: a split route loads through a dynamic import that Vite transforms
+    // on first use, and on a busy machine that alone outlasted a test's one-second wait.
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: mode !== 'test',
+      routeFileIgnorePattern: '\\.test\\.tsx?$',
+    }),
     react(),
     tailwindcss(),
     // Files in src/icons and src/illustrations become components at build time.
@@ -47,4 +54,4 @@ export default defineConfig({
     setupFiles: ['src/test/setup.ts'],
     restoreMocks: true,
   },
-});
+}));
