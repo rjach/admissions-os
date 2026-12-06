@@ -212,10 +212,10 @@ model PlatformAuditEvent {
   requestId  String
   occurredAt DateTime @default(now())
 
-  @@index([occurredAt])
-  @@index([staffId, occurredAt])
-  @@index([action, occurredAt])
-  @@index([targetType, targetId, occurredAt])
+  // The admin audit page lists newest first by id (ObjectIds grow with time).
+  @@index([staffId, id])
+  @@index([action, id])
+  @@index([targetType, targetId, id])
   @@map("platform_audit_events")
 }
 

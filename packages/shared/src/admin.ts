@@ -313,7 +313,10 @@ export const SetFlagBodySchema = z.strictObject({
   reason: ReasonSchema,
 });
 
-export const SetFlagResultSchema = z.object({ flagId: z.string() });
+export const SetFlagResultSchema = z.object({
+  flagId: z.string(),
+  organisationId: z.nullable(z.string()),
+});
 
 // ---------- Admin audit ----------
 

@@ -1,5 +1,5 @@
-import type { Actor } from '../context';
-import type { TenantTransaction } from '../db/database';
+import { runWithContext, type Actor } from '../context';
+import type { Database, TenantTransaction } from '../db/database';
 
 export interface AuditedChange {
   /** What happened, as `resource.verb`, for example `branch.create`. */
@@ -35,4 +35,73 @@ export async function recordAudit(
       requestId,
     },
   });
+}
+
+/**
+ * Stands in for "a person at Admissions OS" in a tenant's audit log. Not a user:
+ * the tenant sees "changed by Admissions OS support", never which of our staff.
+ * The named person is in the admin audit log.
+ */
+export const PLATFORM_SUPPORT_ACTOR_ID = '000000000000000000000000';
+
+/**
+ * Writes one event to an organisation's audit log as Admissions OS support,
+ * inside a tenant transaction the caller already holds.
+ *
+ * @param transaction - The tenant client in a transaction, scoped to `orgId`
+ * @param orgId - The organisation
+ * @param requestId - The admin request
+ * @param change - What was changed
+ */
+export async function recordSupportAuditIn(
+  transaction: TenantTransaction,
+  orgId: string,
+  requestId: string,
+  change: AuditedChange,
+): Promise<void> {
+  await transaction.auditEvent.create({
+    data: {
+      orgId,
+      actorUserId: PLATFORM_SUPPORT_ACTOR_ID,
+      actorKind: 'platform_support',
+      action: change.action,
+      resourceType: change.resourceType,
+      resourceId: change.resourceId,
+      requestId,
+    },
+    select: { id: true },
+  });
+}
+
+/** The context for work done in one organisation by Admissions OS support from the admin portal. */
+export function supportActor(orgId: string): Actor {
+  // A role is required by the context type. Nothing reads it: the work is the admin route's.
+  return { userId: PLATFORM_SUPPORT_ACTOR_ID, orgId, role: 'front_desk', branchIds: [] };
+}
+
+/**
+ * Copies an admin portal change into the organisation's own audit log, through
+ * the tenant client scoped to that organisation (docs/12-platform-admin.md,
+ * security control 4).
+ *
+ * @param db - The database; only its tenant client is used
+ * @param copy - The organisation and the resource changed
+ * @param action - The admin action, for example `plan.change`
+ * @param requestId - The admin request
+ */
+export async function recordSupportAudit(
+  db: Pick<Database, 'tenant'>,
+  copy: { orgId: string; resourceType: string; resourceId: string },
+  action: string,
+  requestId: string,
+): Promise<void> {
+  await runWithContext({ requestId, actor: supportActor(copy.orgId) }, () =>
+    db.tenant.$transaction((transaction) =>
+      recordSupportAuditIn(transaction, copy.orgId, requestId, {
+        action,
+        resourceType: copy.resourceType,
+        resourceId: copy.resourceId,
+      }),
+    ),
+  );
 }

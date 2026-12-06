@@ -1,4 +1,6 @@
 import { loadEnv } from './config/env';
+import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
+import { createAdminSessionResolver } from './platform/admin-auth/admin-session';
 import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
 import { createDatabase } from './platform/db/database';
@@ -14,18 +16,41 @@ async function main(): Promise<void> {
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
   const resolveSession = createSessionResolver(db, clock);
+  const checkPasswordBreached = createBreachCheck({
+    enabled: env.PASSWORD_BREACH_CHECK === 'on',
+    fetch,
+    logger,
+  });
+  const adminOrigin = env.ADMIN_ORIGIN;
+  const adminAccounts = adminOrigin
+    ? createAdminAccounts({
+        adminAuth: db.adminAuth,
+        clock,
+        encryptionKey: env.AUTH_ENCRYPTION_KEY,
+        checkPasswordBreached,
+        adminOrigin,
+      })
+    : undefined;
   const routes = createRoutes({
     db,
     clock,
     encryptionKey: env.AUTH_ENCRYPTION_KEY,
-    checkPasswordBreached: createBreachCheck({
-      enabled: env.PASSWORD_BREACH_CHECK === 'on',
-      fetch,
-      logger,
-    }),
+    checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
+    ...(adminAccounts ? { adminAccounts } : {}),
   });
-  const app = await buildApp({ env, logger, db, resolveSession, routes });
+  const secureAdminCookies =
+    env.NODE_ENV === 'production' || (adminOrigin?.startsWith('https:') ?? false);
+  const app = await buildApp({
+    env,
+    logger,
+    db,
+    resolveSession,
+    ...(adminOrigin
+      ? { resolveAdminSession: createAdminSessionResolver(db.adminAuth, clock, secureAdminCookies) }
+      : {}),
+    routes,
+  });
 
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight before exiting, so a deploy never cuts a write in half.

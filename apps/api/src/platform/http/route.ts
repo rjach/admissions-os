@@ -2,6 +2,7 @@ import { can, type Action, type FieldIssue } from '@aos/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse, safeParse, type $ZodType } from 'zod/v4/core';
 import { recordAudit } from '../audit/audit';
+import type { AdminSessionResolver } from '../admin-auth/admin-session';
 import type { SessionResolver } from '../auth/session';
 import { sessionCookieFor, type SessionCookie } from '../auth/session-cookie';
 import { runWithContext, type Actor } from '../context';
@@ -30,17 +31,27 @@ type Schema<TValue> = $ZodType<TValue>;
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const READ_METHOD: HttpMethod = 'GET';
 
+/**
+ * Admin portal routes live under this path and nowhere else, and customer
+ * routes never do. The cross-site check and the admin pipeline both rely on it.
+ */
+export const ADMIN_PATH_PREFIX = '/admin';
+
 export interface RouteDependencies {
   db: Database;
   resolveSession: SessionResolver;
   /** Mark cookies Secure. True in production; false for the plain-http local stack. */
   secureCookies: boolean;
+  /** The admin portal's session resolver. Absent when the portal is not configured. */
+  resolveAdminSession?: AdminSessionResolver;
+  /** Secure, `__Host-` admin cookie. True in production or when the portal is served over https. */
+  secureAdminCookies?: boolean;
 }
 
 /** A route ready to be attached to the server. */
 export type RegisteredRoute = (app: FastifyInstance, dependencies: RouteDependencies) => void;
 
-interface InputSchemas<TBody, TQuery, TParams> {
+export interface InputSchemas<TBody, TQuery, TParams> {
   body?: Schema<TBody>;
   query?: Schema<TQuery>;
   params?: Schema<TParams>;
@@ -107,6 +118,14 @@ interface PublicRouteDefinition<TBody, TQuery, TParams, TOutput> {
   handler: (context: PublicHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
+function assertNotAdminPath(method: string, url: string): void {
+  if (url === ADMIN_PATH_PREFIX || url.startsWith(`${ADMIN_PATH_PREFIX}/`)) {
+    throw new Error(
+      `Route ${method} ${url} is under ${ADMIN_PATH_PREFIX}/, which only adminRoute may use.`,
+    );
+  }
+}
+
 function parsePart<TValue>(
   schema: Schema<TValue> | undefined,
   value: unknown,
@@ -123,7 +142,7 @@ function parsePart<TValue>(
   return undefined as TValue;
 }
 
-function parseInput<TBody, TQuery, TParams>(
+export function parseInput<TBody, TQuery, TParams>(
   schemas: InputSchemas<TBody, TQuery, TParams> | undefined,
   request: FastifyRequest,
 ): ParsedInput<TBody, TQuery, TParams> {
@@ -152,6 +171,7 @@ export function tenantRoute<
   TParams = undefined,
   TOutput = unknown,
 >(definition: TenantRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
+  assertNotAdminPath(definition.method, definition.url);
   const changesData = definition.method !== READ_METHOD;
   if (changesData && !definition.audit) {
     throw new Error(
@@ -215,6 +235,7 @@ export function publicRoute<
   TParams = undefined,
   TOutput = unknown,
 >(definition: PublicRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
+  assertNotAdminPath(definition.method, definition.url);
   return (app, { db, secureCookies }) => {
     app.route({
       method: definition.method,
