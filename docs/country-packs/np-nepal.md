@@ -31,7 +31,7 @@ Draft content for the pack files. Status: **unreviewed**. Confidence follows `re
 
 ### Agreement contents
 
-The template must cover: counselling fee; consultancy registration details; foreign institution's authorisation; minimum qualifications and admission conditions; level, duration and subjects; facilities and scholarships; all fees during study and how they are paid; the certificate awarded and its equivalence; refund arrangement.
+The template must state: fee; consultancy registration details; admission conditions; institution details; scholarships; all costs; refund policy `[M]` (`research/nepal-regulation.md` section 1). Any further contents need the gazette text first.
 
 ## Document types
 

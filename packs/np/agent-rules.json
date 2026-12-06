@@ -28,7 +28,7 @@
   },
   {
     "code": "np.agreement",
-    "rule_en": "A written agreement is signed before any service. It covers the counselling fee; the consultancy's registration details; the foreign institution's authorisation; minimum qualifications and admission conditions; level, duration and subjects; facilities and scholarships; all fees during study and how they are paid; the certificate awarded and its equivalence; and the refund arrangement.",
+    "rule_en": "A written agreement is signed before any service. It states the fee, the consultancy's registration details, admission conditions, institution details, scholarships, all costs and the refund policy.",
     "behaviour_en": "Agreement template and a gate: no service steps until it is signed.",
     "cycle_en": "Per student",
     "source_ids": ["N1", "N2", "N3", "N4"],
