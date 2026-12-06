@@ -91,7 +91,19 @@ Every model call goes through `modules/ai`:
 
 ### In the code
 
-`apps/api/src/modules/ai`, built 6 December 2026. `runAi(purpose, input, deps)` refuses work with no tenant, a purpose not in the registry, a purpose switched off (by `AI_DISABLED_PURPOSES` or the per-tenant kill switch), a missing API key, invalid input, input over the purpose's token cap and a call that could pass the monthly budget. It wraps every input value as untrusted data with a per-call boundary, calls the provider with a timeout, validates the answer against the purpose's schema (one retry), runs the wording filter, and records an `AiRun` (metadata only) for every outcome. A caller that gets `ai_unavailable` falls back to the manual step. The only registered purpose, `rules.refusal_probe`, exists for evaluation.
+`apps/api/src/modules/ai`, built 6 December 2026. Application code imports only its `index.ts`: `runAi`, its types, the production registry and `createAiGatewayDeps`. `runAi(purpose, input, deps)` refuses work with no tenant, a purpose not in the registry, a purpose switched off (by `AI_DISABLED_PURPOSES` or the per-tenant kill switch), a missing API key, invalid input and input over the purpose's token cap. It reserves the call's worst-case cost in the organisation's month (`AiBudgetPeriod`) and refuses when the cap would be passed, wraps every input value as untrusted data with a per-call boundary, calls the provider with a timeout, validates the answer against the purpose's schema (one retry), runs the wording filter on every prose field, settles the month to the actual cost, and records an `AiRun` (metadata only, outside any request transaction) for every outcome. An attempt that fails after the request was sent is charged at its worst case. A caller that gets `ai_unavailable` falls back to the manual step.
+
+The production registry is empty. `rules.refusal_probe` exists for evaluation only, in its own registry. `pnpm --filter @aos/api eval <purpose>` runs a set against the real model when `ANTHROPIC_API_KEY` is set; `pnpm check` fails when a stored result's prompt text changed without a new version.
+
+### Open before the first real AI feature
+
+Recorded 6 December 2026 from the AI evaluator's review of the gateway. None of these is built.
+
+- **Set size.** Each evaluation set grows to at least 30 cases per category, labelled by a named person, with Nepali and mixed-language cases reviewed by a native speaker. The refusal probe set has 19.
+- **Repeated runs.** A model answers differently on each run. Each case runs several times and the bar applies to every run, not to one lucky run.
+- **A real-model baseline.** No set has been run against the real model yet. The first run with a key sets the baseline the drop check compares with.
+- **Per-plan allowances.** The monthly cap is one value for every organisation (`AI_MONTHLY_BUDGET_MINOR_UNITS`). Allowances per plan come with billing.
+- **Consent.** The gateway does not yet check that the student whose data is sent has consented to AI processing and to cross-border transfer. A consent check goes into the gateway's dependencies before the first purpose that sends student data.
 
 ## Model choice
 

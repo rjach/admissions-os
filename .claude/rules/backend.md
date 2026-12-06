@@ -58,7 +58,7 @@ src/routes.ts   the list of every route served
 
 ## AI
 
-Every model call goes through `runAi` in `modules/ai`, with a purpose registered in `modules/ai/purposes.ts` and a prompt in `modules/ai/prompts/<id>.v<n>.ts`. A new purpose comes with an evaluation set in `modules/ai/evals/sets/` and its price checked in `modules/ai/pricing.ts`. Run it with `pnpm --filter @aos/api eval <purpose>`. Rules: `ai-guardrails.md`.
+Every model call goes through `runAi` from `modules/ai` (its `index.ts` only; ESLint blocks the rest), with dependencies from `createAiGatewayDeps`, a purpose registered in `modules/ai/purposes.ts` and a prompt in `modules/ai/prompts/<id>.v<n>.ts`. A new purpose comes with an evaluation set in `modules/ai/evals/sets/` and its price checked in `modules/ai/pricing.ts`. Run it with `pnpm --filter @aos/api eval <purpose>`. Rules: `ai-guardrails.md`.
 
 ## Not here yet
 
