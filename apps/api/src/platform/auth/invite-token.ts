@@ -11,9 +11,10 @@ const PARTS = 3;
 const MIN_SECRET_LENGTH = 32;
 
 /**
- * Wrong tries allowed across every invite one membership is ever sent.
- * Sending the invite again does not reset the count, so neither the inviting
- * organisation nor a link holder gets more guesses by resending.
+ * Wrong secrets allowed on one invite. Sending the invite again issues a new
+ * secret with a fresh count; how often that can happen is limited in the
+ * members service. The secret is 32 random bytes, so the limit stops noise,
+ * not a real chance of guessing.
  */
 export const MAX_INVITE_FAILURES = 5;
 

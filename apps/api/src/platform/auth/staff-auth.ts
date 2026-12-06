@@ -248,6 +248,20 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
   if (!user.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
   if (enrolling && user.totpEnrolmentSessionId !== session.id) {
+    // Someone else with the password started setup over this one. The owner
+    // needs to see that, even if the other sign-in later confirms normally.
+    await auditInOrganisation(
+      db,
+      { userId: session.userId, orgId: session.activeOrgId },
+      context.requestId,
+      [
+        {
+          action: 'auth.two_factor_enrol_replaced',
+          resourceType: 'user',
+          resourceId: session.userId,
+        },
+      ],
+    );
     throw new AppError('conflict', ENROLMENT_REPLACED);
   }
 
@@ -500,16 +514,22 @@ interface InviteAcceptance {
 
 /**
  * Claims one try on an invite before its secret is checked, in one
- * conditional update, so parallel guesses cannot exceed the limit. The count
- * belongs to the membership and is never reset, not even by a new invite.
+ * conditional update, so parallel guesses cannot exceed the limit. The claim
+ * names the stored secret, so a try made against an invite that was sent again
+ * in the meantime never uses one of the new invite's tries.
  *
  * @returns false when the invite has no tries left; refuse without checking
  */
-async function claimInviteTry(db: Database, membershipId: string): Promise<boolean> {
+async function claimInviteTry(
+  db: Database,
+  membershipId: string,
+  storedHash: string,
+): Promise<boolean> {
   const claimed = await db.tenant.membership.updateMany({
     where: {
       id: membershipId,
       status: 'invited',
+      inviteTokenHash: storedHash,
       inviteFailedAttemptCount: { lt: MAX_INVITE_FAILURES },
     },
     data: { inviteFailedAttemptCount: { increment: 1 } },
@@ -517,9 +537,13 @@ async function claimInviteTry(db: Database, membershipId: string): Promise<boole
   return claimed.count === 1;
 }
 
-async function releaseInviteTry(db: Database, membershipId: string): Promise<void> {
+async function releaseInviteTry(
+  db: Database,
+  membershipId: string,
+  storedHash: string,
+): Promise<void> {
   await db.tenant.membership.updateMany({
-    where: { id: membershipId, inviteFailedAttemptCount: { gt: 0 } },
+    where: { id: membershipId, inviteTokenHash: storedHash, inviteFailedAttemptCount: { gt: 0 } },
     data: { inviteFailedAttemptCount: { decrement: 1 } },
   });
 }
@@ -548,8 +572,10 @@ async function refuseInviteTry(
  * claims one of the invite's own tries first. The invited person's sign-in
  * attempts are never touched: the inviting organisation holds the invite, so
  * charging the person would let it lock out another consultancy's staff.
- * A wrong secret, or the wrong signed-in person, keeps the claim and is
- * audited in the inviting organisation.
+ * A wrong secret keeps the claim. A right secret brought by the wrong
+ * signed-in person is not a guess: the claim is given back. Both are refused
+ * and audited in the inviting organisation. A try refused because the invite
+ * has no tries left is not audited.
  *
  * @param expectedUserId - When accepting inside a session: the person signed in
  * @throws AppError not_found with one message for every refusal
@@ -575,14 +601,16 @@ async function loadAcceptableInvite(
     membership.inviteExpiresAt.getTime() > now.getTime();
   if (!open) throw invalidInvite();
 
-  if (!(await claimInviteTry(db, membership.id))) {
+  // No tries left: the try that used the last one was already audited, and
+  // auditing every later one would let anyone fill the organisation's log.
+  if (!(await claimInviteTry(db, membership.id, storedHash))) throw invalidInvite();
+  if (!tokenHashesMatch(storedHash, hashToken(invite.secret))) {
     return refuseInviteTry(db, membership.id, context, context.requestId);
   }
-  const right =
-    tokenHashesMatch(storedHash, hashToken(invite.secret)) &&
-    (expectedUserId === undefined || expectedUserId === membership.userId);
-  if (!right) return refuseInviteTry(db, membership.id, context, context.requestId);
-  await releaseInviteTry(db, membership.id);
+  await releaseInviteTry(db, membership.id, storedHash);
+  if (expectedUserId !== undefined && expectedUserId !== membership.userId) {
+    return refuseInviteTry(db, membership.id, context, context.requestId);
+  }
   return { membershipId: membership.id, userId: membership.userId, storedHash };
 }
 
