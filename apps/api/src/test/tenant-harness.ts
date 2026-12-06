@@ -99,7 +99,7 @@ export interface SessionApp {
 /** The real app and routes on the real database, with the acting person set by the test. */
 export async function buildSessionApp(
   db: Database,
-  options: { logger?: Logger } = {},
+  options: { logger?: Logger; encryptionKey?: Buffer } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
   const storage = createFakeStorage();
@@ -108,6 +108,7 @@ export async function buildSessionApp(
     storage: storage.storage,
     resolveSession: () => Promise.resolve(current),
     ...(options.logger ? { logger: options.logger } : {}),
+    ...(options.encryptionKey ? { encryptionKey: options.encryptionKey } : {}),
   });
   return {
     app,

@@ -31,6 +31,7 @@ import {
 import type { UploadCheckDependencies } from '../../platform/storage/check-upload';
 import type { DocumentStorage } from '../../platform/storage/storage';
 import { findActorMemberId } from '../members';
+import { documentAiRoutes } from './document-ai.routes';
 import {
   addChecklistItem,
   generateChecklist,
@@ -320,7 +321,7 @@ function reviewRoutes(dependencies: DocumentDependencies): RegisteredRoute[] {
 
 /**
  * Document routes: the checklist, uploads, downloads, the review queue,
- * document decisions and file approval.
+ * document decisions, file approval, and AI readings and findings.
  *
  * @param dependencies - Storage, scanner, logger, packs, field key and clock
  * @returns The routes, for routes.ts
@@ -330,5 +331,6 @@ export function documentRoutes(dependencies: DocumentDependencies): RegisteredRo
     ...checklistRoutes(dependencies),
     ...uploadRoutes(dependencies),
     ...reviewRoutes(dependencies),
+    ...documentAiRoutes(dependencies),
   ];
 }

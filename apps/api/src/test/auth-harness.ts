@@ -58,7 +58,13 @@ export async function documentTestDependencies(
 export async function buildAuthApp(
   db: Database,
   clock: TestClock,
-  options: { logger?: Logger; resolveSession?: SessionResolver; storage?: DocumentStorage } = {},
+  options: {
+    logger?: Logger;
+    resolveSession?: SessionResolver;
+    storage?: DocumentStorage;
+    /** The key sealed fields are derived from, for a test that seeds sealed rows itself. */
+    encryptionKey?: Buffer;
+  } = {},
 ): Promise<FastifyInstance> {
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
   return buildApp({
@@ -70,7 +76,7 @@ export async function buildAuthApp(
       db,
       ...(await documentTestDependencies(logger, options.storage)),
       clock: clock.now,
-      encryptionKey: randomBytes(32),
+      encryptionKey: options.encryptionKey ?? randomBytes(32),
       checkPasswordBreached: () => Promise.resolve(false),
       webOrigin: WEB_ORIGIN,
     }),
