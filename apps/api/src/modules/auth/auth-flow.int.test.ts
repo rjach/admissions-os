@@ -288,6 +288,14 @@ describe('accepting an invite with an existing account', () => {
       b.owner.cookie,
     );
     expect(wrongPerson.json()).toMatchObject({ error: { code: 'not_found' } });
+    const ownerOfB = await db.global.user.findUnique({
+      where: { email: b.email },
+      select: { id: true },
+    });
+    expect(await lastAuditEventIn(b.orgId)).toEqual({
+      action: 'member.invite_failed',
+      actorUserId: ownerOfB?.id,
+    });
 
     const joined = await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
     expect(joined.json()).toEqual({ organisation: { id: b.orgId, name: 'Synthetic existing-b' } });
@@ -434,6 +442,20 @@ describe('guessing another consultancy’s staff invite', () => {
     expect((await sendInvite()).json()).toMatchObject({ error: { code: 'conflict' } });
   });
 });
+
+async function lastAuditEventIn(orgId: string) {
+  return runWithContext(
+    {
+      requestId: 'audit-check',
+      actor: { userId: '0123456789abcdef01234567', orgId, role: 'owner', branchIds: [] },
+    },
+    () =>
+      db.tenant.auditEvent.findFirst({
+        select: { action: true, actorUserId: true },
+        orderBy: { occurredAt: 'desc' },
+      }),
+  );
+}
 
 async function auditedActionsIn(orgId: string): Promise<string[]> {
   const events = await runWithContext(

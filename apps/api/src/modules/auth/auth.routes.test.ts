@@ -941,6 +941,22 @@ describe('POST /auth/accept-invite/current-user', () => {
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
 
+  it('audits another signed-in person’s try with their own user ID, in the inviting organisation', async () => {
+    const fake = setUp();
+    const someoneElse = 'ffffffffffffffffffffffff';
+    signedIn(fake, { userId: someoneElse });
+    await acceptSignedIn(fake);
+    expect(auditedActions(fake.tenant)).toEqual(['member.invite_failed']);
+    expect(fake.tenant.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: OTHER_ORG,
+        actorUserId: someoneElse,
+        resourceType: 'member',
+        resourceId: MEMBER,
+      }) as unknown,
+    });
+  });
+
   it('counts a wrong secret', async () => {
     const fake = setUp();
     signedIn(fake);

@@ -719,7 +719,8 @@ export async function acceptInviteAsCurrentUser(
     const invite = await loadAcceptableInvite(
       db,
       inviteToken,
-      { ...context, orgId, triedBy: UNKNOWN_PERSON },
+      // A refusal is audited against the person signed in, who may not be the one invited.
+      { ...context, orgId, triedBy: session.userId },
       session.userId,
     );
     await activateMembership(db, invite, orgId, context.requestId);
