@@ -7,7 +7,7 @@ import type {
 } from '@aos/shared';
 import { recordAudit, type AuditedChange } from '../audit/audit';
 import type { BreachCheck } from './breach-check';
-import { MAX_INVITE_FAILURES, parseInviteToken } from './invite-token';
+import { MAX_AUDITED_INVITE_FAILURES, parseInviteToken } from './invite-token';
 import {
   findActiveMembership,
   findActiveMemberships,
@@ -248,6 +248,20 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
   if (!user.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
   if (enrolling && user.totpEnrolmentSessionId !== session.id) {
+    // Someone else with the password started setup over this one. The owner
+    // needs to see that, even if the other sign-in later confirms normally.
+    await auditInOrganisation(
+      db,
+      { userId: session.userId, orgId: session.activeOrgId },
+      context.requestId,
+      [
+        {
+          action: 'auth.two_factor_enrol_replaced',
+          resourceType: 'user',
+          resourceId: session.userId,
+        },
+      ],
+    );
     throw new AppError('conflict', ENROLMENT_REPLACED);
   }
 
@@ -499,29 +513,27 @@ interface InviteAcceptance {
 }
 
 /**
- * Claims one try on an invite before its secret is checked, in one
- * conditional update, so parallel guesses cannot exceed the limit. The count
- * belongs to the membership and is never reset, not even by a new invite.
+ * Counts one failed try on an invite, in one conditional update, so parallel
+ * failures cannot pass the cap. The update names the stored secret, so a try
+ * read before the invite was sent again never counts against the new secret.
  *
- * @returns false when the invite has no tries left; refuse without checking
+ * @returns true when this failure is under the cap and must be audited
  */
-async function claimInviteTry(db: Database, membershipId: string): Promise<boolean> {
-  const claimed = await db.tenant.membership.updateMany({
+async function countInviteFailure(
+  db: Database,
+  membershipId: string,
+  storedHash: string,
+): Promise<boolean> {
+  const counted = await db.tenant.membership.updateMany({
     where: {
       id: membershipId,
       status: 'invited',
-      inviteFailedAttemptCount: { lt: MAX_INVITE_FAILURES },
+      inviteTokenHash: storedHash,
+      inviteFailedAttemptCount: { lt: MAX_AUDITED_INVITE_FAILURES },
     },
     data: { inviteFailedAttemptCount: { increment: 1 } },
   });
-  return claimed.count === 1;
-}
-
-async function releaseInviteTry(db: Database, membershipId: string): Promise<void> {
-  await db.tenant.membership.updateMany({
-    where: { id: membershipId, inviteFailedAttemptCount: { gt: 0 } },
-    data: { inviteFailedAttemptCount: { decrement: 1 } },
-  });
+  return counted.count === 1;
 }
 
 /** Who tried an invite, and where it was sent from. */
@@ -531,25 +543,35 @@ interface InviteTry {
   triedBy: string;
 }
 
+/**
+ * Refuses a failed try. It is audited in the inviting organisation only while
+ * the invite's audited failures are under the cap, so nobody can fill the log.
+ */
 async function refuseInviteTry(
   db: Database,
   membershipId: string,
+  storedHash: string,
   attempt: InviteTry,
   requestId: string,
 ): Promise<never> {
-  await auditInOrganisation(db, { userId: attempt.triedBy, orgId: attempt.orgId }, requestId, [
-    { action: 'member.invite_failed', resourceType: 'member', resourceId: membershipId },
-  ]);
+  if (await countInviteFailure(db, membershipId, storedHash)) {
+    await auditInOrganisation(db, { userId: attempt.triedBy, orgId: attempt.orgId }, requestId, [
+      { action: 'member.invite_failed', resourceType: 'member', resourceId: membershipId },
+    ]);
+  }
   throw invalidInvite();
 }
 
 /**
- * Finds the open invite a token names and checks its secret. Each check
- * claims one of the invite's own tries first. The invited person's sign-in
- * attempts are never touched: the inviting organisation holds the invite, so
- * charging the person would let it lock out another consultancy's staff.
- * A wrong secret, or the wrong signed-in person, keeps the claim and is
- * audited in the inviting organisation.
+ * Finds the open invite a token names and checks its secret. The correct
+ * secret, brought by the right person, always works until the invite expires
+ * or is sent again: failed tries never block it. The secret is 32 random
+ * bytes and tries are rate limited per address, so a try limit would protect
+ * nothing and would only let a holder of the two IDs block the invite.
+ * A wrong secret, or the right one brought by the wrong signed-in person, is
+ * refused and counted. The invited person's sign-in attempts are never
+ * touched: the inviting organisation holds the invite, so charging the person
+ * would let it lock out another consultancy's staff.
  *
  * @param expectedUserId - When accepting inside a session: the person signed in
  * @throws AppError not_found with one message for every refusal
@@ -575,14 +597,11 @@ async function loadAcceptableInvite(
     membership.inviteExpiresAt.getTime() > now.getTime();
   if (!open) throw invalidInvite();
 
-  if (!(await claimInviteTry(db, membership.id))) {
-    return refuseInviteTry(db, membership.id, context, context.requestId);
+  const secretMatches = tokenHashesMatch(storedHash, hashToken(invite.secret));
+  const rightPerson = expectedUserId === undefined || expectedUserId === membership.userId;
+  if (!secretMatches || !rightPerson) {
+    return refuseInviteTry(db, membership.id, storedHash, context, context.requestId);
   }
-  const right =
-    tokenHashesMatch(storedHash, hashToken(invite.secret)) &&
-    (expectedUserId === undefined || expectedUserId === membership.userId);
-  if (!right) return refuseInviteTry(db, membership.id, context, context.requestId);
-  await releaseInviteTry(db, membership.id);
   return { membershipId: membership.id, userId: membership.userId, storedHash };
 }
 

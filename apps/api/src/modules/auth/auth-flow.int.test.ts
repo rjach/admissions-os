@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   formatInviteToken,
-  MAX_INVITE_FAILURES,
+  MAX_AUDITED_INVITE_FAILURES,
   parseInviteToken,
 } from '../../platform/auth/invite-token';
 import { createToken, hashToken } from '../../platform/auth/tokens';
@@ -23,7 +23,11 @@ import {
   uniqueSuffix,
 } from '../../test/auth-harness';
 import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
-import { INVITE_LIFETIME_MS } from '../members';
+import {
+  INVITE_LIFETIME_MS,
+  INVITE_RESEND_WINDOW_MS,
+  MAX_INVITE_RESENDS_PER_DAY,
+} from '../members';
 
 /**
  * Staff sign-in end to end on a real MongoDB: invite, accept, sign in, enrol
@@ -132,6 +136,11 @@ describe('the whole sign-in flow', () => {
       realPerson,
     );
     expect(confirm.json()).toMatchObject({ error: { code: 'conflict' } });
+    const person = await db.global.user.findUnique({ where: { email }, select: { id: true } });
+    expect(await lastAuditEventIn(orgId)).toEqual({
+      action: 'auth.two_factor_enrol_replaced',
+      actorUserId: person?.id,
+    });
     const stored = await db.global.user.findUnique({
       where: { email },
       select: { totpEnabledAt: true },
@@ -382,6 +391,36 @@ describe('accepting an invite with an existing account', () => {
       expect.objectContaining({ email: a.email, name: 'Synthetic Name In B', status: 'active' }),
     );
   });
+  it('audits the wrong signed-in person bringing the right link up to the cap, and the right person still joins', async () => {
+    const a = await ownerOfNewOrganisation('wrong-person-a');
+    const b = await ownerOfNewOrganisation('wrong-person-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Name In B', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES + 2; attempt++) {
+      const wrongPerson = await post(
+        b.app,
+        '/auth/accept-invite/current-user',
+        { token },
+        b.owner.cookie,
+      );
+      expect(wrongPerson.json()).toMatchObject({ error: { code: 'not_found' } });
+    }
+    const expected = [
+      'member.invite',
+      ...Array<string>(MAX_AUDITED_INVITE_FAILURES).fill('member.invite_failed'),
+    ];
+    expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
+
+    const joined = await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+    expect(joined.json()).toEqual({
+      organisation: { id: b.orgId, name: 'Synthetic wrong-person-b' },
+    });
+  });
 });
 
 describe('refusing an invite', () => {
@@ -431,7 +470,7 @@ describe('refusing an invite', () => {
 });
 
 describe('guessing an invite', () => {
-  it('stops the invite working after five wrong secrets, even once the lockout is over', async () => {
+  it('keeps the real link working after more wrong secrets than are audited', async () => {
     const owner = await ownerOfNewOrganisation('guess');
     const invited = await post(
       owner.app,
@@ -449,12 +488,11 @@ describe('guessing an invite', () => {
         password: SYNTHETIC_PASSWORD,
       });
 
-    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES + 1; attempt++) {
       const wrong = await accept(formatInviteToken({ ...parsed, secret: createToken() }));
       expect(wrong.json()).toMatchObject({ error: { code: 'not_found' } });
     }
-    owner.clock.advance(LOCKOUT_MS);
-    expect((await accept(token)).json()).toMatchObject({ error: { code: 'not_found' } });
+    expect((await accept(token)).json()).toEqual({ next: 'enrol_two_factor' });
   });
 });
 
@@ -468,8 +506,7 @@ describe('guessing another consultancy’s staff invite', () => {
       role: 'counsellor',
       branchIds: [],
     };
-    const sendInvite = () => post(b.app, '/members/invite', inviteBody, b.owner.cookie);
-    const invited = await sendInvite();
+    const invited = await post(b.app, '/members/invite', inviteBody, b.owner.cookie);
     const parsed = parseInviteToken(
       tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl),
     );
@@ -480,13 +517,13 @@ describe('guessing another consultancy’s staff invite', () => {
         name: 'Synthetic Person',
         password: SYNTHETIC_PASSWORD,
       });
-    return { a, b, sendInvite, guess };
+    return { a, b, guess };
   }
 
-  it('does not lock the invited person’s account, and audits each try in the inviting organisation', async () => {
+  it('does not lock the invited person’s account, and audits each counted try in the inviting organisation', async () => {
     const { a, b, guess } = await bInvitesAsOwner();
     const auditedInABefore = await auditedActionsIn(a.orgId);
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES + 1; attempt++) {
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES + 1; attempt++) {
       expect((await guess()).json()).toMatchObject({ error: { code: 'not_found' } });
     }
     const signIn = await post(a.app, '/auth/sign-in', {
@@ -495,23 +532,83 @@ describe('guessing another consultancy’s staff invite', () => {
     });
     expect(signIn.json()).toEqual({ next: 'two_factor' });
     expect(await auditedActionsIn(a.orgId)).toEqual(auditedInABefore);
-    const expected = Array<string>(MAX_INVITE_FAILURES + 1).fill('member.invite_failed');
+    // One event per counted try. The try refused for having none left writes nothing.
+    const expected = [
+      'member.invite',
+      ...Array<string>(MAX_AUDITED_INVITE_FAILURES).fill('member.invite_failed'),
+    ];
     expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
   });
+});
 
-  it('gives no new tries when the invite is sent again', async () => {
-    const { guess, sendInvite } = await bInvitesAsOwner();
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES; attempt++) await guess();
-    const resent = await sendInvite();
-    expect(resent.json()).toMatchObject({ error: { code: 'conflict' } });
+describe('sending an invite again', () => {
+  async function invitedPerson(label: string) {
+    const owner = await ownerOfNewOrganisation(label);
+    const body = {
+      email: emailFor(label),
+      name: 'Synthetic Person',
+      role: 'counsellor',
+      branchIds: [],
+    };
+    const sendInvite = (cookie = owner.owner.cookie) =>
+      post(owner.app, '/members/invite', body, cookie);
+    const accept = (token: string) =>
+      post(owner.app, '/auth/accept-invite', {
+        token,
+        name: 'Synthetic Person',
+        password: SYNTHETIC_PASSWORD,
+      });
+    const tokenOf = (response: Awaited<ReturnType<typeof sendInvite>>) =>
+      tokenFromInviteUrl(response.json<{ inviteUrl: string }>().inviteUrl);
+    const guess = async (token: string) => {
+      const parsed = parseInviteToken(token);
+      if (!parsed) throw new Error('The invite link has no token');
+      return accept(formatInviteToken({ ...parsed, secret: createToken() }));
+    };
+    return { ...owner, sendInvite, accept, tokenOf, guess };
+  }
+
+  it('replaces the secret: the earlier link stops working and the new one works', async () => {
+    const invite = await invitedPerson('resend-fresh');
+    const first = invite.tokenOf(await invite.sendInvite());
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES; attempt++)
+      await invite.guess(first);
+
+    const resent = await invite.sendInvite();
+    expect(resent.statusCode).toBe(200);
+    expect((await invite.accept(first)).json()).toMatchObject({ error: { code: 'not_found' } });
+    expect((await invite.accept(invite.tokenOf(resent))).json()).toEqual({
+      next: 'enrol_two_factor',
+    });
   });
 
-  it('keeps the wrong tries of an earlier invite when it is sent again', async () => {
-    const { guess, sendInvite } = await bInvitesAsOwner();
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES - 1; attempt++) await guess();
-    expect((await sendInvite()).statusCode).toBe(200);
-    await guess();
-    expect((await sendInvite()).json()).toMatchObject({ error: { code: 'conflict' } });
+  it('refuses one more send than the daily limit, and sends again once the day has passed', async () => {
+    const invite = await invitedPerson('resend-limit');
+    await invite.sendInvite();
+    for (let resend = 0; resend < MAX_INVITE_RESENDS_PER_DAY; resend++) {
+      expect((await invite.sendInvite()).statusCode).toBe(200);
+    }
+    expect((await invite.sendInvite()).json()).toMatchObject({ error: { code: 'conflict' } });
+
+    invite.clock.advance(INVITE_RESEND_WINDOW_MS);
+    // A day is longer than a staff session stays idle, so the owner signs in again.
+    const pending = sessionCookieFrom(
+      await post(invite.app, '/auth/sign-in', {
+        email: invite.email,
+        password: SYNTHETIC_PASSWORD,
+      }),
+    );
+    const verified = await post(
+      invite.app,
+      '/auth/two-factor',
+      { code: totpAt(invite.owner.totpSecret, invite.clock.now()) },
+      pending,
+    );
+    const later = await invite.sendInvite(sessionCookieFrom(verified));
+    expect(later.statusCode).toBe(200);
+    expect((await invite.accept(invite.tokenOf(later))).json()).toEqual({
+      next: 'enrol_two_factor',
+    });
   });
 });
 

@@ -40,7 +40,7 @@ const webBanned = [
   },
 ];
 
-/** What every module is refused: the database clients and sign-in internals. */
+/** What every module is refused: the database clients, sign-in internals and choosing an organisation. */
 const modulePatterns = [
   {
     group: ['**/platform/db/database'],
@@ -52,6 +52,18 @@ const modulePatterns = [
     group: ['**/platform/auth/staff-auth'],
     allowTypeImports: true,
     message: 'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
+  },
+  {
+    group: ['**/platform/auth/organisation-scope'],
+    allowTypeImports: true,
+    message:
+      'Modules never choose which organisation to work in. The route pipeline sets it from the session.',
+  },
+  {
+    group: ['**/platform/context'],
+    importNames: ['runWithContext'],
+    message:
+      'Modules never set the request context, which holds the organisation. Read it with currentContext().',
   },
 ];
 
