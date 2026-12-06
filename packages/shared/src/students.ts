@@ -259,8 +259,11 @@ export const RevealedStudentFieldSchema = z.object({
 export const TimelineQuerySchema = PageQuerySchema;
 
 const TimelineActorSchema = z.object({
-  /** `member` for a colleague; `platform_support` for Admissions OS support, never named. */
-  kind: z.enum(['member', 'platform_support']),
+  /**
+   * `member` for a colleague; `platform_support` for Admissions OS support, never
+   * named; `system` for a background job, with the colleague whose action queued it.
+   */
+  kind: z.enum(['member', 'platform_support', 'system']),
   member: z.nullable(MemberRefSchema),
 });
 
