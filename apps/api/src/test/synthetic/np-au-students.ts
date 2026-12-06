@@ -27,7 +27,7 @@ export interface SyntheticStudent {
 
 const CITIZENSHIP: ExpectedItem = {
   documentType: 'np.citizenship',
-  withTranslation: true,
+  withTranslation: false,
   ruleIds: ['np-noc-citizenship', 'np-au-citizenship'],
 };
 const SEE: ExpectedItem = {
@@ -62,7 +62,7 @@ const ENGLISH_TEST: ExpectedItem = {
 };
 const LOAN_DOCUMENTS: ExpectedItem[] = [
   { documentType: 'np.loan_sanction', withTranslation: false, ruleIds: ['np-au-loan-sanction'] },
-  { documentType: 'np.loan_deed', withTranslation: true, ruleIds: ['np-au-loan-deed'] },
+  { documentType: 'np.loan_deed', withTranslation: false, ruleIds: ['np-au-loan-deed'] },
   {
     documentType: 'np.mortgage_deed',
     withTranslation: true,
@@ -144,11 +144,6 @@ export const NP_AU_STUDENTS: SyntheticStudent[] = [
         withTranslation: false,
         ruleIds: ['np-au-sponsor-income-verification'],
       },
-      {
-        documentType: 'np.sponsor_letter',
-        withTranslation: false,
-        ruleIds: ['np-au-sponsor-letter'],
-      },
       { documentType: 'np.salary_cert', withTranslation: false, ruleIds: ['np-au-income-salary'] },
       {
         documentType: 'np.agri_income',
@@ -185,18 +180,12 @@ export const NP_AU_STUDENTS: SyntheticStudent[] = [
       ENGLISH_TEST,
       ...LOAN_DOCUMENTS,
       ...SAVINGS_DOCUMENTS,
-      { documentType: 'np.marriage_cert', withTranslation: false, ruleIds: ['np-au-marriage'] },
-      {
-        documentType: 'np.work_experience',
-        withTranslation: false,
-        ruleIds: ['np-au-study-gap-work'],
-      },
     ],
-    // No pack rule uses a prior refusal: the research records no document requirement for it.
+    // Marital status, the study gap and the prior refusal add no document: the research
+    // records no sourced document requirement for any of them yet (docs/country-packs/np-nepal.md).
     expectedUndetermined: [
       { ruleId: 'np-au-sponsor-relationship', missingFacts: ['sponsors.count'] },
       { ruleId: 'np-au-sponsor-income-verification', missingFacts: ['sponsors.count'] },
-      { ruleId: 'np-au-sponsor-letter', missingFacts: ['sponsors.count'] },
       { ruleId: 'np-au-income-salary', missingFacts: ['sponsors.income_sources'] },
       { ruleId: 'np-au-income-business-registration', missingFacts: ['sponsors.income_sources'] },
       { ruleId: 'np-au-income-business-tax', missingFacts: ['sponsors.income_sources'] },

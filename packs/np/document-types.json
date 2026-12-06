@@ -125,7 +125,7 @@
     "name_en": "Loan deed",
     "issued_by_en": "Bank, Land Revenue Office",
     "languages": ["ne"],
-    "translation_required": true
+    "translation_required": false
   },
   {
     "code": "np.mortgage_deed",
@@ -194,29 +194,6 @@
     "issued_by_en": "Chartered accountant",
     "languages": ["en"],
     "translation_required": false
-  },
-  {
-    "code": "np.sponsor_letter",
-    "name_en": "Sponsorship letter or affidavit of support",
-    "issued_by_en": "Sponsor",
-    "languages": ["en"],
-    "translation_required": false
-  },
-  {
-    "code": "np.work_experience",
-    "name_en": "Work experience letters",
-    "issued_by_en": "Employer",
-    "languages": ["en"],
-    "translation_required": false,
-    "notes_en": "Covers study gaps."
-  },
-  {
-    "code": "np.marriage_cert",
-    "name_en": "Marriage certificate",
-    "issued_by_en": "Ward office",
-    "languages": [],
-    "translation_required": false,
-    "notes_en": "If married."
   },
   {
     "code": "np.police_report",

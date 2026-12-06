@@ -12,10 +12,9 @@
   {
     "id": "np-au-citizenship",
     "require": {
-      "document_type": "np.citizenship",
-      "with_translation": true
+      "document_type": "np.citizenship"
     },
-    "reason_en": "The citizenship certificate is identity evidence for the visa application. It is in Nepali, so it needs a linked English translation.",
+    "reason_en": "The citizenship certificate is identity evidence for the visa application.",
     "source_ids": ["np-practice-001"],
     "retrieved_on": "2026-12-05",
     "confidence": "L"
@@ -153,21 +152,6 @@
     "confidence": "L"
   },
   {
-    "id": "np-au-sponsor-letter",
-    "when": {
-      "fact": "sponsors.count",
-      "op": ">",
-      "value": 0
-    },
-    "require": {
-      "document_type": "np.sponsor_letter"
-    },
-    "reason_en": "A sponsored file includes each sponsor's letter of support.",
-    "source_ids": ["np-practice-001"],
-    "retrieved_on": "2026-12-05",
-    "confidence": "L"
-  },
-  {
     "id": "np-au-income-salary",
     "when": {
       "fact": "sponsors.income_sources",
@@ -253,45 +237,6 @@
       "document_type": "np.agri_income"
     },
     "reason_en": "A sponsor with agricultural income shows an agricultural income letter.",
-    "source_ids": ["np-practice-001"],
-    "retrieved_on": "2026-12-05",
-    "confidence": "L"
-  },
-  {
-    "id": "np-au-marriage",
-    "when": {
-      "fact": "marital_status",
-      "op": "==",
-      "value": "married"
-    },
-    "require": {
-      "document_type": "np.marriage_cert"
-    },
-    "reason_en": "A married student includes the marriage certificate.",
-    "source_ids": ["np-practice-001"],
-    "retrieved_on": "2026-12-05",
-    "confidence": "L"
-  },
-  {
-    "id": "np-au-study-gap-work",
-    "when": {
-      "all": [
-        {
-          "fact": "study_gap.months",
-          "op": ">",
-          "value": 0
-        },
-        {
-          "fact": "employment.has_history",
-          "op": "==",
-          "value": true
-        }
-      ]
-    },
-    "require": {
-      "document_type": "np.work_experience"
-    },
-    "reason_en": "Work experience letters cover the period of a study gap the student spent working.",
     "source_ids": ["np-practice-001"],
     "retrieved_on": "2026-12-05",
     "confidence": "L"
