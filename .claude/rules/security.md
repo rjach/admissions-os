@@ -58,7 +58,8 @@ Student documents are stored on Cloudinary, behind the `DocumentStorage` interfa
 - Downloads use `createDownloadUrl` only, with a lifetime of at most 300 seconds. Cloudinary's ordinary signed delivery URLs do not expire: never generate one for a document, never store or email a document URL.
 - Never apply a transformation to a document, and never use Cloudinary's AI or moderation add-ons on one.
 - Storage keys start with `org/{orgId}/` and contain only IDs.
-- A file is unusable until it has been checked: real type, size, page count. Uploads land in `quarantine`.
+- A file is unusable until `checkUpload` has passed it: real type from its first bytes, size, page count and a ClamAV scan. Uploads land in `quarantine` and only a clean file is released to `documents`. Never decide a file's type from its name or the browser's content type.
+- The upload check fails closed. An error or an unfinished scan leaves the file in quarantine. Never release a file whose scan did not return clean.
 
 ## Webhooks
 

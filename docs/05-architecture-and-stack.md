@@ -119,7 +119,25 @@ Student documents are stored on Cloudinary, through the `DocumentStorage` interf
 
 Open points for the founder, as infrastructure: Cloudinary's region and data processing agreement, access logging for document views, turning on strict transformations, and the fact that Cloudinary staff and anyone with the account's API secret can read every document. The earlier recommendation (a private S3 bucket with our own keys) is recorded in ADR-0002; the interface keeps a move to it down to one new file.
 
-Not built yet: the check of each upload (real type, size, page count, malware) before it leaves quarantine.
+### The upload check
+
+Every upload lands in `org/{orgId}/quarantine/`. `checkUpload` in `platform/storage/check-upload.ts` decides whether it may leave:
+
+1. Read the store's record of the file: size, format, page count. Nothing is downloaded yet. A wrong format, more than 20 MB or more than 50 pages rejects it. A PDF with no page count cannot be judged.
+2. Stream the file once from the store through a short-lived link made on the server. The stream goes to clamd, the ClamAV daemon, over its INSTREAM command. The first 16 bytes are kept on the way through.
+3. Read the type from those bytes, never from the file name or the browser's content type. Allowed: PDF, JPEG, PNG, HEIC and HEIF. The bytes must agree with the store's format.
+4. Clean: move the file to `org/{orgId}/documents/`, still delivery type `authenticated`, and return the new key. Rejected for type, size, pages or malware: delete it.
+
+It fails closed. If the store, the scanner or the network fails, or the scanner is not configured, the result is `unreadable` and the file stays in quarantine, where nothing can use it. Results and log lines hold storage keys and reasons only. Limits and allowed types are named constants in `platform/storage/upload-check.ts`.
+
+ClamAV runs in its own container (`clamav/clamav:1.5.5-debian13-slim`, profiles `scan` and `full`). It needs about 1 to 2 GB of memory with signatures loaded; the container is capped at 3 GB because a signature reload briefly holds two copies. The image ships with signatures and freshclam keeps them current. `pnpm --filter @aos/api test:clamav` scans the EICAR test file against a running clamd and fails when clamd is not reachable.
+
+Not built yet:
+
+- Nothing calls `checkUpload`. It waits for the document model, the upload route and background jobs. The caller will save the released key on the document record and write the audit event.
+- Files rejected as `unreadable` stay in quarantine with no retry or clean-up. That belongs to the job runner and the retention service.
+- `describe` finds a file by trying Cloudinary's image, raw and video kinds in turn, because uploads use resource type `auto`. Each try is one Admin API call; a check of an allowed file costs one. The account's Admin API rate limit has not been checked against expected volume.
+- CI does not run the ClamAV test. It needs a 1 GB container that CI does not start.
 
 ## Performance
 
