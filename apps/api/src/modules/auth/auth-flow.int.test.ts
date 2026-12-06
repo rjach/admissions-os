@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { hashToken } from '../../platform/auth/tokens';
+import { formatInviteToken, parseInviteToken } from '../../platform/auth/invite-token';
+import { createToken, hashToken } from '../../platform/auth/tokens';
 import { totpAt } from '../../platform/auth/totp';
 import { runWithContext } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
@@ -13,6 +14,7 @@ import {
   sessionCookieFrom,
   SYNTHETIC_PASSWORD,
   TestClock,
+  tokenFromInviteUrl,
   uniqueSuffix,
 } from '../../test/auth-harness';
 import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
@@ -206,6 +208,81 @@ describe('two organisations', () => {
     expect((await get(a.app, '/auth/session', a.owner.cookie)).json()).toMatchObject({
       organisation: { id: a.orgId },
     });
+  });
+});
+
+describe('accepting an invite with an existing account', () => {
+  it('takes no password, and joins only from inside the person’s own signed-in session', async () => {
+    const a = await ownerOfNewOrganisation('existing-a');
+    const b = await ownerOfNewOrganisation('existing-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Name In B', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+
+    const withPassword = await post(b.app, '/auth/accept-invite', {
+      token,
+      name: 'Someone Else',
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(withPassword.json()).toEqual({ next: 'sign_in_to_accept' });
+    const stillInvited = await get(b.app, '/members', b.owner.cookie);
+    expect(
+      stillInvited.json<{ items: { email: string; status: string }[] }>().items,
+    ).toContainEqual(expect.objectContaining({ email: a.email, status: 'invited' }));
+
+    // B's owner is signed in too, but the invite is not theirs.
+    const wrongPerson = await post(
+      b.app,
+      '/auth/accept-invite/current-user',
+      { token },
+      b.owner.cookie,
+    );
+    expect(wrongPerson.json()).toMatchObject({ error: { code: 'not_found' } });
+
+    const joined = await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+    expect(joined.json()).toEqual({ organisation: { id: b.orgId, name: 'Synthetic existing-b' } });
+    const session = await get(a.app, '/auth/session', a.owner.cookie);
+    expect(session.json<{ organisations: { id: string }[] }>().organisations).toContainEqual(
+      expect.objectContaining({ id: b.orgId }),
+    );
+    const listedByB = await get(b.app, '/members', b.owner.cookie);
+    expect(
+      listedByB.json<{ items: { email: string; name: string; status: string }[] }>().items,
+    ).toContainEqual(
+      expect.objectContaining({ email: a.email, name: 'Synthetic Name In B', status: 'active' }),
+    );
+  });
+});
+
+describe('guessing an invite', () => {
+  it('stops the invite working after five wrong secrets, even once the lockout is over', async () => {
+    const owner = await ownerOfNewOrganisation('guess');
+    const invited = await post(
+      owner.app,
+      '/members/invite',
+      { email: emailFor('guessed'), name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      owner.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    const parsed = parseInviteToken(token);
+    if (!parsed) throw new Error('The invite link has no token');
+    const accept = (candidate: string) =>
+      post(owner.app, '/auth/accept-invite', {
+        token: candidate,
+        name: 'Synthetic Person',
+        password: SYNTHETIC_PASSWORD,
+      });
+
+    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+      const wrong = await accept(formatInviteToken({ ...parsed, secret: createToken() }));
+      expect(wrong.json()).toMatchObject({ error: { code: 'not_found' } });
+    }
+    owner.clock.advance(LOCKOUT_MS);
+    expect((await accept(token)).json()).toMatchObject({ error: { code: 'not_found' } });
   });
 });
 

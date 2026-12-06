@@ -1,5 +1,8 @@
 import {
+  AcceptInviteAsCurrentUserBodySchema,
   AcceptInviteBodySchema,
+  AcceptInviteResultSchema,
+  JoinedOrganisationResultSchema,
   SessionSchema,
   SignedInResultSchema,
   SignInBodySchema,
@@ -98,12 +101,22 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     method: 'POST',
     url: '/auth/accept-invite',
     input: { body: AcceptInviteBodySchema },
-    output: SignInNextResultSchema,
+    output: AcceptInviteResultSchema,
     rateLimit: AUTH_RATE_LIMIT,
-    handler: async ({ body, requestId }) => {
-      await auth.acceptInvite(body, requestId);
-      return { next: 'sign_in' as const };
-    },
+    handler: ({ body, requestId }) => auth.acceptInvite(body, requestId),
+  });
+
+  // Public because the invite belongs to another organisation than the
+  // session's active one; the service requires a session that finished
+  // two-factor and audits the join in the inviting organisation.
+  const acceptInviteAsCurrentUserRoute = publicRoute({
+    method: 'POST',
+    url: '/auth/accept-invite/current-user',
+    input: { body: AcceptInviteAsCurrentUserBodySchema },
+    output: JoinedOrganisationResultSchema,
+    rateLimit: AUTH_RATE_LIMIT,
+    handler: ({ body, sessionCookie, requestId }) =>
+      auth.acceptInviteAsCurrentUser(sessionCookie.read(), body.token, requestId),
   });
 
   const sessionRoute = tenantRoute({
@@ -135,6 +148,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     confirmEnrolmentRoute,
     signOutRoute,
     acceptInviteRoute,
+    acceptInviteAsCurrentUserRoute,
     sessionRoute,
     switchOrganisationRoute,
   ];

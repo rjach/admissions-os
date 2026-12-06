@@ -151,6 +151,7 @@ export async function inviteMember(
     status: 'invited' as const,
     inviteTokenHash: hashToken(secret),
     inviteExpiresAt: new Date(context.now.getTime() + INVITE_LIFETIME_MS),
+    inviteFailedAttemptCount: 0,
     invitedByUserId: inviter.userId,
   };
   const membership = existing

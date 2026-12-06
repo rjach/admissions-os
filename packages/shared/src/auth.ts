@@ -65,8 +65,27 @@ export const AcceptInviteBodySchema = z.strictObject({
 
 export const SignInNextResultSchema = z.object({ next: z.literal('sign_in') });
 
+/**
+ * After a new person accepts an invite. A person who already has an account
+ * is told to sign in and accept from inside that session instead; this route
+ * never takes or checks their existing password.
+ */
+export const AcceptInviteResultSchema = z.object({
+  next: z.enum(['sign_in', 'sign_in_to_accept']),
+});
+
+/** Accepting an invite while signed in. The person proved who they are by signing in. */
+export const AcceptInviteAsCurrentUserBodySchema = z.strictObject({
+  token: z.string().check(z.minLength(1), z.maxLength(INVITE_TOKEN_MAX_LENGTH)),
+});
+
+export const JoinedOrganisationResultSchema = z.object({
+  organisation: OrganisationSummarySchema,
+});
+
 export type SignInBody = z.infer<typeof SignInBodySchema>;
 export type SignInResult = z.infer<typeof SignInResultSchema>;
 export type TwoFactorEnrolment = z.infer<typeof TwoFactorEnrolmentSchema>;
 export type Session = z.infer<typeof SessionSchema>;
 export type AcceptInviteBody = z.infer<typeof AcceptInviteBodySchema>;
+export type AcceptInviteResult = z.infer<typeof AcceptInviteResultSchema>;

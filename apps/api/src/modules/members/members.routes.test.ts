@@ -168,6 +168,7 @@ describe('POST /members/invite', () => {
           status: 'invited',
           inviteTokenHash: hashToken(token?.secret ?? ''),
           inviteExpiresAt: new Date(NOW.getTime() + INVITE_LIFETIME_MS),
+          inviteFailedAttemptCount: 0,
           invitedByUserId: OWNER,
         }) as unknown,
       }),

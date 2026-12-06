@@ -1,4 +1,10 @@
-import type { AcceptInviteBody, Session, SignInBody, SignInResult } from '@aos/shared';
+import type {
+  AcceptInviteBody,
+  AcceptInviteResult,
+  Session,
+  SignInBody,
+  SignInResult,
+} from '@aos/shared';
 import { recordAudit, type AuditedChange } from '../audit/audit';
 import type { BreachCheck } from './breach-check';
 import { parseInviteToken } from './invite-token';
@@ -22,7 +28,7 @@ import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from './t
 import type { Actor } from '../context';
 import type { Database, GlobalDb } from '../db/database';
 import { AppError, notFound } from '../errors';
-import { claimAttempt, releaseAttempt, settleFailedAttempt } from './lockout';
+import { claimAttempt, MAX_FAILED_ATTEMPTS, releaseAttempt, settleFailedAttempt } from './lockout';
 
 /**
  * Staff sign-in: password, then a TOTP code, then a session. Every refusal a
@@ -388,10 +394,39 @@ interface InviteAcceptance {
   storedHash: string;
 }
 
+/**
+ * Counts a wrong try on an invite. At the limit the invite stops working, so
+ * guessing has to start again from a new invite the organisation sends.
+ */
+async function countInviteFailure(db: Database, membershipId: string): Promise<void> {
+  await db.tenant.membership.updateMany({
+    where: { id: membershipId, status: 'invited' },
+    data: { inviteFailedAttemptCount: { increment: 1 } },
+  });
+  await db.tenant.membership.updateMany({
+    where: {
+      id: membershipId,
+      status: 'invited',
+      inviteFailedAttemptCount: { gte: MAX_FAILED_ATTEMPTS },
+    },
+    data: { inviteTokenHash: null, inviteExpiresAt: null },
+  });
+}
+
+/**
+ * Finds the open invite a token names and checks its secret. Each check
+ * claims one of the invited person's sign-in attempts first, so guessing an
+ * invite locks the account like guessing a password. A wrong secret, or the
+ * wrong signed-in person, also counts against the invite itself.
+ *
+ * @param expectedUserId - When accepting inside a session: the person signed in
+ * @throws AppError not_found with one message for every refusal
+ */
 async function loadAcceptableInvite(
   db: Database,
   token: string,
   now: Date,
+  expectedUserId?: string,
 ): Promise<InviteAcceptance> {
   const invite = parseInviteToken(token);
   if (!invite) throw invalidInvite();
@@ -399,18 +434,63 @@ async function loadAcceptableInvite(
     where: { id: invite.membershipId },
     select: { id: true, userId: true, status: true, inviteTokenHash: true, inviteExpiresAt: true },
   });
-  const acceptable =
+  const storedHash = membership?.inviteTokenHash;
+  const open =
     membership?.status === 'invited' &&
-    membership.inviteTokenHash !== null &&
+    storedHash &&
     membership.inviteExpiresAt !== null &&
-    membership.inviteExpiresAt.getTime() > now.getTime() &&
-    tokenHashesMatch(membership.inviteTokenHash, hashToken(invite.secret));
-  if (!acceptable) throw invalidInvite();
-  return {
-    membershipId: membership.id,
-    userId: membership.userId,
-    storedHash: membership.inviteTokenHash ?? '',
-  };
+    membership.inviteExpiresAt.getTime() > now.getTime();
+  if (!open) throw invalidInvite();
+
+  if (!(await claimAttempt(db.global, membership.userId, now))) {
+    await settleFailedAttempt(db.global, membership.userId, now);
+    throw invalidInvite();
+  }
+  const right =
+    tokenHashesMatch(storedHash, hashToken(invite.secret)) &&
+    (expectedUserId === undefined || expectedUserId === membership.userId);
+  if (!right) {
+    await countInviteFailure(db, membership.id);
+    await settleFailedAttempt(db.global, membership.userId, now);
+    throw invalidInvite();
+  }
+  await releaseAttempt(db.global, membership.userId);
+  return { membershipId: membership.id, userId: membership.userId, storedHash };
+}
+
+/**
+ * Makes an invited membership active and audits the join, in one transaction
+ * in the inviting organisation. Runs inside that organisation's context.
+ *
+ * @param displayName - A new person's own name; omitted to keep the inviter's
+ * @param beforeCommit - Work that must succeed for the join to commit
+ */
+async function activateMembership(
+  db: Database,
+  invite: InviteAcceptance,
+  orgId: string,
+  requestId: string,
+  options: { displayName?: string; beforeCommit?: () => Promise<void> } = {},
+): Promise<void> {
+  await db.tenant.$transaction(async (transaction) => {
+    const activated = await transaction.membership.updateMany({
+      where: { id: invite.membershipId, status: 'invited', inviteTokenHash: invite.storedHash },
+      data: {
+        status: 'active',
+        ...(options.displayName === undefined ? {} : { displayName: options.displayName }),
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+      },
+    });
+    // Someone accepted the same invite a moment earlier.
+    if (activated.count !== 1) throw invalidInvite();
+    await options.beforeCommit?.();
+    await recordAudit(transaction, { userId: invite.userId, orgId }, requestId, {
+      action: 'member.join',
+      resourceType: 'member',
+      resourceId: invite.membershipId,
+    });
+  });
 }
 
 /**
@@ -446,72 +526,85 @@ async function newPasswordHash(password: string, checkBreached: BreachCheck): Pr
 }
 
 /**
- * Accepts an invite: activates the membership and, for a person new to
- * Admissions OS, sets their name and password. A person who already has a
- * password must enter it, so a forwarded link cannot attach someone else.
+ * Accepts an invite for a person new to Admissions OS: activates the
+ * membership with their name and sets their first password. A person who
+ * already has a password is sent to sign in and accept from that session;
+ * this route never takes or checks an existing password.
  *
  * @param body - Token, name and password, already validated
  * @param context - The time, request ID and breach check
- * @throws AppError not_found with one message for any invalid, used or expired
- *   invite or a wrong existing password; invalid_input for a breached password
+ * @returns What the person does next
+ * @throws AppError not_found with one message for any invalid, used, expired
+ *   or locked invite; invalid_input for a breached password
  */
 export async function acceptInvite(
   db: Database,
   body: AcceptInviteBody,
   context: AuthContext & { checkPasswordBreached: BreachCheck },
-): Promise<void> {
+): Promise<AcceptInviteResult> {
   const orgId = parseInviteToken(body.token)?.orgId;
   if (!orgId) throw invalidInvite();
 
-  await runInOrganisation(orgId, NOBODY_YET, context.requestId, async () => {
+  return runInOrganisation(orgId, NOBODY_YET, context.requestId, async () => {
     const invite = await loadAcceptableInvite(db, body.token, context.now);
     const user = await db.global.user.findUnique({
       where: { id: invite.userId },
       select: { passwordHash: true, createdByOrgId: true },
     });
     if (!user) throw invalidInvite();
-    if (
-      !user.passwordHash &&
-      (await firstInviteIsElsewhere(db, invite.userId, user, orgId, context))
-    ) {
+    if (user.passwordHash) return { next: 'sign_in_to_accept' as const };
+    if (await firstInviteIsElsewhere(db, invite.userId, user, orgId, context)) {
       throw invalidInvite();
     }
 
-    let newHash: string | null = null;
-    if (user.passwordHash) {
-      if (!(await verifyPassword(body.password, user.passwordHash))) throw invalidInvite();
-    } else {
-      newHash = await newPasswordHash(body.password, context.checkPasswordBreached);
-    }
-
-    await db.tenant.$transaction(async (transaction) => {
-      const activated = await transaction.membership.updateMany({
-        where: { id: invite.membershipId, status: 'invited', inviteTokenHash: invite.storedHash },
-        data: {
-          status: 'active',
-          displayName: body.name,
-          inviteTokenHash: null,
-          inviteExpiresAt: null,
-        },
-      });
-      // Someone accepted the same invite a moment earlier.
-      if (activated.count !== 1) throw invalidInvite();
-      if (newHash) {
-        // Users are global, so this write is not in the transaction. It runs
-        // before the commit: if it fails, the membership stays invited.
+    const passwordHash = await newPasswordHash(body.password, context.checkPasswordBreached);
+    await activateMembership(db, invite, orgId, context.requestId, {
+      displayName: body.name,
+      // Users are global, so this write is not in the transaction. It runs
+      // before the commit: if it fails, the membership stays invited.
+      beforeCommit: async () => {
         await db.global.user.update({
           where: { id: invite.userId },
-          data: { passwordHash: newHash },
+          data: { passwordHash },
           select: { id: true },
         });
-      }
-      await recordAudit(transaction, { userId: invite.userId, orgId }, context.requestId, {
-        action: 'member.join',
-        resourceType: 'member',
-        resourceId: invite.membershipId,
-      });
+      },
     });
+    return { next: 'sign_in' as const };
   });
+}
+
+/**
+ * Accepts an invite for the person signed in on this browser. They proved who
+ * they are with their password and two-factor code; the invite must be theirs.
+ *
+ * @param sessionToken - From the cookie; the session must have finished two-factor
+ * @param inviteToken - From the invite link
+ * @returns The organisation joined, so the web app can offer to switch to it
+ * @throws AppError unauthenticated without a verified session; not_found with
+ *   one message for any invalid invite or an invite for someone else
+ */
+export async function acceptInviteAsCurrentUser(
+  db: Database,
+  sessionToken: string | undefined,
+  inviteToken: string,
+  context: AuthContext,
+): Promise<{ organisation: { id: string; name: string } }> {
+  const session = await findUsableSession(db.global, sessionToken, context.now);
+  if (!session?.twoFactorVerifiedAt) throw signInFirst();
+  const orgId = parseInviteToken(inviteToken)?.orgId;
+  if (!orgId) throw invalidInvite();
+
+  await runInOrganisation(orgId, session.userId, context.requestId, async () => {
+    const invite = await loadAcceptableInvite(db, inviteToken, context.now, session.userId);
+    await activateMembership(db, invite, orgId, context.requestId);
+  });
+  const organisation = await db.global.organisation.findUnique({
+    where: { id: orgId },
+    select: { id: true, name: true },
+  });
+  if (!organisation) throw invalidInvite();
+  return { organisation };
 }
 
 export interface StaffAuthDependencies {
@@ -552,6 +645,11 @@ export function createStaffAuth(dependencies: StaffAuthDependencies) {
     ) => switchOrganisation(db, actor, token, organisationId, context(requestId)),
     acceptInvite: (body: AcceptInviteBody, requestId: string) =>
       acceptInvite(db, body, { ...context(requestId), checkPasswordBreached }),
+    acceptInviteAsCurrentUser: (
+      sessionToken: string | undefined,
+      inviteToken: string,
+      requestId: string,
+    ) => acceptInviteAsCurrentUser(db, sessionToken, inviteToken, context(requestId)),
     /** Ends a member's sessions in one organisation, on deactivation or role change. */
     revokeMemberSessions: (userId: string, orgId: string) =>
       revokeSessionsInOrganisation(db.global, userId, orgId, clock()),
