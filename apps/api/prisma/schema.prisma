@@ -108,29 +108,29 @@ model Organisation {
 
 /// A person who signs in. One person can belong to more than one organisation.
 model User {
-  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  id                     String    @id @default(auto()) @map("_id") @db.ObjectId
   /// classification: personal
-  email               String    @unique
+  email                  String    @unique
   /// classification: secret. Self-describing scrypt hash; null until the person accepts an invite.
-  passwordHash        String?
+  passwordHash           String?
   /// classification: secret. TOTP secret, encrypted with AES-256-GCM under AUTH_ENCRYPTION_KEY.
-  totpSecretEncrypted String?
+  totpSecretEncrypted    String?
   /// classification: internal. The pending session that created totpSecretEncrypted, until
   /// two-factor is on. A setup code is confirmed only from that session.
-  totpEnrolmentSessionId String? @db.ObjectId
-  totpEnabledAt       DateTime?
+  totpEnrolmentSessionId String?   @db.ObjectId
+  totpEnabledAt          DateTime?
   /// The last accepted TOTP time step. A code for this step or an earlier one is refused (no replay).
-  lastTotpStep        Int?
-  failedSignInCount   Int       @default(0)
-  lockedUntil         DateTime?
+  lastTotpStep           Int?
+  failedSignInCount      Int       @default(0)
+  lockedUntil            DateTime?
   /// classification: internal. Organisations where this person has a membership, in any status.
   /// A lookup list for sign-in only: the Membership in that organisation decides access.
-  membershipOrgIds    String[]  @db.ObjectId
+  membershipOrgIds       String[]  @db.ObjectId
   /// classification: internal. The organisation whose invite created this person. Until that
   /// invite is accepted or expires, no other organisation's invite may set the first password.
-  createdByOrgId      String?   @db.ObjectId
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  createdByOrgId         String?   @db.ObjectId
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   @@map("users")
 }
@@ -164,30 +164,40 @@ model Session {
 /// One of our own staff. Never a customer: customer accounts are `User`, with
 /// their own sessions and cookie, so one can never become the other.
 model PlatformStaff {
-  id                  String              @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  id                     String              @id @default(auto()) @map("_id") @db.ObjectId
   /// classification: personal
-  email               String              @unique
+  email                  String              @unique
   /// classification: personal
-  name                String
+  name                   String
   /// classification: secret. Self-describing scrypt hash; null until the invite is accepted.
-  passwordHash        String?
+  passwordHash           String?
   /// classification: secret. TOTP secret, encrypted with AES-256-GCM under AUTH_ENCRYPTION_KEY.
-  totpSecretEncrypted String?
+  totpSecretEncrypted    String?
   /// classification: internal. The pending admin session that created totpSecretEncrypted, until
   /// two-factor is on. A setup code is confirmed only from that session.
-  totpEnrolmentSessionId String? @db.ObjectId
-  totpEnabledAt       DateTime?
+  totpEnrolmentSessionId String?             @db.ObjectId
+  /// classification: internal
+  totpEnabledAt          DateTime?
+  /// classification: internal
   /// The last accepted TOTP time step. A code for this step or an earlier one is refused.
-  lastTotpStep        Int?
-  failedSignInCount   Int                 @default(0)
-  lockedUntil         DateTime?
-  roles               PlatformRole[]
-  status              PlatformStaffStatus @default(invited)
+  lastTotpStep           Int?
+  /// classification: internal
+  failedSignInCount      Int                 @default(0)
+  /// classification: internal
+  lockedUntil            DateTime?
+  /// classification: internal
+  roles                  PlatformRole[]
+  /// classification: internal
+  status                 PlatformStaffStatus @default(invited)
   /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
-  inviteTokenHash     String?
-  inviteExpiresAt     DateTime?
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  inviteTokenHash        String?
+  /// classification: internal
+  inviteExpiresAt        DateTime?
+  /// classification: internal
+  createdAt              DateTime            @default(now())
+  /// classification: internal
+  updatedAt              DateTime            @updatedAt
 
   @@map("platform_staff")
 }
@@ -195,17 +205,24 @@ model PlatformStaff {
 /// A signed-in admin browser. Separate from `Session`: a customer session
 /// token is never looked up here, and an admin token never there.
 model PlatformSession {
+  /// classification: internal
   id                  String    @id @default(auto()) @map("_id") @db.ObjectId
   /// classification: secret. SHA-256 of the cookie token.
   tokenHash           String    @unique
+  /// classification: internal
   staffId             String    @db.ObjectId
+  /// classification: internal
   twoFactorVerifiedAt DateTime?
   /// classification: internal. When this pending session created a TOTP secret. Set once:
   /// creating another secret needs a new sign-in, so a new password check.
   enrolmentStartedAt  DateTime?
+  /// classification: internal
   createdAt           DateTime  @default(now())
+  /// classification: internal
   lastSeenAt          DateTime
+  /// classification: internal
   expiresAt           DateTime
+  /// classification: internal
   revokedAt           DateTime?
 
   @@index([staffId])
@@ -215,14 +232,21 @@ model PlatformSession {
 /// Append-only record of every action taken in the admin portal. The admin
 /// client allows only create and read on it: there is no update or delete path.
 model PlatformAuditEvent {
+  /// classification: internal
   id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
   staffId    String   @db.ObjectId
+  /// classification: internal
   action     String
+  /// classification: internal
   targetType String
+  /// classification: internal
   targetId   String
   /// classification: internal. Why the action was taken, written by our staff.
   reason     String?
+  /// classification: internal
   requestId  String
+  /// classification: internal
   occurredAt DateTime @default(now())
 
   // The admin audit page lists newest first by id (ObjectIds grow with time).
@@ -235,20 +259,32 @@ model PlatformAuditEvent {
 /// A price list entry. Prices are data, seeded from marketing/02-pricing.md
 /// (a proposal) and changed here, never in code.
 model Plan {
+  /// classification: internal
   id                    String       @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
   code                  String       @unique
+  /// classification: internal
   name                  String
+  /// classification: internal
   /// Per branch, before tax, in the currency's minor unit (paisa, cents).
   priceMinorUnits       Int
+  /// classification: internal
   currency              String
+  /// classification: internal
   interval              PlanInterval
+  /// classification: internal
   /// Null means unlimited.
   includedSeats         Int?
+  /// classification: internal
   includedFilesPerMonth Int?
+  /// classification: internal
   /// Where the figures came from and how firm they are.
   sourceNote            String
+  /// classification: internal
   active                Boolean      @default(true)
+  /// classification: internal
   createdAt             DateTime     @default(now())
+  /// classification: internal
   updatedAt             DateTime     @updatedAt
 
   @@map("plans")
@@ -258,13 +294,20 @@ model Plan {
 /// (`tenant`). The organisation field is deliberately not named orgId: flags
 /// are platform data about a tenant, not tenant data.
 model FeatureFlag {
+  /// classification: internal
   id                   String           @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
   key                  String
+  /// classification: internal
   scope                FeatureFlagScope
+  /// classification: internal
   /// Set only for tenant flags. Empty string for global flags, so one unique index covers both.
   targetOrganisationId String
+  /// classification: internal
   enabled              Boolean
+  /// classification: internal
   changedByStaffId     String           @db.ObjectId
+  /// classification: internal
   updatedAt            DateTime         @updatedAt
 
   @@unique([key, targetOrganisationId])
@@ -286,24 +329,24 @@ model Branch {
 }
 
 model Membership {
-  id              String           @id @default(auto()) @map("_id") @db.ObjectId
-  orgId           String           @db.ObjectId
-  userId          String           @db.ObjectId
-  role            Role
+  id                       String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String           @db.ObjectId
+  userId                   String           @db.ObjectId
+  role                     Role
   /// classification: personal. The name this organisation knows the person by. Kept per
   /// membership so one organisation can never change what another one sees.
-  displayName     String
-  branchIds       String[]         @db.ObjectId
-  status          MembershipStatus @default(invited)
+  displayName              String
+  branchIds                String[]         @db.ObjectId
+  status                   MembershipStatus @default(invited)
   /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
-  inviteTokenHash String?
-  inviteExpiresAt DateTime?
+  inviteTokenHash          String?
+  inviteExpiresAt          DateTime?
   /// classification: internal. Wrong secrets, or the wrong signed-in person, tried on this
   /// membership's invites. Never reset: at the limit no invite to it works or can be sent again.
-  inviteFailedAttemptCount Int @default(0)
-  invitedByUserId String?          @db.ObjectId
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  inviteFailedAttemptCount Int              @default(0)
+  invitedByUserId          String?          @db.ObjectId
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
 
   @@unique([orgId, userId])
   @@map("memberships")
@@ -314,6 +357,7 @@ model AuditEvent {
   id           String          @id @default(auto()) @map("_id") @db.ObjectId
   orgId        String          @db.ObjectId
   actorUserId  String          @db.ObjectId
+  /// classification: internal
   /// Unset on events written before this field existed: those are all `member`.
   actorKind    AuditActorKind?
   action       String
@@ -330,23 +374,37 @@ model AuditEvent {
 /// The plan an organisation is on, and the source of its entitlements whichever
 /// rail it pays through. Changed only from the admin portal. Readable by the tenant.
 model Subscription {
+  /// classification: internal
   id                    String             @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
   orgId                 String             @db.ObjectId
+  /// classification: internal
   planCode              String
+  /// classification: internal
   status                SubscriptionStatus
+  /// classification: internal
   billingRail           BillingRail
+  /// classification: internal
   effectiveFrom         DateTime
+  /// classification: internal
   nextBillingDate       DateTime
+  /// classification: internal
   /// A plan chosen to start on the next billing date.
   pendingPlanCode       String?
+  /// classification: internal
   /// Overrides the plan price until `customPriceEndsAt`.
   customPriceMinorUnits Int?
   /// classification: internal
   customPriceReason     String?
+  /// classification: internal
   customPriceEndsAt     DateTime?
+  /// classification: internal
   trialEndsAt           DateTime?
+  /// classification: internal
   pilotEndsAt           DateTime?
+  /// classification: internal
   createdAt             DateTime           @default(now())
+  /// classification: internal
   updatedAt             DateTime           @updatedAt
 
   // One per organisation, created with it by the admin portal. Not a unique index:
@@ -357,19 +415,31 @@ model Subscription {
 
 /// One change to an organisation's plan or price. Append-only. Readable by the tenant.
 model PlanChange {
+  /// classification: internal
   id                    String           @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
   orgId                 String           @db.ObjectId
+  /// classification: internal
   kind                  PlanChangeKind
+  /// classification: internal
   fromPlanCode          String?
+  /// classification: internal
   toPlanCode            String
+  /// classification: internal
   effect                PlanChangeEffect
+  /// classification: internal
   effectiveFrom         DateTime
+  /// classification: internal
   customPriceMinorUnits Int?
+  /// classification: internal
   customPriceEndsAt     DateTime?
+  /// classification: internal
   pilotEndsAt           DateTime?
   /// classification: internal
   reason                String
+  /// classification: internal
   changedByStaffId      String           @db.ObjectId
+  /// classification: internal
   at                    DateTime         @default(now())
 
   @@index([orgId, at])
