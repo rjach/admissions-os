@@ -30,7 +30,12 @@ function fakeStore(options: FakeOptions = {}): FakeStore {
   const calls: string[] = [];
   const scanned: string[] = [];
   const { logger, lines } = captureLogs();
-  const description = options.description ?? { kind: 'image', bytes: 100, format: 'pdf', pages: 2 };
+  const description = options.description ?? {
+    kind: 'image',
+    bytes: PDF_BYTES.length,
+    format: 'pdf',
+    pages: 2,
+  };
   const deps: UploadCheckDependencies = {
     logger,
     storage: {
@@ -81,13 +86,19 @@ describe('checkUpload', () => {
   });
 
   it('streams every byte to the scanner once', async () => {
-    const store = fakeStore({ content: ['%PD', 'F-1.7', '\nrest'] });
+    const store = fakeStore({
+      content: ['%PD', 'F-1.7', '\nrest'],
+      description: { kind: 'image', bytes: 13, format: 'pdf', pages: 1 },
+    });
     await checkUpload(file, store.deps);
     expect(store.scanned.join('')).toBe('%PDF-1.7\nrest');
   });
 
   it('reads the type from bytes split across chunks', async () => {
-    const store = fakeStore({ content: ['%', 'P', 'D', 'F', '-1.7'] });
+    const store = fakeStore({
+      content: ['%', 'P', 'D', 'F', '-1.7'],
+      description: { kind: 'image', bytes: 8, format: 'pdf', pages: 1 },
+    });
     await expect(checkUpload(file, store.deps)).resolves.toMatchObject({ status: 'clean' });
   });
 
@@ -112,7 +123,15 @@ describe('checkUpload', () => {
       'pages',
       'image',
     ],
-    ['type, from the bytes', { content: ['<html><body>synthetic'] }, 'type', 'image'],
+    [
+      'type, from the bytes',
+      {
+        content: ['<html><body>synthetic body'],
+        description: { kind: 'image', bytes: 26, format: 'pdf', pages: 1 },
+      },
+      'type',
+      'image',
+    ],
     [
       'malware',
       { verdict: { verdict: 'infected', signature: 'Synthetic.Signature' } },
@@ -154,8 +173,31 @@ describe('checkUpload', () => {
     },
   );
 
+  it.each([
+    ['a released document', `org/${ORG_A}/documents/file-1`],
+    ['a key nested under quarantine', `org/${ORG_A}/quarantine/file-1/extra`],
+    ['another organisation’s quarantine', 'org/bbbbbbbbbbbbbbbbbbbbbbbb/quarantine/file-1'],
+  ])('touches nothing and reports unreadable for %s', async (_label, storageKey) => {
+    const store = fakeStore();
+    await expect(checkUpload({ orgId: ORG_A, storageKey }, store.deps)).resolves.toEqual({
+      status: 'rejected',
+      reason: 'unreadable',
+    });
+    expect(store.calls).toEqual([]);
+  });
+
+  it('never removes a released document, even one that would be rejected', async () => {
+    const store = fakeStore({ verdict: { verdict: 'infected', signature: 'Synthetic.Signature' } });
+    await checkUpload({ orgId: ORG_A, storageKey: DOCUMENT_KEY }, store.deps);
+    expect(store.calls.some((call) => call.startsWith('remove'))).toBe(false);
+  });
+
   it('logs the outcome with IDs only, never the stored bytes', async () => {
-    const store = fakeStore({ content: ['%PDF-SYNTHETIC-PASSPORT-000'] });
+    const content = '%PDF-SYNTHETIC-PASSPORT-000';
+    const store = fakeStore({
+      content: [content],
+      description: { kind: 'image', bytes: content.length, format: 'pdf', pages: 1 },
+    });
     await checkUpload(file, store.deps);
     const logged = store.lines.join('');
     expect(logged).toContain(QUARANTINE_KEY);

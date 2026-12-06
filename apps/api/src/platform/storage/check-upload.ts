@@ -1,7 +1,12 @@
 import type { Readable } from 'node:stream';
 import type { Logger } from 'pino';
 import type { Scanner } from './clamav';
-import type { ClassifiedFileRef, DocumentStorage, StoredFileRef } from './storage';
+import {
+  assertKeyInFolder,
+  type ClassifiedFileRef,
+  type DocumentStorage,
+  type StoredFileRef,
+} from './storage';
 import {
   judgeContent,
   judgeStoredFacts,
@@ -120,6 +125,13 @@ export async function checkUpload(
   file: StoredFileRef,
   deps: UploadCheckDependencies,
 ): Promise<UploadCheckOutcome> {
+  // Only a quarantine key may enter: a rejection deletes the file, and a
+  // released document must never be deleted here.
+  try {
+    assertKeyInFolder(file.storageKey, file.orgId, 'quarantine');
+  } catch {
+    return leaveInQuarantine(file, 'not_a_quarantine_key', deps);
+  }
   try {
     return await runCheck(file, deps);
   } catch (error) {
