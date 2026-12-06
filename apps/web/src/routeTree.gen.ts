@@ -15,6 +15,7 @@ import { Route as EnrolTwoFactorRouteImport } from './routes/enrol-two-factor'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -45,6 +46,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedTeamRoute = AuthedTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -52,12 +58,14 @@ export interface FileRoutesByFullPath {
   '/enrol-two-factor': typeof EnrolTwoFactorRoute
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
+  '/team': typeof AuthedTeamRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
   '/enrol-two-factor': typeof EnrolTwoFactorRoute
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
+  '/team': typeof AuthedTeamRoute
   '/': typeof AuthedIndexRoute
 }
 export interface FileRoutesById {
@@ -67,14 +75,26 @@ export interface FileRoutesById {
   '/enrol-two-factor': typeof EnrolTwoFactorRoute
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
+  '/_authed/team': typeof AuthedTeamRoute
   '/_authed/': typeof AuthedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/accept-invite' | '/enrol-two-factor' | '/sign-in' | '/two-factor'
+    | '/'
+    | '/accept-invite'
+    | '/enrol-two-factor'
+    | '/sign-in'
+    | '/two-factor'
+    | '/team'
   fileRoutesByTo: FileRoutesByTo
-  to: '/accept-invite' | '/enrol-two-factor' | '/sign-in' | '/two-factor' | '/'
+  to:
+    | '/accept-invite'
+    | '/enrol-two-factor'
+    | '/sign-in'
+    | '/two-factor'
+    | '/team'
+    | '/'
   id:
     | '__root__'
     | '/_authed'
@@ -82,6 +102,7 @@ export interface FileRouteTypes {
     | '/enrol-two-factor'
     | '/sign-in'
     | '/two-factor'
+    | '/_authed/team'
     | '/_authed/'
   fileRoutesById: FileRoutesById
 }
@@ -137,14 +158,23 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/team': {
+      id: '/_authed/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof AuthedTeamRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
 interface AuthedRouteChildren {
+  AuthedTeamRoute: typeof AuthedTeamRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedTeamRoute: AuthedTeamRoute,
   AuthedIndexRoute: AuthedIndexRoute,
 }
 

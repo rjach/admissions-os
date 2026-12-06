@@ -1,4 +1,4 @@
-import { type Session } from '@aos/shared';
+import { can, type Session } from '@aos/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
@@ -53,6 +53,11 @@ export function AppShell({ session, children }: { session: Session; children: Re
           <Link to="/" className={NAV_LINK_CLASS} activeOptions={{ exact: true }}>
             Home
           </Link>
+          {can(session.role, 'member.read') ? (
+            <Link to="/team" className={NAV_LINK_CLASS}>
+              Team
+            </Link>
+          ) : null}
           {session.organisations.length > 1 ? <OrganisationSwitcher session={session} /> : null}
         </nav>
         {signOutMutation.isError ? (

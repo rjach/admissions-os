@@ -8,7 +8,7 @@ const EMPTY_TEAM = { items: [], nextCursor: null };
 describe('the sign-in gate', () => {
   it('sends a person who is not signed in to the sign-in screen', async () => {
     fakeApi({ 'GET /auth/session': apiError('unauthenticated') });
-    const { router } = renderApp('/');
+    const { router } = renderApp('/team');
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/sign-in');
   });
@@ -30,9 +30,31 @@ describe('the sign-in gate', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
+
+  it('returns to sign-in when the session ends while a screen is open', async () => {
+    fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /members': apiError('unauthenticated'),
+    });
+    const { router } = renderApp('/team');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
+  });
 });
 
 describe('the signed-in frame', () => {
+  it('shows the team link to an owner', async () => {
+    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: 'Team' })).toBeInTheDocument();
+  });
+
+  it('hides the team link from a counsellor', async () => {
+    fakeApi({ 'GET /auth/session': ok(sessionAs({ role: 'counsellor' })) });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Synthetic Consultancy' });
+    expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument();
+  });
+
   it('signs out with an empty JSON object, clears the cache and goes to sign-in', async () => {
     const api = fakeApi({
       'GET /auth/session': ok(OWNER_SESSION),
