@@ -51,7 +51,9 @@ export const PLACEHOLDERS_BY_KIND: Readonly<Record<TemplateKind, readonly Templa
     message: COMMON_PLACEHOLDERS,
   };
 
-const PLACEHOLDER_PATTERN = /\{\{\s*([^{}]*?)\s*\}\}/g;
+// One greedy class between the braces, trimmed in code: a pattern that lets `\s*` and the name
+// both match spaces backtracks quadratically on `{{` plus many spaces (CodeQL js/polynomial-redos).
+const PLACEHOLDER_PATTERN = /\{\{([^{}]*)\}\}/g;
 
 export type PlaceholderScan =
   { ok: true; placeholders: TemplatePlaceholder[] } | { ok: false; unknown: string[] };
@@ -71,7 +73,7 @@ export function scanPlaceholders(kind: TemplateKind, body: string): PlaceholderS
   const found: TemplatePlaceholder[] = [];
   const unknown: string[] = [];
   for (const match of body.matchAll(PLACEHOLDER_PATTERN)) {
-    const name = match[1] ?? '';
+    const name = (match[1] ?? '').trim();
     if (!isPlaceholderFor(kind, name)) {
       if (!unknown.includes(name)) unknown.push(name);
     } else if (!found.includes(name)) {
@@ -99,7 +101,7 @@ export function renderTemplate(
 ): RenderResult {
   const missing: TemplatePlaceholder[] = [];
   const text = body.replace(PLACEHOLDER_PATTERN, (whole, rawName: string) => {
-    const name = TEMPLATE_PLACEHOLDERS.find((placeholder) => placeholder === rawName);
+    const name = TEMPLATE_PLACEHOLDERS.find((placeholder) => placeholder === rawName.trim());
     if (name === undefined) return whole;
     const value = values[name];
     if (value === undefined || value === null || value.trim() === '') {
