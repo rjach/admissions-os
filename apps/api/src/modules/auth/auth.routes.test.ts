@@ -365,6 +365,30 @@ describe('two-factor enrolment', () => {
   });
 });
 
+describe('confirming an enrolment that was never started', () => {
+  it('says to start setup, not that two-factor is already set up', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(storedSession());
+    fake.global.user.findUnique?.mockResolvedValue({
+      totpSecretEncrypted: null,
+      totpEnabledAt: null,
+      lastTotpStep: null,
+      lockedUntil: null,
+    });
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({
+      method: 'POST',
+      url: '/api/auth/two-factor/enrol/confirm',
+      headers: withSession,
+      payload: { code: '123456' },
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', message: 'Start two-factor setup first' },
+    });
+  });
+});
+
 describe('POST /auth/sign-out', () => {
   it('revokes the session, clears the cookie and audits it', async () => {
     const fake = setUp();

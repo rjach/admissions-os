@@ -191,12 +191,10 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   });
   if (!user) throw signInFirst();
   if (isLocked(user, context.now)) throw wrongCode();
-  if (!user.totpSecretEncrypted || (user.totpEnabledAt !== null) === enrolling) {
-    throw new AppError(
-      'conflict',
-      enrolling ? 'Two-factor is already set up' : 'Set up two-factor first',
-    );
-  }
+  const enabled = user.totpEnabledAt !== null;
+  if (enrolling && enabled) throw new AppError('conflict', 'Two-factor is already set up');
+  if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
+  if (!user.totpSecretEncrypted) throw new AppError('conflict', 'Start two-factor setup first');
 
   const secret = decryptSecret(context.encryptionKey, user.totpSecretEncrypted, session.userId);
   const step = verifyTotp(secret, code, context.now, user.lastTotpStep);
