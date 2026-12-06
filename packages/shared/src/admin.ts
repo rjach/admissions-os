@@ -84,15 +84,6 @@ export const AdminSignInResultSchema = z.object({
   next: z.enum(['two_factor', 'enrol_two_factor']),
 });
 
-export const AdminSessionSchema = z.object({
-  staff: z.object({
-    id: z.string(),
-    name: z.string(),
-    email: z.string(),
-    roles: z.array(z.enum(PLATFORM_ROLES)),
-  }),
-});
-
 /** `<staffId>.<secret>`, from the fragment of the invite link. */
 export const AcceptStaffInviteBodySchema = z.strictObject({
   token: z.string().check(z.minLength(1), z.maxLength(STAFF_INVITE_TOKEN_MAX_LENGTH)),
@@ -159,6 +150,8 @@ export const SubscriptionSchema = z.object({
   planCode: z.string(),
   status: z.enum(SUBSCRIPTION_STATUSES),
   billingRail: z.enum(BILLING_RAILS),
+  /** The currency the rail bills in; custom prices are in it. */
+  currency: z.string(),
   effectiveFrom: z.string(),
   nextBillingDate: z.string(),
   pendingPlanCode: z.nullable(z.string()),
@@ -339,7 +332,6 @@ export const StaffPageSchema = z.object({
 
 export const StaffListQuerySchema = z.strictObject({ cursor, limit: pageSize });
 
-export type AdminSession = z.infer<typeof AdminSessionSchema>;
 export type AcceptStaffInviteBody = z.infer<typeof AcceptStaffInviteBodySchema>;
 export type StaffMember = z.infer<typeof StaffMemberSchema>;
 export type InviteStaffBody = z.infer<typeof InviteStaffBodySchema>;

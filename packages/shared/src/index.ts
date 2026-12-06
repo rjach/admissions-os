@@ -1,5 +1,6 @@
 export * from './admin';
 export * from './admin-permissions';
+export * from './admin-session';
 export * from './audit';
 export * from './auth';
 export * from './errors';

@@ -12,7 +12,13 @@ import { runWithContext } from '../../platform/context';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import type { Database } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
-import { dateOnly, firstBillingDate, planInForce, requirePlanForRail } from '../admin-billing';
+import {
+  dateOnly,
+  firstBillingDate,
+  planInForce,
+  RAIL_CURRENCY,
+  requirePlanForRail,
+} from '../admin-billing';
 import { inviteMember } from '../members';
 
 /**
@@ -242,6 +248,7 @@ export async function describeTenant(
     subscription: subscription
       ? {
           ...subscription,
+          currency: RAIL_CURRENCY[subscription.billingRail],
           effectiveFrom: subscription.effectiveFrom.toISOString(),
           nextBillingDate: subscription.nextBillingDate.toISOString(),
           customPriceEndsAt: toIso(subscription.customPriceEndsAt),
