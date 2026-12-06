@@ -1,0 +1,229 @@
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { hashToken } from '../../platform/auth/tokens';
+import { totpAt } from '../../platform/auth/totp';
+import { runWithContext } from '../../platform/context';
+import { createDatabase, type Database } from '../../platform/db/database';
+import {
+  acceptAndEnrol,
+  buildAuthApp,
+  createOrganisation,
+  get,
+  inviteOwner,
+  post,
+  sessionCookieFrom,
+  SYNTHETIC_PASSWORD,
+  TestClock,
+  uniqueSuffix,
+} from '../../test/auth-harness';
+import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './lockout';
+
+/**
+ * Staff sign-in end to end on a real MongoDB: invite, accept, sign in, enrol
+ * two-factor, use the session, sign out. Then the controls around it: tenant
+ * isolation through the member routes, lockout, and revocation on deactivation.
+ */
+
+let db: Database;
+
+beforeAll(() => {
+  db = createDatabase(inject('databaseUrl'));
+});
+
+afterAll(async () => {
+  await db.disconnect();
+});
+
+const emailFor = (label: string) => `${label}-${uniqueSuffix()}@synthetic.invalid`;
+
+async function ownerOfNewOrganisation(label: string) {
+  const clock = new TestClock();
+  const app = await buildAuthApp(db, clock);
+  const orgId = await createOrganisation(db, label);
+  const email = emailFor(label);
+  const inviteUrl = await inviteOwner(db, orgId, email, clock.now());
+  const owner = await acceptAndEnrol(app, clock, inviteUrl, email);
+  return { app, clock, orgId, email, owner };
+}
+
+describe('the whole sign-in flow', () => {
+  it('takes an invited owner from invite link to a working session and out again', async () => {
+    const { app, clock, orgId, email, owner } = await ownerOfNewOrganisation('flow');
+
+    const session = await get(app, '/auth/session', owner.cookie);
+    expect(session.statusCode).toBe(200);
+    expect(session.json()).toMatchObject({
+      user: { email, name: 'Synthetic Person' },
+      organisation: { id: orgId, name: 'Synthetic flow' },
+      role: 'owner',
+      organisations: [{ id: orgId }],
+    });
+
+    clock.nextTotpStep();
+    const again = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
+    expect(again.json()).toEqual({ next: 'two_factor' });
+    const pending = sessionCookieFrom(again);
+    expect((await get(app, '/auth/session', pending)).statusCode).toBe(401);
+    const verified = await post(
+      app,
+      '/auth/two-factor',
+      { code: totpAt(owner.totpSecret, clock.now()) },
+      pending,
+    );
+    expect(verified.json()).toEqual({ next: 'app' });
+    const secondSession = sessionCookieFrom(verified);
+    expect(secondSession).not.toBe(pending);
+    expect((await get(app, '/auth/session', pending)).statusCode).toBe(401);
+
+    const signedOut = await post(app, '/auth/sign-out', undefined, secondSession);
+    expect(signedOut.json()).toEqual({ next: 'sign_in' });
+    expect((await get(app, '/auth/session', secondSession)).statusCode).toBe(401);
+  });
+
+  it('refuses a TOTP code that was already used', async () => {
+    const { app, clock, email, owner } = await ownerOfNewOrganisation('replay');
+    const code = totpAt(owner.totpSecret, clock.now());
+    const pending = sessionCookieFrom(
+      await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD }),
+    );
+    const replayed = await post(app, '/auth/two-factor', { code }, pending);
+    expect(replayed.statusCode).toBe(401);
+  });
+
+  it('accepts an invite only once', async () => {
+    const clock = new TestClock();
+    const app = await buildAuthApp(db, clock);
+    const orgId = await createOrganisation(db, 'once');
+    const inviteUrl = await inviteOwner(db, orgId, emailFor('once'), clock.now());
+    const token = inviteUrl.slice(inviteUrl.indexOf('#token=') + '#token='.length);
+    const body = { token, name: 'Synthetic Person', password: SYNTHETIC_PASSWORD };
+    expect((await post(app, '/auth/accept-invite', body)).statusCode).toBe(200);
+    const second = await post(app, '/auth/accept-invite', body);
+    expect(second.json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+
+  it('writes the sign-in and join events in the organisation audit log', async () => {
+    const { orgId } = await ownerOfNewOrganisation('audit');
+    const actions = await runWithContext(
+      {
+        requestId: 'audit-check',
+        actor: { userId: '0123456789abcdef01234567', orgId, role: 'owner', branchIds: [] },
+      },
+      () =>
+        db.tenant.auditEvent.findMany({ select: { action: true }, orderBy: { occurredAt: 'asc' } }),
+    );
+    expect(actions.map((event) => event.action)).toEqual([
+      'member.join',
+      'auth.two_factor_enrol',
+      'auth.sign_in',
+    ]);
+  });
+});
+
+describe('two organisations', () => {
+  it('lets owner A list, change and deactivate only A’s members', async () => {
+    const a = await ownerOfNewOrganisation('iso-a');
+    const b = await ownerOfNewOrganisation('iso-b');
+    const invitedInB = await post(
+      b.app,
+      '/members/invite',
+      {
+        email: emailFor('iso-b-member'),
+        name: 'Synthetic B Member',
+        role: 'counsellor',
+        branchIds: [],
+      },
+      b.owner.cookie,
+    );
+    const memberOfB = invitedInB.json<{ memberId: string }>().memberId;
+
+    const listedByA = await get(a.app, '/members', a.owner.cookie);
+    const idsSeenByA = listedByA.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+    expect(idsSeenByA).toHaveLength(1);
+    expect(idsSeenByA).not.toContain(memberOfB);
+
+    const roleChange = await post(
+      a.app,
+      `/members/${memberOfB}/role`,
+      { role: 'finance' },
+      a.owner.cookie,
+    );
+    expect(roleChange.json()).toMatchObject({ error: { code: 'not_found' } });
+    const deactivation = await post(
+      a.app,
+      `/members/${memberOfB}/deactivate`,
+      undefined,
+      a.owner.cookie,
+    );
+    expect(deactivation.json()).toMatchObject({ error: { code: 'not_found' } });
+
+    const listedByB = await get(b.app, '/members', b.owner.cookie);
+    expect(
+      listedByB.json<{ items: { id: string; role: string; status: string }[] }>().items,
+    ).toContainEqual(
+      expect.objectContaining({ id: memberOfB, role: 'counsellor', status: 'invited' }),
+    );
+  });
+
+  it('will not switch a session into an organisation the person does not belong to', async () => {
+    const a = await ownerOfNewOrganisation('switch-a');
+    const b = await ownerOfNewOrganisation('switch-b');
+    const response = await post(
+      a.app,
+      '/auth/switch-organisation',
+      { organisationId: b.orgId },
+      a.owner.cookie,
+    );
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    expect((await get(a.app, '/auth/session', a.owner.cookie)).json()).toMatchObject({
+      organisation: { id: a.orgId },
+    });
+  });
+});
+
+describe('lockout', () => {
+  it('locks the account after five wrong passwords, even for the right one, for 15 minutes', async () => {
+    const { app, clock, email } = await ownerOfNewOrganisation('lockout');
+    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+      const wrong = await post(app, '/auth/sign-in', { email, password: 'wrong-password-000' });
+      expect(wrong.statusCode).toBe(401);
+    }
+    const locked = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
+    expect(locked.json()).toMatchObject({
+      error: { code: 'unauthenticated', message: 'Email or password is wrong' },
+    });
+
+    clock.advance(LOCKOUT_MS);
+    const unlocked = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
+    expect(unlocked.json()).toEqual({ next: 'two_factor' });
+  });
+});
+
+describe('deactivation', () => {
+  it('ends the member’s session at once', async () => {
+    const { app, clock, owner } = await ownerOfNewOrganisation('deactivate');
+    const counsellorEmail = emailFor('deactivate-counsellor');
+    const invite = await post(
+      app,
+      '/members/invite',
+      { email: counsellorEmail, name: 'Synthetic Counsellor', role: 'counsellor', branchIds: [] },
+      owner.cookie,
+    );
+    const { memberId, inviteUrl } = invite.json<{ memberId: string; inviteUrl: string }>();
+    clock.nextTotpStep();
+    const counsellor = await acceptAndEnrol(app, clock, inviteUrl, counsellorEmail);
+    expect((await get(app, '/auth/session', counsellor.cookie)).json()).toMatchObject({
+      role: 'counsellor',
+    });
+
+    const deactivated = await post(app, `/members/${memberId}/deactivate`, undefined, owner.cookie);
+    expect(deactivated.json()).toEqual({ memberId });
+
+    expect((await get(app, '/auth/session', counsellor.cookie)).statusCode).toBe(401);
+    const tokenHash = hashToken(counsellor.cookie.split('=')[1] ?? '');
+    const stored = await db.global.session.findUnique({
+      where: { tokenHash },
+      select: { revokedAt: true },
+    });
+    expect(stored?.revokedAt).toBeInstanceOf(Date);
+  });
+});

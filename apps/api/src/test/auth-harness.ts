@@ -1,0 +1,170 @@
+import { randomBytes } from 'node:crypto';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { Logger } from 'pino';
+import { inviteMember } from '../modules/members';
+import { createSessionResolver, type SessionResolver } from '../platform/auth/session';
+import { SESSION_COOKIE_NAME } from '../platform/auth/session-cookie';
+import { totpAt } from '../platform/auth/totp';
+import { runWithContext } from '../platform/context';
+import type { Database } from '../platform/db/database';
+import { buildApp } from '../platform/http/app';
+import { createLogger } from '../platform/logger';
+import { createRoutes } from '../routes';
+
+export const WEB_ORIGIN = 'http://localhost:5173';
+export const FROM_WEB_APP = { origin: WEB_ORIGIN };
+export const SYNTHETIC_PASSWORD = 'synthetic-password-000';
+const TOTP_STEP_MS = 30_000;
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+/** A clock the test moves by hand, so TOTP steps and lockouts are deterministic. */
+export class TestClock {
+  private current = new Date();
+  now = (): Date => this.current;
+  advance(milliseconds: number): void {
+    this.current = new Date(this.current.getTime() + milliseconds);
+  }
+  /** Moves past the current TOTP step, so a new code is not a replay. */
+  nextTotpStep(): void {
+    this.advance(TOTP_STEP_MS);
+  }
+}
+
+export function uniqueSuffix(): string {
+  return `${Date.now().toString()}-${randomBytes(4).toString('hex')}`;
+}
+
+/** The real app, routes and session resolver on a real database. */
+export function buildAuthApp(
+  db: Database,
+  clock: TestClock,
+  options: { logger?: Logger; resolveSession?: SessionResolver } = {},
+): Promise<FastifyInstance> {
+  return buildApp({
+    env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
+    logger: options.logger ?? createLogger({ level: 'silent', pretty: false }),
+    db,
+    resolveSession: options.resolveSession ?? createSessionResolver(db, clock.now),
+    routes: createRoutes({
+      db,
+      clock: clock.now,
+      encryptionKey: randomBytes(32),
+      checkPasswordBreached: () => Promise.resolve(false),
+      webOrigin: WEB_ORIGIN,
+    }),
+  });
+}
+
+export async function createOrganisation(db: Database, label: string): Promise<string> {
+  const organisation = await db.global.organisation.create({
+    data: { name: `Synthetic ${label}`, slug: `${label}-${uniqueSuffix()}`, countryCode: 'NP' },
+    select: { id: true },
+  });
+  return organisation.id;
+}
+
+/** An owner invite, made the way the dev seed makes it (there is no owner yet to make it). */
+export async function inviteOwner(
+  db: Database,
+  orgId: string,
+  email: string,
+  now: Date,
+): Promise<string> {
+  const actor = {
+    userId: '0123456789abcdef01234567',
+    orgId,
+    role: 'owner' as const,
+    branchIds: [],
+  };
+  const invite = await runWithContext({ requestId: 'test-seed', actor }, () =>
+    db.tenant.$transaction((transaction) =>
+      inviteMember(
+        transaction,
+        db.global,
+        { orgId, userId: null },
+        { email, name: 'Synthetic Owner', role: 'owner', branchIds: [] },
+        { now, webOrigin: WEB_ORIGIN },
+      ),
+    ),
+  );
+  return invite.inviteUrl;
+}
+
+export function tokenFromInviteUrl(inviteUrl: string): string {
+  return inviteUrl.slice(inviteUrl.indexOf('#token=') + '#token='.length);
+}
+
+export function sessionCookieFrom(response: LightMyRequestResponse): string {
+  const cookie = response.cookies.find((candidate) => candidate.name === SESSION_COOKIE_NAME);
+  if (!cookie?.value)
+    throw new Error(`No session cookie in a ${String(response.statusCode)} response`);
+  return `${SESSION_COOKIE_NAME}=${cookie.value}`;
+}
+
+export function base32Decode(text: string): Buffer {
+  const bytes: number[] = [];
+  let buffer = 0;
+  let bits = 0;
+  for (const character of text) {
+    buffer = (buffer << 5) | BASE32_ALPHABET.indexOf(character);
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >> bits) & 0xff);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+export function post(
+  app: FastifyInstance,
+  url: string,
+  payload: Record<string, unknown> | undefined,
+  cookie?: string,
+) {
+  return app.inject({
+    method: 'POST',
+    url: `/api${url}`,
+    headers: cookie ? { ...FROM_WEB_APP, cookie } : FROM_WEB_APP,
+    ...(payload ? { payload } : {}),
+  });
+}
+
+export function get(app: FastifyInstance, url: string, cookie?: string) {
+  return app.inject({
+    method: 'GET',
+    url: `/api${url}`,
+    ...(cookie ? { headers: { cookie } } : {}),
+  });
+}
+
+export interface SignedIn {
+  cookie: string;
+  totpSecret: Buffer;
+}
+
+/** Accepts an invite, signs in, enrols an authenticator and confirms it. */
+export async function acceptAndEnrol(
+  app: FastifyInstance,
+  clock: TestClock,
+  inviteUrl: string,
+  email: string,
+): Promise<SignedIn> {
+  const accepted = await post(app, '/auth/accept-invite', {
+    token: tokenFromInviteUrl(inviteUrl),
+    name: 'Synthetic Person',
+    password: SYNTHETIC_PASSWORD,
+  });
+  if (accepted.statusCode !== 200) throw new Error(`accept-invite: ${accepted.body}`);
+  const signedIn = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
+  const pending = sessionCookieFrom(signedIn);
+  const enrolment = await post(app, '/auth/two-factor/enrol', undefined, pending);
+  const totpSecret = base32Decode(enrolment.json<{ secret: string }>().secret);
+  const confirmed = await post(
+    app,
+    '/auth/two-factor/enrol/confirm',
+    { code: totpAt(totpSecret, clock.now()) },
+    pending,
+  );
+  return { cookie: sessionCookieFrom(confirmed), totpSecret };
+}
