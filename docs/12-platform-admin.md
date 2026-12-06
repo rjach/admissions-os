@@ -69,6 +69,13 @@ While the team is one person, the founder holds all roles. Add a second approver
 6. Usage and health screens show IDs and counts, never names, document numbers or message text.
 7. Admin access is reviewed quarterly and removed the day someone leaves.
 
+### Accepted trade-offs (6 December 2026)
+
+- **The tenant's copy can over-report.** An admin change and its copy in the tenant's audit log are written in two transactions. The copy is written first, inside the admin transaction. If the admin commit then fails, the tenant sees an event for a change that did not happen. It never under-reports. Both records carry the same `requestId`, so the two logs can be reconciled.
+- **The admin sees the new owner's invite link.** Create tenant shows the owner's invite link once, because there is no email vendor yet to send it. The admin who creates the tenant could open it. This is the same gap as T9 in `11-open-questions.md` and closes with it.
+- **No sign-in alerts yet.** Control 2 calls for an alert to the platform owner on every admin sign-in. It is not built: it needs the email vendor. Tracked as T10 in `11-open-questions.md`.
+- **The admin portal's only tenant write is provisioning.** Admin modules never hold the tenant client. The first branch and the owner invite are written by `platform/provisioning`, which refuses an organisation that already has members.
+
 ## Data
 
 New platform tables, none tenant-readable except where noted: `platform_staff`, `platform_audit_event`, `plan_change` (tenant can read its own), `platform_invoice`, `platform_payment`, `support_access_request` (tenant can read and approve its own), `feature_flag`. See `04-data-model.md`.
