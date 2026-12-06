@@ -7,6 +7,9 @@ export const DEVELOPMENT_COOKIE_SECRET = 'local-development-only-not-a-real-secr
 export const DEVELOPMENT_ENCRYPTION_KEY = 'bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=';
 const PLACEHOLDER_IN_PRODUCTION = 'Is the public development placeholder; set a real secret';
 const DEFAULT_PORT = 4000;
+// The web container's nginx. Only outside production: there the value must be
+// set, because a wrong guess lets a client choose its own rate-limit key.
+const DEVELOPMENT_PROXY_HOPS = 1;
 
 const EnvSchema = z
   .object({
@@ -30,14 +33,21 @@ const EnvSchema = z
     PASSWORD_BREACH_CHECK: z.enum(['on', 'off']).default('on'),
     // How many proxies sit in front of the API. The client address is read that
     // many hops from the right of X-Forwarded-For; anything further left is
-    // written by the client and ignored. One: the web container's nginx.
-    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
+    // written by the client and ignored. Required in production.
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== 'production') return;
+    if (env.TRUST_PROXY_HOPS === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY_HOPS'],
+        message: 'Required in production',
+      });
+    }
     if (env.COOKIE_SECRET === DEVELOPMENT_COOKIE_SECRET) {
       context.addIssue({
         code: 'custom',
@@ -62,7 +72,11 @@ const EnvSchema = z
         context.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
       }
     }
-  });
+  })
+  .transform((env) => ({
+    ...env,
+    TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
+  }));
 
 export type Env = z.infer<typeof EnvSchema>;
 
