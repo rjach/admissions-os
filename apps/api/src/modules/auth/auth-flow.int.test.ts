@@ -475,7 +475,7 @@ describe('guessing another consultancy’s staff invite', () => {
     return { a, b, guess };
   }
 
-  it('does not lock the invited person’s account, and audits each try in the inviting organisation', async () => {
+  it('does not lock the invited person’s account, and audits each counted try in the inviting organisation', async () => {
     const { a, b, guess } = await bInvitesAsOwner();
     const auditedInABefore = await auditedActionsIn(a.orgId);
     for (let attempt = 0; attempt < MAX_INVITE_FAILURES + 1; attempt++) {
@@ -487,7 +487,11 @@ describe('guessing another consultancy’s staff invite', () => {
     });
     expect(signIn.json()).toEqual({ next: 'two_factor' });
     expect(await auditedActionsIn(a.orgId)).toEqual(auditedInABefore);
-    const expected = Array<string>(MAX_INVITE_FAILURES + 1).fill('member.invite_failed');
+    // One event per counted try. The try refused for having none left writes nothing.
+    const expected = [
+      'member.invite',
+      ...Array<string>(MAX_INVITE_FAILURES).fill('member.invite_failed'),
+    ];
     expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
   });
 });

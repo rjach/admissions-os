@@ -560,7 +560,8 @@ async function refuseInviteTry(
  * charging the person would let it lock out another consultancy's staff.
  * A wrong secret keeps the claim. A right secret brought by the wrong
  * signed-in person is not a guess: the claim is given back. Both are refused
- * and audited in the inviting organisation.
+ * and audited in the inviting organisation. A try refused because the invite
+ * has no tries left is not audited.
  *
  * @param expectedUserId - When accepting inside a session: the person signed in
  * @throws AppError not_found with one message for every refusal
@@ -586,9 +587,9 @@ async function loadAcceptableInvite(
     membership.inviteExpiresAt.getTime() > now.getTime();
   if (!open) throw invalidInvite();
 
-  if (!(await claimInviteTry(db, membership.id, storedHash))) {
-    return refuseInviteTry(db, membership.id, context, context.requestId);
-  }
+  // No tries left: the try that used the last one was already audited, and
+  // auditing every later one would let anyone fill the organisation's log.
+  if (!(await claimInviteTry(db, membership.id, storedHash))) throw invalidInvite();
   if (!tokenHashesMatch(storedHash, hashToken(invite.secret))) {
     return refuseInviteTry(db, membership.id, context, context.requestId);
   }

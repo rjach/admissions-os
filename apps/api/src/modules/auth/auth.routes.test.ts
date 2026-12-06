@@ -790,7 +790,7 @@ describe('POST /auth/accept-invite', () => {
     });
   });
 
-  it('refuses a correct secret once the invite has no tries left, and audits it', async () => {
+  it('refuses a correct secret once the invite has no tries left, and writes no audit event', async () => {
     const fake = setUp();
     inviteOutOfTries(fake);
     fake.tenant.membership.findUnique?.mockResolvedValue(invite());
@@ -799,7 +799,7 @@ describe('POST /auth/accept-invite', () => {
     expect(activations(fake)).toEqual([]);
     expect(fake.global.user.update).not.toHaveBeenCalled();
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
-    expect(auditedActions(fake.tenant)).toEqual(['member.invite_failed']);
+    expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
   it('gives back the claim once the secret matches', async () => {
