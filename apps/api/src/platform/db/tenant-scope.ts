@@ -12,7 +12,18 @@
 export const TENANT_FIELD = 'orgId';
 
 /** Models that hold no tenant data. Everything else must carry `orgId`. */
-export const GLOBAL_MODELS: ReadonlySet<string> = new Set(['Organisation', 'User']);
+export const GLOBAL_MODELS: ReadonlySet<string> = new Set([
+  'Organisation',
+  'User',
+  'Session',
+  // The admin portal's own records. Platform data about tenants, never tenant data,
+  // and reachable only through the admin client (admin-client.ts). Founder approval: see unit 8 report.
+  'PlatformStaff',
+  'PlatformSession',
+  'PlatformAuditEvent',
+  'Plan',
+  'FeatureFlag',
+]);
 
 export class TenantScopeError extends Error {
   constructor(message: string) {
@@ -153,11 +164,26 @@ export function assertResultInTenant(result: unknown, orgId: string, model: stri
 }
 
 /**
- * Guards the global client: it may touch only models that hold no tenant data.
+ * Admin credentials, sessions and the admin audit log. Global, but reached only
+ * through the admin clients (admin-client.ts), never the global client that
+ * customer sign-in code holds.
+ */
+const ADMIN_ONLY_MODELS: ReadonlySet<string> = new Set([
+  'PlatformStaff',
+  'PlatformSession',
+  'PlatformAuditEvent',
+]);
+
+/**
+ * Guards the global client: it may touch only models that hold no tenant data,
+ * and none of the admin portal's own records.
  *
- * @throws TenantScopeError when the model is tenant data
+ * @throws TenantScopeError when the model is tenant data or admin-only
  */
 export function assertGlobalModel(model: string): void {
+  if (ADMIN_ONLY_MODELS.has(model)) {
+    throw new TenantScopeError(`${model} is reached only through the admin clients.`);
+  }
   if (!GLOBAL_MODELS.has(model)) {
     throw new TenantScopeError(`${model} holds tenant data. Use the tenant client for it.`);
   }

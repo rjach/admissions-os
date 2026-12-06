@@ -33,6 +33,7 @@ src/routes.ts   the list of every route served
 - There are no migration files. Change `prisma/schema.prisma` with the `db-schema-change` skill, then `pnpm db:push`.
 - Every query selects only the fields it returns (`select`). Never return whole documents to trim them later.
 - Every list query: `where` on indexed fields starting with `orgId`, a stable `orderBy`, `take: limit + 1` to detect the next page, cursor pagination. Never `skip` on a large collection.
+- To match an optional field that is not set, filter on `OR: [{ field: { isSet: false } }, { field: null }]`. On MongoDB, `{ field: null }` alone misses a field that was never written.
 - No query inside a loop. Load related records in one query with `in`.
 - More than one write: use the transaction your handler was given. Routes that change data already run in one.
 - A field holding personal data gets a `/// classification:` comment in the schema and its name added to the logger's redaction list.
@@ -62,4 +63,4 @@ Every model call goes through `runAi` from `modules/ai` (its `index.ts` only; ES
 
 ## Not here yet
 
-Sign-in, background jobs, WhatsApp and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.
+Background jobs, WhatsApp and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.

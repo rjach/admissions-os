@@ -47,7 +47,7 @@ A route that changes data without an `audit` description fails at start-up. Neve
 - Revoke sessions on deactivation, role change and credential change.
 - Rate limit and lock out on login, one-time codes and invite acceptance.
 - No custom cryptography or password scheme.
-- Until sign-in is built, `noSessionsYet` makes every tenant route answer `unauthenticated`. Do not replace it with a development shortcut that trusts a header.
+- Sessions are resolved only by `createSessionResolver` in `platform/auth/session.ts`: a live session, two-factor done, and an active membership in the session's organisation, checked on every request. Never add a development shortcut that trusts a header.
 
 ## Files
 

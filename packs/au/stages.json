@@ -1,0 +1,36 @@
+[
+  { "track": "application", "code": "preparing", "name_en": "Preparing" },
+  { "track": "application", "code": "submitted", "name_en": "Submitted" },
+  { "track": "application", "code": "provider_gs_check", "name_en": "Provider GS check" },
+  { "track": "application", "code": "conditional_offer", "name_en": "Conditional offer" },
+  { "track": "application", "code": "unconditional_offer", "name_en": "Unconditional offer" },
+  {
+    "track": "application",
+    "code": "accepted_deposit_paid",
+    "name_en": "Accepted and deposit paid"
+  },
+  { "track": "application", "code": "coe_issued", "name_en": "CoE issued" },
+  { "track": "application", "code": "deferred", "name_en": "Deferred", "side_state": true },
+  { "track": "application", "code": "withdrawn", "name_en": "Withdrawn", "side_state": true },
+  {
+    "track": "application",
+    "code": "rejected_by_provider",
+    "name_en": "Rejected by provider",
+    "side_state": true
+  },
+  { "track": "application", "code": "offer_lapsed", "name_en": "Offer lapsed", "side_state": true },
+  { "track": "visa", "code": "evidence_gathering", "name_en": "Evidence gathering" },
+  { "track": "visa", "code": "oshc_arranged", "name_en": "OSHC arranged" },
+  { "track": "visa", "code": "health_examination", "name_en": "Health examination" },
+  { "track": "visa", "code": "biometrics", "name_en": "Biometrics" },
+  { "track": "visa", "code": "ready_to_lodge", "name_en": "Ready to lodge" },
+  { "track": "visa", "code": "lodged", "name_en": "Lodged" },
+  {
+    "track": "visa",
+    "code": "further_information_requested",
+    "name_en": "Further information requested"
+  },
+  { "track": "visa", "code": "granted", "name_en": "Granted" },
+  { "track": "visa", "code": "refused", "name_en": "Refused" },
+  { "track": "visa", "code": "withdrawn", "name_en": "Withdrawn" }
+]

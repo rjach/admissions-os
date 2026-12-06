@@ -6,6 +6,8 @@ The mode reads this file at the start of every task and cites a lesson by id whe
 |---|---|---|---|---|---|---|
 | L-001 | 2026-12-06 | eng | "Root cause: the query ran with no organisation because Prisma queries are lazy and the helper returned the query unawaited from runWithContext" | Tenant work awaits inside the context; `runWithContext` takes async work and awaits it itself | `apps/api/src/platform/context.ts` (signature), `platform/db/tenant-isolation.int.test.ts` | active |
 | L-002 | 2026-12-06 | eng | "Root cause: a passport number reached the log because the request serializer logged the raw path the client sent" | Log the matched route pattern, never the raw path or query | `apps/api/src/platform/logger.ts`, `platform/http/personal-data-leak.int.test.ts` | active |
+| L-003 | 2026-12-06 | eng | "Root cause: deactivation and role change revoked no sessions because Prisma on MongoDB matches { revokedAt: null } only against a stored null, and new sessions never write the field" | Match an unset optional field with `isSet: false` or null, and prove the filter against the real database | `apps/api/src/modules/auth/auth-flow.int.test.ts` (deactivation), `.claude/rules/backend.md` | active |
+| L-004 | 2026-12-06 | eng | "Root cause: pack code reached the web bundle because the shared index re-exported modules whose top-level schema construction is a side effect the bundler keeps" | Code only the API needs is a subpath export of `@aos/shared`, never re-exported from its index; run `pnpm build && pnpm size` after any shared change | `packages/shared/package.json` (exports), `pnpm size` budget (backstop only: 119.1 kB passed the 120 kB budget) | active |
 
 Columns:
 

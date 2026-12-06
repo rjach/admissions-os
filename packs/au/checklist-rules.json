@@ -1,0 +1,11 @@
+[
+  {
+    "id": "au-oshc",
+    "require": { "document_type": "au.oshc_policy" },
+    "reason_en": "Overseas Student Health Cover is required for the visa period unless an exemption applies.",
+    "source_ids": ["A7"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "H",
+    "note_en": "The exemptions are not recorded in our research. A person confirms any exemption."
+  }
+]

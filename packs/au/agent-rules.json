@@ -1,0 +1,36 @@
+[
+  {
+    "code": "au.agent.no-immigration-assistance",
+    "rule_en": "Only registered migration agents and Australian legal practitioners may give visa advice. An education agent who is not registered must not give immigration assistance.",
+    "behaviour_en": "No advice features. Australian tenants record a responsible registered agent on visa cases.",
+    "source_ids": ["A13"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "H"
+  },
+  {
+    "code": "au.agent.no-guarantee",
+    "rule_en": "No agent can guarantee a visa outcome or a migration outcome.",
+    "behaviour_en": "Guarantee wording is blocked in templates and AI output.",
+    "source_ids": ["A13"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "H"
+  },
+  {
+    "code": "au.agent.no-inducement",
+    "rule_en": "Agents should not offer gifts, vouchers, cash or rewards to induce enrolment or transfer.",
+    "behaviour_en": "Inducement terms are blocked in templates.",
+    "source_ids": ["A13"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "H"
+  },
+  {
+    "code": "au.agent.onshore-transfer",
+    "rule_en": "Providers may not pay agent commission for recruiting a student already studying in Australia, where the student was accepted after the date in figure au.commission.onshore_transfer_ban_from.",
+    "behaviour_en": "The commission line is flagged likely_not_payable, with the reason and the source. A named person confirms it; the system never sets not_payable by itself.",
+    "effective_from": "2026-03-31",
+    "source_ids": ["A15", "A17"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Three exceptions exist under National Code Standard 4.8; their wording was not retrieved."
+  }
+]

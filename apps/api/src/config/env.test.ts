@@ -1,12 +1,21 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { loadAiEnv, loadEnv } from './env';
+import {
+  ConfigurationError,
+  DEVELOPMENT_COOKIE_SECRET,
+  DEVELOPMENT_ENCRYPTION_KEY,
+  loadAiEnv,
+  loadEnv,
+} from './env';
 
 const SYNTHETIC_SECRET = 'x'.repeat(32);
+const SYNTHETIC_ENCRYPTION_KEY = randomBytes(32).toString('base64');
 
 const validEnv = {
   DATABASE_URL: 'mongodb://localhost:27017/test',
   WEB_ORIGIN: 'http://localhost:5173',
   COOKIE_SECRET: SYNTHETIC_SECRET,
+  AUTH_ENCRYPTION_KEY: SYNTHETIC_ENCRYPTION_KEY,
 };
 
 describe('loadEnv', () => {
@@ -18,6 +27,10 @@ describe('loadEnv', () => {
 
   it('names the missing variable', () => {
     expect(() => loadEnv({ ...validEnv, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
+  });
+
+  it('throws a configuration error, the one error whose message start-up prints', () => {
+    expect(() => loadEnv({ ...validEnv, WEB_ORIGIN: 'not a url' })).toThrow(ConfigurationError);
   });
 
   it('treats a blank value as missing', () => {
@@ -41,6 +54,90 @@ describe('loadEnv', () => {
 
   it('does not require storage settings in development', () => {
     expect(loadEnv(validEnv).CLOUDINARY_API_KEY).toBeUndefined();
+  });
+
+  it('reads the encryption key as 32 bytes', () => {
+    expect(loadEnv(validEnv).AUTH_ENCRYPTION_KEY).toHaveLength(32);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['16 bytes', randomBytes(16).toString('base64')],
+    ['not base64', 'not a key'],
+  ])('refuses an encryption key that is %s without printing it', (_case, value) => {
+    try {
+      loadEnv({ ...validEnv, AUTH_ENCRYPTION_KEY: value });
+      expect.unreachable('loadEnv should have thrown');
+    } catch (error) {
+      expect(String(error)).toContain('AUTH_ENCRYPTION_KEY');
+      if (value) expect(String(error)).not.toContain(value);
+    }
+  });
+
+  it('turns the password breach check on by default', () => {
+    expect(loadEnv(validEnv).PASSWORD_BREACH_CHECK).toBe('on');
+  });
+
+  it('lets the breach check be switched off', () => {
+    expect(loadEnv({ ...validEnv, PASSWORD_BREACH_CHECK: 'off' }).PASSWORD_BREACH_CHECK).toBe(
+      'off',
+    );
+  });
+
+  const production = {
+    ...validEnv,
+    NODE_ENV: 'production',
+    CLOUDINARY_CLOUD_NAME: 'synthetic',
+    CLOUDINARY_API_KEY: 'synthetic',
+    CLOUDINARY_API_SECRET: 'synthetic',
+    TRUST_PROXY_HOPS: '1',
+  };
+
+  it('accepts real-looking secrets in production', () => {
+    expect(loadEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it.each([
+    ['COOKIE_SECRET', DEVELOPMENT_COOKIE_SECRET],
+    ['AUTH_ENCRYPTION_KEY', DEVELOPMENT_ENCRYPTION_KEY],
+  ])(
+    'refuses the docker-compose placeholder %s in production without printing it',
+    (name, value) => {
+      try {
+        loadEnv({ ...production, [name]: value });
+        expect.unreachable('loadEnv should have thrown');
+      } catch (error) {
+        expect(String(error)).toContain(name);
+        expect(String(error)).not.toContain(value);
+      }
+    },
+  );
+
+  it('allows the placeholders in development', () => {
+    const env = loadEnv({
+      ...validEnv,
+      COOKIE_SECRET: DEVELOPMENT_COOKIE_SECRET,
+      AUTH_ENCRYPTION_KEY: DEVELOPMENT_ENCRYPTION_KEY,
+    });
+    expect(env.AUTH_ENCRYPTION_KEY).toHaveLength(32);
+  });
+
+  it('trusts one proxy hop by default', () => {
+    expect(loadEnv(validEnv).TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it('requires the number of proxy hops in production, with no default', () => {
+    const withoutHops: Record<string, string> = { ...production };
+    delete withoutHops.TRUST_PROXY_HOPS;
+    expect(() => loadEnv(withoutHops)).toThrow(/TRUST_PROXY_HOPS: Required in production/);
+  });
+
+  it('accepts zero proxy hops in production, for an API reached directly', () => {
+    expect(loadEnv({ ...production, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0);
+  });
+
+  it('refuses a negative number of proxy hops', () => {
+    expect(() => loadEnv({ ...validEnv, TRUST_PROXY_HOPS: '-1' })).toThrow(/TRUST_PROXY_HOPS/);
   });
 
   it('turns AI off when no API key is set', () => {

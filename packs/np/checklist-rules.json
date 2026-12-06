@@ -1,0 +1,78 @@
+[
+  {
+    "id": "np-noc-citizenship",
+    "require": {
+      "document_type": "np.citizenship"
+    },
+    "reason_en": "The No Objection Certificate application needs the citizenship certificate.",
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "id": "np-noc-see",
+    "require": {
+      "document_type": "np.see"
+    },
+    "reason_en": "The No Objection Certificate application needs the SEE transcript.",
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "id": "np-noc-plus2",
+    "require": {
+      "document_type": "np.plus2"
+    },
+    "reason_en": "The No Objection Certificate application needs the +2 transcript.",
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "id": "np-noc-bachelor",
+    "when": {
+      "fact": "education.bachelor_completed",
+      "op": "==",
+      "value": true
+    },
+    "require": {
+      "document_type": "np.bachelor"
+    },
+    "reason_en": "The No Objection Certificate application needs higher academic transcripts where the student has them.",
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Research says \"and higher as relevant\". Only a bachelor's document type exists in this pack."
+  },
+  {
+    "id": "np-noc-equivalence",
+    "when": {
+      "fact": "education.foreign_qualification",
+      "op": "==",
+      "value": true
+    },
+    "require": {
+      "document_type": "np.equivalence"
+    },
+    "reason_en": "The No Objection Certificate application needs an equivalence certificate for a foreign qualification.",
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "id": "np-noc-certificate",
+    "when": {
+      "fact": "offer.received",
+      "op": "==",
+      "value": true
+    },
+    "require": {
+      "document_type": "np.noc"
+    },
+    "reason_en": "A student needs a No Objection Certificate to remit tuition abroad through a bank. It is applied for after the offer letter.",
+    "source_ids": ["N5", "N6"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  }
+]

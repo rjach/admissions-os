@@ -44,4 +44,4 @@ One consultancy must never see another's data. A single cross-tenant leak of a p
 
 ## Review
 
-Ask the `security-reviewer` agent whenever a change adds a model, a route, a job, an export, anything a sub-agent can see, or touches `platform/`.
+Name in the report any change that adds a model, a route, a job, an export or anything a sub-agent can see, or that touches `platform/`. The founder asks for a `security-reviewer` pass when they want one (see `CLAUDE.md`).

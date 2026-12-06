@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { publicRoute } from './route';
+import { publicRoute, type RegisteredRoute } from './route';
 
 const HealthSchema = z.object({ status: z.literal('ok') });
 
@@ -11,13 +11,19 @@ export const healthRoute = publicRoute({
   handler: () => Promise.resolve({ status: 'ok' as const }),
 });
 
-/** The process is up and the database answers. Used before sending it traffic. */
-export const readyRoute = publicRoute({
-  method: 'GET',
-  url: '/ready',
-  output: HealthSchema,
-  handler: async ({ db }) => {
-    await db.ping();
-    return { status: 'ok' as const };
-  },
-});
+/**
+ * The process is up and the database answers. Used before sending it traffic.
+ *
+ * @param pingDatabase - Resolves when the database answers
+ */
+export function readyRoute(pingDatabase: () => Promise<void>): RegisteredRoute {
+  return publicRoute({
+    method: 'GET',
+    url: '/ready',
+    output: HealthSchema,
+    handler: async () => {
+      await pingDatabase();
+      return { status: 'ok' as const };
+    },
+  });
+}
