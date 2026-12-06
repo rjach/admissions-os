@@ -45,7 +45,8 @@ CODE_RULES = [
 
 # The entry points that read the environment, the same list as eslint.config.js:
 # the server, the integration test set-up (a test path), the API scripts, the eval runner (an eval path).
-ENV_ENTRY_POINTS = ("apps/api/src/server.ts", "apps/api/scripts/")
+# The website is a separate Next.js app; its one config reader is the only place it reads env.
+ENV_ENTRY_POINTS = ("apps/api/src/server.ts", "apps/api/scripts/", "apps/website/src/config/env.ts")
 
 # Appearance preferences are the one thing kept in browser storage: per device, never personal
 # data (founder decision, 6 December 2026). One module writes them; the boot script reads them.
