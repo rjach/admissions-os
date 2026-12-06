@@ -58,4 +58,4 @@ src/routes.ts   the list of every route served
 
 ## Not here yet
 
-Sign-in, background jobs, WhatsApp, the AI gateway and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.
+Background jobs, WhatsApp, the AI gateway and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.

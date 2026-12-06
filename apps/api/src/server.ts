@@ -1,5 +1,5 @@
 import { loadEnv } from './config/env';
-import { noSessionsYet } from './platform/auth/session';
+import { createSessionResolver } from './platform/auth/session';
 import { createDatabase } from './platform/db/database';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
@@ -11,7 +11,9 @@ async function main(): Promise<void> {
   const env = loadEnv(process.env);
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
   const db = createDatabase(env.DATABASE_URL);
-  const app = await buildApp({ env, logger, db, resolveSession: noSessionsYet, routes });
+  const clock = () => new Date();
+  const resolveSession = createSessionResolver(db, clock);
+  const app = await buildApp({ env, logger, db, resolveSession, routes });
 
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight before exiting, so a deploy never cuts a write in half.
