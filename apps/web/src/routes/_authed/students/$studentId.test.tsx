@@ -127,7 +127,6 @@ describe('student record', () => {
   });
 
   it.each([
-    ['applications', 'Applications are added in a later update'],
     ['visa', 'Visa work is added in a later update'],
     ['money', 'Fees are added in a later update'],
     ['messages', 'Messages are added in a later update'],
