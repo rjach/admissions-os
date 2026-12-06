@@ -161,6 +161,8 @@ describe('checkUpload', () => {
     ['the scan times out', { verdict: { verdict: 'failed', problem: 'timeout' } }],
     ['the release fails', { releaseFails: true }],
     ['a PDF has no page count', { description: { kind: 'image', bytes: 100, format: 'pdf' } }],
+    ['the stream is shorter than the stored size', { content: [PDF_BYTES.slice(0, 10)] }],
+    ['the stream is longer than the stored size', { content: [PDF_BYTES, 'extra'] }],
   ] satisfies [string, FakeOptions][])(
     'leaves the file in quarantine as unreadable when %s',
     async (_label, options) => {

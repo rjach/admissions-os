@@ -28,22 +28,31 @@ export type UploadCheckOutcome =
 
 const UNREADABLE: UploadCheckOutcome = { status: 'rejected', reason: 'unreadable' };
 
-/** Passes a stream through unchanged and keeps its first bytes for the type check. */
-class PrefixRecorder {
+/**
+ * Passes a stream through unchanged, keeping its first bytes for the type
+ * check and counting every byte, so the scan can be tied to the stored size.
+ */
+class StreamWitness {
   private recorded = Buffer.alloc(0);
+  private counted = 0;
 
-  constructor(private readonly length: number) {}
+  constructor(private readonly prefixLength: number) {}
 
   get prefix(): Uint8Array {
     return this.recorded;
+  }
+
+  get streamedBytes(): number {
+    return this.counted;
   }
 
   async *pass(source: Readable): AsyncIterable<Uint8Array> {
     for await (const chunk of source) {
       if (!(chunk instanceof Uint8Array))
         throw new TypeError('The stored file is not a byte stream');
-      if (this.recorded.length < this.length) {
-        const needed = this.length - this.recorded.length;
+      this.counted += chunk.length;
+      if (this.recorded.length < this.prefixLength) {
+        const needed = this.prefixLength - this.recorded.length;
         this.recorded = Buffer.concat([this.recorded, chunk.subarray(0, needed)]);
       }
       yield chunk;
@@ -89,8 +98,8 @@ async function runCheck(
   if (factsProblem) return reject(classified, factsProblem, deps);
 
   const stream = await deps.storage.openReadStream({ ...classified, format: description.format });
-  const recorder = new PrefixRecorder(SNIFF_BYTES);
-  const verdict = await deps.scan(recorder.pass(stream)).finally(() => stream.destroy());
+  const witness = new StreamWitness(SNIFF_BYTES);
+  const verdict = await deps.scan(witness.pass(stream)).finally(() => stream.destroy());
 
   switch (verdict.verdict) {
     case 'infected':
@@ -102,7 +111,13 @@ async function runCheck(
       break;
   }
 
-  const contentProblem = judgeContent(recorder.prefix, description.format);
+  // A clean verdict covers only the bytes clamd saw. If they are not the whole
+  // stored file, the verdict says nothing about the rest.
+  if (witness.streamedBytes !== description.bytes) {
+    return leaveInQuarantine(file, 'size_mismatch', deps);
+  }
+
+  const contentProblem = judgeContent(witness.prefix, description.format);
   if (contentProblem) return reject(classified, contentProblem, deps);
 
   const releasedKey = await deps.storage.release(classified);
