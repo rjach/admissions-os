@@ -85,3 +85,19 @@ Short records of decisions that are expensive to reverse. Status is `proposed` u
   - The API is a long-running container, so it does not deploy to Vercel functions as it stands. The web app deploys anywhere static files do.
   - Unit tests only for now; nothing yet runs against a real database or browser.
 - **Rejected:** Next.js on Vercel with Postgres (ADR-0001); private S3 for documents (ADR-0002). Both remain possible later: storage is one file to replace; the database is not.
+
+## ADR-0014: PostHog for error tracking, Resend for email
+- **Status:** accepted by the founder, 6 December 2026
+- **Context:** Phase 1 needed an error-tracking service and T9 needs email to bind staff invites to an address. The founder chose PostHog and Resend. The founder wrote "render"; this is read as Resend (resend.com), since Render is a hosting platform with no email API.
+- **Decision:** PostHog receives only the scrubbed error report from `platform/error-report.ts`. It is called with `fetch` from the API, so there is no SDK and nothing in the web app. The EU cloud is the default host and no person profiles are created. The redacting logger always receives the same report. Resend will send invite emails once that work is scheduled.
+- **Consequences:** an error report says which code failed and where, never what data was involved. A bug that needs the data is reproduced with synthetic data. Both vendors are rows in `docs/vendors.md` and need a DPA before launch.
+- **Rejected:** Sentry and other SDK-based trackers. An SDK collects request data and breadcrumbs by default, and every default would have to be turned off and kept off.
+
+## ADR-0015: Founder approvals for global models and the directory client
+- **Status:** approved by the founder, 6 December 2026
+- **Context:** `.claude/rules/multi-tenancy.md` requires the founder's approval to list a model in `GLOBAL_MODELS` (it then holds no tenant data and skips the tenant guard), and for any change to `platform/db/database.ts`.
+- **Decision:** approved:
+  - `Session` in `GLOBAL_MODELS`. A session belongs to a person who can work in several organisations, and it is reached only through `platform/auth`.
+  - The `db.directory` client. It gives route handlers a narrow view of `Organisation` and `User`: required `select`, readable fields on an allow-list, and writes limited to the organisation in the request context.
+  - The platform admin models `PlatformStaff`, `PlatformSession`, `PlatformAuditEvent`, `Plan` and `FeatureFlag` in `GLOBAL_MODELS`. They are reached through the admin client only.
+- **Consequences:** these exceptions are recorded here so a reviewer can find them. Any further model in `GLOBAL_MODELS` needs its own approval.

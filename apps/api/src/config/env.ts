@@ -35,6 +35,11 @@ const EnvSchema = z
     // many hops from the right of X-Forwarded-For; anything further left is
     // written by the client and ignored. Required in production.
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
+    // PostHog error tracking. Unset: errors go to the log only. The project key is
+    // public by PostHog's design; only scrubbed reports are sent (platform/error-report.ts).
+    POSTHOG_API_KEY: z.string().min(1).optional(),
+    // EU cloud by default, so reports stay in the EU.
+    POSTHOG_HOST: z.url().default('https://eu.i.posthog.com'),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
@@ -86,7 +91,7 @@ export type Env = z.infer<typeof EnvSchema>;
  *
  * @param source - Variables to read, normally process.env
  * @returns The typed configuration
- * @throws Error naming each invalid variable. Values are never included, because they are secrets.
+ * @throws ConfigurationError naming each invalid variable. Values are never included, because they are secrets.
  */
 export function loadEnv(source: Record<string, string | undefined>): Env {
   // An empty string in an env file means "not set", not "set to nothing".
@@ -99,5 +104,10 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
   const problems = parsed.error.issues
     .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
     .join('; ');
-  throw new Error(`Invalid configuration. ${problems}`);
+  throw new ConfigurationError(`Invalid configuration. ${problems}`);
+}
+
+/** Names the variables that are wrong and never their values, so its message is safe to print. */
+export class ConfigurationError extends Error {
+  override readonly name = 'ConfigurationError';
 }

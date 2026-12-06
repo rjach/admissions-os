@@ -34,7 +34,7 @@ Status on 6 December 2026: the items marked "done" were set up ahead of Phase 0 
 - Tenant guard on the database client, with its tests. Done. Tests against a real MongoDB are not written.
 - Audit log. Done (the event and the same-transaction write).
 - Storage wrapper. Done for upload tickets and expiring download links. Quarantine checks and scanning are not built.
-- Redacting logger. Done. Error tracking is not chosen.
+- Redacting logger. Done. Error tracking: PostHog, chosen by the founder on 6 December 2026, receives only scrubbed reports (no message, no personal data). Built; off until the project key is set.
 - Country pack loader and rule engine with the `np` and `au` drafts.
 - AI gateway with purpose registry, metering and the evaluation harness.
 - Platform admin portal, first cut: tenants, plans, flags, admin users, admin audit (`12-platform-admin.md`).
