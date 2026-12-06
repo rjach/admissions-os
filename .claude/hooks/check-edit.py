@@ -44,14 +44,18 @@ CODE_RULES = [
     (r"eslint-disable", "Do not disable a lint rule. Go through the allowed module instead."),
 ]
 
-# (pattern, path fragment where it is allowed, message)
+# The entry points that read the environment, the same list as eslint.config.js:
+# the server, the integration test set-up (a test path), the API scripts, the eval runner (an eval path).
+ENV_ENTRY_POINTS = ("apps/api/src/server.ts", "apps/api/scripts/")
+
+# (pattern, path fragment or fragments where it is allowed, message)
 BOUNDARY_RULES = [
     (r"from\s+['\"]@prisma/client['\"]", "platform/db", "Only platform/db may import the Prisma client. Use the tenant `db` your handler receives."),
     (r"\bnew\s+PrismaClient\b", "platform/db/database.ts", "Only platform/db/database.ts creates database clients."),
     (r"\$runCommandRaw|\bfindRaw\b|\baggregateRaw\b|\$queryRaw", "platform/db/database.ts", "Raw database commands bypass tenant scoping."),
     (r"from\s+['\"]cloudinary['\"]", "platform/storage", "Only platform/storage may talk to Cloudinary. Use DocumentStorage."),
     (r"from\s+['\"]pino['\"]", "platform/logger", "Only platform/logger configures logging."),
-    (r"^(?!\s*(\*|//)).*\bprocess\.env\b", "apps/api/src/server.ts", "Read configuration through loadEnv() in config/env.ts."),
+    (r"^(?!\s*(\*|//)).*\bprocess\.env\b", ENV_ENTRY_POINTS, "Read configuration through loadEnv() in config/env.ts."),
     (r"from\s+['\"]@anthropic-ai/sdk['\"]", "modules/ai", "Only modules/ai may call the model provider."),
     (r"graph\.facebook\.com", "modules/messaging", "Only modules/messaging may call Meta."),
     (r"from\s+['\"](dodopayments|@dodopayments/[^'\"]+)['\"]", "modules/billing", "Only modules/billing may call the billing provider."),
@@ -89,7 +93,8 @@ def check_code(relative: str, lines: list) -> list:
             if re.search(pattern, line):
                 problems.append(f"{relative}:{number}: {message}")
         for pattern, allowed, message in BOUNDARY_RULES:
-            if allowed not in relative and re.search(pattern, line):
+            allowed_in = (allowed,) if isinstance(allowed, str) else allowed
+            if not any(fragment in relative for fragment in allowed_in) and re.search(pattern, line):
                 problems.append(f"{relative}:{number}: {message}")
         if in_api:
             for pattern, message in API_ONLY_RULES:
