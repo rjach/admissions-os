@@ -1,0 +1,76 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api-client';
+import { ErrorState, NoAccessState, NoRecordsState } from './index';
+
+// The SVG files are replaced by a plain element: these tests are about what the
+// states say and do, not about the drawings.
+vi.mock('@/illustrations', () => {
+  const Illustration = () => <svg data-testid="illustration" />;
+  return {
+    ErrorIllustration: Illustration,
+    NoAccessIllustration: Illustration,
+    NoRecordsIllustration: Illustration,
+    NotFoundIllustration: Illustration,
+  };
+});
+
+describe('NoRecordsState', () => {
+  it('shows the illustration, the title, the reason and the action', () => {
+    render(
+      <NoRecordsState
+        title="No students yet"
+        description="Students you add will appear here."
+        action={<button type="button">Add a student</button>}
+      />,
+    );
+    expect(screen.getByTestId('illustration')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No students yet' })).toBeInTheDocument();
+    expect(screen.getByText('Students you add will appear here.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add a student' })).toBeInTheDocument();
+  });
+
+  it('is announced to screen readers', () => {
+    render(<NoRecordsState title="No students yet" description="None" />);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+  });
+});
+
+describe('ErrorState', () => {
+  it('shows the request reference for support', () => {
+    const error = new ApiError({
+      code: 'internal',
+      message: 'internal detail',
+      status: 500,
+      requestId: 'req-42',
+    });
+    render(<ErrorState error={error} />);
+    expect(screen.getByText(/req-42/)).toBeInTheDocument();
+  });
+
+  it('never shows the raw error message', () => {
+    render(<ErrorState error={new Error('database password is wrong')} />);
+    expect(screen.queryByText(/database password/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+  });
+
+  it('offers a retry and calls it', () => {
+    const onRetry = vi.fn();
+    render(<ErrorState error={new Error('x')} onRetry={onRetry} />);
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('shows the no-access state for a forbidden error', () => {
+    const error = new ApiError({ code: 'forbidden', message: 'x', status: 403 });
+    render(<ErrorState error={error} />);
+    expect(screen.getByRole('heading', { name: /do not have access/ })).toBeInTheDocument();
+  });
+});
+
+describe('NoAccessState', () => {
+  it('tells the person who to ask', () => {
+    render(<NoAccessState />);
+    expect(screen.getByText(/Ask the platform owner/)).toBeInTheDocument();
+  });
+});

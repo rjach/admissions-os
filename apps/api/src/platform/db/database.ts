@@ -1,5 +1,12 @@
 import { PrismaClient } from '@prisma/client';
-import { requireOrgId } from '../context';
+import { currentContext, requireOrgId } from '../context';
+import { assertDirectoryCall } from './directory-scope';
+import {
+  createAdminAuthClient,
+  createAdminClient,
+  type AdminAuthDb,
+  type AdminDb,
+} from './admin-client';
 import {
   assertGlobalModel,
   assertResultInTenant,
@@ -48,18 +55,49 @@ function createGlobalClient(base: PrismaClient) {
   });
 }
 
+function createDirectoryClient(base: PrismaClient) {
+  return base.$extends({
+    name: 'directory',
+    query: {
+      async $allOperations({ model, operation, args, query }) {
+        if (!model) {
+          throw new TenantScopeError(`Raw command ${operation} is not allowed.`);
+        }
+        // Reads need no organisation; writes are refused without one.
+        const actorOrgId = currentContext()?.actor?.orgId;
+        assertDirectoryCall(model, operation, args as Record<string, unknown>, actorOrgId);
+        const result: unknown = await query(args);
+        return result;
+      },
+    },
+  });
+}
+
 /** Reaches tenant data. Every call is limited to the organisation in the request context. */
 export type TenantDb = ReturnType<typeof createTenantClient>;
 
 /** Reaches only models that hold no tenant data, such as the list of organisations. */
 export type GlobalDb = ReturnType<typeof createGlobalClient>;
 
+/**
+ * What route handlers may use of the global models: people by email and
+ * organisation names. Never sessions or credentials. The type lists only the
+ * two models, and every call is checked at run time as well.
+ */
+export type DirectoryDb = Pick<ReturnType<typeof createDirectoryClient>, 'organisation' | 'user'>;
+
 /** The tenant client inside a transaction. This is what route handlers receive. */
 export type TenantTransaction = Parameters<Parameters<TenantDb['$transaction']>[0]>[0];
 
 export interface Database {
   tenant: TenantDb;
+  /** Every global model, including sessions and credentials. Only platform/auth uses it. */
   global: GlobalDb;
+  /** The admin portal's client: account models across tenants, never student data. See admin-client.ts. */
+  admin: AdminDb;
+  /** Admin credentials and sessions, for platform/admin-auth only. */
+  adminAuth: AdminAuthDb;
+  directory: DirectoryDb;
   /** Resolves when the database answers. Used by the readiness check. */
   ping(): Promise<void>;
   disconnect(): Promise<void>;
@@ -75,6 +113,9 @@ export function createDatabase(databaseUrl: string): Database {
   return {
     tenant: createTenantClient(base),
     global: createGlobalClient(base),
+    admin: createAdminClient(base),
+    adminAuth: createAdminAuthClient(base),
+    directory: createDirectoryClient(base),
     ping: async () => {
       await base.$runCommandRaw({ ping: 1 });
     },

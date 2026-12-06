@@ -40,6 +40,52 @@ const webBanned = [
   },
 ];
 
+/** What every module is refused: the database clients, sign-in internals and choosing an organisation. */
+const modulePatterns = [
+  {
+    group: ['**/platform/db/database'],
+    allowTypeImports: true,
+    message:
+      'Modules never create or hold a database client. Use the tenant client and directory a handler receives.',
+  },
+  {
+    group: ['**/platform/auth/staff-auth'],
+    allowTypeImports: true,
+    message: 'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
+  },
+  {
+    group: ['**/platform/auth/organisation-scope'],
+    allowTypeImports: true,
+    message:
+      'Modules never choose which organisation to work in. The route pipeline sets it from the session.',
+  },
+  {
+    group: ['**/platform/context'],
+    importNames: ['runWithContext'],
+    message:
+      'Modules never set the request context, which holds the organisation. Read it with currentContext().',
+  },
+];
+
+/**
+ * Admin modules also never act inside a tenant. The only tenant write the
+ * portal makes goes through platform/provisioning, which checks the tenant has
+ * no members yet.
+ */
+const adminModulePatterns = [
+  ...modulePatterns,
+  {
+    group: ['**/platform/context'],
+    allowTypeImports: true,
+    message: 'Admin modules never set or read a tenant context. Use platform/provisioning.',
+  },
+  {
+    group: ['**/platform/audit/audit'],
+    importNames: ['supportActor', 'recordSupportAuditIn', 'recordSupportAudit'],
+    message: 'Admin modules never write as Admissions OS support inside a tenant.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -117,20 +163,60 @@ export default tseslint.config(
     },
   },
   {
-    // The two entry points that read the environment: the server, and the integration test set-up.
-    files: ['apps/api/src/server.ts', 'apps/api/src/test/integration-setup.ts'],
+    // The entry points that read the environment: the server, the integration test set-up, the dev seed and the admin bootstrap.
+    files: [
+      'apps/api/src/server.ts',
+      'apps/api/src/test/integration-setup.ts',
+      'apps/api/scripts/seed-dev.ts',
+      'apps/api/scripts/admin-create-owner.ts',
+    ],
     rules: { 'no-restricted-properties': 'off' },
+  },
+
+  {
+    // Modules reach global models only through the directory a handler receives.
+    // Sessions and credentials stay inside platform/auth.
+    files: ['apps/api/src/modules/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: apiBoundaries,
+          patterns: modulePatterns,
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='global']",
+          message:
+            'Modules never use the global client. Use the directory, or an operation from platform/auth.',
+        },
+      ],
+    },
+  },
+
+  {
+    files: ['apps/api/src/modules/admin-*/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: apiBoundaries, patterns: adminModulePatterns },
+      ],
+    },
   },
 
   // ---------- Web and shared ----------
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: webBanned }],
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -153,12 +239,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/lib/api-client.ts'],
+    files: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: ['apps/web/src/lib/api-client.ts', ...TEST_FILES],
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/admin/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts', ...TEST_FILES],
     rules: {
       'no-restricted-globals': [
         'error',

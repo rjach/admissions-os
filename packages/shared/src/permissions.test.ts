@@ -10,6 +10,9 @@ describe('can', () => {
     ['branch_manager', 'member.manage', false],
     ['front_desk', 'audit.read', false],
     ['owner', 'audit.read', true],
+    ['front_desk', 'session.read', true],
+    ['finance', 'session.switch', true],
+    ['counsellor', 'member.read', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(can(role, action)).toBe(expected);
   });

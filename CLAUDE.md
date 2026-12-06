@@ -48,7 +48,8 @@ Rules in `.claude/rules/` load automatically and are binding. Terms are defined 
 - No new package without the founder's approval. See `.claude/rules/dependencies.md`.
 - When a belief changes, run `log-learning` in the same session.
 - When research changes, run `research-update` so packs and docs stay in step.
-- Use the reviewer agents before calling work done: `security-reviewer` for anything touching data or access, `compliance-reviewer` for anything touching rules, claims or AI, `documentation-officer` and `consultancy-owner` for anything a user will see.
+- Use the reviewer agents before calling work done: `compliance-reviewer` for anything touching rules, claims or AI, `documentation-officer` and `consultancy-owner` for anything a user will see.
+- Run `security-reviewer` only when the founder asks for it (founder's decision, 6 December 2026). This overrides every rule and skill that says to ask it. Instead, say in the report which changes touch data, access, auth or `platform/`, so the founder can ask for a review.
 - Prefer the simplest design that satisfies the docs. No speculative abstractions, no new dependency without a stated reason.
 - Report honestly: what was done, what was verified and how, what was not.
 
@@ -71,6 +72,7 @@ Node 24 and pnpm 10. Docker for MongoDB.
 | `pnpm db:generate` | Generate the Prisma client after a schema change |
 | `pnpm db:push` | Sync the schema and indexes to the local database |
 | `pnpm dev` | API on port 4000, web on port 5173 |
+| `pnpm --filter @aos/api seed:dev` | Create the synthetic organisation and print an owner invite link (never in production) |
 | `pnpm check` | Dependency allowlist, format, lint, type check, unit tests. Run before calling work done |
 | `pnpm build` | Build both apps |
 | `pnpm size` | Check the web bundle against its budget (after a build) |

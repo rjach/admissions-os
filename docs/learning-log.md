@@ -27,6 +27,34 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: Security reviews run only when the founder asks
+- **We believed:** every change touching data, access or `platform/` should get a `security-reviewer` pass before it is called done (`CLAUDE.md`, `.claude/rules/multi-tenancy.md`).
+- **We learned:** on the foundation branches each review found new, smaller issues, each fix led to another review, and the work stalled. The founder decided to ask for reviews by hand.
+- **Source of correction:** founder.
+- **Changed:** `CLAUDE.md` (How to work), `.claude/rules/multi-tenancy.md` (Review).
+- **Rule going forward:** finish work with tests, `pnpm check` and a check on the real surface. Name the changes that touch data, access, auth or `platform/` in the report. Run `security-reviewer` only on request.
+
+### 2026-12-06: A try limit on a high-entropy secret only creates a denial of service
+- **We believed:** five wrong tries should stop an invite working, even for the correct secret, and a resend should issue five new tries (commit 064e24f, `docs/08-security-soc2.md`, T9 in `docs/11-open-questions.md`).
+- **We learned:** the invite secret is 32 random bytes, and tries are already rate limited per address. The limit stopped no guessing. It let anyone who knows the two IDs in an invite link block the invite for as long as they kept trying. Giving back the try of the wrong signed-in person also left their audit events uncapped.
+- **Source of correction:** review (security review of `064e24f..be7a17e`, findings L-A and L-B).
+- **Changed:** `apps/api/src/platform/auth/staff-auth.ts`, `apps/api/src/platform/auth/invite-token.ts`, `apps/api/src/modules/members/members.service.ts`, `apps/api/prisma/schema.prisma`, `docs/08-security-soc2.md`, `docs/11-open-questions.md`.
+- **Rule going forward:** never let failed tries block a secret of 128 bits or more. Count failures only to cap auditing, and condition the count on the stored secret. A limit that refuses the correct secret hands the attacker a way to block the real person.
+
+### 2026-12-06: A counter that never resets turns a guess limit into a denial of service
+- **We believed:** counting wrong invite tries across every invite sent to a membership, and never resetting the count, was the safe choice (commit 4ed7ef8, `docs/08-security-soc2.md`, T9 in `docs/11-open-questions.md`).
+- **We learned:** the invite secret is 32 random bytes, so the count buys almost no protection against guessing. A count that never resets lets anyone who knows the two IDs in an invite link stop an organisation inviting that person, for good, with no way back. The wrong signed-in person bringing the right link was counted too.
+- **Source of correction:** review (security review of `fe36321..064e24f`, finding M1)
+- **Changed:** `apps/api/src/platform/auth/staff-auth.ts`, `apps/api/src/modules/members/members.service.ts`, `apps/api/prisma/schema.prisma`, `docs/08-security-soc2.md`, `docs/11-open-questions.md`
+- **Rule going forward:** a try limit applies to one secret and resets when a new secret is issued. Bound the issuing instead, with a window that clears by itself. A limit that only support can lift needs that support action built in the same change.
+
+### 2026-12-06: On MongoDB, a Prisma filter for null misses a field that was never written
+- **We believed:** `where: { revokedAt: null }` finds every session not yet revoked (first version of `revokeSessionsInOrganisation` in `apps/api/src/platform/auth/session.ts`).
+- **We learned:** Prisma on MongoDB matches `{ field: null }` only where null is stored. A field the create never wrote is unset and does not match. Measured on the test database: 13 sessions, 0 matched `revokedAt: null`, 12 matched `revokedAt: { isSet: false }`. Deactivation revoked nothing; the membership check in the session resolver hid it.
+- **Source of correction:** review (the deactivation integration test).
+- **Changed:** `platform/auth/session.ts`, `modules/members/members.routes.test.ts`, `.claude/rules/backend.md`.
+- **Rule going forward:** to find "not set" on an optional field, filter on `OR: [{ field: { isSet: false } }, { field: null }]`, and prove it in an integration test. A unit test with a fake client cannot catch this.
+
 ### 2026-12-06: Re-exporting pack code from the shared index put it in the web bundle
 - **We believed:** anything exported from `@aos/shared` that the web app does not import is dropped by tree-shaking.
 - **We learned:** exporting the country pack modules from `packages/shared/src/index.ts` grew the web's initial script from 114.1 kB to 119.1 kB gzip, 0.9 kB under budget, although the web imports none of it. Building Zod schemas and calling the English error messages at module level are side effects the bundler keeps.
