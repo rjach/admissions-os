@@ -124,6 +124,11 @@ function auditedOrganisations(fake: ReturnType<typeof fakeDatabase>): unknown[] 
   });
 }
 
+/** Every membership update the request made, in order. */
+function membershipUpdates(fake: ReturnType<typeof fakeDatabase>): unknown[] {
+  return (fake.tenant.membership.updateMany?.mock.calls ?? []).map((call: unknown[]) => call[0]);
+}
+
 /** Membership updates that would make an invite active. */
 function activations(fake: ReturnType<typeof fakeDatabase>): unknown[] {
   return (fake.tenant.membership.updateMany?.mock.calls ?? []).filter((call: unknown[]) => {
@@ -851,7 +856,11 @@ describe('POST /auth/accept-invite', () => {
     expect(response.json()).toMatchObject({
       error: { code: 'not_found', message: 'This invite is not valid or has expired' },
     });
-    expect(activations(fake)).toEqual([]);
+    // The right secret uses a try and gives it back. Nothing else is written.
+    expect(membershipUpdates(fake)).toEqual([
+      inviteClaim(hashToken(secret)),
+      inviteRelease(hashToken(secret)),
+    ]);
     expect(fake.global.user.update).not.toHaveBeenCalled();
   });
 
@@ -903,7 +912,11 @@ describe('POST /auth/accept-invite', () => {
     expect(response.statusCode).toBe(400);
     expect(response.body).toContain('body.password');
     expect(response.body).not.toContain(PASSWORD);
-    expect(activations(fake)).toEqual([]);
+    // The right secret uses a try and gives it back. Nothing else is written.
+    expect(membershipUpdates(fake)).toEqual([
+      inviteClaim(hashToken(secret)),
+      inviteRelease(hashToken(secret)),
+    ]);
   });
 
   it('takes no password from a person who already has one, and asks them to sign in and accept', async () => {
@@ -1003,9 +1016,10 @@ describe('POST /auth/accept-invite/current-user', () => {
     signedIn(fake, { userId: 'ffffffffffffffffffffffff' });
     const response = await acceptSignedIn(fake);
     expect(response.statusCode).toBe(404);
-    expect(fake.tenant.membership.updateMany?.mock.calls.map((call: unknown[]) => call[0])).toEqual(
-      [inviteClaim(hashToken(secret)), inviteRelease(hashToken(secret))],
-    );
+    expect(membershipUpdates(fake)).toEqual([
+      inviteClaim(hashToken(secret)),
+      inviteRelease(hashToken(secret)),
+    ]);
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
 

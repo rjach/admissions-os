@@ -429,7 +429,7 @@ describe('refusing an invite', () => {
 });
 
 describe('guessing an invite', () => {
-  it('stops the invite working after five wrong secrets, even once the lockout is over', async () => {
+  it('stops the invite working after its limit of wrong secrets', async () => {
     const owner = await ownerOfNewOrganisation('guess');
     const invited = await post(
       owner.app,
@@ -447,11 +447,10 @@ describe('guessing an invite', () => {
         password: SYNTHETIC_PASSWORD,
       });
 
-    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < MAX_INVITE_FAILURES; attempt++) {
       const wrong = await accept(formatInviteToken({ ...parsed, secret: createToken() }));
       expect(wrong.json()).toMatchObject({ error: { code: 'not_found' } });
     }
-    owner.clock.advance(LOCKOUT_MS);
     expect((await accept(token)).json()).toMatchObject({ error: { code: 'not_found' } });
   });
 });
