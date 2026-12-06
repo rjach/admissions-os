@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryCache, QueryClient } from '@tanstack/react-query';
 import { ApiError } from './api-client';
 
 const SECONDS = 1000;
@@ -22,8 +22,29 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return true;
 }
 
-export function createQueryClient(): QueryClient {
+interface QueryClientOptions {
+  /**
+   * Called when a read is refused because the session has ended (expired,
+   * revoked, or signed out in another tab), so the app can return to sign-in.
+   */
+  onUnauthenticated?: () => void;
+}
+
+/**
+ * The one query client of the app.
+ *
+ * @param options - What to do when the session ends while a screen is open
+ * @returns A client with the app's freshness, memory and retry policy
+ */
+export function createQueryClient(options: QueryClientOptions = {}): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        if (error instanceof ApiError && error.code === 'unauthenticated') {
+          options.onUnauthenticated?.();
+        }
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: STALE_TIME,

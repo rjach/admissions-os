@@ -11,7 +11,12 @@ export default defineConfig({
   plugins: [
     // Must come before the React plugin. `autoCodeSplitting` gives every route its own
     // chunk, so opening one screen never downloads the code for the others.
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    // Tests sit beside the screens they test; they are not routes.
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: true,
+      routeFileIgnorePattern: '\\.test\\.tsx?$',
+    }),
     react(),
     tailwindcss(),
     // Files in src/icons and src/illustrations become components at build time.
