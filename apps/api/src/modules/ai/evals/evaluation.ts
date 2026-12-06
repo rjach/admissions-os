@@ -5,6 +5,7 @@ import { AiGatewayError, runAi } from '../gateway';
 import { type ModelProvider } from '../provider';
 import { type AiPurpose, type PurposeRegistry } from '../purpose';
 import { createInMemoryAiRunStore } from '../run-store';
+import { promptHash } from './prompt-check';
 
 /**
  * The evaluation harness. Cases run through the real gateway path (registry,
@@ -62,6 +63,8 @@ const CategoryScoreSchema = z.strictObject({
 export const EvalReportSchema = z.strictObject({
   purposeId: z.string(),
   promptVersion: z.string(),
+  /** SHA-256 of the prompt text, so a text change under the same version is caught. */
+  promptHash: z.string().regex(/^[0-9a-f]{64}$/),
   model: z.string(),
   ranAt: z.string(),
   total: z.number().int().nonnegative(),
@@ -136,6 +139,7 @@ export async function runEvaluation<TInput extends Partial<Record<string, string
   return {
     purposeId: set.purpose.id,
     promptVersion: String(set.purpose.prompt.version),
+    promptHash: promptHash(set.purpose.prompt),
     model: options.config.models[set.purpose.tier].id,
     ranAt: now().toISOString(),
     total: results.length,

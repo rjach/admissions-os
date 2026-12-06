@@ -285,6 +285,7 @@ describe('compareWithPrevious', () => {
   const base: EvalReport = {
     purposeId: 'rules.refusal_probe',
     promptVersion: '1',
+    promptHash: 'c'.repeat(64),
     model: 'claude-haiku-5-5',
     ranAt: '2026-12-01T00:00:00.000Z',
     total: 2,
