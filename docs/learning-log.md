@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: Security reviews run only when the founder asks
+- **We believed:** every change touching data, access or `platform/` should get a `security-reviewer` pass before it is called done (`CLAUDE.md`, `.claude/rules/multi-tenancy.md`).
+- **We learned:** on the foundation branches each review found new, smaller issues, each fix led to another review, and the work stalled. The founder decided to ask for reviews by hand.
+- **Source of correction:** founder.
+- **Changed:** `CLAUDE.md` (How to work), `.claude/rules/multi-tenancy.md` (Review).
+- **Rule going forward:** finish work with tests, `pnpm check` and a check on the real surface. Name the changes that touch data, access, auth or `platform/` in the report. Run `security-reviewer` only on request.
+
 ### 2026-12-06: A try limit on a high-entropy secret only creates a denial of service
 - **We believed:** five wrong tries should stop an invite working, even for the correct secret, and a resend should issue five new tries (commit 064e24f, `docs/08-security-soc2.md`, T9 in `docs/11-open-questions.md`).
 - **We learned:** the invite secret is 32 random bytes, and tries are already rate limited per address. The limit stopped no guessing. It let anyone who knows the two IDs in an invite link block the invite for as long as they kept trying. Giving back the try of the wrong signed-in person also left their audit events uncapped.

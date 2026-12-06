@@ -1,4 +1,4 @@
-import { loadEnv } from './config/env';
+import { ConfigurationError, loadEnv } from './config/env';
 import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
 import {
   createAdminSessionResolver,
@@ -8,8 +8,10 @@ import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
 import { usesSecureCookies } from './platform/auth/session-cookie';
 import { createDatabase } from './platform/db/database';
+import { createErrorReporter, scrubError, type ErrorSink } from './platform/error-report';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
+import { createPostHogErrorSink } from './platform/posthog-errors';
 import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -17,6 +19,23 @@ const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 async function main(): Promise<void> {
   const env = loadEnv(process.env);
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
+  const errorSinks: ErrorSink[] = env.POSTHOG_API_KEY
+    ? [
+        createPostHogErrorSink({
+          apiKey: env.POSTHOG_API_KEY,
+          host: env.POSTHOG_HOST,
+          fetch,
+          logger,
+        }),
+      ]
+    : [];
+  const reportError = createErrorReporter(errorSinks);
+  // Node's default handler prints the message and stack, which can hold personal data.
+  for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
+    process.on(event, (error: unknown) => {
+      void reportError(logger, error, { route: `process:${event}` }).finally(() => process.exit(1));
+    });
+  }
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
   const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
@@ -58,6 +77,7 @@ async function main(): Promise<void> {
         }
       : {}),
     routes,
+    reportError,
   });
 
   for (const signal of SHUTDOWN_SIGNALS) {
@@ -76,7 +96,10 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   // The logger may not exist yet (configuration can be what failed), so this
-  // is the one place that writes to stderr directly.
-  process.stderr.write(`Failed to start: ${error instanceof Error ? error.message : 'unknown'}\n`);
+  // is the one place that writes to stderr directly. Only a configuration error's
+  // message is printed: a driver error can quote the database URL and its password.
+  const detail =
+    error instanceof ConfigurationError ? error.message : JSON.stringify(scrubError(error));
+  process.stderr.write(`Failed to start: ${detail}\n`);
   process.exit(1);
 });
