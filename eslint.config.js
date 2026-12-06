@@ -129,13 +129,13 @@ export default tseslint.config(
 
   // ---------- Web and shared ----------
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: webBanned }],
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -158,12 +158,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/lib/api-client.ts'],
+    files: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: ['apps/web/src/lib/api-client.ts', ...TEST_FILES],
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/admin/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts', ...TEST_FILES],
     rules: {
       'no-restricted-globals': [
         'error',
