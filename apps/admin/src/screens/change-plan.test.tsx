@@ -1,3 +1,5 @@
+import { addDays, todayIso } from '@aos/ui';
+import { chooseDatePreset, chooseOption, chooseSegment } from '@aos/ui/test';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, NEVER, ownerSession, renderApp, supportSession } from '@/test/render-app';
@@ -11,6 +13,7 @@ const api = {
 };
 
 const region = (name: string) => screen.getByRole('region', { name });
+const loaded = () => screen.findByRole('heading', { level: 1, name: 'Plan and price' });
 const change = (element: HTMLElement, value: string) => {
   fireEvent.change(element, { target: { value } });
 };
@@ -35,20 +38,19 @@ describe('change plan screen', () => {
 
   it('offers other plans in the same currency only', async () => {
     renderApp(path, api);
-    await screen.findByRole('heading', { name: 'Plan and price: Synthetic Consultancy' });
-    const choices = within(region('Change plan'))
+    await loaded();
+    fireEvent.keyDown(within(region('Change plan')).getByLabelText('New plan'), { key: 'Enter' });
+    const choices = within(await screen.findByRole('listbox'))
       .getAllByRole('option')
       .map((option) => option.textContent);
-    expect(choices.some((text) => text.startsWith('Growth'))).toBe(true);
-    expect(choices.some((text) => text.startsWith('Office,'))).toBe(false);
-    expect(choices.some((text) => text.startsWith('Office (USD)'))).toBe(false);
+    expect(choices).toEqual([expect.stringMatching(/^Growth/)]);
   });
 
   it('needs a reason before a plan change is sent', async () => {
     const { changes } = renderApp(path, api);
-    await screen.findByRole('heading', { name: 'Plan and price: Synthetic Consultancy' });
+    await loaded();
     const form = within(region('Change plan'));
-    change(form.getByLabelText('New plan'), 'np-growth-monthly');
+    await chooseOption(form.getByLabelText('New plan'), /^Growth/);
     fireEvent.click(form.getByRole('button', { name: 'Change plan' }));
     expect(await form.findByText(/Write why/)).toBeInTheDocument();
     expect(changes()).toEqual([]);
@@ -61,13 +63,14 @@ describe('change plan screen', () => {
         body: { organisationId: ORG_ID, planChangeId: 'd00000000000000000000002' },
       },
     });
-    await screen.findByRole('heading', { name: 'Plan and price: Synthetic Consultancy' });
+    await loaded();
     const form = within(region('Change plan'));
-    change(form.getByLabelText('New plan'), 'np-growth-monthly');
-    change(form.getByLabelText('Takes effect'), 'now');
+    await chooseOption(form.getByLabelText('New plan'), /^Growth/);
+    chooseSegment('Now');
     change(form.getByLabelText('Reason'), 'Upgrade agreed by phone');
     fireEvent.click(form.getByRole('button', { name: 'Change plan' }));
-    expect(await form.findByRole('status')).toHaveTextContent('Admissions OS support');
+    expect(await screen.findByText('Plan changed')).toBeInTheDocument();
+    expect(screen.getByText(/Admissions OS support/)).toBeInTheDocument();
     expect(changes()[0]).toMatchObject({
       path: `/admin/tenants/${ORG_ID}/plan`,
       body: { planCode: 'np-growth-monthly', effect: 'now', reason: 'Upgrade agreed by phone' },
@@ -81,16 +84,16 @@ describe('change plan screen', () => {
         body: { organisationId: ORG_ID, planChangeId: 'd00000000000000000000003' },
       },
     });
-    await screen.findByRole('heading', { name: 'Plan and price: Synthetic Consultancy' });
+    await loaded();
     const form = within(region('Custom price'));
-    change(form.getByLabelText('Price per branch per month, NPR'), '9000');
-    change(form.getByLabelText('Ends on'), '2099-06-30');
+    change(form.getByLabelText('Price per branch per month'), '9000');
+    await chooseDatePreset(form.getByLabelText('Ends on'), 'In 60 days');
     change(form.getByLabelText('Reason'), 'Launch partner discount');
     fireEvent.click(form.getByRole('button', { name: 'Set custom price' }));
-    expect(await form.findByRole('status')).toBeInTheDocument();
+    expect(await screen.findByText('Custom price set')).toBeInTheDocument();
     expect(changes()[0]?.body).toEqual({
       priceMinorUnits: 900000,
-      endsOn: '2099-06-30',
+      endsOn: addDays(todayIso(), 60),
       reason: 'Launch partner discount',
     });
   });
@@ -108,9 +111,9 @@ describe('change plan screen', () => {
         ],
       }),
     });
-    await screen.findByRole('heading', { name: 'Plan and price: Synthetic Consultancy' });
+    await loaded();
     const form = within(region('Extend pilot'));
-    change(form.getByLabelText('Pilot now ends on'), '2027-01-01');
+    await chooseDatePreset(form.getByLabelText('Pilot now ends on'), 'In 3 months');
     change(form.getByLabelText('Reason'), 'More time to onboard');
     fireEvent.click(form.getByRole('button', { name: 'Extend pilot' }));
     expect(

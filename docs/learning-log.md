@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: The interface must be picked, not typed, and built to a Linear or Notion bar
+- **We believed:** native form controls and a header bar were enough for the first screens, typing a staff ID to filter the admin audit log was acceptable, and signing out needed no confirmation (`apps/web`, `apps/admin`, `.claude/rules/frontend.md`: "system fonts only", "no animation library").
+- **We learned:** the founder found the screens full of friction and not premium. In their words: "Why do I need to type the staff ID? Why can I not get it on the dropdown?", "I don't want native" selects and inputs, "there should be no navbar", sign-out "directly logs me out. It should ask me for confirmation." They want dark and light mode, several accents and fonts, sidebar and motion preferences, a better logo and title, and accept a larger bundle for it.
+- **Source of correction:** founder.
+- **Changed:** new `packages/ui` (`@aos/ui`: tokens, custom controls, sidebar shell, appearance preferences, logo); both apps rebuilt on it; `.claude/rules/frontend.md`; new `.claude/skills/ui-craft`; `.claude/allowed-deps.json` (motion, cmdk, sonner, five self-hosted fonts); bundle budget raised from 120 kB to 230 kB initial script in both `scripts/check-bundle-size.mjs`.
+- **Rule going forward:** follow `ui-craft`. No native select, date, checkbox or radio; never ask a person to type an ID; one sidebar frame, no top bar; confirm sign-out and every irreversible action. When the founder comments on the UI, log it here and add the rule to `ui-craft` before fixing the code.
+
 ### 2026-12-06: Security reviews run only when the founder asks
 - **We believed:** every change touching data, access or `platform/` should get a `security-reviewer` pass before it is called done (`CLAUDE.md`, `.claude/rules/multi-tenancy.md`).
 - **We learned:** on the foundation branches each review found new, smaller issues, each fix led to another review, and the work stalled. The founder decided to ask for reviews by hand.
@@ -165,6 +172,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-06: Founder rejected the first UI as full of friction
+- Typed IDs, native controls, a header bar and one-click sign-out are out. See the entry of the same date under Entries and `.claude/skills/ui-craft`.
 
 ### 2026-12-05: The back office was one line; the founder needs a real admin portal
 - **We believed:** a single paragraph in the product map was enough for our own back office.

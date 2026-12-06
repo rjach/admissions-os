@@ -13,8 +13,10 @@ Source: `docs/05-architecture-and-stack.md`. The founder's global maintainable-c
 
 ```
 apps/api         Node.js API: Fastify, Prisma, MongoDB
-apps/web         Web app: Vite, React, TanStack, Tailwind, shadcn/ui
+apps/web         Web app: Vite, React, TanStack, Tailwind, @aos/ui
+apps/admin       Platform admin portal: the same stack
 packages/shared  What both sides must agree on: schemas, permission matrix, error codes
+packages/ui      Design system for both front ends: tokens, components, shell, preferences
 ```
 
 - The web app never imports from `apps/api`, and the API never imports from `apps/web`. What both need lives in `packages/shared`.

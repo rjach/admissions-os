@@ -3,8 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { FormMessage, TextField } from '@/components/text-field';
-import { Button } from '@/components/ui/button';
+import { Button, Field, FormMessage, Input } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { signInWithPassword } from '@/lib/auth-api';
 import { hasHeldInviteToken } from '@/lib/held-invite';
@@ -69,26 +68,24 @@ function SignInScreen() {
     >
       <form noValidate onSubmit={handleSubmit} className="grid gap-4">
         {signIn.isError ? <FormMessage>{failureMessage(signIn.error)}</FormMessage> : null}
-        <TextField
-          id="email"
-          label="Email"
-          type="email"
-          autoComplete="username"
-          autoFocus
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          error={fieldErrors.email}
-        />
-        <TextField
-          id="password"
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          error={fieldErrors.password}
-        />
-        <Button type="submit" disabled={signIn.isPending}>
+        <Field label="Email" error={fieldErrors.email}>
+          <Input
+            type="email"
+            autoComplete="username"
+            autoFocus
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </Field>
+        <Field label="Password" error={fieldErrors.password}>
+          <Input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </Field>
+        <Button type="submit" className="w-full" pending={signIn.isPending}>
           {signIn.isPending ? 'Signing in' : 'Sign in'}
         </Button>
       </form>

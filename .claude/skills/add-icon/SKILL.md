@@ -1,6 +1,6 @@
 ---
 name: add-icon
-description: Add a custom icon as an SVG file in apps/web/src/icons. Use only when lucide-react has no icon for the shape, such as the product logo or a local symbol.
+description: Add a custom icon as an SVG file in apps/web/src/icons. Use only when lucide-react has no icon for the shape, such as a local symbol. The product logo lives in packages/ui/src/brand.
 ---
 
 # Add a custom icon

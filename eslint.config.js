@@ -255,13 +255,18 @@ export default tseslint.config(
 
   // ---------- Web and shared ----------
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
+    files: [
+      'apps/web/**/*.{ts,tsx}',
+      'apps/admin/**/*.{ts,tsx}',
+      'packages/ui/**/*.{ts,tsx}',
+      'packages/shared/**/*.ts',
+    ],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: webBanned }],
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -280,6 +285,17 @@ export default tseslint.config(
           selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
           message: 'Never render text as HTML. User and model text is untrusted.',
         },
+        {
+          selector: 'JSXOpeningElement[name.name="select"]',
+          message:
+            'No native select. Use Select or Combobox from @aos/ui (see the ui-craft skill).',
+        },
+        {
+          selector:
+            'JSXOpeningElement[name.name="input"] > JSXAttribute[name.name="type"][value.value=/^(date|datetime-local|month|week|time|checkbox|radio)$/]',
+          message:
+            'No native date, checkbox or radio input. Use DatePicker, Checkbox, CheckboxGroup, Switch or SegmentedControl from @aos/ui.',
+        },
       ],
     },
   },
@@ -288,8 +304,18 @@ export default tseslint.config(
     rules: { 'no-restricted-globals': 'off' },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/admin/src/**/*.{ts,tsx}'],
-    ignores: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts', ...TEST_FILES],
+    files: [
+      'apps/web/src/**/*.{ts,tsx}',
+      'apps/admin/src/**/*.{ts,tsx}',
+      'packages/ui/src/**/*.{ts,tsx}',
+    ],
+    ignores: [
+      'apps/web/src/lib/api-client.ts',
+      'apps/admin/src/lib/api-client.ts',
+      // Appearance preferences only: no personal data (founder's approval, 6 December 2026).
+      'packages/ui/src/preferences/store.ts',
+      ...TEST_FILES,
+    ],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -312,5 +338,10 @@ export default tseslint.config(
     files: ['**/*.mjs', '**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Runs in the page before first paint, served by the Vite plugin beside it.
+    files: ['packages/ui/vite/appearance-boot.js'],
+    languageOptions: { globals: globals.browser },
   },
 );

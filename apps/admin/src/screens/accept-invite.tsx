@@ -1,13 +1,11 @@
+import { Button, Field, Input } from '@aos/ui';
 import { PASSWORD_MIN_LENGTH } from '@aos/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { Field } from '@/components/field';
 import { FormError, issueFor } from '@/components/form-error';
 import { NotFoundState } from '@/components/states';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { adminAuth } from '@/lib/auth-api';
 
 /**

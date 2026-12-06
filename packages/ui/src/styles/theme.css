@@ -1,0 +1,537 @@
+/*
+  The design system of both apps. Import after `@import 'tailwindcss'`.
+
+  Components use token names (bg-primary, text-muted-foreground), never raw colours,
+  so a theme is a set of values on <html>, not a change to any component.
+
+  <html> carries the person's appearance choices, set before first paint by
+  /appearance-boot.js and kept in step by the preferences store:
+    data-mode     light | dark             (system is resolved before it lands here)
+    data-theme    indigo | blue | teal | violet | amber | rose | graphite
+    data-font     inter | geist | plex | manrope | system
+    data-density  comfortable | compact
+    data-radius   sharp | default | round
+    data-text     small | default | large
+    data-motion   full | reduced | off
+*/
+
+@source "../";
+
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+/* ---------- Neutrals: one cool grey, tuned separately for each mode ---------- */
+
+:root {
+  color-scheme: light;
+
+  /* The frame is what the sidebar sits on; the panel is the page beside it. */
+  --frame: oklch(0.974 0.002 264);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.205 0.006 264);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(0.962 0.003 264);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.962 0.003 264);
+  --muted-foreground: oklch(0.51 0.01 264);
+  --faint-foreground: oklch(0.64 0.008 264);
+  --accent: oklch(0.948 0.004 264);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.918 0.004 264);
+  --input: oklch(0.885 0.005 264);
+  --sidebar: var(--frame);
+  --sidebar-foreground: oklch(0.36 0.008 264);
+  --sidebar-active: oklch(0.925 0.005 264);
+  --sidebar-border: oklch(0.915 0.004 264);
+  --destructive: oklch(0.555 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.56 0.13 155);
+  --warning: oklch(0.6 0.13 65);
+
+  --shadow-panel: 0 0 0 1px var(--border), 0 1px 2px oklch(0.2 0.01 264 / 0.04);
+  --shadow-raised:
+    0 0 0 1px oklch(0.2 0.01 264 / 0.06), 0 1px 1px oklch(0.2 0.01 264 / 0.03),
+    0 2px 4px oklch(0.2 0.01 264 / 0.03);
+  --shadow-overlay:
+    0 0 0 1px oklch(0.2 0.01 264 / 0.07), 0 4px 8px -2px oklch(0.2 0.01 264 / 0.06),
+    0 16px 32px -8px oklch(0.2 0.01 264 / 0.14);
+  --overlay: oklch(0.2 0.01 264 / 0.28);
+
+  --radius: 0.5rem;
+  --control-h: 2.25rem;
+  --control-h-sm: 1.875rem;
+  --row-y: 0.75rem;
+  --sidebar-w: 15rem;
+  --sidebar-w-collapsed: 3.25rem;
+}
+
+[data-mode='dark'] {
+  color-scheme: dark;
+
+  --frame: oklch(0.158 0.004 264);
+  --background: oklch(0.188 0.004 264);
+  --foreground: oklch(0.948 0.003 264);
+  --card: oklch(0.208 0.005 264);
+  --popover: oklch(0.218 0.005 264);
+  --secondary: oklch(1 0 0 / 0.06);
+  --muted: oklch(1 0 0 / 0.05);
+  --muted-foreground: oklch(0.7 0.008 264);
+  --faint-foreground: oklch(0.56 0.008 264);
+  --accent: oklch(1 0 0 / 0.06);
+  --border: oklch(1 0 0 / 0.075);
+  --input: oklch(1 0 0 / 0.12);
+  --sidebar-foreground: oklch(0.78 0.006 264);
+  --sidebar-active: oklch(1 0 0 / 0.075);
+  --sidebar-border: oklch(1 0 0 / 0.06);
+  --destructive: oklch(0.64 0.19 25);
+  --success: oklch(0.72 0.14 155);
+  --warning: oklch(0.8 0.13 75);
+
+  --shadow-panel: 0 0 0 1px var(--border), 0 1px 3px oklch(0 0 0 / 0.3);
+  --shadow-raised: 0 0 0 1px oklch(1 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.4);
+  --shadow-overlay:
+    0 0 0 1px oklch(1 0 0 / 0.09), 0 8px 16px -4px oklch(0 0 0 / 0.4),
+    0 24px 48px -12px oklch(0 0 0 / 0.55);
+  --overlay: oklch(0.1 0.004 264 / 0.6);
+}
+
+/* ---------- Accent themes. Fill colours keep white text at about 4.5:1. ---------- */
+
+:root,
+[data-theme='indigo'] {
+  --primary: oklch(0.52 0.2 274);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-ink: oklch(0.5 0.2 274);
+  --primary-soft: oklch(0.52 0.2 274 / 0.1);
+}
+[data-mode='dark'][data-theme='indigo'],
+[data-mode='dark']:not([data-theme]) {
+  --primary: oklch(0.585 0.19 274);
+  --primary-ink: oklch(0.76 0.12 274);
+  --primary-soft: oklch(0.585 0.19 274 / 0.18);
+}
+
+[data-theme='blue'] {
+  --primary: oklch(0.53 0.19 255);
+  --primary-ink: oklch(0.5 0.19 255);
+  --primary-soft: oklch(0.53 0.19 255 / 0.1);
+}
+[data-mode='dark'][data-theme='blue'] {
+  --primary: oklch(0.6 0.18 255);
+  --primary-ink: oklch(0.77 0.11 255);
+  --primary-soft: oklch(0.6 0.18 255 / 0.18);
+}
+
+[data-theme='teal'] {
+  --primary: oklch(0.5 0.09 192);
+  --primary-ink: oklch(0.48 0.09 192);
+  --primary-soft: oklch(0.5 0.09 192 / 0.1);
+}
+[data-mode='dark'][data-theme='teal'] {
+  --primary: oklch(0.55 0.095 192);
+  --primary-ink: oklch(0.8 0.1 190);
+  --primary-soft: oklch(0.6 0.1 192 / 0.18);
+}
+
+[data-theme='violet'] {
+  --primary: oklch(0.53 0.21 300);
+  --primary-ink: oklch(0.5 0.21 300);
+  --primary-soft: oklch(0.53 0.21 300 / 0.1);
+}
+[data-mode='dark'][data-theme='violet'] {
+  --primary: oklch(0.59 0.2 300);
+  --primary-ink: oklch(0.78 0.13 300);
+  --primary-soft: oklch(0.59 0.2 300 / 0.18);
+}
+
+/* Amber is too light for white text, so it carries dark text instead. */
+[data-theme='amber'] {
+  --primary: oklch(0.78 0.15 75);
+  --primary-foreground: oklch(0.24 0.04 60);
+  --primary-ink: oklch(0.52 0.12 60);
+  --primary-soft: oklch(0.78 0.15 75 / 0.16);
+}
+[data-mode='dark'][data-theme='amber'] {
+  --primary: oklch(0.8 0.14 78);
+  --primary-ink: oklch(0.84 0.12 80);
+  --primary-soft: oklch(0.8 0.14 78 / 0.16);
+}
+
+[data-theme='rose'] {
+  --primary: oklch(0.55 0.2 12);
+  --primary-ink: oklch(0.52 0.2 12);
+  --primary-soft: oklch(0.55 0.2 12 / 0.1);
+}
+[data-mode='dark'][data-theme='rose'] {
+  --primary: oklch(0.6 0.19 12);
+  --primary-ink: oklch(0.78 0.12 12);
+  --primary-soft: oklch(0.6 0.19 12 / 0.18);
+}
+
+[data-theme='graphite'] {
+  --primary: oklch(0.24 0.006 264);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-ink: oklch(0.24 0.006 264);
+  --primary-soft: oklch(0.24 0.006 264 / 0.07);
+}
+[data-mode='dark'][data-theme='graphite'] {
+  --primary: oklch(0.93 0.003 264);
+  --primary-foreground: oklch(0.18 0.004 264);
+  --primary-ink: oklch(0.93 0.003 264);
+  --primary-soft: oklch(1 0 0 / 0.09);
+}
+
+:root {
+  --ring: color-mix(in oklch, var(--primary) 55%, transparent);
+}
+
+/* ---------- Fonts. Self-hosted; only the chosen one is downloaded. ---------- */
+
+:root,
+[data-font='inter'] {
+  --font-family: 'Inter Variable';
+  --font-features: 'cv11', 'ss01', 'ss03';
+  --font-tracking: -0.006em;
+}
+[data-font='geist'] {
+  --font-family: 'Geist Variable';
+  --font-features: normal;
+  --font-tracking: -0.004em;
+}
+[data-font='plex'] {
+  --font-family: 'IBM Plex Sans Variable';
+  --font-features: normal;
+  --font-tracking: 0em;
+}
+[data-font='manrope'] {
+  --font-family: 'Manrope Variable';
+  --font-features: normal;
+  --font-tracking: 0em;
+}
+[data-font='system'] {
+  --font-family: system-ui;
+  --font-features: normal;
+  --font-tracking: 0em;
+}
+
+/* ---------- Density, corners and text size ---------- */
+
+[data-density='compact'] {
+  --control-h: 2rem;
+  --control-h-sm: 1.75rem;
+  --row-y: 0.5rem;
+}
+
+/* A finger needs a bigger target than a pointer, whatever the density. */
+@media (pointer: coarse) {
+  :root,
+  [data-density='compact'] {
+    --control-h: 2.75rem;
+    --control-h-sm: 2.75rem;
+  }
+}
+
+[data-radius='sharp'] {
+  --radius: 0.25rem;
+}
+[data-radius='round'] {
+  --radius: 0.75rem;
+}
+
+[data-text='small'] {
+  font-size: 15px;
+}
+[data-text='large'] {
+  font-size: 17.5px;
+}
+
+@theme inline {
+  --color-frame: var(--frame);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-overlay: var(--overlay);
+
+  --radius-xs: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --shadow-panel: var(--shadow-panel);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+
+  --font-sans:
+    var(--font-family), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+    'Noto Sans Devanagari', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+  @keyframes skeleton {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-frame text-foreground font-sans antialiased;
+    font-feature-settings: var(--font-features);
+    letter-spacing: var(--font-tracking);
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 24%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Numbers line up in tables, counts and dates. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Thin scrollbars that do not shout. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+  }
+}
+
+/* Motion: the person's choice first, the device setting when they leave it to the system. */
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Enter and exit. Radix waits for an exit animation before it removes a panel. ---------- */
+
+@keyframes aos-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes aos-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes aos-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-2px);
+  }
+}
+@keyframes aos-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes aos-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes aos-rise-out {
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes aos-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+@keyframes aos-dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes aos-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes aos-slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes aos-check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@utility motion-fade {
+  &[data-state='open'] {
+    animation: aos-fade-in 160ms ease-out;
+  }
+  &[data-state='closed'] {
+    animation: aos-fade-out 120ms ease-in forwards;
+  }
+}
+@utility motion-pop {
+  &[data-state='open'],
+  &[data-state='delayed-open'],
+  &[data-state='instant-open'] {
+    animation: aos-pop-in 150ms var(--ease-out-soft);
+  }
+  &[data-state='closed'] {
+    animation: aos-pop-out 100ms ease-in forwards;
+  }
+}
+/* A phone gets a sheet from the bottom; a wider screen a centred dialog. */
+@utility motion-dialog {
+  &[data-state='open'] {
+    animation: aos-rise-in 260ms var(--ease-out-soft);
+  }
+  &[data-state='closed'] {
+    animation: aos-rise-out 180ms ease-in forwards;
+  }
+  @media (width >= 40rem) {
+    &[data-state='open'] {
+      animation: aos-dialog-in 200ms var(--ease-out-soft);
+    }
+    &[data-state='closed'] {
+      animation: aos-dialog-out 120ms ease-in forwards;
+    }
+  }
+}
+@utility motion-sheet {
+  &[data-state='open'] {
+    animation: aos-slide-in-left 280ms var(--ease-out-soft);
+  }
+  &[data-state='closed'] {
+    animation: aos-slide-out-left 200ms ease-in forwards;
+  }
+}
+@utility motion-check {
+  animation: aos-check-in 140ms var(--ease-out-soft);
+}
+@utility animate-in-fade {
+  animation: aos-fade-in 180ms ease-out;
+}
+
+[data-motion='reduced'] .motion-dialog,
+[data-motion='reduced'] .motion-sheet,
+[data-motion='reduced'] .motion-pop {
+  animation-name: aos-fade-in;
+}
+[data-motion='reduced'] .motion-dialog[data-state='closed'],
+[data-motion='reduced'] .motion-sheet[data-state='closed'],
+[data-motion='reduced'] .motion-pop[data-state='closed'] {
+  animation-name: aos-fade-out;
+}
+
+/* ---------- Avatars: a soft tint per hue, chosen from the name ---------- */
+
+.avatar {
+  --avatar-h: 274;
+  background: oklch(0.93 0.045 var(--avatar-h));
+  color: oklch(0.42 0.12 var(--avatar-h));
+  box-shadow: inset 0 0 0 1px oklch(0.42 0.12 var(--avatar-h) / 0.08);
+}
+[data-mode='dark'] .avatar {
+  background: oklch(0.34 0.07 var(--avatar-h));
+  color: oklch(0.9 0.06 var(--avatar-h));
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.06);
+}
+.avatar[data-hue='255'] {
+  --avatar-h: 255;
+}
+.avatar[data-hue='192'] {
+  --avatar-h: 192;
+}
+.avatar[data-hue='155'] {
+  --avatar-h: 155;
+}
+.avatar[data-hue='75'] {
+  --avatar-h: 75;
+}
+.avatar[data-hue='32'] {
+  --avatar-h: 32;
+}
+.avatar[data-hue='12'] {
+  --avatar-h: 12;
+}
+.avatar[data-hue='300'] {
+  --avatar-h: 300;
+}
+
+/* ---------- The soft light behind the sign-in card ---------- */
+
+.auth-glow {
+  background:
+    radial-gradient(
+      40rem 18rem at 50% -4rem,
+      color-mix(in oklch, var(--primary) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      28rem 14rem at 80% 0,
+      color-mix(in oklch, var(--primary) 8%, transparent),
+      transparent 70%
+    );
+  mask-image: linear-gradient(to bottom, black, transparent);
+}

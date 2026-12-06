@@ -1,6 +1,6 @@
+import { buttonVariants, EmptyState } from '@aos/ui';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { EmptyState } from '@/components/empty-state';
 import {
   ErrorIllustration,
   NoAccessIllustration,
@@ -9,8 +9,7 @@ import {
 } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
 
-const LINK_CLASS =
-  'text-primary text-sm font-medium underline underline-offset-4 focus-visible:outline-2';
+const LINK_CLASS = buttonVariants({ variant: 'secondary', size: 'sm' });
 
 /** A page address that does not exist. Used by the router for every unknown path. */
 export function NotFoundState() {

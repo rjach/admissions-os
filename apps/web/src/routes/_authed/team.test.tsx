@@ -1,4 +1,5 @@
 import { type Member } from '@aos/shared';
+import { chooseOption, openMenu } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -38,8 +39,15 @@ const FORMER: Member = {
 
 const page = (items: Member[], nextCursor: string | null = null) => ok({ items, nextCursor });
 
+/** Opens a member's row menu and chooses one of its items. */
+async function manage(name: string, item: 'Change role' | 'Deactivate') {
+  openMenu(await screen.findByRole('button', { name: `Manage ${name}` }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+}
+
 function rowOf(name: string): HTMLElement {
-  const row = screen.getByText(name).closest('li');
+  // The sidebar names the signed-in person too, so look only in the page itself.
+  const row = within(screen.getByRole('main')).getByText(name).closest('li');
   if (!row) throw new Error(`No row for ${name}`);
   return row;
 }
@@ -72,7 +80,7 @@ describe('team screen', () => {
     expect(within(rowOf('Synthetic Former')).queryByRole('button')).not.toBeInTheDocument();
     expect(
       within(rowOf('Synthetic Counsellor')).getByRole('button', {
-        name: 'Change role for Synthetic Counsellor',
+        name: 'Manage Synthetic Counsellor',
       }),
     ).toBeInTheDocument();
   });
@@ -151,14 +159,12 @@ describe('inviting a member', () => {
     fireEvent.change(within(dialog).getByLabelText('Email'), {
       target: { value: 'counsellor@synthetic.invalid' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Role'), {
-      target: { value: 'documentation_officer' },
-    });
+    await chooseOption(within(dialog).getByLabelText('Role'), /^Documentation officer/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create invite link' }));
 
-    expect(await screen.findByLabelText('Invite link')).toHaveValue(inviteUrl);
-    expect(screen.getByText(/This link is shown only once/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeInTheDocument();
+    expect(await screen.findByText(inviteUrl)).toBeInTheDocument();
+    expect(screen.getByText(/Shown once/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
     expect(api.callsTo('POST /members/invite')[0]?.body).toEqual({
       name: 'Synthetic Counsellor',
       email: 'counsellor@synthetic.invalid',
@@ -169,7 +175,7 @@ describe('inviting a member', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Invite a member' }));
     expect(await screen.findByLabelText('Full name')).toHaveValue('');
-    expect(screen.queryByLabelText('Invite link')).not.toBeInTheDocument();
+    expect(screen.queryByText(inviteUrl)).not.toBeInTheDocument();
   });
 
   it('ties field errors to the fields and sends nothing', async () => {
@@ -212,16 +218,16 @@ describe('changing a member', () => {
       'POST /members/m-counsellor/role': ok({ memberId: 'm-counsellor' }),
     });
     renderApp('/team');
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Change role for Synthetic Counsellor' }),
-    );
+    await manage('Synthetic Counsellor', 'Change role');
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Role'), { target: { value: 'finance' } });
+    await chooseOption(within(dialog).getByLabelText('Role'), /^Finance/);
     api.answer('GET /members', page([OWNER, { ...COUNSELLOR, role: 'finance' }]));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save role' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await screen.findByText(/Finance/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(rowOf('Synthetic Counsellor')).toHaveTextContent('Finance · Invited');
+    });
     expect(rowOf('Synthetic Counsellor')).toHaveTextContent('Finance · Invited');
     expect(api.callsTo('POST /members/m-counsellor/role')[0]?.body).toEqual({ role: 'finance' });
   });
@@ -233,7 +239,7 @@ describe('changing a member', () => {
       'POST /members/m-counsellor/deactivate': ok({ memberId: 'm-counsellor' }),
     });
     renderApp('/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Synthetic Counsellor' }));
+    await manage('Synthetic Counsellor', 'Deactivate');
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('They are signed out at once');
     expect(api.callsTo('POST /members/m-counsellor/deactivate')).toHaveLength(0);
@@ -250,7 +256,7 @@ describe('changing a member', () => {
       'POST /members/m-counsellor/deactivate': apiError('internal'),
     });
     renderApp('/team');
-    fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Synthetic Counsellor' }));
+    await manage('Synthetic Counsellor', 'Deactivate');
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(

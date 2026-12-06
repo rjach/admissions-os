@@ -1,3 +1,4 @@
+import { UiRoot } from '@aos/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
@@ -19,7 +20,9 @@ export function renderApp(path: string) {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <UiRoot>
+        <RouterProvider router={router} />
+      </UiRoot>
     </QueryClientProvider>,
   );
   return { router, queryClient };

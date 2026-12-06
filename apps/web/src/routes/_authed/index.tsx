@@ -1,3 +1,4 @@
+import { Crumb, Page, PageHeader } from '@aos/ui';
 import { createFileRoute } from '@tanstack/react-router';
 import { NoRecordsState } from '@/components/states';
 
@@ -9,15 +10,15 @@ export const Route = createFileRoute('/_authed/')({
 function HomePlaceholder() {
   const session = Route.useRouteContext({ select: (context) => context.session });
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-semibold">{session.organisation.name}</h1>
-      <p className="text-muted-foreground mt-1 text-sm">
-        You are signed in as {session.user.name}.
-      </p>
+    <Page crumbs={<Crumb current>Home</Crumb>}>
+      <PageHeader
+        title={session.organisation.name}
+        description={`You are signed in as ${session.user.name}.`}
+      />
       <NoRecordsState
         title="Nothing to work on yet"
         description="Screens for students and applications are added one at a time. They will appear here."
       />
-    </div>
+    </Page>
   );
 }

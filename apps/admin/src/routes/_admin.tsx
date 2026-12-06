@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
-import { AppShell } from '@/components/app-shell';
+import { AdminShell } from '@/components/admin-shell';
 import { sessionQuery } from '@/lib/session-query';
 import { ApiError } from '@/lib/api-client';
 
@@ -22,8 +22,8 @@ export const Route = createFileRoute('/_admin')({
 function AdminLayout() {
   const { session } = Route.useRouteContext();
   return (
-    <AppShell session={session}>
+    <AdminShell session={session}>
       <Outlet />
-    </AppShell>
+    </AdminShell>
   );
 }

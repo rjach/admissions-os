@@ -3,8 +3,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
-import { FormMessage } from '@/components/text-field';
-import { Button } from '@/components/ui/button';
+import { Button, FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { verifyTwoFactorCode } from '@/lib/auth-api';
 import { pathAfterSignIn } from '@/lib/held-invite';
@@ -80,7 +79,7 @@ function TwoFactorScreen() {
       <form noValidate onSubmit={handleSubmit} className="grid gap-4">
         {verify.isError ? <TwoFactorFailure error={verify.error} /> : null}
         <CodeField value={code} onChange={setCode} error={codeError} autoFocus />
-        <Button type="submit" disabled={verify.isPending}>
+        <Button type="submit" className="w-full" pending={verify.isPending}>
           {verify.isPending ? 'Checking' : 'Continue'}
         </Button>
         <Link to="/sign-in" className="text-muted-foreground text-center text-sm underline">

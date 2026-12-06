@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { apiError, fill, NEVER, ownerSession, press, renderApp } from '@/test/render-app';
-import { auditEvent, page } from '@/test/synthetic/fixtures';
+import { pickFromCombobox } from '@aos/ui/test';
+import { apiError, NEVER, ownerSession, renderApp } from '@/test/render-app';
+import { auditEvent, page, STAFF_ID, staffMember } from '@/test/synthetic/fixtures';
 
 const signedIn = { 'GET /admin/auth/session': { body: ownerSession } };
 
@@ -28,7 +29,7 @@ describe('admin audit screen', () => {
     expect(screen.queryByRole('button', { name: /delete|edit/i })).not.toBeInTheDocument();
   });
 
-  it('filters by action', async () => {
+  it('filters by an action chosen from the list', async () => {
     const { sent } = renderApp('/audit', {
       ...signedIn,
       'GET /admin/audit': (request) => ({
@@ -36,22 +37,28 @@ describe('admin audit screen', () => {
       }),
     });
     await screen.findByText('plan.change');
-    fill('Action', 'flag.set');
-    press(/Filter|Apply|Show/);
+    await pickFromCombobox(
+      screen.getByRole('combobox', { name: 'Filter by action' }),
+      /Set a feature flag/,
+      'flag',
+    );
     expect(await screen.findByRole('heading', { name: 'No actions match' })).toBeInTheDocument();
     expect(sent.some((request) => request.search === '?action=flag.set')).toBe(true);
   });
 
-  it('refuses a malformed staff ID without asking the API', async () => {
+  it('filters by an admin picked by name, without typing an ID', async () => {
     const { sent } = renderApp('/audit', {
       ...signedIn,
+      'GET /admin/staff': { body: page([staffMember]) },
       'GET /admin/audit': { body: page([auditEvent]) },
     });
     await screen.findByText('plan.change');
-    const before = sent.length;
-    fill('Staff ID', 'not-an-id');
-    press(/Filter|Apply|Show/);
-    expect(await screen.findByText('A 24-character staff ID')).toBeInTheDocument();
-    expect(sent.length).toBe(before);
+    await pickFromCombobox(
+      screen.getByRole('combobox', { name: 'Filter by admin' }),
+      /Synthetic Support/,
+    );
+    await waitFor(() => {
+      expect(sent.some((request) => request.search === `?staffId=${STAFF_ID}`)).toBe(true);
+    });
   });
 });

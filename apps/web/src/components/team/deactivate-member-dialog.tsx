@@ -1,67 +1,41 @@
 import { type Member } from '@aos/shared';
+import { ConfirmDialog, FormMessage, toast } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { FormMessage } from '@/components/text-field';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { deactivateMember, memberKeys } from '@/lib/members-api';
 
 /** The owner ends a member's access, after confirming what that does. */
-export function DeactivateMemberDialog({ member }: { member: Member }) {
+export function DeactivateMemberDialog({
+  member,
+  onClose,
+}: {
+  member: Member;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
   const deactivate = useMutation({
     mutationFn: () => deactivateMember(member.id),
     onSuccess: async () => {
+      toast.success(`${member.name} is deactivated`);
       await queryClient.invalidateQueries({ queryKey: memberKeys.all() });
-      setOpen(false);
+      onClose();
     },
   });
 
-  function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
-    if (nextOpen) deactivate.reset();
-  }
-
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Deactivate ${member.name}`}>
-          Deactivate
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Deactivate {member.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            They are signed out at once and can no longer sign in to this organisation. Their work
-            stays in the records.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {deactivate.isError ? (
-          <FormMessage>Could not deactivate this member. Try again.</FormMessage>
-        ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          {/* A plain button, not the dialog's action: the dialog must stay open if this fails. */}
-          <Button
-            variant="destructive"
-            onClick={() => deactivate.mutate()}
-            disabled={deactivate.isPending}
-          >
-            {deactivate.isPending ? 'Deactivating' : 'Deactivate'}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Deactivate ${member.name}?`}
+      description="They are signed out at once and can no longer sign in to this organisation. Their work stays in the records."
+      confirmLabel="Deactivate"
+      pendingLabel="Deactivating"
+      tone="destructive"
+      pending={deactivate.isPending}
+      onConfirm={() => deactivate.mutate()}
+    >
+      {deactivate.isError ? (
+        <FormMessage>Could not deactivate this member. Try again.</FormMessage>
+      ) : null}
+    </ConfirmDialog>
   );
 }

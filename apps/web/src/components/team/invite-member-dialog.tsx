@@ -1,21 +1,20 @@
 import { EmailSchema, PersonNameSchema } from '@aos/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { UserPlus } from 'lucide-react';
-import { useState, type SubmitEvent } from 'react';
-import { CopyButton } from '@/components/copy-button';
-import { RoleSelect, type AssignableRole } from '@/components/role-select';
-import { FormMessage, TextField } from '@/components/text-field';
-import { Button } from '@/components/ui/button';
 import {
+  Button,
+  CopyOnce,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+  Field,
+  FormMessage,
+  Input,
+} from '@aos/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, type SubmitEvent } from 'react';
+import { RoleSelect, type AssignableRole } from '@/components/role-select';
 import { ApiError } from '@/lib/api-client';
 import { inviteMember, memberKeys } from '@/lib/members-api';
 
@@ -44,9 +43,14 @@ function failureMessage(error: unknown): string {
 }
 
 /** The owner invites a person and receives a link to send them, shown once. */
-export function InviteMemberDialog() {
+export function InviteMemberDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<AssignableRole>(DEFAULT_ROLE);
@@ -59,7 +63,8 @@ export function InviteMemberDialog() {
   });
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
+    if (!nextOpen && invite.isPending) return;
+    onOpenChange(nextOpen);
     if (nextOpen) return;
     // Closing forgets the link: it is shown once, by design.
     invite.reset();
@@ -79,69 +84,55 @@ export function InviteMemberDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button>
-          <UserPlus aria-hidden="true" />
-          Invite a member
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         {invite.data ? (
-          <>
+          <div className="grid gap-5">
             <DialogHeader>
-              <DialogTitle>Send this invite link</DialogTitle>
+              <DialogTitle>Send {name} their invite</DialogTitle>
               <DialogDescription>
-                This link is shown only once. Copy it now and send it to {name} yourself, for
-                example by email or WhatsApp. If it is lost, invite them again: the old link then
-                stops working.
+                Send it yourself, for example by email or WhatsApp. If it is lost, invite them
+                again: the old link then stops working.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-2">
-              <Label htmlFor="invite-link">Invite link</Label>
-              <input
-                id="invite-link"
-                readOnly
-                value={invite.data.inviteUrl}
-                onFocus={(event) => event.target.select()}
-                className="border-input bg-muted h-11 w-full rounded-md border px-3 font-mono text-sm"
-              />
-            </div>
-            <CopyButton value={invite.data.inviteUrl} label="Copy invite link" />
+            <CopyOnce label={`Invite link for ${email}`} value={invite.data.inviteUrl} />
             <DialogFooter>
-              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+              <Button variant="secondary" onClick={() => handleOpenChange(false)}>
                 Done
               </Button>
             </DialogFooter>
-          </>
+          </div>
         ) : (
-          <form noValidate onSubmit={handleSubmit} className="grid gap-4">
+          <form noValidate onSubmit={handleSubmit} className="grid gap-5">
             <DialogHeader>
               <DialogTitle>Invite a member</DialogTitle>
               <DialogDescription>
-                You will get a link to send them. They set their own password and two-factor.
+                You get a link to send them. They set their own password and two-factor.
               </DialogDescription>
             </DialogHeader>
+            <div className="grid gap-4">
+              <Field label="Full name" error={fieldErrors.name}>
+                <Input
+                  autoComplete="off"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+              <Field label="Email" error={fieldErrors.email}>
+                <Input
+                  type="email"
+                  autoComplete="off"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </Field>
+              <RoleSelect value={role} onChange={setRole} />
+            </div>
             {invite.isError ? <FormMessage>{failureMessage(invite.error)}</FormMessage> : null}
-            <TextField
-              id="invite-name"
-              label="Full name"
-              autoComplete="off"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              error={fieldErrors.name}
-            />
-            <TextField
-              id="invite-email"
-              label="Email"
-              type="email"
-              autoComplete="off"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              error={fieldErrors.email}
-            />
-            <RoleSelect id="invite-role" value={role} onChange={setRole} />
             <DialogFooter>
-              <Button type="submit" disabled={invite.isPending}>
+              <Button variant="secondary" onClick={() => handleOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" pending={invite.isPending}>
                 {invite.isPending ? 'Creating invite' : 'Create invite link'}
               </Button>
             </DialogFooter>

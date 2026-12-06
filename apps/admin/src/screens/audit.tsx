@@ -1,72 +1,100 @@
+import {
+  Avatar,
+  Badge,
+  Button,
+  Combobox,
+  Crumb,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  type ComboboxOption,
+} from '@aos/ui';
+import type { AdminAuditEvent } from '@aos/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState, type SubmitEvent } from 'react';
-import { Field } from '@/components/field';
+import { X } from 'lucide-react';
+import { useState } from 'react';
 import { LoadMore } from '@/components/load-more';
-import { PageHeader } from '@/components/page';
 import { ErrorState, NoRecordsState } from '@/components/states';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ListSkeleton } from '@/components/ui/skeleton';
 import { auditQuery, type AuditFilters } from '@/lib/admin-api';
-import { formatDateTime } from '@/lib/format';
+import { AUDIT_ACTION_LABELS, auditActionLabel, WARNING_ACTIONS } from '@/lib/audit-actions';
+import { formatDay, formatTime } from '@/lib/format';
+import { useStaffNames } from '@/lib/staff-names';
 
-const OBJECT_ID = /^[0-9a-f]{24}$/;
-const ACTION = /^[a-z_]+(\.[a-z_]+)*$/;
+const ACTION_OPTIONS: ComboboxOption[] = Object.entries(AUDIT_ACTION_LABELS).map(
+  ([code, words]) => ({ value: code, label: words, description: code, keywords: [code] }),
+);
+
+/** A code typed by hand: lower case, words joined by dots and underscores. */
+const normaliseActionCode = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '_');
+
+/** Events grouped under the day they happened, newest day first, as the API sends them. */
+function byDay(events: readonly AdminAuditEvent[]): [string, AdminAuditEvent[]][] {
+  const days = new Map<string, AdminAuditEvent[]>();
+  for (const event of events) {
+    const day = formatDay(event.occurredAt);
+    days.set(day, [...(days.get(day) ?? []), event]);
+  }
+  return [...days.entries()];
+}
 
 /** Every action taken in the portal, newest first. Read-only: nothing here can change an entry. */
 export function AuditScreen() {
-  const [staffId, setStaffId] = useState('');
-  const [action, setAction] = useState('');
   const [filters, setFilters] = useState<AuditFilters>({});
-  const [checked, setChecked] = useState(false);
   const audit = useInfiniteQuery(auditQuery(filters));
+  const staff = useStaffNames();
   const items = audit.data?.pages.flatMap((page) => page.items) ?? [];
-  const staffError =
-    checked && staffId && !OBJECT_ID.test(staffId) ? 'A 24-character staff ID' : undefined;
-  const actionError =
-    checked && action && !ACTION.test(action) ? 'An action such as plan.change' : undefined;
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setChecked(true);
-    if ((staffId && !OBJECT_ID.test(staffId)) || (action && !ACTION.test(action))) return;
-    setFilters({ staffId: staffId || undefined, action: action || undefined });
-  }
-
   const filtered = Boolean(filters.staffId ?? filters.action);
+  const staffOptions: ComboboxOption[] = staff.members.map((member) => ({
+    value: member.id,
+    label: member.name,
+    description: member.email,
+    icon: <Avatar name={member.name} size="sm" />,
+  }));
+
   return (
-    <>
+    <Page crumbs={<Crumb current>Admin audit</Crumb>}>
       <PageHeader
         title="Admin audit"
-        description="Every action in this portal, with who, when and why. It cannot be edited."
+        description="Every action in this portal, with who, when and why. Entries cannot be edited or removed."
       />
-      <form
-        role="search"
-        noValidate
-        onSubmit={submit}
-        className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-      >
-        <Field label="Staff ID" error={staffError}>
-          <Input
-            value={staffId}
-            onChange={(event) => {
-              setStaffId(event.target.value.trim());
-            }}
-          />
-        </Field>
-        <Field label="Action" error={actionError}>
-          <Input
-            value={action}
-            placeholder="plan.change"
-            onChange={(event) => {
-              setAction(event.target.value.trim());
-            }}
-          />
-        </Field>
-        <Button type="submit" variant="outline">
-          Filter
-        </Button>
-      </form>
+      <div role="search" className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Combobox
+          aria-label="Filter by admin"
+          className="sm:max-w-64"
+          value={filters.staffId ?? null}
+          onChange={(staffId) =>
+            setFilters((current) => ({ ...current, staffId: staffId ?? undefined }))
+          }
+          options={staffOptions}
+          loading={staff.loading}
+          placeholder="Any admin"
+          searchPlaceholder="Search admins"
+          emptyText="No admin has that name"
+          clearable
+        />
+        <Combobox
+          aria-label="Filter by action"
+          className="sm:max-w-72"
+          value={filters.action ?? null}
+          onChange={(action) =>
+            setFilters((current) => ({ ...current, action: action ?? undefined }))
+          }
+          options={ACTION_OPTIONS}
+          selectedLabel={filters.action ? auditActionLabel(filters.action) : undefined}
+          placeholder="Any action"
+          searchPlaceholder="Search actions or type a code"
+          emptyText="No action matches"
+          allowCustom
+          normaliseCustom={normaliseActionCode}
+          clearable
+        />
+        {filtered ? (
+          <Button variant="quiet" size="sm" onClick={() => setFilters({})}>
+            <X aria-hidden="true" />
+            Clear filters
+          </Button>
+        ) : null}
+      </div>
       {audit.isPending ? (
         <ListSkeleton label="Loading the admin audit log" />
       ) : audit.isError ? (
@@ -76,29 +104,65 @@ export function AuditScreen() {
           title={filtered ? 'No actions match' : 'No actions yet'}
           description={
             filtered
-              ? 'Try another staff ID or action.'
+              ? 'Try another admin or action, or clear the filters.'
               : 'Actions taken in this portal appear here.'
           }
         />
       ) : (
-        <ul className="divide-y rounded-lg border">
-          {items.map((event) => (
-            <li key={event.id} className="p-3 text-sm">
-              <p className="font-medium">{event.action}</p>
-              <p className="text-muted-foreground">
-                {formatDateTime(event.occurredAt)} UTC · staff {event.staffId} · {event.targetType}{' '}
-                {event.targetId}
-              </p>
-              {event.reason ? <p className="mt-1">{event.reason}</p> : null}
-            </li>
+        <div className="grid gap-6">
+          {byDay(items).map(([day, events]) => (
+            <section key={day} aria-label={day} className="grid gap-2">
+              <h2 className="text-muted-foreground text-xs font-medium">{day}</h2>
+              <ol className="bg-card shadow-raised divide-y rounded-lg">
+                {events.map((event) => {
+                  const who = staff.nameOf(event.staffId);
+                  return (
+                    <li key={event.id} className="flex gap-3 px-4 py-3">
+                      <Avatar name={who} size="md" className="mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="text-[13px] leading-snug">
+                            <span className="font-medium">{who}</span>{' '}
+                            <span className="text-muted-foreground">
+                              {auditActionLabel(event.action).toLowerCase()}
+                            </span>
+                          </p>
+                          {WARNING_ACTIONS.has(event.action) ? (
+                            <Badge tone="warning">{event.action}</Badge>
+                          ) : (
+                            <Badge tone="outline" className="font-mono text-[11px]">
+                              {event.action}
+                            </Badge>
+                          )}
+                        </div>
+                        {event.reason ? (
+                          <p className="text-foreground/90 mt-1 text-[13px] leading-relaxed">
+                            “{event.reason}”
+                          </p>
+                        ) : null}
+                        <p className="text-faint-foreground mt-1 truncate text-xs">
+                          {event.targetType} <span className="font-mono">{event.targetId}</span>
+                        </p>
+                      </div>
+                      <time
+                        dateTime={event.occurredAt}
+                        className="text-faint-foreground tabular shrink-0 text-xs"
+                      >
+                        {formatTime(event.occurredAt)}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
       <LoadMore
         hasMore={audit.hasNextPage}
         loading={audit.isFetchingNextPage}
         onLoad={() => void audit.fetchNextPage()}
       />
-    </>
+    </Page>
   );
 }

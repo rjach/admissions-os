@@ -3,9 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { EmptyState } from '@/components/empty-state';
-import { FormMessage, TextField } from '@/components/text-field';
-import { Button } from '@/components/ui/button';
+import { Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
 import { NotFoundIllustration } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
 import { acceptInviteAsCurrentUser, acceptInviteAsNewUser } from '@/lib/auth-api';
@@ -145,35 +143,35 @@ function AcceptAsNewUser({ token }: { token: string }) {
               : 'Could not accept the invite. Check your connection and try again.'}
           </FormMessage>
         ) : null}
-        <TextField
-          id="name"
-          label="Full name"
-          autoComplete="name"
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          error={fieldErrors.name}
-        />
-        <TextField
-          id="new-password"
+        <Field label="Full name" error={fieldErrors.name}>
+          <Input
+            autoComplete="name"
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <Field
           label="Password"
-          type="password"
-          autoComplete="new-password"
           hint={`At least ${String(PASSWORD_MIN_LENGTH)} characters. A short sentence is easy to remember.`}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
           error={passwordError}
-        />
-        <TextField
-          id="confirm-password"
-          label="Confirm password"
-          type="password"
-          autoComplete="new-password"
-          value={confirmation}
-          onChange={(event) => setConfirmation(event.target.value)}
-          error={fieldErrors.confirmation}
-        />
-        <Button type="submit" disabled={accept.isPending}>
+        >
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </Field>
+        <Field label="Confirm password" error={fieldErrors.confirmation}>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+          />
+        </Field>
+        <Button type="submit" className="w-full" pending={accept.isPending}>
           {accept.isPending ? 'Setting up your account' : 'Create account and join'}
         </Button>
         <div className="border-t pt-4 text-sm">
@@ -227,7 +225,7 @@ function AcceptAsCurrentUser({ token }: { token: string }) {
             Sign in to accept this invite
           </Button>
         ) : (
-          <Button autoFocus onClick={() => accept.mutate()} disabled={accept.isPending}>
+          <Button autoFocus onClick={() => accept.mutate()} pending={accept.isPending}>
             {accept.isPending ? 'Accepting' : 'Accept invite'}
           </Button>
         )}

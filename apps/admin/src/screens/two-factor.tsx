@@ -1,11 +1,9 @@
+import { Button, Field, Input } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard, CODE_PATTERN } from '@/components/auth-card';
-import { Field } from '@/components/field';
 import { FormError } from '@/components/form-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { adminAuth } from '@/lib/auth-api';
 
 /** Step two: the six-digit code from the authenticator app. */
@@ -47,7 +45,7 @@ export function TwoFactorScreen() {
         />
       </Field>
       <FormError error={verify.error} />
-      <Button type="submit" className="w-full" disabled={verify.isPending}>
+      <Button type="submit" className="w-full" pending={verify.isPending}>
         {verify.isPending ? 'Checking' : 'Sign in'}
       </Button>
       <Link

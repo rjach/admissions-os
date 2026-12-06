@@ -31,7 +31,7 @@ describe('tenant detail screen', () => {
     const owner = screen.getByRole('region', { name: 'Owner contact' });
     expect(owner).toHaveTextContent('owner@synthetic.invalid');
     expect(screen.getByRole('region', { name: 'Plan' })).toHaveTextContent('np-office-monthly');
-    expect(screen.getByRole('region', { name: 'Branches (1)' })).toHaveTextContent('Main branch');
+    expect(screen.getByRole('region', { name: 'Branches' })).toHaveTextContent('Main branch');
     expect(screen.getByRole('region', { name: 'Plan history' })).toHaveTextContent(
       'Signed pilot agreement',
     );
@@ -40,7 +40,7 @@ describe('tenant detail screen', () => {
         'No tenant flags. Global flags apply.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change plan or price' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Plan and price' })).toBeInTheDocument();
   });
 
   it('hides the plan action from a role that cannot change plans', async () => {
@@ -49,6 +49,6 @@ describe('tenant detail screen', () => {
       [detailKey]: { body: tenantDetail },
     });
     await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
-    expect(screen.queryByRole('link', { name: 'Change plan or price' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Plan and price' })).not.toBeInTheDocument();
   });
 });

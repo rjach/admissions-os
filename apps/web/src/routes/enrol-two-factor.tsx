@@ -4,8 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
 import { CopyButton } from '@/components/copy-button';
-import { FormMessage } from '@/components/text-field';
-import { Button } from '@/components/ui/button';
+import { Button, FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { confirmTwoFactorEnrolment, startTwoFactorEnrolment } from '@/lib/auth-api';
 import { pathAfterSignIn } from '@/lib/held-invite';
@@ -102,7 +101,7 @@ function EnrolTwoFactorScreen() {
       >
         <div className="grid gap-4">
           {start.isError ? <StartFailure error={start.error} /> : null}
-          <Button autoFocus onClick={() => start.mutate()} disabled={start.isPending}>
+          <Button autoFocus onClick={() => start.mutate()} pending={start.isPending}>
             {start.isPending ? 'Preparing your key' : 'Show my setup key'}
           </Button>
         </div>
@@ -124,7 +123,7 @@ function EnrolTwoFactorScreen() {
             On this phone, open the link. On another device, choose to enter a setup key in your app
             and type the key below. A QR code is not shown yet. This key is shown only now.
           </p>
-          <Button asChild variant="outline">
+          <Button asChild variant="secondary">
             <a href={start.data.otpauthUri}>Open in authenticator app</a>
           </Button>
           <p className="text-sm font-medium" id="setup-key-label">
@@ -148,7 +147,7 @@ function EnrolTwoFactorScreen() {
           <h2 className="text-sm font-medium">2. Enter the code from your app</h2>
           {confirm.isError ? <ConfirmFailure error={confirm.error} /> : null}
           <CodeField value={code} onChange={setCode} error={codeError} />
-          <Button type="submit" disabled={confirm.isPending}>
+          <Button type="submit" className="w-full" pending={confirm.isPending}>
             {confirm.isPending ? 'Checking' : 'Finish setup'}
           </Button>
         </form>

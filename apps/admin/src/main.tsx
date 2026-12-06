@@ -1,3 +1,4 @@
+import { UiRoot } from '@aos/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
@@ -5,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { LazyErrorState, LazyNotFoundState } from '@/components/lazy-states';
 import { createQueryClient } from '@/lib/query-client';
 import { routeTree } from './routeTree.gen';
+import '@aos/ui/fonts';
 import './styles/app.css';
 
 const queryClient = createQueryClient();
@@ -34,7 +36,9 @@ if (!rootElement) throw new Error('The #root element is missing from index.html'
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <UiRoot>
+        <RouterProvider router={router} />
+      </UiRoot>
     </QueryClientProvider>
   </StrictMode>,
 );

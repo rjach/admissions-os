@@ -44,6 +44,7 @@ Rules in `.claude/rules/` load automatically and are binding. Terms are defined 
 ## How to work
 
 - Start a feature with the `build-feature` skill. It runs the scope, security and compliance checks in order.
+- Use `ui-craft` for any interface work, and run it the moment the founder comments on the UI.
 - Use `api-endpoint` for a route, `frontend-screen` for a screen, `db-schema-change` for the schema, `write-unit-tests` for tests. The `backend-engineer`, `frontend-engineer` and `test-engineer` agents do the work.
 - No new package without the founder's approval. See `.claude/rules/dependencies.md`.
 - When a belief changes, run `log-learning` in the same session.

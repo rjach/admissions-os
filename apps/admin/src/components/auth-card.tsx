@@ -1,7 +1,7 @@
-import type { SubmitEvent, ReactNode } from 'react';
-import { LogoMark } from '@/icons';
+import { AuthLayout } from '@aos/ui';
+import type { ReactNode, SubmitEvent } from 'react';
 
-/** The single centred card every sign-in step uses. */
+/** Every sign-in step: the admin frame, one short form, and the safety line beneath it. */
 export function AuthCard({
   title,
   description,
@@ -14,20 +14,16 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <form
-        noValidate
-        onSubmit={onSubmit}
-        className="bg-card w-full max-w-sm space-y-4 rounded-lg border p-6"
-      >
-        <LogoMark aria-hidden="true" className="text-primary size-8" />
-        <div>
-          <h1 className="text-xl font-semibold">{title}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{description}</p>
-        </div>
+    <AuthLayout
+      title={title}
+      description={description}
+      product="Admin"
+      footer="Admin access is logged. Every change is kept in the admin audit log with your name."
+    >
+      <form noValidate onSubmit={onSubmit} className="grid gap-4">
         {children}
       </form>
-    </main>
+    </AuthLayout>
   );
 }
 

@@ -1,19 +1,38 @@
+import {
+  Button,
+  Crumb,
+  DatePicker,
+  Field,
+  Input,
+  ListSkeleton,
+  Page,
+  PageHeader,
+  SegmentedControl,
+  Section,
+  Select,
+  toast,
+  todayIso,
+  addDays,
+  type DatePreset,
+} from '@aos/ui';
 import type { Plan, TenantDetail } from '@aos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState, type SubmitEvent, type ReactNode } from 'react';
-import { Field } from '@/components/field';
+import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { FormError, issueFor } from '@/components/form-error';
-import { PageHeader, Section } from '@/components/page';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState } from '@/components/states';
-import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/input';
-import { ListSkeleton } from '@/components/ui/skeleton';
 import { adminChanges, adminKeys, plansQuery, tenantQuery } from '@/lib/admin-api';
 import { formatDate, formatMoney, label } from '@/lib/format';
 
 const MINOR_UNITS_PER_MAJOR = 100;
+
+const END_PRESETS: DatePreset[] = [
+  { label: 'In 30 days', days: 30 },
+  { label: 'In 60 days', days: 60 },
+  { label: 'In 3 months', months: 3 },
+  { label: 'In 6 months', months: 6 },
+];
 
 type Submit = (body: Record<string, unknown>) => Promise<unknown>;
 
@@ -23,21 +42,27 @@ interface LocalProblem {
   message: string;
 }
 
-/** One change form: its fields, the reason, the error and the success line. */
+/** One change form: its fields, the reason, the error, and a toast on success. */
 function ChangeForm({
   title,
+  description,
   submitLabel,
+  pendingLabel,
+  successMessage,
   validate,
   body,
   send,
   children,
 }: {
   title: string;
+  description: string;
   submitLabel: string;
+  pendingLabel: string;
+  successMessage: string;
   validate: () => LocalProblem | undefined;
   body: () => Record<string, unknown>;
   send: Submit;
-  children: (error: unknown) => ReactNode;
+  children: (problem: unknown) => ReactNode;
 }) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
@@ -47,11 +72,13 @@ function ChangeForm({
     onSuccess: async () => {
       setReason('');
       setChecked(false);
+      toast.success(successMessage, {
+        description: 'The tenant sees this in its audit log as Admissions OS support.',
+      });
       await queryClient.invalidateQueries({ queryKey: adminKeys.allTenants });
     },
   });
   const fieldError = checked ? validate() : undefined;
-  const reasonProblem = checked ? reasonError(reason) : undefined;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,23 +88,22 @@ function ChangeForm({
   }
 
   return (
-    <Section title={title}>
-      <form noValidate onSubmit={submit} className="space-y-3">
+    <Section title={title} description={description}>
+      <form noValidate onSubmit={submit} className="grid gap-4 p-4 sm:p-5">
         {children(fieldError ?? change.error)}
         <ReasonField
           value={reason}
           onChange={setReason}
-          error={reasonProblem ?? issueFor(change.error, 'body.reason')}
+          error={
+            (checked ? reasonError(reason) : undefined) ?? issueFor(change.error, 'body.reason')
+          }
         />
         <FormError error={change.error} />
-        {change.isSuccess ? (
-          <p role="status" className="text-sm font-medium">
-            Saved. The tenant sees this change in its audit log as Admissions OS support.
-          </p>
-        ) : null}
-        <Button type="submit" disabled={change.isPending}>
-          {change.isPending ? 'Saving' : submitLabel}
-        </Button>
+        <div className="flex justify-end border-t pt-4">
+          <Button type="submit" pending={change.isPending}>
+            {change.isPending ? pendingLabel : submitLabel}
+          </Button>
+        </div>
       </form>
     </Section>
   );
@@ -95,6 +121,10 @@ function fieldMessage(problem: unknown, path: string): string | undefined {
   return issueFor(problem, path);
 }
 
+function planPrice(plan: Plan): string {
+  return `${formatMoney(plan.priceMinorUnits, plan.currency)} per branch per ${plan.interval}`;
+}
+
 function PlanForm({ tenant, plans }: { tenant: TenantDetail; plans: Plan[] }) {
   const subscription = tenant.subscription;
   const [planCode, setPlanCode] = useState('');
@@ -107,7 +137,10 @@ function PlanForm({ tenant, plans }: { tenant: TenantDetail; plans: Plan[] }) {
   return (
     <ChangeForm
       title="Change plan"
+      description={`Currently on ${subscription.planCode}. Only plans billed in ${subscription.currency} are offered.`}
       submitLabel="Change plan"
+      pendingLabel="Changing plan"
+      successMessage="Plan changed"
       validate={() => (planCode ? undefined : { path: 'body.planCode', message: 'Choose a plan' })}
       body={() => ({ planCode, effect })}
       send={(body) => adminChanges.changePlan(tenant.organisation.id, body)}
@@ -117,32 +150,28 @@ function PlanForm({ tenant, plans }: { tenant: TenantDetail; plans: Plan[] }) {
           <Field label="New plan" error={fieldMessage(problem, 'body.planCode')}>
             <Select
               value={planCode}
-              onChange={(event) => {
-                setPlanCode(event.target.value);
-              }}
-            >
-              <option value="">Choose a plan</option>
-              {choices.map((plan) => (
-                <option key={plan.code} value={plan.code}>
-                  {plan.name}, {formatMoney(plan.priceMinorUnits, plan.currency)} per{' '}
-                  {plan.interval}
-                </option>
-              ))}
-            </Select>
+              onChange={setPlanCode}
+              placeholder={choices.length ? 'Choose a plan' : 'No other plan in this currency'}
+              disabled={choices.length === 0}
+              options={choices.map((plan) => ({
+                value: plan.code,
+                label: plan.name,
+                description: planPrice(plan),
+              }))}
+            />
           </Field>
           <Field
             label="Takes effect"
-            hint={`Upgrades now are charged pro rata on the next invoice. The next billing date is ${formatDate(subscription.nextBillingDate)}.`}
+            hint={`Upgrades that take effect now are charged pro rata on the next invoice, ${formatDate(subscription.nextBillingDate)}.`}
           >
-            <Select
+            <SegmentedControl
               value={effect}
-              onChange={(event) => {
-                setEffect(event.target.value as 'now' | 'next_billing_date');
-              }}
-            >
-              <option value="next_billing_date">{label('next_billing_date')}</option>
-              <option value="now">{label('now')}</option>
-            </Select>
+              onChange={setEffect}
+              options={[
+                { value: 'next_billing_date', label: label('next_billing_date') },
+                { value: 'now', label: label('now') },
+              ]}
+            />
           </Field>
         </>
       )}
@@ -158,7 +187,10 @@ function CustomPriceForm({ tenant }: { tenant: TenantDetail }) {
   return (
     <ChangeForm
       title="Custom price"
+      description="Overrides the plan price until the end date. A custom price always ends."
       submitLabel="Set custom price"
+      pendingLabel="Saving price"
+      successMessage="Custom price set"
       validate={() => {
         if (amount === '' || !Number.isFinite(minorUnits) || minorUnits < 0) {
           return { path: 'body.priceMinorUnits', message: 'Enter a price' };
@@ -169,34 +201,31 @@ function CustomPriceForm({ tenant }: { tenant: TenantDetail }) {
       send={(body) => adminChanges.setCustomPrice(tenant.organisation.id, body)}
     >
       {(problem) => (
-        <>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label={`Price per branch per month, ${currency}`}
-            hint="Overrides the plan price until the end date."
+            label="Price per branch per month"
             error={fieldMessage(problem, 'body.priceMinorUnits')}
           >
             <Input
               inputMode="decimal"
+              placeholder="0.00"
+              className="tabular pl-14"
               value={amount}
+              leading={<span className="text-xs font-medium">{currency}</span>}
               onChange={(event) => {
-                setAmount(event.target.value);
+                setAmount(event.target.value.replace(/[^\d.]/g, ''));
               }}
             />
           </Field>
-          <Field
-            label="Ends on"
-            hint="Required. A custom price always ends."
-            error={fieldMessage(problem, 'body.endsOn')}
-          >
-            <Input
-              type="date"
+          <Field label="Ends on" error={fieldMessage(problem, 'body.endsOn')}>
+            <DatePicker
               value={endsOn}
-              onChange={(event) => {
-                setEndsOn(event.target.value);
-              }}
+              onChange={setEndsOn}
+              min={addDays(todayIso(), 1)}
+              presets={END_PRESETS}
             />
           </Field>
-        </>
+        </div>
       )}
     </ChangeForm>
   );
@@ -208,7 +237,14 @@ function ExtendPilotForm({ tenant }: { tenant: TenantDetail }) {
   return (
     <ChangeForm
       title="Extend pilot"
+      description={
+        current
+          ? `The pilot ends ${formatDate(current)}. The first invoice moves with it.`
+          : 'The first invoice moves with the pilot end date.'
+      }
       submitLabel="Extend pilot"
+      pendingLabel="Extending pilot"
+      successMessage="Pilot extended"
       validate={() =>
         pilotEndsOn ? undefined : { path: 'body.pilotEndsOn', message: 'Choose the new end date' }
       }
@@ -216,21 +252,12 @@ function ExtendPilotForm({ tenant }: { tenant: TenantDetail }) {
       send={(body) => adminChanges.extendPilot(tenant.organisation.id, body)}
     >
       {(problem) => (
-        <Field
-          label="Pilot now ends on"
-          hint={
-            current
-              ? `Currently ends ${formatDate(current)}. The first invoice moves with it.`
-              : undefined
-          }
-          error={fieldMessage(problem, 'body.pilotEndsOn')}
-        >
-          <Input
-            type="date"
+        <Field label="Pilot now ends on" error={fieldMessage(problem, 'body.pilotEndsOn')}>
+          <DatePicker
             value={pilotEndsOn}
-            onChange={(event) => {
-              setPilotEndsOn(event.target.value);
-            }}
+            onChange={setPilotEndsOn}
+            min={current ? addDays(current.slice(0, 10), 1) : addDays(todayIso(), 1)}
+            presets={END_PRESETS}
           />
         </Field>
       )}
@@ -248,36 +275,53 @@ export function ChangePlanScreen({
 }) {
   const tenant = useQuery(tenantQuery(organisationId));
   const plans = useQuery(plansQuery);
-  if (tenant.isPending || plans.isPending) return <ListSkeleton rows={6} label="Loading plan" />;
-  if (tenant.isError)
-    return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />;
-  if (plans.isError) return <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />;
+  const name = tenant.data?.organisation.name ?? 'Tenant';
+  const crumbs = (
+    <>
+      <Crumb>
+        <Link to="/tenants">Tenants</Link>
+      </Crumb>
+      <Crumb>
+        <Link to="/tenants/$organisationId" params={{ organisationId }}>
+          {name}
+        </Link>
+      </Crumb>
+      <Crumb current>Plan and price</Crumb>
+    </>
+  );
+
+  if (tenant.isPending || plans.isPending) {
+    return (
+      <Page crumbs={crumbs} width="narrow">
+        <ListSkeleton rows={6} label="Loading plan" />
+      </Page>
+    );
+  }
+  if (tenant.isError || plans.isError) {
+    const failed = tenant.isError ? tenant : plans;
+    return (
+      <Page crumbs={crumbs} width="narrow">
+        <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
+      </Page>
+    );
+  }
 
   const subscription = tenant.data.subscription;
   return (
-    <>
+    <Page crumbs={crumbs} width="narrow">
       <PageHeader
-        title={`Plan and price: ${tenant.data.organisation.name}`}
+        title="Plan and price"
         description={
           subscription
-            ? `On ${subscription.planCode}, ${label(subscription.status)}, billed by ${label(subscription.billingRail)}.`
-            : 'This tenant has no subscription.'
-        }
-        action={
-          <Link
-            to="/tenants/$organisationId"
-            params={{ organisationId }}
-            className="text-primary text-sm underline underline-offset-4"
-          >
-            Back to the tenant
-          </Link>
+            ? `${name} is on ${subscription.planCode}, ${label(subscription.status).toLowerCase()}, billed by ${label(subscription.billingRail)}.`
+            : `${name} has no subscription.`
         }
       />
-      <div className="grid max-w-2xl gap-4">
+      <div className="grid gap-8">
         <PlanForm tenant={tenant.data} plans={plans.data.items} />
         {canSetCustomPrice ? <CustomPriceForm tenant={tenant.data} /> : null}
         {subscription?.status === 'pilot' ? <ExtendPilotForm tenant={tenant.data} /> : null}
       </div>
-    </>
+    </Page>
   );
 }

@@ -1,0 +1,69 @@
+---
+name: ui-craft
+description: Design and review any screen, component, dialog or copy in apps/web, apps/admin or packages/ui to the founder's bar (Linear, Notion). Lists what to do and what never to do, and how to record UI feedback. Use for every UI change, every UI review, and the moment the founder comments on the interface.
+---
+
+# UI craft
+
+The bar is Linear and Notion: calm, dense where it helps, nothing decorative, every pixel on purpose. A consultancy owner should trust it on sight; a counsellor should never wait or guess. Read `.claude/rules/frontend.md` first. Components live in `@aos/ui` (`packages/ui`).
+
+## When the founder gives UI feedback
+
+Do this before changing any code, in the same session:
+
+1. Add an entry to `docs/learning-log.md` with the `log-learning` skill, under "Founder corrections" as well. Quote what was wrong, in their words.
+2. Turn it into a rule: add a line to **Do** or **Never** below. If it can be checked, also make it a lint rule, a hook or a test.
+3. Then fix every place it applies, in both apps, not only the screen that was named.
+
+The same comment twice means step 2 was skipped.
+
+## Do
+
+**Structure**
+- One frame: the sidebar (`Sidebar`, `AppFrame`). No top navigation bar. Each page has a 48px header with the sidebar toggle and breadcrumbs, then `PageHeader`.
+- The sidebar holds the workspace switcher at the top, search (⌘K), sections of places, and the person's menu at the bottom. It collapses to icons with tooltips and becomes a sheet on phones.
+- `Page` widths: `narrow` for forms, `default` for lists, `wide` for tables.
+- Lists are one raised card with dividers, not a stack of bordered boxes.
+
+**Controls**
+- Pick, do not type: a person, tenant, plan, role, action or date is chosen from a `Select`, `Combobox` or `DatePicker`, with names and descriptions. A raw ID is never asked for and never shown as the main label.
+- Two to four choices: `SegmentedControl`. On or off: `Switch`. Several of a set: `CheckboxGroup` with a description per option.
+- Dates have presets ("In 30 days") and a minimum when the past makes no sense.
+- Filters apply as you choose them. A text search is debounced. "Clear filters" appears only when a filter is set.
+- Buttons show `pending` with a spinner and a present-tense label ("Saving role"). A dialog cannot be closed while its action is pending.
+- Row actions sit behind a `⋯` menu named "Manage <name>". Your own row has none.
+
+**Feedback**
+- Every change ends in a toast that says what happened, in the past tense ("Plan changed").
+- Destructive or session-ending actions use `ConfirmDialog`, name the consequence, focus Cancel first, and say "Deactivate", not "OK". Signing out is confirmed.
+- Field errors appear under the field, tied by `aria-describedby`, after the first submit. Form errors use `FormMessage`.
+- Every empty, loading, error, no-access and not-found state is designed: skeleton in the content's shape, illustration, one next step.
+
+**Visual**
+- Tokens only (`bg-card`, `text-muted-foreground`, `bg-primary-soft`). Check light and dark, and at least two accents.
+- Type: 13px body in dense UI, 22px page titles with tight tracking, `tabular` for numbers and dates.
+- Spacing on a 4px grid. Group with space first, then a divider, then a card. Never all three.
+- Motion: short (150 to 250 ms), opacity and transform only, through `transitions` in `@aos/ui`. It must respect the motion preference.
+- Responsive from 360px: dialogs become bottom sheets, row details wrap below the name, touch targets reach 44px.
+
+**Preferences**
+- Mode (system, light, dark), accent, font, text size, density, corners, sidebar and motion live in the appearance dialog and the command menu. A new visual option goes there, not in a page.
+
+## Never
+
+- A native `<select>`, date input, checkbox or radio.
+- A field that asks for an ID, a code the system already knows, or anything a list could offer.
+- A top navigation bar, or a second way to reach a place that adds nothing.
+- Sign-out, deactivation, deletion or anything irreversible on one click.
+- Raw colours, inline styles, emoji as icons, gradients or glows on content (the logo and the sign-in backdrop are the only ones).
+- Generic AI look: centred hero cards everywhere, oversized rounded boxes, purple-to-pink gradients, "Welcome back!" headings, exclamation marks, filler copy.
+- A spinner for a whole page, or layout that jumps when data arrives.
+- Text that claims what the product cannot do (see `claims-and-wording.md`).
+- A component copied into one app that the other could use. It goes in `@aos/ui`.
+
+## Before calling UI work done
+
+1. Run it in the browser: light and dark, 360px and desktop, keyboard only through the main action.
+2. Tests drive the custom controls through `@aos/ui/test` (`chooseOption`, `pickFromCombobox`, `openMenu`, `chooseDatePreset`, `chooseSegment`).
+3. `pnpm check`, then `pnpm build && pnpm size`.
+4. Say in the report what you checked in the browser and what you did not.
