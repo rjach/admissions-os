@@ -3,8 +3,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse, safeParse, type $ZodType } from 'zod/v4/core';
 import { recordAudit } from '../audit/audit';
 import type { SessionResolver } from '../auth/session';
+import { sessionCookieFor, type SessionCookie } from '../auth/session-cookie';
 import { runWithContext, type Actor } from '../context';
-import type { Database, TenantTransaction } from '../db/database';
+import type { Database, DirectoryDb, TenantTransaction } from '../db/database';
 import { AppError } from '../errors';
 
 /**
@@ -32,6 +33,8 @@ const READ_METHOD: HttpMethod = 'GET';
 export interface RouteDependencies {
   db: Database;
   resolveSession: SessionResolver;
+  /** Mark cookies Secure. True in production; false for the plain-http local stack. */
+  secureCookies: boolean;
 }
 
 /** A route ready to be attached to the server. */
@@ -57,7 +60,16 @@ export interface TenantHandlerContext<TBody, TQuery, TParams> extends ParsedInpu
   actor: Actor;
   /** Already limited to the actor's organisation. Handlers have no other way to reach data. */
   db: TenantTransaction;
+  /** People by email and organisation names. Never sessions or credentials. */
+  directory: DirectoryDb;
+  sessionCookie: SessionCookie;
   requestId: string;
+}
+
+/** Per-route limit on top of the server-wide one, for routes an attacker would hammer. */
+interface RouteRateLimit {
+  max: number;
+  timeWindow: string;
 }
 
 interface TenantRouteDefinition<TBody, TQuery, TParams, TOutput> {
@@ -76,12 +88,22 @@ interface TenantRouteDefinition<TBody, TQuery, TParams, TOutput> {
   handler: (context: TenantHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
+export interface PublicHandlerContext<TBody, TQuery, TParams> extends ParsedInput<
+  TBody,
+  TQuery,
+  TParams
+> {
+  sessionCookie: SessionCookie;
+  requestId: string;
+}
+
 interface PublicRouteDefinition<TBody, TQuery, TParams, TOutput> {
   method: HttpMethod;
   url: string;
   input?: InputSchemas<TBody, TQuery, TParams>;
   output: Schema<TOutput>;
-  handler: (context: ParsedInput<TBody, TQuery, TParams> & { db: Database }) => Promise<TOutput>;
+  rateLimit?: RouteRateLimit;
+  handler: (context: PublicHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
 function parsePart<TValue>(
@@ -136,11 +158,11 @@ export function tenantRoute<
     );
   }
 
-  return (app, { db, resolveSession }) => {
+  return (app, { db, resolveSession, secureCookies }) => {
     app.route({
       method: definition.method,
       url: definition.url,
-      handler: async (request) => {
+      handler: async (request, reply) => {
         const actor = await resolveSession(request);
         if (!actor) throw new AppError('unauthenticated', 'Sign in to continue');
         if (!can(actor.role, definition.action)) {
@@ -150,19 +172,21 @@ export function tenantRoute<
         }
         const input = parseInput(definition.input, request);
         const requestId = request.id;
+        const shared = {
+          ...input,
+          actor,
+          requestId,
+          directory: db.directory,
+          sessionCookie: sessionCookieFor(request, reply, secureCookies),
+        };
 
         const output = await runWithContext({ requestId, actor }, async () => {
           const audit = definition.audit;
           if (!audit) {
-            return definition.handler({ ...input, actor, requestId, db: db.tenant });
+            return definition.handler({ ...shared, db: db.tenant });
           }
           return db.tenant.$transaction(async (transaction) => {
-            const result = await definition.handler({
-              ...input,
-              actor,
-              requestId,
-              db: transaction,
-            });
+            const result = await definition.handler({ ...shared, db: transaction });
             const resource = audit.resource(result);
             await recordAudit(transaction, actor, requestId, {
               action: audit.action,
@@ -180,8 +204,9 @@ export function tenantRoute<
 }
 
 /**
- * Declares a route that needs no sign-in, such as a health check. A public
- * route gets no tenant client, so it cannot read tenant data.
+ * Declares a route that needs no sign-in: a health check, or a sign-in step.
+ * The handler gets no database client at all. A sign-in step reaches data
+ * only through the operations platform/auth gives its module.
  */
 export function publicRoute<
   TBody = undefined,
@@ -189,14 +214,19 @@ export function publicRoute<
   TParams = undefined,
   TOutput = unknown,
 >(definition: PublicRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
-  return (app, { db }) => {
+  return (app, { secureCookies }) => {
     app.route({
       method: definition.method,
       url: definition.url,
-      handler: async (request) => {
+      ...(definition.rateLimit ? { config: { rateLimit: definition.rateLimit } } : {}),
+      handler: async (request, reply) => {
         const input = parseInput(definition.input, request);
         const output = await runWithContext({ requestId: request.id }, () =>
-          definition.handler({ ...input, db }),
+          definition.handler({
+            ...input,
+            requestId: request.id,
+            sessionCookie: sessionCookieFor(request, reply, secureCookies),
+          }),
         );
         return parse(definition.output, output);
       },

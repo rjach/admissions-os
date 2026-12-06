@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "seed:dev": "tsx --env-file-if-exists=.env scripts/seed-dev.ts"
   },
   "dependencies": {
     "@aos/shared": "workspace:*",

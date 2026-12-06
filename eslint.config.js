@@ -117,9 +117,62 @@ export default tseslint.config(
     },
   },
   {
-    // The two entry points that read the environment: the server, and the integration test set-up.
-    files: ['apps/api/src/server.ts', 'apps/api/src/test/integration-setup.ts'],
+    // The entry points that read the environment: the server, the integration test set-up, and the dev seed.
+    files: [
+      'apps/api/src/server.ts',
+      'apps/api/src/test/integration-setup.ts',
+      'apps/api/scripts/seed-dev.ts',
+    ],
     rules: { 'no-restricted-properties': 'off' },
+  },
+
+  {
+    // Modules reach global models only through the directory a handler receives.
+    // Sessions and credentials stay inside platform/auth.
+    files: ['apps/api/src/modules/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: apiBoundaries,
+          patterns: [
+            {
+              group: ['**/platform/db/database'],
+              allowTypeImports: true,
+              message:
+                'Modules never create or hold a database client. Use the tenant client and directory a handler receives.',
+            },
+            {
+              group: ['**/platform/auth/staff-auth'],
+              allowTypeImports: true,
+              message:
+                'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
+            },
+            {
+              group: ['**/platform/auth/organisation-scope'],
+              allowTypeImports: true,
+              message:
+                'Modules never choose which organisation to work in. The route pipeline sets it from the session.',
+            },
+            {
+              group: ['**/platform/context'],
+              importNames: ['runWithContext'],
+              message:
+                'Modules never set the request context, which holds the organisation. Read it with currentContext().',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='global']",
+          message:
+            'Modules never use the global client. Use the directory, or an operation from platform/auth.',
+        },
+      ],
+    },
   },
 
   // ---------- Web and shared ----------

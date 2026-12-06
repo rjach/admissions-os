@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
+import { buildAuthApp, get, post, TestClock, tokenFromInviteUrl } from '../../test/auth-harness';
 import { captureLogs, type CapturedLogger } from '../../test/log-capture';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
 import type { Actor } from '../context';
@@ -18,6 +19,8 @@ import { tenantRoute } from './route';
 let app: FastifyInstance;
 let db: Database;
 let logs: CapturedLogger;
+
+const WEB_ORIGIN = 'http://localhost:5173';
 
 const studentInput = z.strictObject({ passportNumber: z.string().length(9) });
 
@@ -45,7 +48,7 @@ beforeAll(async () => {
   };
   logs = captureLogs('trace');
   app = await buildApp({
-    env: { WEB_ORIGIN: 'http://localhost:5173', COOKIE_SECRET: 'x'.repeat(32) },
+    env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: logs.logger,
     db,
     resolveSession: () => Promise.resolve(actor),
@@ -68,11 +71,21 @@ describe('a passport number never reaches the logs', () => {
     ['in a cookie', { method: 'GET', url: '/api/health', headers: { cookie: `p=${passport}` } }],
     [
       'in a body that fails validation',
-      { method: 'POST', url: '/api/students/check', payload: { passportNumber: passport } },
+      {
+        method: 'POST',
+        url: '/api/students/check',
+        headers: { origin: WEB_ORIGIN },
+        payload: { passportNumber: passport },
+      },
     ],
     [
       'in an unknown body field',
-      { method: 'POST', url: '/api/students/check', payload: { other: passport } },
+      {
+        method: 'POST',
+        url: '/api/students/check',
+        headers: { origin: WEB_ORIGIN },
+        payload: { other: passport },
+      },
     ],
     [
       'in a body that is not JSON',
@@ -80,7 +93,7 @@ describe('a passport number never reaches the logs', () => {
         method: 'POST',
         url: '/api/students/check',
         payload: `{"passportNumber": "${passport}"`,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', origin: WEB_ORIGIN },
       },
     ],
   ] as const)('when sent %s', async (_where, request) => {
@@ -89,5 +102,83 @@ describe('a passport number never reaches the logs', () => {
     expect(findSyntheticData(response.body)).toBeUndefined();
     expect(logs.lines.length).toBeGreaterThan(0);
     expect(findSyntheticData(logs.lines.join('\n'))).toBeUndefined();
+  });
+});
+
+describe('sign-in details never reach the logs', () => {
+  // A password is personal and secret. It is synthetic and obviously so.
+  const password = 'SYNTHETIC-PASSWORD-LEAK-000';
+  let authApp: FastifyInstance;
+  let authLogs: CapturedLogger;
+
+  beforeAll(async () => {
+    const organisation = await db.global.organisation.create({
+      data: {
+        name: 'Synthetic sign-in leak test',
+        slug: `leak-auth-${Date.now().toString()}`,
+        countryCode: 'NP',
+      },
+      select: { id: true },
+    });
+    const owner: Actor = {
+      userId: '0123456789abcdef01234567',
+      orgId: organisation.id,
+      role: 'owner',
+      branchIds: [],
+    };
+    authLogs = captureLogs('trace');
+    authApp = await buildAuthApp(db, new TestClock(), {
+      logger: authLogs.logger,
+      resolveSession: () => Promise.resolve(owner),
+    });
+  });
+
+  afterAll(async () => {
+    await authApp.close();
+  });
+
+  function expectNothingLogged(): void {
+    const logged = authLogs.lines.join('\n');
+    expect(authLogs.lines.length).toBeGreaterThan(0);
+    expect(findSyntheticData(logged)).toBeUndefined();
+    expect(logged).not.toContain(password);
+  }
+
+  it('through invite, accept-invite and sign-in, right and wrong', async () => {
+    authLogs.lines.length = 0;
+    const invited = await post(authApp, '/members/invite', {
+      email: SYNTHETIC.email,
+      name: SYNTHETIC.studentName,
+      role: 'counsellor',
+      branchIds: [],
+    });
+    expect(invited.statusCode).toBe(200);
+    const accepted = await post(authApp, '/auth/accept-invite', {
+      token: tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl),
+      name: SYNTHETIC.studentName,
+      password,
+    });
+    const signedIn = await post(authApp, '/auth/sign-in', { email: SYNTHETIC.email, password });
+    const wrong = await post(authApp, '/auth/sign-in', {
+      email: SYNTHETIC.email,
+      password: `${password}-wrong`,
+    });
+    const malformed = await post(authApp, '/auth/sign-in', {
+      email: `${SYNTHETIC.email}@`,
+      password,
+    });
+
+    for (const response of [invited, accepted, signedIn, wrong, malformed]) {
+      expect(findSyntheticData(response.body)).toBeUndefined();
+      expect(response.body).not.toContain(password);
+    }
+    expectNothingLogged();
+  });
+
+  it('returns the email in the member list on purpose, and still logs none of it', async () => {
+    authLogs.lines.length = 0;
+    const members = await get(authApp, '/members');
+    expect(members.body).toContain(SYNTHETIC.email);
+    expectNothingLogged();
   });
 });

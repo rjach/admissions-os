@@ -1,9 +1,11 @@
 import { loadEnv } from './config/env';
-import { noSessionsYet } from './platform/auth/session';
+import { createBreachCheck } from './platform/auth/breach-check';
+import { createSessionResolver } from './platform/auth/session';
+import { usesSecureCookies } from './platform/auth/session-cookie';
 import { createDatabase } from './platform/db/database';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
-import { routes } from './routes';
+import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 
@@ -11,7 +13,20 @@ async function main(): Promise<void> {
   const env = loadEnv(process.env);
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
   const db = createDatabase(env.DATABASE_URL);
-  const app = await buildApp({ env, logger, db, resolveSession: noSessionsYet, routes });
+  const clock = () => new Date();
+  const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
+  const routes = createRoutes({
+    db,
+    clock,
+    encryptionKey: env.AUTH_ENCRYPTION_KEY,
+    checkPasswordBreached: createBreachCheck({
+      enabled: env.PASSWORD_BREACH_CHECK === 'on',
+      fetch,
+      logger,
+    }),
+    webOrigin: env.WEB_ORIGIN,
+  });
+  const app = await buildApp({ env, logger, db, resolveSession, routes });
 
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight before exiting, so a deploy never cuts a write in half.

@@ -7,6 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import type { ApiErrorBody } from '@aos/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import type { Env } from '../../config/env';
+import { usesSecureCookies } from '../auth/session-cookie';
 import { AppError } from '../errors';
 import type { RegisteredRoute, RouteDependencies } from './route';
 
@@ -14,17 +15,28 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const RATE_LIMIT_MAX_REQUESTS = 300;
 const RATE_LIMIT_WINDOW = '1 minute';
 const HTTP_TOO_MANY_REQUESTS = 429;
+const DEFAULT_PROXY_HOPS = 1;
 const HTTP_INTERNAL_ERROR = 500;
+const HTTP_BAD_REQUEST = 400;
 export const API_PREFIX = '/api';
 
-export interface AppDependencies extends RouteDependencies {
-  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET'>;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'> {
+  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> &
+    Partial<Pick<Env, 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
 }
 
 function errorBody(code: ApiErrorBody['error']['code'], message: string, requestId: string) {
   return { error: { code, message, requestId } } satisfies ApiErrorBody;
+}
+
+function isClientError(statusCode: number | undefined): boolean {
+  return (
+    statusCode !== undefined && statusCode >= HTTP_BAD_REQUEST && statusCode < HTTP_INTERNAL_ERROR
+  );
 }
 
 function registerErrorHandling(app: FastifyInstance): void {
@@ -46,12 +58,58 @@ function registerErrorHandling(app: FastifyInstance): void {
         .send(errorBody('rate_limited', 'Too many requests. Try again shortly', request.id));
     }
 
+    // The framework refused the request itself: an empty or malformed JSON body,
+    // an unsupported content type, a body over the limit. That is the client's
+    // mistake, not ours. Only the framework's code is logged; its message can quote input.
+    if ('statusCode' in error && isClientError(error.statusCode)) {
+      request.log.info({ code: error.code }, 'request refused by the framework');
+      return reply
+        .status(HTTP_BAD_REQUEST)
+        .send(errorBody('invalid_input', 'The request is not valid', request.id));
+    }
+
     // Anything else is a bug or an outage. The client gets a code and the request ID
     // to quote to support, and never a stack trace, a query or an internal name.
     request.log.error({ err: error }, 'unhandled error');
     return reply
       .status(HTTP_INTERNAL_ERROR)
       .send(errorBody('internal', 'Something went wrong', request.id));
+  });
+}
+
+/** Trusts the given number of proxy hops, counted from the connection inwards. */
+function trustNearestHops(hops: number): (address: string, hop: number) => boolean {
+  return (_address, hop) => hop < hops;
+}
+
+function originOf(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Refuses a request that changes data unless it comes from the web app. The
+ * session cookie is SameSite=Strict already; this is the second lock, and the
+ * one that still holds for an older browser that ignores SameSite.
+ */
+function refuseCrossSiteChanges(app: FastifyInstance, webOrigin: string): void {
+  const allowedOrigin = new URL(webOrigin).origin;
+  app.addHook('onRequest', (request, _reply, done) => {
+    if (SAFE_METHODS.has(request.method)) {
+      done();
+      return;
+    }
+    const { origin, referer } = request.headers;
+    const sender = origin === undefined ? originOf(referer) : originOf(origin);
+    if (sender === allowedOrigin) {
+      done();
+      return;
+    }
+    done(new AppError('forbidden', 'This request did not come from the Admissions OS app'));
   });
 }
 
@@ -69,8 +127,9 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     loggerInstance: logger,
     genReqId: () => randomUUID(),
     bodyLimit: BODY_LIMIT_BYTES,
-    // Behind a reverse proxy in every deployed environment; needed for the real client address.
-    trustProxy: true,
+    // A number, never true: true would trust every address in X-Forwarded-For,
+    // including ones the client wrote, and let it choose its own rate-limit key.
+    trustProxy: trustNearestHops(env.TRUST_PROXY_HOPS ?? DEFAULT_PROXY_HOPS),
   });
 
   await app.register(helmet);
@@ -80,10 +139,12 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(rateLimit, { max: RATE_LIMIT_MAX_REQUESTS, timeWindow: RATE_LIMIT_WINDOW });
 
   registerErrorHandling(app);
+  refuseCrossSiteChanges(app, env.WEB_ORIGIN);
 
+  const secureCookies = usesSecureCookies(env);
   await app.register(
     (api, _options, done) => {
-      for (const register of routes) register(api, { db, resolveSession });
+      for (const register of routes) register(api, { db, resolveSession, secureCookies });
       done();
     },
     { prefix: API_PREFIX },
