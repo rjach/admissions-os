@@ -50,6 +50,8 @@ const INSTREAM_COMMAND = Buffer.from('zINSTREAM\0', 'latin1');
 const LENGTH_PREFIX_BYTES = 4;
 const END_OF_STREAM = Buffer.alloc(LENGTH_PREFIX_BYTES);
 const REPLY_TERMINATOR = '\0';
+/** clamd's verdicts are one short line. Anything longer is not clamd, so it is not read further. */
+const MAX_REPLY_BYTES = 1024;
 
 const CLEAN_REPLY = /^stream: OK$/;
 const INFECTED_REPLY = /^stream: (.+) FOUND$/;
@@ -104,14 +106,22 @@ function connected(socket: Socket): Promise<boolean> {
   });
 }
 
-/** Resolves with what clamd sent once it sends its terminator or closes the connection. */
-function readReply(socket: Socket): Promise<string> {
+/**
+ * Resolves with what clamd sent once it sends its terminator or closes the
+ * connection, or with undefined as soon as the reply grows past the cap.
+ */
+function readReply(socket: Socket): Promise<string | undefined> {
   return new Promise((resolve) => {
     let received = '';
     socket.setEncoding('latin1');
     socket.on('data', (data: string) => {
       received += data;
-      if (received.includes(REPLY_TERMINATOR)) resolve(received);
+      if (received.length > MAX_REPLY_BYTES) {
+        resolve(undefined);
+        socket.destroy();
+      } else if (received.includes(REPLY_TERMINATOR)) {
+        resolve(received);
+      }
     });
     socket.once('close', () => resolve(received));
   });
@@ -148,7 +158,8 @@ async function exchange(
     // limit, for one), so a failed write still has an answer worth reading.
     if (!(error instanceof ClamdWriteError)) return failed('source_error');
   }
-  return parseClamdReply(await reply);
+  const replyText = await reply;
+  return replyText === undefined ? failed('unexpected_reply') : parseClamdReply(replyText);
 }
 
 /**

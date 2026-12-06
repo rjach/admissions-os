@@ -110,6 +110,24 @@ describe('scanWithClamd', () => {
     });
   });
 
+  it('refuses a reply longer than any clamd verdict', async () => {
+    const { address } = await fakeClamd(reply(`stream: ${'A'.repeat(2000)} FOUND`));
+    await expect(scanWithClamd(chunksOf('x'), address, LIMITS)).resolves.toEqual({
+      verdict: 'failed',
+      problem: 'unexpected_reply',
+    });
+  });
+
+  it('refuses a long reply that never sends its terminator', async () => {
+    const { address } = await fakeClamd((socket) => {
+      socket.write('A'.repeat(2000));
+    });
+    await expect(scanWithClamd(chunksOf('x'), address, LIMITS)).resolves.toEqual({
+      verdict: 'failed',
+      problem: 'unexpected_reply',
+    });
+  });
+
   it('gives up when clamd does not answer in time', async () => {
     const { address } = await fakeClamd(() => undefined);
     await expect(
@@ -171,6 +189,14 @@ describe('parseClamdReply', () => {
     ['stream: OK\0', { verdict: 'clean' }],
     ['stream: OK\n', { verdict: 'clean' }],
     ['stream: Eicar-Signature FOUND\0', { verdict: 'infected', signature: 'Eicar-Signature' }],
+    [
+      'stream: Heuristics.Encrypted.PDF FOUND\0',
+      { verdict: 'infected', signature: 'Heuristics.Encrypted.PDF' },
+    ],
+    [
+      'stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND\0',
+      { verdict: 'infected', signature: 'Heuristics.Limits.Exceeded.MaxFileSize' },
+    ],
     ['INSTREAM size limit exceeded. ERROR\0', { verdict: 'failed', problem: 'too_large' }],
     ['lstat() failed. ERROR\0', { verdict: 'failed', problem: 'scanner_error' }],
     ['', { verdict: 'failed', problem: 'unexpected_reply' }],
