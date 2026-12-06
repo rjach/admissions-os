@@ -3,7 +3,7 @@ import { Button, FormMessage, Progress, toast } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { RotateCw, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { completeUpload } from '@/lib/documents-actions';
+import { completeAndCheckUpload, waitForUploadCheck } from '@/lib/documents-actions';
 import { documentFailureMessage } from '@/lib/document-errors';
 import { REJECTION_REASON_LABELS } from '@/lib/document-labels';
 import { uploadDocument, type StorageTicket, type UploadSteps } from '@/lib/storage-upload';
@@ -13,9 +13,10 @@ const ACCEPTED_FILES = 'application/pdf,image/jpeg,image/png,image/heic,.pdf,.jp
 
 /**
  * Uploads one file straight to storage with a ticket, then asks the API to
- * check it. Shows progress and a way to cancel while the file moves, and
- * says plainly what the check found. A file whose check could not finish
- * stays in quarantine; "Check again" asks for the check once more.
+ * check it and waits for the check, which runs as a background job. Shows
+ * progress and a way to cancel while the file moves, and says plainly what
+ * the check found. A file whose check has not finished stays in quarantine;
+ * "Check again" waits once more, or queues a new check if the last one failed.
  */
 export function UploadControl({
   studentId,
@@ -39,13 +40,14 @@ export function UploadControl({
   const input = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
   const [percent, setPercent] = useState<number | undefined>();
-  const [waitingDocumentId, setWaitingDocumentId] = useState<string | null>(null);
+  const [unsettled, setUnsettled] = useState<UploadCompletion | null>(null);
 
   // Leaving the screen stops an upload in flight.
   useEffect(() => () => controller.current?.abort(), []);
 
   const settle = async (result: UploadCompletion) => {
-    setWaitingDocumentId(result.outcome === 'pending' ? result.documentId : null);
+    const stillOpen = result.outcome === 'pending' || result.outcome === 'failed';
+    setUnsettled(stillOpen ? result : null);
     if (result.outcome === 'clean') toast.success(`${name} uploaded and checked`);
     await onUploaded();
   };
@@ -57,7 +59,8 @@ export function UploadControl({
       return uploadDocument(
         {
           requestTicket,
-          complete: (documentId) => completeUpload(studentId, documentId),
+          complete: (documentId) =>
+            completeAndCheckUpload(studentId, documentId, controller.current?.signal),
           ...(send ? { send } : {}),
         },
         file,
@@ -73,7 +76,10 @@ export function UploadControl({
   });
 
   const recheck = useMutation({
-    mutationFn: (documentId: string) => completeUpload(studentId, documentId),
+    mutationFn: (last: UploadCompletion) =>
+      last.outcome === 'failed'
+        ? completeAndCheckUpload(studentId, last.documentId)
+        : waitForUploadCheck(studentId, last.documentId),
     onSuccess: settle,
   });
 
@@ -82,7 +88,7 @@ export function UploadControl({
     // Clear the input so choosing the same file again starts a new upload.
     event.target.value = '';
     if (!file) return;
-    setWaitingDocumentId(null);
+    setUnsettled(null);
     recheck.reset();
     upload.mutate(file);
   }
@@ -117,12 +123,12 @@ export function UploadControl({
             <X aria-hidden="true" />
           </Button>
         </div>
-      ) : waitingDocumentId ? (
+      ) : unsettled ? (
         <Button
           variant="secondary"
           size="sm"
           pending={recheck.isPending}
-          onClick={() => recheck.mutate(waitingDocumentId)}
+          onClick={() => recheck.mutate(unsettled)}
         >
           <RotateCw aria-hidden="true" />
           {recheck.isPending ? 'Checking' : 'Check again'}
@@ -159,6 +165,13 @@ function UploadOutcome({
           ? REJECTION_REASON_LABELS[outcome.rejectionReason]
           : 'The upload check refused this file.'}
       </FormMessage>
+    );
+  }
+  if (outcome?.outcome === 'failed') {
+    return (
+      <p role="status" className="text-muted-foreground max-w-xs text-xs leading-snug">
+        The check could not finish, so the file stays unusable. Check again to run it once more.
+      </p>
     );
   }
   if (outcome?.outcome === 'pending') {
