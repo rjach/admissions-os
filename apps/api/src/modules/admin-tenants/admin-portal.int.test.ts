@@ -1,3 +1,4 @@
+import { CreateTenantBodySchema } from '@aos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ADMIN_IDLE_TIMEOUT_MS } from '../../platform/admin-auth/admin-session';
@@ -26,6 +27,7 @@ import {
   TestClock,
   tokenFromInviteUrl,
 } from '../../test/auth-harness';
+import { createTenant as createTenantRecords } from './admin-tenants.service';
 
 /**
  * The admin portal on a real MongoDB: admin sign-in, create tenant and the
@@ -278,6 +280,28 @@ describe('create tenant and the handoff to the owner', () => {
     expect(actions).toEqual(
       expect.arrayContaining(['tenant.create', 'branch.create', 'member.invite']),
     );
+  });
+
+  it('undoes the organisation, subscription and plan change when the tenant side fails', async () => {
+    const body = CreateTenantBodySchema.parse(tenantBody(`undone-${Date.now().toString()}`));
+    const tenantSideFailure = new Error('Synthetic provisioning failure');
+
+    await expect(
+      db.admin.$transaction((transaction) =>
+        createTenantRecords(transaction, body, {
+          provisionNewTenant: () => Promise.reject(tenantSideFailure),
+          staffId: owner.staffId,
+          requestId: 'undone-request',
+          now: clock.now(),
+        }),
+      ),
+    ).rejects.toBe(tenantSideFailure);
+
+    const left = await db.admin.organisation.findMany({
+      where: { name: body.organisationName },
+      select: { id: true },
+    });
+    expect(left).toEqual([]);
   });
 
   it('lists the tenant with its counts and finds it by name', async () => {
