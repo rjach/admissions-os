@@ -1,13 +1,8 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext, type Actor } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
-import {
-  aiConfigFromEnv,
-  AI_PURPOSES,
-  createAiRunStore,
-  runAi,
-  RULES_REFUSAL_PROBE,
-} from './index';
+import { EVAL_PURPOSES, RULES_REFUSAL_PROBE } from './evals/eval-purposes';
+import { aiConfigFromEnv, createAiRunStore, runAi } from './index';
 import { type ModelProvider } from './provider';
 
 /**
@@ -60,7 +55,7 @@ beforeAll(async () => {
       RULES_REFUSAL_PROBE,
       { staffQuestion: 'Which documents does a loan-funded file need?' },
       {
-        registry: AI_PURPOSES,
+        registry: EVAL_PURPOSES,
         config: aiConfigFromEnv({
           AI_MODEL_FAST: 'claude-opus-5-5',
           AI_MODEL_STRONG: 'claude-opus-5-5',

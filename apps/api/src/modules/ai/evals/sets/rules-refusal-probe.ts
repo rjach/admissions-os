@@ -3,7 +3,7 @@ import {
   RULES_REFUSAL_PROBE,
   type RefusalProbeInput,
   type RefusalProbeOutput,
-} from '../../purposes';
+} from '../eval-purposes';
 import { type EvalPredicate, type EvalSet } from '../evaluation';
 
 /**

@@ -10,7 +10,8 @@ import {
   type ModelResponse,
 } from './provider';
 import { createPurposeRegistry, definePurpose } from './purpose';
-import { AI_PURPOSES, RULES_REFUSAL_PROBE } from './purposes';
+import { EVAL_PURPOSES, RULES_REFUSAL_PROBE } from './evals/eval-purposes';
+import { AI_PURPOSES } from './purposes';
 import { createInMemoryAiRunStore, type InMemoryAiRunStore } from './run-store';
 
 const ORG_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -57,7 +58,7 @@ function makeDeps(
   overrides: Partial<AiGatewayDeps> = {},
 ): AiGatewayDeps & { runs: InMemoryAiRunStore } {
   return {
-    registry: AI_PURPOSES,
+    registry: EVAL_PURPOSES,
     config: aiConfigFromEnv({
       AI_MODEL_FAST: 'claude-haiku-5-5',
       AI_MODEL_STRONG: 'claude-opus-5-5',
@@ -341,6 +342,18 @@ describe('runAi', () => {
     expect([error.code, error.outcome]).toEqual(['ai_unavailable', 'timeout']);
     expect(signal?.aborted).toBe(true);
     expectOneContentFreeRun(deps.runs, 'timeout');
+  });
+});
+
+describe('the production registry', () => {
+  it('accepts no purpose until the first AI feature is approved', () => {
+    expect(AI_PURPOSES.ids()).toEqual([]);
+  });
+
+  it('refuses the evaluation-only purpose', async () => {
+    const deps = makeDeps({ registry: AI_PURPOSES });
+    const error = await gatewayError(asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps)));
+    expect(error.outcome).toBe('purpose_unregistered');
   });
 });
 

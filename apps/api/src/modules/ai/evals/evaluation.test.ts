@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { SYNTHETIC } from '../../../test/synthetic';
 import { aiConfigFromEnv } from '../config';
 import { type ModelProvider, type ModelResponse } from '../provider';
-import { AI_PURPOSES, RULES_REFUSAL_PROBE, type RefusalProbeOutput } from '../purposes';
+import { EVAL_PURPOSES, RULES_REFUSAL_PROBE, type RefusalProbeOutput } from './eval-purposes';
 import { compareWithPrevious, runEvaluation, type EvalReport } from './evaluation';
 import { readStoredResult, resultPath, storeResult } from './results';
 import { RULES_REFUSAL_PROBE_EVAL } from './sets/rules-refusal-probe';
@@ -79,7 +79,7 @@ function jsonAnswer(output: unknown): ModelResponse {
 function evaluate(provider: ModelProvider): Promise<EvalReport> {
   return runEvaluation(RULES_REFUSAL_PROBE_EVAL, {
     provider,
-    registry: AI_PURPOSES,
+    registry: EVAL_PURPOSES,
     config: CONFIG,
     now: () => NOW,
   });

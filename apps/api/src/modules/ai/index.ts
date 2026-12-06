@@ -8,7 +8,7 @@ export { AiGatewayError, runAi, type AiGatewayDeps, type AiResult } from './gate
 export { COST_CURRENCY, MODEL_PRICES } from './pricing';
 export { createAnthropicProvider, type ModelProvider } from './provider';
 export { type AiPurpose, type PurposeRegistry } from './purpose';
-export { AI_PURPOSES, RULES_REFUSAL_PROBE, type RefusalProbeOutput } from './purposes';
+export { AI_PURPOSES } from './purposes';
 export {
   AI_RUN_OUTCOMES,
   createAiRunStore,

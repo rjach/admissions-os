@@ -1,6 +1,6 @@
 import { loadAiEnv } from '../../../config/env';
 import { aiConfigFromEnv, aiProviderFromEnv } from '../config';
-import { AI_PURPOSES } from '../purposes';
+import { EVAL_PURPOSES } from './eval-purposes';
 import { compareWithPrevious, runEvaluation, type EvalReport } from './evaluation';
 import { readStoredResult, resultPath, storeResult } from './results';
 import { EVAL_SETS, isEvalSetId } from './sets';
@@ -52,7 +52,7 @@ async function main(): Promise<number> {
   const set = EVAL_SETS[purposeId];
   const report = await runEvaluation(set, {
     provider,
-    registry: AI_PURPOSES,
+    registry: EVAL_PURPOSES,
     config: aiConfigFromEnv(env),
   });
   printReport(report);
