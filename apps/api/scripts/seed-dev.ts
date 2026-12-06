@@ -69,7 +69,7 @@ async function main(): Promise<void> {
       const invite = await db.tenant.$transaction((transaction) =>
         inviteMember(
           transaction,
-          db.global,
+          db.directory,
           { orgId: seededOrgId, userId: null },
           { ...OWNER, role: 'owner', branchIds: [] },
           { now: new Date(), webOrigin: env.WEB_ORIGIN },

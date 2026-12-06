@@ -80,7 +80,7 @@ export async function inviteOwner(
     db.tenant.$transaction((transaction) =>
       inviteMember(
         transaction,
-        db.global,
+        db.directory,
         { orgId, userId: null },
         { email, name: 'Synthetic Owner', role: 'owner', branchIds: [] },
         { now, webOrigin: WEB_ORIGIN },

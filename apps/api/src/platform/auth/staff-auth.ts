@@ -1,30 +1,27 @@
 import type { AcceptInviteBody, Session, SignInBody, SignInResult } from '@aos/shared';
-import { recordAudit, type AuditedChange } from '../../platform/audit/audit';
-import type { BreachCheck } from '../../platform/auth/breach-check';
-import { parseInviteToken } from '../../platform/auth/invite-token';
+import { recordAudit, type AuditedChange } from '../audit/audit';
+import type { BreachCheck } from './breach-check';
+import { parseInviteToken } from './invite-token';
 import {
   findActiveMembership,
   findActiveMemberships,
   runInOrganisation,
-} from '../../platform/auth/organisation-scope';
-import { hashPassword, spendPasswordCheckTime, verifyPassword } from '../../platform/auth/password';
-import { decryptSecret, encryptSecret } from '../../platform/auth/secret-box';
+} from './organisation-scope';
+import { hashPassword, spendPasswordCheckTime, verifyPassword } from './password';
+import { decryptSecret, encryptSecret } from './secret-box';
 import {
   completeTwoFactor,
   findUsableSession,
+  revokeSessionsInOrganisation,
   startPendingSession,
+  type Clock,
   type StoredSession,
-} from '../../platform/auth/session';
-import { hashToken, tokenHashesMatch } from '../../platform/auth/tokens';
-import {
-  base32Encode,
-  buildOtpauthUri,
-  createTotpSecret,
-  verifyTotp,
-} from '../../platform/auth/totp';
-import type { Actor } from '../../platform/context';
-import type { Database, GlobalDb } from '../../platform/db/database';
-import { AppError, notFound } from '../../platform/errors';
+} from './session';
+import { hashToken, tokenHashesMatch } from './tokens';
+import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from './totp';
+import type { Actor } from '../context';
+import type { Database, GlobalDb } from '../db/database';
+import { AppError, notFound } from '../errors';
 import { isLocked, recordFailedAttempt } from './lockout';
 
 /**
@@ -488,3 +485,49 @@ export async function acceptInvite(
     });
   });
 }
+
+export interface StaffAuthDependencies {
+  db: Database;
+  clock: Clock;
+  encryptionKey: Buffer;
+  checkPasswordBreached: BreachCheck;
+}
+
+/**
+ * Staff sign-in for the route layer. This is the only code outside
+ * platform/db that holds the full global client: routes get these functions
+ * and never a client that can read a session or a credential.
+ *
+ * @param dependencies - Database, clock, TOTP encryption key and breach check
+ * @returns The sign-in operations, each taking the request ID last
+ */
+export function createStaffAuth(dependencies: StaffAuthDependencies) {
+  const { db, clock, encryptionKey, checkPasswordBreached } = dependencies;
+  const context = (requestId: string) => ({ now: clock(), requestId });
+  const twoFactor = (requestId: string) => ({ ...context(requestId), encryptionKey });
+  return {
+    signIn: (body: SignInBody, requestId: string) => signIn(db, body, context(requestId)),
+    verifyTwoFactor: (token: string | undefined, code: string, requestId: string) =>
+      verifyTwoFactor(db, token, code, twoFactor(requestId)),
+    startTwoFactorEnrolment: (token: string | undefined, requestId: string) =>
+      startTwoFactorEnrolment(db, token, twoFactor(requestId)),
+    confirmTwoFactorEnrolment: (token: string | undefined, code: string, requestId: string) =>
+      confirmTwoFactorEnrolment(db, token, code, twoFactor(requestId)),
+    signOut: (token: string | undefined, requestId: string) =>
+      signOut(db, token, context(requestId)),
+    describeSession: (actor: Actor, requestId: string) => describeSession(db, actor, requestId),
+    switchOrganisation: (
+      actor: Actor,
+      token: string | undefined,
+      organisationId: string,
+      requestId: string,
+    ) => switchOrganisation(db, actor, token, organisationId, context(requestId)),
+    acceptInvite: (body: AcceptInviteBody, requestId: string) =>
+      acceptInvite(db, body, { ...context(requestId), checkPasswordBreached }),
+    /** Ends a member's sessions in one organisation, on deactivation or role change. */
+    revokeMemberSessions: (userId: string, orgId: string) =>
+      revokeSessionsInOrganisation(db.global, userId, orgId, clock()),
+  };
+}
+
+export type StaffAuth = ReturnType<typeof createStaffAuth>;

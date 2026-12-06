@@ -15,7 +15,7 @@ import {
   TestClock,
   uniqueSuffix,
 } from '../../test/auth-harness';
-import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './lockout';
+import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
 
 /**
  * Staff sign-in end to end on a real MongoDB: invite, accept, sign in, enrol

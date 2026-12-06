@@ -126,6 +126,23 @@ export default tseslint.config(
     rules: { 'no-restricted-properties': 'off' },
   },
 
+  {
+    // Modules reach global models only through the directory a handler receives.
+    // Sessions and credentials stay inside platform/auth.
+    files: ['apps/api/src/modules/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='global']",
+          message:
+            'Modules never use the global client. Use the directory, or an operation from platform/auth.',
+        },
+      ],
+    },
+  },
+
   // ---------- Web and shared ----------
   {
     files: ['apps/web/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],

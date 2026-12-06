@@ -10,27 +10,12 @@ import {
   TwoFactorCodeBodySchema,
   TwoFactorEnrolmentSchema,
 } from '@aos/shared';
-import type { BreachCheck } from '../../platform/auth/breach-check';
-import type { Clock } from '../../platform/auth/session';
-import type { Database } from '../../platform/db/database';
+import type { StaffAuth } from '../../platform/auth/staff-auth';
 import { publicRoute, tenantRoute, type RegisteredRoute } from '../../platform/http/route';
-import {
-  acceptInvite,
-  confirmTwoFactorEnrolment,
-  describeSession,
-  signIn,
-  signOut,
-  startTwoFactorEnrolment,
-  switchOrganisation,
-  verifyTwoFactor,
-} from './auth.service';
 
 export interface AuthDependencies {
-  /** Session and switch routes read memberships in organisations other than the active one. */
-  db: Database;
-  clock: Clock;
-  encryptionKey: Buffer;
-  checkPasswordBreached: BreachCheck;
+  /** Sign-in operations. The routes never get a client that can read a session or a credential. */
+  auth: StaffAuth;
 }
 
 // Per address, on top of the server-wide limit. Lockout protects an account;
@@ -40,11 +25,11 @@ const AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 /**
  * The sign-in, two-factor, session and invite acceptance routes.
  *
- * @param dependencies - Database, clock, TOTP encryption key and breach check
+ * @param dependencies - The staff sign-in operations from platform/auth
  * @returns The routes, for routes.ts
  */
 export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
-  const { db, clock, encryptionKey, checkPasswordBreached } = dependencies;
+  const { auth } = dependencies;
 
   const signInRoute = publicRoute({
     method: 'POST',
@@ -53,7 +38,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     output: SignInResultSchema,
     rateLimit: AUTH_RATE_LIMIT,
     handler: async ({ body, sessionCookie, requestId }) => {
-      const result = await signIn(db, body, { now: clock(), requestId });
+      const result = await auth.signIn(body, requestId);
       sessionCookie.write(result.token, result.expiresAt);
       return { next: result.next };
     },
@@ -66,11 +51,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     output: SignedInResultSchema,
     rateLimit: AUTH_RATE_LIMIT,
     handler: async ({ body, sessionCookie, requestId }) => {
-      const issued = await verifyTwoFactor(db, sessionCookie.read(), body.code, {
-        now: clock(),
-        requestId,
-        encryptionKey,
-      });
+      const issued = await auth.verifyTwoFactor(sessionCookie.read(), body.code, requestId);
       sessionCookie.write(issued.token, issued.expiresAt);
       return { next: 'app' as const };
     },
@@ -82,7 +63,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     output: TwoFactorEnrolmentSchema,
     rateLimit: AUTH_RATE_LIMIT,
     handler: ({ sessionCookie, requestId }) =>
-      startTwoFactorEnrolment(db, sessionCookie.read(), { now: clock(), requestId, encryptionKey }),
+      auth.startTwoFactorEnrolment(sessionCookie.read(), requestId),
   });
 
   const confirmEnrolmentRoute = publicRoute({
@@ -92,11 +73,11 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     output: SignedInResultSchema,
     rateLimit: AUTH_RATE_LIMIT,
     handler: async ({ body, sessionCookie, requestId }) => {
-      const issued = await confirmTwoFactorEnrolment(db, sessionCookie.read(), body.code, {
-        now: clock(),
+      const issued = await auth.confirmTwoFactorEnrolment(
+        sessionCookie.read(),
+        body.code,
         requestId,
-        encryptionKey,
-      });
+      );
       sessionCookie.write(issued.token, issued.expiresAt);
       return { next: 'app' as const };
     },
@@ -107,7 +88,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     url: '/auth/sign-out',
     output: SignInNextResultSchema,
     handler: async ({ sessionCookie, requestId }) => {
-      await signOut(db, sessionCookie.read(), { now: clock(), requestId });
+      await auth.signOut(sessionCookie.read(), requestId);
       sessionCookie.clear();
       return { next: 'sign_in' as const };
     },
@@ -120,7 +101,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     output: SignInNextResultSchema,
     rateLimit: AUTH_RATE_LIMIT,
     handler: async ({ body, requestId }) => {
-      await acceptInvite(db, body, { now: clock(), requestId, checkPasswordBreached });
+      await auth.acceptInvite(body, requestId);
       return { next: 'sign_in' as const };
     },
   });
@@ -130,7 +111,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     url: '/auth/session',
     action: 'session.read',
     output: SessionSchema,
-    handler: ({ actor, requestId }) => describeSession(db, actor, requestId),
+    handler: ({ actor, requestId }) => auth.describeSession(actor, requestId),
   });
 
   const switchOrganisationRoute = tenantRoute({
@@ -144,10 +125,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
       resource: (result) => ({ type: 'organisation', id: result.organisation.id }),
     },
     handler: ({ actor, body, sessionCookie, requestId }) =>
-      switchOrganisation(db, actor, sessionCookie.read(), body.organisationId, {
-        now: clock(),
-        requestId,
-      }),
+      auth.switchOrganisation(actor, sessionCookie.read(), body.organisationId, requestId),
   });
 
   return [

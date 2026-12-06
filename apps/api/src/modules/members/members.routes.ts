@@ -11,6 +11,7 @@ import {
 import type { Clock } from '../../platform/auth/session';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 import {
+  type RevokeMemberSessions,
   changeMemberRole,
   deactivateMember,
   invitationFrom,
@@ -22,6 +23,7 @@ export interface MemberDependencies {
   clock: Clock;
   /** Invite links point at the web app. */
   webOrigin: string;
+  revokeMemberSessions: RevokeMemberSessions;
 }
 
 const memberResource = (result: { memberId: string }) => ({
@@ -32,11 +34,11 @@ const memberResource = (result: { memberId: string }) => ({
 /**
  * The team routes: list, invite, change role, deactivate.
  *
- * @param dependencies - Clock and web app origin
+ * @param dependencies - Clock, web app origin and session revocation
  * @returns The routes, for routes.ts
  */
 export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[] {
-  const { clock, webOrigin } = dependencies;
+  const { clock, webOrigin, revokeMemberSessions } = dependencies;
 
   const listRoute = tenantRoute({
     method: 'GET',
@@ -44,7 +46,7 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     action: 'member.read',
     input: { query: PageQuerySchema },
     output: pageOf(MemberSchema),
-    handler: ({ db, globalDb, query }) => listMembers(db, globalDb, query),
+    handler: ({ db, directory, query }) => listMembers(db, directory, query),
   });
 
   const inviteRoute = tenantRoute({
@@ -54,10 +56,10 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     input: { body: InviteMemberBodySchema },
     output: InviteMemberResultSchema,
     audit: { action: 'member.invite', resource: memberResource },
-    handler: ({ db, globalDb, actor, body }) =>
+    handler: ({ db, directory, actor, body }) =>
       inviteMember(
         db,
-        globalDb,
+        directory,
         { orgId: actor.orgId, userId: actor.userId },
         invitationFrom(body),
         { now: clock(), webOrigin },
@@ -71,11 +73,10 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     input: { params: MemberParamsSchema, body: ChangeMemberRoleBodySchema },
     output: MemberChangeResultSchema,
     audit: { action: 'member.role_change', resource: memberResource },
-    handler: ({ db, globalDb, actor, params, body }) =>
-      changeMemberRole(db, globalDb, actor, {
+    handler: ({ db, actor, params, body }) =>
+      changeMemberRole(db, revokeMemberSessions, actor, {
         memberId: params.memberId,
         role: body.role,
-        now: clock(),
       }),
   });
 
@@ -86,8 +87,8 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     input: { params: MemberParamsSchema },
     output: MemberChangeResultSchema,
     audit: { action: 'member.deactivate', resource: memberResource },
-    handler: ({ db, globalDb, actor, params }) =>
-      deactivateMember(db, globalDb, actor, { memberId: params.memberId, now: clock() }),
+    handler: ({ db, actor, params }) =>
+      deactivateMember(db, revokeMemberSessions, actor, { memberId: params.memberId }),
   });
 
   return [listRoute, inviteRoute, changeRoleRoute, deactivateRoute];

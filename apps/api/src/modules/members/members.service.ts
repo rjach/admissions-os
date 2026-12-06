@@ -6,10 +6,9 @@ import {
   type Role,
 } from '@aos/shared';
 import { formatInviteToken } from '../../platform/auth/invite-token';
-import { revokeSessionsInOrganisation } from '../../platform/auth/session';
 import { createToken, hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
-import type { GlobalDb, TenantTransaction } from '../../platform/db/database';
+import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
 
 /** An invite link stops working after this long. */
@@ -25,13 +24,13 @@ export interface MemberPage {
  * One page of the organisation's members, oldest first.
  *
  * @param db - The tenant client
- * @param globalDb - For names and emails, which live on the global user
+ * @param directory - For names and emails, which live on the global user
  * @param page - Cursor and limit from PageQuerySchema
  * @throws AppError invalid_input for a cursor that is not a member ID
  */
 export async function listMembers(
   db: TenantTransaction,
-  globalDb: GlobalDb,
+  directory: DirectoryDb,
   page: PageQuery,
 ): Promise<MemberPage> {
   if (page.cursor !== undefined && !ObjectIdSchema.safeParse(page.cursor).success) {
@@ -46,7 +45,7 @@ export async function listMembers(
     select: { id: true, userId: true, role: true, status: true, branchIds: true },
   });
   const pageRows = rows.slice(0, page.limit);
-  const users = await globalDb.user.findMany({
+  const users = await directory.user.findMany({
     where: { id: { in: pageRows.map((row) => row.userId) } },
     select: { id: true, name: true, email: true },
   });
@@ -74,23 +73,23 @@ async function assertBranchesInOrganisation(
 }
 
 async function findOrCreateUser(
-  globalDb: GlobalDb,
+  directory: DirectoryDb,
   invitee: { email: string; name: string },
   orgId: string,
 ): Promise<string> {
-  const existing = await globalDb.user.findUnique({
+  const existing = await directory.user.findUnique({
     where: { email: invitee.email },
     select: { id: true, membershipOrgIds: true },
   });
   if (!existing) {
-    const created = await globalDb.user.create({
+    const created = await directory.user.create({
       data: { email: invitee.email, name: invitee.name, membershipOrgIds: [orgId] },
       select: { id: true },
     });
     return created.id;
   }
   if (!existing.membershipOrgIds.includes(orgId)) {
-    await globalDb.user.update({
+    await directory.user.update({
       where: { id: existing.id },
       data: { membershipOrgIds: { push: orgId } },
       select: { id: true },
@@ -120,13 +119,13 @@ export interface Invitation {
  */
 export async function inviteMember(
   db: TenantTransaction,
-  globalDb: GlobalDb,
+  directory: DirectoryDb,
   inviter: { orgId: string; userId: string | null },
   invitation: Invitation,
   context: { now: Date; webOrigin: string },
 ): Promise<{ memberId: string; inviteUrl: string }> {
   await assertBranchesInOrganisation(db, invitation.branchIds);
-  const userId = await findOrCreateUser(globalDb, invitation, inviter.orgId);
+  const userId = await findOrCreateUser(directory, invitation, inviter.orgId);
   const existing = await db.membership.findFirst({
     where: { userId },
     select: { id: true, status: true },
@@ -195,11 +194,14 @@ async function loadMemberToManage(
  * @throws AppError not_found for a member outside the organisation; conflict for
  *   oneself or a deactivated member
  */
+/** Ends a member's sessions in one organisation. Provided by platform/auth. */
+export type RevokeMemberSessions = (userId: string, orgId: string) => Promise<number>;
+
 export async function changeMemberRole(
   db: TenantTransaction,
-  globalDb: GlobalDb,
+  revokeMemberSessions: RevokeMemberSessions,
   actor: Actor,
-  change: { memberId: string; role: Role; now: Date },
+  change: { memberId: string; role: Role },
 ): Promise<{ memberId: string }> {
   const member = await loadMemberToManage(db, actor, change.memberId);
   await db.membership.update({
@@ -207,7 +209,7 @@ export async function changeMemberRole(
     data: { role: change.role },
     select: { id: true },
   });
-  await revokeSessionsInOrganisation(globalDb, member.userId, actor.orgId, change.now);
+  await revokeMemberSessions(member.userId, actor.orgId);
   return { memberId: member.id };
 }
 
@@ -220,9 +222,9 @@ export async function changeMemberRole(
  */
 export async function deactivateMember(
   db: TenantTransaction,
-  globalDb: GlobalDb,
+  revokeMemberSessions: RevokeMemberSessions,
   actor: Actor,
-  change: { memberId: string; now: Date },
+  change: { memberId: string },
 ): Promise<{ memberId: string }> {
   const member = await loadMemberToManage(db, actor, change.memberId);
   await db.membership.update({
@@ -230,6 +232,6 @@ export async function deactivateMember(
     data: { status: 'deactivated', inviteTokenHash: null, inviteExpiresAt: null },
     select: { id: true },
   });
-  await revokeSessionsInOrganisation(globalDb, member.userId, actor.orgId, change.now);
+  await revokeMemberSessions(member.userId, actor.orgId);
   return { memberId: member.id };
 }

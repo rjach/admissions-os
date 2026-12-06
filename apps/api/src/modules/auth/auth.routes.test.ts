@@ -9,8 +9,9 @@ import { createTotpSecret, totpAt, totpStepAt } from '../../platform/auth/totp';
 import type { Actor } from '../../platform/context';
 import { appWith, auditedActions, fakeDatabase, FROM_WEB_APP } from '../../test/fake-app';
 import { SYNTHETIC } from '../../test/synthetic';
+import { createStaffAuth } from '../../platform/auth/staff-auth';
 import { authRoutes } from './auth.routes';
-import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './lockout';
+import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
 
 const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const OTHER_ORG = 'eeeeeeeeeeeeeeeeeeeeeeee';
@@ -31,12 +32,13 @@ beforeAll(async () => {
 function setUp(options: { breached?: boolean } = {}) {
   const fake = fakeDatabase();
   const checkPasswordBreached = vi.fn().mockResolvedValue(options.breached ?? false);
-  const routes = authRoutes({
+  const auth = createStaffAuth({
     db: fake.db,
     clock: () => NOW,
     encryptionKey,
     checkPasswordBreached,
   });
+  const routes = authRoutes({ auth });
   return { ...fake, routes, checkPasswordBreached };
 }
 

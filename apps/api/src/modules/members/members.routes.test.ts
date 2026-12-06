@@ -1,6 +1,7 @@
 import type { Role } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
 import { parseInviteToken } from '../../platform/auth/invite-token';
+import { revokeSessionsInOrganisation } from '../../platform/auth/session';
 import { hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
 import {
@@ -25,7 +26,12 @@ const actorWithRole = (role: Role): Actor => ({ userId: OWNER, orgId: ORG, role,
 
 function setUp() {
   const fake = fakeDatabase();
-  const routes = memberRoutes({ clock: () => NOW, webOrigin: TEST_WEB_ORIGIN });
+  const routes = memberRoutes({
+    clock: () => NOW,
+    webOrigin: TEST_WEB_ORIGIN,
+    revokeMemberSessions: (userId, orgId) =>
+      revokeSessionsInOrganisation(fake.db.global, userId, orgId, NOW),
+  });
   return { ...fake, routes };
 }
 
