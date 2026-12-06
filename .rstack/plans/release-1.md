@@ -95,6 +95,6 @@ Area 2 backend: built 6 December 2026 (checklist, uploads, review queue, file ap
 
 Area 3 backend: built 6 December 2026 (purposes `document.extract` and `document.consistency` with evaluation sets on fakes, consent check and file input in the gateway, code consistency checks, readings and findings views, reveals, decisions, consistency run). The model run route is served since area 2b. Screens next.
 
-Area 4 backend: built 6 December 2026 (providers with registration checks and the provider gate; applications with the stage machine, board, history and audited moves; the CoE gate on the student; the application pack). Screens next.
+Area 4 backend: built 6 December 2026 (providers with registration checks and the provider gate; applications with the stage machine, board, history and audited moves; the CoE gate on the student; the application pack). Screens built 6 December 2026: `/providers`, `/providers/[id]`, `/applications` (board), `/applications/[id]`, `/applications/[id]/pack` and the student's Applications tab. Browser walk next.
 
 Area 2b backend: built 6 December 2026 (job runner in `platform/jobs` with a `Job` model, atomic lease claim, lease renewal and expiry, retry with backoff, system actor and audit, graceful shutdown; jobs `document.check`, `document.extract`, `document.compare`; check status and read routes; AI behind the `ai.document_reading` flag). Threat model in `docs/08-security-soc2.md`. Screens: the upload flow polls the check status; the file view shows reading jobs.
