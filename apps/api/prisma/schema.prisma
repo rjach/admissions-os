@@ -179,6 +179,159 @@ enum TaskState {
   done
 }
 
+// ---------- Documents, templates and agreements (Release 1, area 2) ----------
+
+/// Mirrors CHECKLIST_ITEM_STATUSES in @aos/shared. Changes go through CHECKLIST_ITEM_TRANSITIONS.
+enum ChecklistItemStatus {
+  missing
+  uploaded
+  in_review
+  approved
+  returned
+  not_applicable
+}
+
+/// Mirrors CHECKLIST_ITEM_SOURCES in @aos/shared.
+enum ChecklistItemSource {
+  pack
+  staff
+}
+
+/// Mirrors DOCUMENT_FILE_STATUSES in @aos/shared.
+enum DocumentFileStatus {
+  pending_check
+  rejected
+  current
+  superseded
+}
+
+/// What an uploaded file is for.
+enum DocumentPurpose {
+  checklist
+  agreement
+}
+
+/// Mirrors UPLOAD_REJECTION_REASONS in @aos/shared.
+enum UploadRejection {
+  type
+  size
+  pages
+  malware
+}
+
+/// Mirrors DOCUMENT_DECISIONS in @aos/shared.
+enum DocumentDecision {
+  approved
+  returned
+}
+
+/// Mirrors UPLOADER_KINDS in @aos/shared.
+enum UploaderKind {
+  member
+  student
+}
+
+/// How the store classified a file. Mirrors STORED_FILE_KINDS in platform/storage.
+enum StoredFileKind {
+  image
+  raw
+  video
+}
+
+/// Mirrors FILE_REVIEW_STATES in @aos/shared.
+enum FileReviewState {
+  none
+  documents_awaiting_review
+  ready_for_approval
+  approved
+}
+
+/// Why a file approval stopped counting.
+enum FileApprovalRevokeCause {
+  manual
+  document_changed
+  checklist_changed
+}
+
+/// A neutral observation for a person: what differs and where. Never a verdict.
+enum FindingStatus {
+  open
+  resolved
+  accepted
+  document_requested
+}
+
+enum FindingSeverity {
+  info
+  warning
+}
+
+/// Mirrors TEMPLATE_KINDS in @aos/shared.
+enum TemplateKind {
+  agreement
+  receipt
+  letter
+  message
+}
+
+/// Mirrors AGREEMENT_STATUSES in @aos/shared. Changes go through AGREEMENT_TRANSITIONS.
+enum AgreementStatus {
+  draft
+  sent
+  signed
+  void
+}
+
+/// Mirrors AGREEMENT_SEND_CHANNELS in @aos/shared.
+enum AgreementSendChannel {
+  in_person
+  email
+  whatsapp
+  other
+}
+
+/// Mirrors SIGNATURE_METHODS in @aos/shared.
+enum SignatureMethod {
+  signed_copy_upload
+  portal_acceptance
+}
+
+/// A country pack a record was built from. Packs change; the record keeps what it used.
+type PackVersionUsed {
+  code       String
+  version    String
+  /// `draft` or `released`.
+  status     String
+  /// `YYYY-MM-DD`.
+  nextReview String
+}
+
+/// One pack rule that asks for a document, with its citation.
+type ChecklistReasonRecord {
+  ruleId      String
+  packCode    String
+  reasonEn    String
+  sourceIds   String[]
+  retrievedOn String
+  /// `H`, `M` or `L`.
+  confidence  String
+}
+
+/// One document type the packs require for this student, at this generation.
+type ChecklistRequirement {
+  documentType    String
+  nameEn          String
+  withTranslation Boolean
+  reasons         ChecklistReasonRecord[]
+}
+
+/// A rule that could not be decided because a fact is not recorded.
+type UndeterminedRequirement {
+  ruleId       String
+  documentType String
+  missingFacts String[]
+}
+
 // ---------- Global models: no orgId, reachable only through globalDb ----------
 
 /// A consultancy. The tenant.
@@ -702,10 +855,19 @@ model Student {
   passportNumberSealed         String?
   /// classification: internal
   createdByMemberId            String            @db.ObjectId
+  /// classification: internal. Where the file stands for the review queue, kept by the
+  /// documents module. Unset on students created before area 2: read as `none`.
+  fileReviewState              FileReviewState?
+  /// classification: internal. When the file entered that state; the queue lists oldest first.
+  fileReviewStateAt            DateTime?
   createdAt                    DateTime          @default(now())
   updatedAt                    DateTime          @updatedAt
 
   @@index([orgId, id])
+  // Review queue, for the owner and a documentation officer filter, and per branch.
+  @@index([orgId, fileReviewState, fileReviewStateAt, id])
+  @@index([orgId, branchId, fileReviewState, fileReviewStateAt, id])
+  @@index([orgId, documentationOfficerMemberId, fileReviewState, fileReviewStateAt, id])
   // Branch manager scope, branch filter and the dashboard's counts by branch and stage.
   @@index([orgId, branchId, stage, id])
   // Counsellor scope.
@@ -788,4 +950,304 @@ model Task {
   @@index([orgId, studentId, dueAt, id])
   @@index([orgId, leadId, dueAt, id])
   @@map("tasks")
+}
+
+// ---------- Documents, templates and agreements (Release 1, area 2) ----------
+// Retention: docs/04-data-model.md. Files live in storage behind DocumentStorage; these
+// records hold keys, hashes and decisions, never file content.
+
+/// A student's document checklist, built from the corridor's country packs and the
+/// student's facts. One per student, regenerated in place; items keep their files.
+/// Retention: with the student's documents (while abroad plus 2 years).
+model DocumentChecklist {
+  id                  String                    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String                    @db.ObjectId
+  /// classification: internal
+  studentId           String                    @db.ObjectId
+  /// classification: internal. For example `np-au`.
+  corridorCode        String
+  /// classification: internal. Goes up by one on each generation; written conditionally.
+  generation          Int
+  /// classification: internal
+  packVersions        PackVersionUsed[]
+  /// classification: internal
+  requirements        ChecklistRequirement[]
+  /// classification: internal
+  undetermined        UndeterminedRequirement[]
+  /// classification: sensitive. The student facts as JSON (they include a prior visa refusal
+  /// and sponsor income sources), sealed with the field key. Read in clear only through the
+  /// audited reveal.
+  factsSealed         String?
+  /// classification: internal. Which facts are recorded (names only), so the checklist can
+  /// show what is still to collect without opening the sealed values.
+  recordedFactNames   String[]
+  /// classification: internal
+  generatedByMemberId String                    @db.ObjectId
+  generatedAt         DateTime
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+
+  @@unique([orgId, studentId])
+  @@map("document_checklists")
+}
+
+/// One document the student's file needs. One per document type per student.
+/// Retention: with the student's documents.
+model ChecklistItem {
+  id                 String              @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String              @db.ObjectId
+  /// classification: internal
+  studentId          String              @db.ObjectId
+  /// classification: internal
+  checklistId        String              @db.ObjectId
+  /// classification: internal. A pack document type code, such as `np.passport`.
+  documentType       String
+  /// classification: public. The pack's English name, kept as it was when the item was made.
+  nameEn             String
+  /// classification: internal
+  source             ChecklistItemSource
+  /// classification: internal
+  status             ChecklistItemStatus @default(missing)
+  /// classification: personal. The return reason the student sees, or why the item does
+  /// not apply. Free text; can name people.
+  statusReason       String?
+  /// classification: internal. False when the latest generation no longer asks for it.
+  inCurrentChecklist Boolean
+  /// classification: internal
+  currentDocumentId  String?             @db.ObjectId
+  /// classification: internal. Clean uploads so far; the next one is this plus one.
+  /// Written conditionally, so two uploads cannot take the same number.
+  versionCount       Int                 @default(0)
+  /// classification: internal. Who opened it for review.
+  reviewerMemberId   String?             @db.ObjectId
+  /// classification: internal
+  decidedByMemberId  String?             @db.ObjectId
+  decidedAt          DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@unique([orgId, studentId, documentType])
+  // Counts by status for the file's review state and the queue.
+  @@index([orgId, studentId, status])
+  @@map("checklist_items")
+}
+
+/// One uploaded file: a version of a checklist item, or a signed agreement copy. A new
+/// upload supersedes the current one; nothing is overwritten. Retention: with the
+/// student's documents; a signed agreement copy with the agreement (7 years). Released
+/// files are deleted by the retention service only.
+model Document {
+  id                     String             @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String             @db.ObjectId
+  /// classification: internal
+  studentId              String             @db.ObjectId
+  /// classification: internal
+  purpose                DocumentPurpose
+  /// classification: internal. Set when purpose is `checklist`.
+  checklistItemId        String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `agreement`.
+  serviceAgreementId     String?            @db.ObjectId
+  /// classification: internal
+  status                 DocumentFileStatus @default(pending_check)
+  /// classification: internal. Numbered when the file passes its check.
+  version                Int?
+  /// classification: internal. `org/{orgId}/quarantine/{uuid}` until released, then
+  /// `org/{orgId}/documents/{uuid}`. IDs only, never a name or a number from the file.
+  storageKey             String
+  /// classification: internal
+  storedKind             StoredFileKind?
+  /// classification: internal
+  bytes                  Int?
+  /// classification: internal
+  format                 String?
+  /// classification: internal
+  pages                  Int?
+  /// classification: internal. SHA-256 of the stored bytes, taken while scanning.
+  sha256                 String?
+  /// classification: internal
+  rejectionReason        UploadRejection?
+  /// classification: internal
+  uploaderKind           UploaderKind
+  /// classification: internal
+  uploadedByMemberId     String?            @db.ObjectId
+  /// classification: internal. For uploads from the student portal (later).
+  uploadedByStudentId    String?            @db.ObjectId
+  ticketIssuedAt         DateTime
+  checkedAt              DateTime?
+  /// classification: internal
+  supersededByDocumentId String?            @db.ObjectId
+  /// classification: internal
+  decision               DocumentDecision?
+  /// classification: personal. The return reason the student sees. Free text.
+  decisionReason         String?
+  /// classification: internal
+  decidedByMemberId      String?            @db.ObjectId
+  decidedAt              DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  // Version history of one item, newest first.
+  @@index([orgId, checklistItemId, id])
+  @@index([orgId, studentId, id])
+  @@index([orgId, serviceAgreementId, id])
+  @@map("documents")
+}
+
+/// An observation from a document check for a person to resolve (filled by area 3).
+/// Neutral by design: which check, which documents and fields, never a verdict. The
+/// compared values are sealed. Retention: with the student's documents.
+model DocumentFinding {
+  id                 String          @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String          @db.ObjectId
+  /// classification: internal
+  studentId          String          @db.ObjectId
+  /// classification: internal
+  checklistItemId    String?         @db.ObjectId
+  /// classification: internal
+  documentIds        String[]        @db.ObjectId
+  /// classification: internal. The registered check that raised it.
+  checkCode          String
+  /// classification: internal
+  severity           FindingSeverity
+  /// classification: internal. Field names compared, never their values.
+  fieldPaths         String[]
+  /// classification: sensitive. The compared values, sealed with the field key.
+  valuesSealed       String?
+  /// classification: internal
+  status             FindingStatus   @default(open)
+  /// classification: personal. Free text from the person who resolved it.
+  resolutionNote     String?
+  /// classification: internal
+  resolvedByMemberId String?         @db.ObjectId
+  resolvedAt         DateTime?
+  /// classification: internal
+  aiRunId            String?         @db.ObjectId
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  // Open findings of one file, for the review view and the file approval gate.
+  @@index([orgId, studentId, status])
+  @@map("document_findings")
+}
+
+/// A named person approved the student's file as complete and consistent (the file
+/// approval gate). Never edited except to record that it stopped counting.
+/// Retention: with the student record (kept with the minimal record).
+model FileApproval {
+  id                  String                   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String                   @db.ObjectId
+  /// classification: internal
+  studentId           String                   @db.ObjectId
+  /// classification: internal
+  checklistId         String                   @db.ObjectId
+  /// classification: internal
+  checklistGeneration Int
+  /// classification: internal
+  approvedByMemberId  String                   @db.ObjectId
+  approvedAt          DateTime
+  revokedAt           DateTime?
+  /// classification: internal
+  revokeCause         FileApprovalRevokeCause?
+  /// classification: internal
+  revokedByMemberId   String?                  @db.ObjectId
+  /// classification: personal. Free text, for a manual revoke.
+  revokeReason        String?
+  createdAt           DateTime                 @default(now())
+
+  @@index([orgId, studentId, id])
+  @@map("file_approvals")
+}
+
+/// A template the organisation writes students with: agreement, receipt, letter or message.
+/// Retention: while the organisation is a customer; versions used by an agreement are kept
+/// with the agreement (7 years).
+model Template {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String            @db.ObjectId
+  /// classification: internal
+  kind              TemplateKind
+  /// classification: internal
+  name              String
+  /// classification: internal
+  language          PreferredLanguage
+  /// classification: internal. Written conditionally, so two saves cannot take one number.
+  currentVersion    Int
+  /// classification: internal. Which of our defaults it was installed from, if any.
+  defaultKey        String?
+  /// classification: internal
+  archivedAt        DateTime?
+  /// classification: internal
+  createdByMemberId String            @db.ObjectId
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([orgId, id])
+  @@index([orgId, kind, id])
+  @@map("templates")
+}
+
+/// One saved text of a template. Append-only: a change is a new version.
+model TemplateVersion {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String   @db.ObjectId
+  /// classification: internal
+  templateId        String   @db.ObjectId
+  /// classification: internal
+  version           Int
+  /// classification: internal. The consultancy's text. Placeholders, not student data.
+  body              String
+  /// classification: internal
+  placeholders      String[]
+  /// classification: internal
+  createdByMemberId String   @db.ObjectId
+  createdAt         DateTime @default(now())
+
+  @@unique([orgId, templateId, version])
+  @@map("template_versions")
+}
+
+/// The written agreement a student signs before service (2083 regulations). Generated
+/// from one template version. Retention: 7 years (agreements).
+model ServiceAgreement {
+  id                       String                @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String                @db.ObjectId
+  /// classification: internal
+  studentId                String                @db.ObjectId
+  /// classification: internal
+  templateId               String                @db.ObjectId
+  /// classification: internal
+  templateVersionId        String                @db.ObjectId
+  /// classification: internal
+  templateVersion          Int
+  /// classification: personal. The agreement text with the student's details filled in.
+  renderedText             String
+  /// classification: internal
+  renderedSha256           String
+  /// classification: internal
+  status                   AgreementStatus       @default(draft)
+  /// classification: internal
+  generatedByMemberId      String                @db.ObjectId
+  generatedAt              DateTime
+  sentAt                   DateTime?
+  /// classification: internal
+  sentChannel              AgreementSendChannel?
+  /// classification: internal
+  sentRecordedByMemberId   String?               @db.ObjectId
+  signedAt                 DateTime?
+  /// classification: internal
+  signatureMethod          SignatureMethod?
+  /// classification: internal
+  signedDocumentId         String?               @db.ObjectId
+  /// classification: internal
+  signedRecordedByKind     UploaderKind?
+  /// classification: internal
+  signedRecordedByMemberId String?               @db.ObjectId
+  voidedAt                 DateTime?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  @@index([orgId, studentId, id])
+  // The signed-agreement gate and voiding open agreements.
+  @@index([orgId, studentId, status])
+  @@map("service_agreements")
 }
