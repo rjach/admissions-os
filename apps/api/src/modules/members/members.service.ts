@@ -184,12 +184,19 @@ async function loadMemberToManage(
 ): Promise<{ id: string; userId: string; status: string }> {
   const member = await db.membership.findUnique({
     where: { id: memberId },
-    select: { id: true, userId: true, status: true },
+    select: { id: true, userId: true, role: true, status: true },
   });
   if (!member) throw notFound('Member', { memberId });
   if (member.userId === actor.userId) {
     // An owner who demotes or deactivates themself can leave nobody able to manage the team.
     throw new AppError('conflict', 'You cannot change your own role or deactivate yourself');
+  }
+  if (member.role === 'owner') {
+    // Owners are made by our own onboarding, not by the team screen, and one
+    // owner must not be able to demote or lock out another.
+    throw new AppError('conflict', 'An owner cannot be changed or deactivated here', {
+      logContext: { memberId },
+    });
   }
   if (member.status === 'deactivated') {
     throw new AppError('conflict', 'This member is deactivated', { logContext: { memberId } });
@@ -197,14 +204,15 @@ async function loadMemberToManage(
   return member;
 }
 
+/** Ends a member's sessions in one organisation. Provided by platform/auth. */
+export type RevokeMemberSessions = (userId: string, orgId: string) => Promise<number>;
+
 /**
  * Changes a member's role and signs them out of this organisation everywhere.
  *
  * @throws AppError not_found for a member outside the organisation; conflict for
- *   oneself or a deactivated member
+ *   oneself, an owner or a deactivated member
  */
-/** Ends a member's sessions in one organisation. Provided by platform/auth. */
-export type RevokeMemberSessions = (userId: string, orgId: string) => Promise<number>;
 
 export async function changeMemberRole(
   db: TenantTransaction,
@@ -227,7 +235,7 @@ export async function changeMemberRole(
  * organisation everywhere.
  *
  * @throws AppError not_found for a member outside the organisation; conflict for
- *   oneself or a member already deactivated
+ *   oneself, an owner or a member already deactivated
  */
 export async function deactivateMember(
   db: TenantTransaction,

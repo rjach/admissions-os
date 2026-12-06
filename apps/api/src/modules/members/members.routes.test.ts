@@ -266,6 +266,7 @@ describe.each([
     fake.tenant.membership.findUnique?.mockResolvedValue({
       id: MEMBER,
       userId: INVITEE,
+      role: 'counsellor',
       status: 'active',
     });
     fake.global.session.updateMany?.mockResolvedValue({ count: 2 });
@@ -302,6 +303,23 @@ describe.each([
     const response = await change(fake, actorWithRole('owner'));
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(fake.tenant.membership.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change or deactivate an owner', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findUnique?.mockResolvedValue({
+      id: MEMBER,
+      userId: INVITEE,
+      role: 'owner',
+      status: 'active',
+    });
+    const response = await change(fake, actorWithRole('owner'));
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', message: 'An owner cannot be changed or deactivated here' },
+    });
+    expect(fake.tenant.membership.update).not.toHaveBeenCalled();
+    expect(fake.global.session.updateMany).not.toHaveBeenCalled();
+    expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
   it('refuses a deactivated member', async () => {
