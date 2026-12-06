@@ -1,8 +1,10 @@
 export * from './admin';
 export * from './admin-permissions';
 export * from './admin-session';
+export * from './agreements';
 export * from './audit';
 export * from './auth';
+export * from './documents';
 export * from './errors';
 export * from './home';
 export * from './ids';
@@ -15,3 +17,4 @@ export * from './records';
 export * from './stage-machine';
 export * from './students';
 export * from './tasks';
+export * from './templates';

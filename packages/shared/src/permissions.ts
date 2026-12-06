@@ -22,6 +22,10 @@ const STUDENT_STAFF = ['owner', 'branch_manager', 'counsellor', 'documentation_o
 /** Roles that take enquiries. Front desk records walk-ins and calls. */
 const LEAD_STAFF = ['owner', 'branch_manager', 'counsellor', 'front_desk'] as const;
 const MANAGERS = ['owner', 'branch_manager'] as const;
+/** Roles that decide on documents and files: the documentation officer and the managers. */
+const FILE_REVIEWERS = ['owner', 'branch_manager', 'documentation_officer'] as const;
+/** Roles that agree terms with a student. */
+const COUNSELLING_STAFF = ['owner', 'branch_manager', 'counsellor'] as const;
 
 export const PERMISSIONS = {
   'organisation.read': ROLES,
@@ -52,6 +56,25 @@ export const PERMISSIONS = {
   'task.create': ROLES,
   'task.update': ROLES,
   'today.read': ROLES,
+  // Documents (Release 1, area 2). Record scope (own students, own branch) is applied in the service.
+  'document.read': STUDENT_STAFF,
+  'document.upload': STUDENT_STAFF,
+  // A link to a document image. Audited per link. Finance never sees identity documents.
+  'document.download': STUDENT_STAFF,
+  'document.review': FILE_REVIEWERS,
+  'checklist.generate': STUDENT_STAFF,
+  // Add an item, mark one not applicable, reopen it: a judgement on what the file needs.
+  'checklist.manage': FILE_REVIEWERS,
+  // The facts behind a checklist include a prior visa refusal. Audited per read.
+  'checklist.reveal_facts': STUDENT_STAFF,
+  'review.read': FILE_REVIEWERS,
+  'file.approve': FILE_REVIEWERS,
+  // Message templates are read by everyone who writes to students.
+  'template.read': ROLES,
+  // Templates are the consultancy's legal text; the owner and their lawyer decide it.
+  'template.manage': ['owner'],
+  'agreement.read': STUDENT_STAFF,
+  'agreement.manage': COUNSELLING_STAFF,
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
