@@ -4,6 +4,7 @@ export * from './admin-session';
 export * from './agreements';
 export * from './audit';
 export * from './auth';
+export * from './document-ai';
 export * from './documents';
 export * from './errors';
 export * from './home';

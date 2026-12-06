@@ -69,6 +69,14 @@ export const PERMISSIONS = {
   'checklist.reveal_facts': STUDENT_STAFF,
   'review.read': FILE_REVIEWERS,
   'file.approve': FILE_REVIEWERS,
+  // AI document reading and consistency findings (Release 1, area 3). Masked: no values.
+  'document_ai.read': FILE_REVIEWERS,
+  // Ask a model to read a document, or run the consistency checks. Costs money; audited.
+  'document_ai.run': FILE_REVIEWERS,
+  // Values read from a document, in clear. Sensitive; audited per read.
+  'document_ai.reveal': FILE_REVIEWERS,
+  // Resolve a finding, accept it as a genuine variation, or record a corrected document request.
+  'finding.decide': FILE_REVIEWERS,
   // Message templates are read by everyone who writes to students.
   'template.read': ROLES,
   // Templates are the consultancy's legal text; the owner and their lawyer decide it.
