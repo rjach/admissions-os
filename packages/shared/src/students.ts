@@ -47,8 +47,8 @@ const MANAGERS = ['owner', 'branch_manager'] as const;
 
 /**
  * Who may move a student between stages. Gates from `docs/03-workflows.md`
- * sit on top, in STUDENT_STAGE_GATES: signed agreement and file approval are
- * enforced; consent arrives with the portal and CoE with applications.
+ * sit on top, in STUDENT_STAGE_GATES: signed agreement, file approval and CoE
+ * are enforced; consent arrives with the portal.
  */
 export const STUDENT_STAGE_MACHINE: StageMachine<StudentStage> = {
   onboarding: [
@@ -90,9 +90,11 @@ export const STUDENT_STAGE_MACHINE: StageMachine<StudentStage> = {
 /**
  * Gates (`docs/03-workflows.md`): a condition a named person completes before
  * the student moves on. The onboarding gates block the documents stage; the
- * file approval blocks applications. Moves back and withdrawals are never gated.
+ * file approval blocks applications; an application with its CoE issued blocks
+ * the visa stage, because the CoE is needed for the visa (`docs/glossary.md`).
+ * Moves back and withdrawals are never gated.
  */
-export const STUDENT_STAGE_GATES = ['signed_agreement', 'file_approval'] as const;
+export const STUDENT_STAGE_GATES = ['signed_agreement', 'file_approval', 'coe_issued'] as const;
 export type StudentStageGate = (typeof STUDENT_STAGE_GATES)[number];
 
 const GATED_MOVES: readonly {
@@ -102,6 +104,7 @@ const GATED_MOVES: readonly {
 }[] = [
   { from: 'onboarding', to: 'documents', gates: ['signed_agreement'] },
   { from: 'documents', to: 'applications', gates: ['signed_agreement', 'file_approval'] },
+  { from: 'enrolment', to: 'visa', gates: ['coe_issued'] },
 ];
 
 /**

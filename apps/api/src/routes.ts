@@ -5,6 +5,7 @@ import { adminBillingRoutes } from './modules/admin-billing';
 import { adminFlagRoutes } from './modules/admin-flags';
 import { adminStaffRoutes } from './modules/admin-staff';
 import { adminTenantRoutes } from './modules/admin-tenants';
+import { applicationRoutes } from './modules/applications';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
 import { agreementRoutes, documentRoutes } from './modules/documents';
@@ -12,6 +13,7 @@ import { homeRoutes } from './modules/home';
 import { leadRoutes } from './modules/leads';
 import { inviteMember, memberRoutes } from './modules/members';
 import { organisationRoutes } from './modules/organisation';
+import { providerRoutes } from './modules/providers';
 import { studentRoutes } from './modules/students';
 import { taskRoutes } from './modules/tasks';
 import { templateRoutes } from './modules/templates';
@@ -102,6 +104,8 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     }),
     ...agreementRoutes({ storage: dependencies.storage, clock }),
     ...templateRoutes({ clock }),
+    ...providerRoutes({ clock }),
+    ...applicationRoutes({ clock, packs: dependencies.packs }),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

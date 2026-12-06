@@ -174,6 +174,16 @@ export async function reassignMemberWork(
     where: { id: { in: work.documentedStudentIds } },
     data: { documentationOfficerMemberId: target.id },
   });
+  // Applications copy their student's scope for the board (docs/04-data-model.md, area 4).
+  // Written here rather than through the students module, which already imports this one.
+  await db.application.updateMany({
+    where: { studentId: { in: work.counselledStudentIds } },
+    data: { counsellorMemberId: target.id },
+  });
+  await db.application.updateMany({
+    where: { studentId: { in: work.documentedStudentIds } },
+    data: { documentationOfficerMemberId: target.id },
+  });
   await db.lead.updateMany({
     where: { id: { in: work.leadIds } },
     data: { ownerMemberId: target.id },

@@ -31,6 +31,7 @@ import {
 import { assertUsableBranch } from '../organisation';
 import { phoneKey } from './phone-key';
 import { assertGatesPassed } from './student-gates';
+import { copyScopeToApplications } from './application-scope-copy';
 import { loadVisibleStudent, studentScope, type StudentWhere } from './student-scope';
 
 const STUDENT_MODEL = 'Student';
@@ -363,6 +364,7 @@ export async function updateStudentProfile(
       throw new AppError('forbidden', 'Only a manager can move a student to another branch');
     }
     await assertUsableBranch(db, actor, body.branchId);
+    await copyScopeToApplications(db, student.id, { branchId: body.branchId });
   }
   await db.student.update({
     where: { id: student.id },
@@ -413,6 +415,10 @@ export async function assignStudent(
     where: { id: student.id },
     data: { counsellorMemberId, documentationOfficerMemberId },
     select: { id: true },
+  });
+  await copyScopeToApplications(db, student.id, {
+    counsellorMemberId,
+    documentationOfficerMemberId,
   });
   return { studentId: student.id };
 }

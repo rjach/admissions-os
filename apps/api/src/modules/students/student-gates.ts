@@ -4,8 +4,8 @@ import { AppError } from '../../platform/errors';
 
 /**
  * Whether one gate is passed, read from the records a named person completes
- * (`docs/03-workflows.md`): a signed service agreement, and a file approval
- * that still counts.
+ * (`docs/03-workflows.md`): a signed service agreement, a file approval
+ * that still counts, and an application whose CoE is issued.
  */
 async function isGatePassed(
   db: TenantTransaction,
@@ -25,6 +25,9 @@ async function isGatePassed(
           },
         })) > 0
       );
+    case 'coe_issued':
+      // An application deferred or withdrawn after its CoE no longer counts.
+      return (await db.application.count({ where: { studentId, stage: 'coe_issued' } })) > 0;
   }
 }
 
@@ -42,7 +45,7 @@ export async function assertGatesPassed(
 ): Promise<void> {
   const open: StudentStageGate[] = [];
   for (const gate of gates) {
-    // At most two gates per move, each one count query.
+    // At most two gates per move, each one count query on an index.
     if (!(await isGatePassed(db, studentId, gate))) open.push(gate);
   }
   if (open.length === 0) return;

@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import {
+  APPLICATION_STAGE_MACHINE,
+  APPLICATION_STAGES,
+  isProviderGatedMove,
+  type ApplicationStage,
+} from './applications';
 import { LEAD_STAGE_MACHINE, LEAD_STAGES, type LeadStage } from './leads';
 import { ROLES, type Role } from './permissions';
 import { canMoveStage, nextStages, type StageMachine } from './stage-machine';
@@ -75,5 +81,46 @@ describe('lead stage machine', () => {
     ['new', 'lost', 'finance'],
   ])('refuses %s -> %s for %s', (from, to, role) => {
     expect(canMoveStage(LEAD_STAGE_MACHINE, from, to, role)).toBe(false);
+  });
+});
+
+describe('application stage machine', () => {
+  it('has a row for every stage, and moves only to known stages', () => {
+    expect(Object.keys(APPLICATION_STAGE_MACHINE).sort()).toEqual([...APPLICATION_STAGES].sort());
+    for (const [, to] of allowedMoves(APPLICATION_STAGE_MACHINE)) {
+      expect(APPLICATION_STAGES).toContain(to);
+    }
+  });
+
+  it.each(allowedMoves(APPLICATION_STAGE_MACHINE))('allows %s -> %s for %s', (from, to, role) => {
+    expect(canMoveStage(APPLICATION_STAGE_MACHINE, from, to, role)).toBe(true);
+  });
+
+  it.each<[ApplicationStage, ApplicationStage, Role]>([
+    ['preparing', 'coe_issued', 'owner'],
+    ['preparing', 'submitted', 'documentation_officer'],
+    ['rejected_by_provider', 'preparing', 'owner'],
+    ['offer_lapsed', 'conditional_offer', 'owner'],
+    ['withdrawn', 'preparing', 'counsellor'],
+    ['submitted', 'conditional_offer', 'finance'],
+    ['unconditional_offer', 'accepted_deposit_paid', 'documentation_officer'],
+  ])('refuses %s -> %s for %s', (from, to, role) => {
+    expect(canMoveStage(APPLICATION_STAGE_MACHINE, from, to, role)).toBe(false);
+  });
+
+  it('gives finance and front desk no moves at all', () => {
+    for (const stage of APPLICATION_STAGES) {
+      expect(nextStages(APPLICATION_STAGE_MACHINE, stage, 'finance')).toEqual([]);
+      expect(nextStages(APPLICATION_STAGE_MACHINE, stage, 'front_desk')).toEqual([]);
+    }
+  });
+
+  it('checks the provider gate when the application is submitted, and on no other move', () => {
+    const gated = allowedMoves(APPLICATION_STAGE_MACHINE).filter(([from, to]) =>
+      isProviderGatedMove(from, to),
+    );
+    expect(new Set(gated.map(([from, to]) => `${from}->${to}`))).toEqual(
+      new Set(['preparing->submitted']),
+    );
   });
 });

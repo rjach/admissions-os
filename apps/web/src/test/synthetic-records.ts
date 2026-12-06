@@ -296,3 +296,115 @@ export function findingOf(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+/* ---------- Providers and applications (area 4) ---------- */
+
+export const PROVIDER_ID = '00000000000000000000aa01';
+export const APPLICATION_ID = '00000000000000000000ab01';
+
+/** A provider that can take applications today; override the fields a test cares about. */
+export function providerRowOf(overrides: Record<string, unknown> = {}) {
+  return {
+    id: PROVIDER_ID,
+    name: 'Synthetic Institute of Study',
+    destinationCountry: 'AU',
+    channel: 'direct',
+    aggregatorName: null,
+    registration: {
+      checkId: '00000000000000000000ac01',
+      status: 'registered',
+      registrationCode: 'SYNTH-000',
+      checkedOn: '2026-12-01',
+    },
+    agreementStartsOn: '2026-01-01',
+    agreementEndsOn: null,
+    archived: false,
+    gates: [],
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export const REGISTRATION_CHECK = {
+  id: '00000000000000000000ac01',
+  status: 'registered',
+  registrationCode: 'SYNTH-000',
+  sourceUrl: 'https://register.synthetic.invalid/provider',
+  checkedOn: '2026-12-01',
+  note: null,
+  recordedBy: { id: COUNSELLOR_ID, name: 'Synthetic Manager' },
+  recordedAt: '2026-12-01T10:00:00.000Z',
+};
+
+export function providerOf(overrides: Record<string, unknown> = {}) {
+  return {
+    ...providerRowOf(),
+    portalUrl: 'https://portal.synthetic.invalid',
+    allocationNote: null,
+    currentCheck: REGISTRATION_CHECK,
+    createdAt: '2026-11-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export const APPLICATION_ROW = {
+  id: APPLICATION_ID,
+  student: { id: STUDENT_ID, fullName: 'Synthetic Student' },
+  provider: { id: PROVIDER_ID, name: 'Synthetic Institute of Study' },
+  courseName: 'Synthetic Master of Testing',
+  intake: '2027-07',
+  stage: 'preparing',
+  counsellor: { id: COUNSELLOR_ID, name: 'Synthetic Counsellor' },
+  stageChangedAt: '2026-12-02T10:00:00.000Z',
+  updatedAt: '2026-12-02T10:00:00.000Z',
+};
+
+/** One application as the record screen reads it; override what a test cares about. */
+export function applicationOf(overrides: Record<string, unknown> = {}) {
+  return {
+    ...APPLICATION_ROW,
+    destinationCountry: 'AU',
+    courseCode: null,
+    externalReference: null,
+    branchId: BRANCH_ID,
+    documentationOfficer: null,
+    createdBy: { id: COUNSELLOR_ID, name: 'Synthetic Counsellor' },
+    createdAt: '2026-12-02T10:00:00.000Z',
+    nextStages: ['submitted', 'withdrawn'],
+    providerGates: [],
+    ...overrides,
+  };
+}
+
+const PACK_STAGE_NAMES = [
+  ['preparing', 'Synthetic preparing', false],
+  ['submitted', 'Synthetic submitted', false],
+  ['provider_gs_check', 'Provider GS check', false],
+  ['conditional_offer', 'Conditional offer', false],
+  ['unconditional_offer', 'Unconditional offer', false],
+  ['accepted_deposit_paid', 'Accepted and deposit paid', false],
+  ['coe_issued', 'CoE issued', false],
+  ['deferred', 'Deferred', true],
+  ['withdrawn', 'Withdrawn', true],
+  ['rejected_by_provider', 'Rejected by provider', true],
+  ['offer_lapsed', 'Offer lapsed', true],
+] as const;
+
+/**
+ * The board's columns. Names for the first two differ from ours, so a test
+ * can tell that the screen shows the pack's names.
+ */
+export function stagesOf(counts: Record<string, number> = {}, nextReview = '2099-01-01') {
+  return {
+    destinationCountry: 'AU',
+    pack: { code: 'au', version: '0.1.0', status: 'released', nextReview },
+    stages: PACK_STAGE_NAMES.map(([code, name, sideState]) => ({
+      code,
+      name,
+      sideState,
+      count: counts[code] ?? 0,
+    })),
+  };
+}
+
+export const STAGES_PATH = '/applications/stages?destinationCountry=AU';

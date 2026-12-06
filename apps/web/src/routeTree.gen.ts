@@ -19,9 +19,13 @@ import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
+import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications/index'
+import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
 import { Route as AuthedLeadsIndexRouteImport } from './routes/_authed/leads/index'
 import { Route as AuthedLeadsLeadIdRouteImport } from './routes/_authed/leads/$leadId'
 import { Route as AuthedLeadsNewRouteImport } from './routes/_authed/leads/new'
+import { Route as AuthedProvidersIndexRouteImport } from './routes/_authed/providers/index'
+import { Route as AuthedProvidersProviderIdRouteImport } from './routes/_authed/providers/$providerId'
 import { Route as AuthedReviewIndexRouteImport } from './routes/_authed/review/index'
 import { Route as AuthedReviewFileIdRouteImport } from './routes/_authed/review/$fileId'
 import { Route as AuthedSettingsBranchesRouteImport } from './routes/_authed/settings/branches'
@@ -32,6 +36,7 @@ import { Route as AuthedStudentsStudentIdRouteImport } from './routes/_authed/st
 import { Route as AuthedStudentsNewRouteImport } from './routes/_authed/students/new'
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedTemplatesTemplateIdRouteImport } from './routes/_authed/templates/$templateId'
+import { Route as AuthedApplicationsApplicationIdPackRouteImport } from './routes/_authed/applications/$applicationId_.pack'
 import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
 import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './routes/_authed/students/$studentId/applications'
 import { Route as AuthedStudentsStudentIdDocumentsRouteImport } from './routes/_authed/students/$studentId/documents'
@@ -91,6 +96,17 @@ const AuthedTodayRoute = AuthedTodayRouteImport.update({
   path: '/today',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedApplicationsIndexRoute = AuthedApplicationsIndexRouteImport.update({
+  id: '/applications/',
+  path: '/applications/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedApplicationsApplicationIdRoute =
+  AuthedApplicationsApplicationIdRouteImport.update({
+    id: '/applications/$applicationId',
+    path: '/applications/$applicationId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedLeadsIndexRoute = AuthedLeadsIndexRouteImport.update({
   id: '/leads/',
   path: '/leads/',
@@ -106,6 +122,17 @@ const AuthedLeadsNewRoute = AuthedLeadsNewRouteImport.update({
   path: '/leads/new',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedProvidersIndexRoute = AuthedProvidersIndexRouteImport.update({
+  id: '/providers/',
+  path: '/providers/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedProvidersProviderIdRoute =
+  AuthedProvidersProviderIdRouteImport.update({
+    id: '/providers/$providerId',
+    path: '/providers/$providerId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedReviewIndexRoute = AuthedReviewIndexRouteImport.update({
   id: '/review/',
   path: '/review/',
@@ -156,6 +183,12 @@ const AuthedTemplatesTemplateIdRoute =
   AuthedTemplatesTemplateIdRouteImport.update({
     id: '/templates/$templateId',
     path: '/templates/$templateId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedApplicationsApplicationIdPackRoute =
+  AuthedApplicationsApplicationIdPackRouteImport.update({
+    id: '/applications/$applicationId_/pack',
+    path: '/applications/$applicationId/pack',
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedStudentsStudentIdIndexRoute =
@@ -223,8 +256,10 @@ export interface FileRoutesByFullPath {
   '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
+  '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/leads/new': typeof AuthedLeadsNewRoute
+  '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/review/$fileId': typeof AuthedReviewFileIdRoute
   '/settings/branches': typeof AuthedSettingsBranchesRoute
   '/settings/organisation': typeof AuthedSettingsOrganisationRoute
@@ -232,10 +267,13 @@ export interface FileRoutesByFullPath {
   '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/applications/': typeof AuthedApplicationsIndexRoute
   '/leads/': typeof AuthedLeadsIndexRoute
+  '/providers/': typeof AuthedProvidersIndexRoute
   '/review/': typeof AuthedReviewIndexRoute
   '/students/': typeof AuthedStudentsIndexRoute
   '/templates/': typeof AuthedTemplatesIndexRoute
+  '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -256,18 +294,23 @@ export interface FileRoutesByTo {
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
   '/': typeof AuthedIndexRoute
+  '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/leads/new': typeof AuthedLeadsNewRoute
+  '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/review/$fileId': typeof AuthedReviewFileIdRoute
   '/settings/branches': typeof AuthedSettingsBranchesRoute
   '/settings/organisation': typeof AuthedSettingsOrganisationRoute
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/applications': typeof AuthedApplicationsIndexRoute
   '/leads': typeof AuthedLeadsIndexRoute
+  '/providers': typeof AuthedProvidersIndexRoute
   '/review': typeof AuthedReviewIndexRoute
   '/students': typeof AuthedStudentsIndexRoute
   '/templates': typeof AuthedTemplatesIndexRoute
+  '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -290,8 +333,10 @@ export interface FileRoutesById {
   '/_authed/team': typeof AuthedTeamRoute
   '/_authed/today': typeof AuthedTodayRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/_authed/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/_authed/leads/new': typeof AuthedLeadsNewRoute
+  '/_authed/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/_authed/review/$fileId': typeof AuthedReviewFileIdRoute
   '/_authed/settings/branches': typeof AuthedSettingsBranchesRoute
   '/_authed/settings/organisation': typeof AuthedSettingsOrganisationRoute
@@ -299,10 +344,13 @@ export interface FileRoutesById {
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/_authed/students/new': typeof AuthedStudentsNewRoute
   '/_authed/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/leads/': typeof AuthedLeadsIndexRoute
+  '/_authed/providers/': typeof AuthedProvidersIndexRoute
   '/_authed/review/': typeof AuthedReviewIndexRoute
   '/_authed/students/': typeof AuthedStudentsIndexRoute
   '/_authed/templates/': typeof AuthedTemplatesIndexRoute
+  '/_authed/applications/$applicationId_/pack': typeof AuthedApplicationsApplicationIdPackRoute
   '/_authed/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/_authed/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -325,8 +373,10 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/today'
+    | '/applications/$applicationId'
     | '/leads/$leadId'
     | '/leads/new'
+    | '/providers/$providerId'
     | '/review/$fileId'
     | '/settings/branches'
     | '/settings/organisation'
@@ -334,10 +384,13 @@ export interface FileRouteTypes {
     | '/students/$studentId'
     | '/students/new'
     | '/templates/$templateId'
+    | '/applications/'
     | '/leads/'
+    | '/providers/'
     | '/review/'
     | '/students/'
     | '/templates/'
+    | '/applications/$applicationId/pack'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
@@ -358,18 +411,23 @@ export interface FileRouteTypes {
     | '/team'
     | '/today'
     | '/'
+    | '/applications/$applicationId'
     | '/leads/$leadId'
     | '/leads/new'
+    | '/providers/$providerId'
     | '/review/$fileId'
     | '/settings/branches'
     | '/settings/organisation'
     | '/settings/team'
     | '/students/new'
     | '/templates/$templateId'
+    | '/applications'
     | '/leads'
+    | '/providers'
     | '/review'
     | '/students'
     | '/templates'
+    | '/applications/$applicationId/pack'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
@@ -391,8 +449,10 @@ export interface FileRouteTypes {
     | '/_authed/team'
     | '/_authed/today'
     | '/_authed/'
+    | '/_authed/applications/$applicationId'
     | '/_authed/leads/$leadId'
     | '/_authed/leads/new'
+    | '/_authed/providers/$providerId'
     | '/_authed/review/$fileId'
     | '/_authed/settings/branches'
     | '/_authed/settings/organisation'
@@ -400,10 +460,13 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId'
     | '/_authed/students/new'
     | '/_authed/templates/$templateId'
+    | '/_authed/applications/'
     | '/_authed/leads/'
+    | '/_authed/providers/'
     | '/_authed/review/'
     | '/_authed/students/'
     | '/_authed/templates/'
+    | '/_authed/applications/$applicationId_/pack'
     | '/_authed/students/$studentId/applications'
     | '/_authed/students/$studentId/documents'
     | '/_authed/students/$studentId/messages'
@@ -495,6 +558,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTodayRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/applications/': {
+      id: '/_authed/applications/'
+      path: '/applications'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof AuthedApplicationsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/applications/$applicationId': {
+      id: '/_authed/applications/$applicationId'
+      path: '/applications/$applicationId'
+      fullPath: '/applications/$applicationId'
+      preLoaderRoute: typeof AuthedApplicationsApplicationIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/leads/': {
       id: '/_authed/leads/'
       path: '/leads'
@@ -514,6 +591,20 @@ declare module '@tanstack/react-router' {
       path: '/leads/new'
       fullPath: '/leads/new'
       preLoaderRoute: typeof AuthedLeadsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/providers/': {
+      id: '/_authed/providers/'
+      path: '/providers'
+      fullPath: '/providers/'
+      preLoaderRoute: typeof AuthedProvidersIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/providers/$providerId': {
+      id: '/_authed/providers/$providerId'
+      path: '/providers/$providerId'
+      fullPath: '/providers/$providerId'
+      preLoaderRoute: typeof AuthedProvidersProviderIdRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/review/': {
@@ -584,6 +675,13 @@ declare module '@tanstack/react-router' {
       path: '/templates/$templateId'
       fullPath: '/templates/$templateId'
       preLoaderRoute: typeof AuthedTemplatesTemplateIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/applications/$applicationId_/pack': {
+      id: '/_authed/applications/$applicationId_/pack'
+      path: '/applications/$applicationId/pack'
+      fullPath: '/applications/$applicationId/pack'
+      preLoaderRoute: typeof AuthedApplicationsApplicationIdPackRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/students/$studentId/': {
@@ -688,8 +786,10 @@ interface AuthedRouteChildren {
   AuthedTeamRoute: typeof AuthedTeamRoute
   AuthedTodayRoute: typeof AuthedTodayRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedApplicationsApplicationIdRoute: typeof AuthedApplicationsApplicationIdRoute
   AuthedLeadsLeadIdRoute: typeof AuthedLeadsLeadIdRoute
   AuthedLeadsNewRoute: typeof AuthedLeadsNewRoute
+  AuthedProvidersProviderIdRoute: typeof AuthedProvidersProviderIdRoute
   AuthedReviewFileIdRoute: typeof AuthedReviewFileIdRoute
   AuthedSettingsBranchesRoute: typeof AuthedSettingsBranchesRoute
   AuthedSettingsOrganisationRoute: typeof AuthedSettingsOrganisationRoute
@@ -697,10 +797,13 @@ interface AuthedRouteChildren {
   AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
   AuthedStudentsNewRoute: typeof AuthedStudentsNewRoute
   AuthedTemplatesTemplateIdRoute: typeof AuthedTemplatesTemplateIdRoute
+  AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedLeadsIndexRoute: typeof AuthedLeadsIndexRoute
+  AuthedProvidersIndexRoute: typeof AuthedProvidersIndexRoute
   AuthedReviewIndexRoute: typeof AuthedReviewIndexRoute
   AuthedStudentsIndexRoute: typeof AuthedStudentsIndexRoute
   AuthedTemplatesIndexRoute: typeof AuthedTemplatesIndexRoute
+  AuthedApplicationsApplicationIdPackRoute: typeof AuthedApplicationsApplicationIdPackRoute
   AuthedStudentsStudentIdAgreementRoute: typeof AuthedStudentsStudentIdAgreementRoute
 }
 
@@ -710,8 +813,10 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedTeamRoute: AuthedTeamRoute,
   AuthedTodayRoute: AuthedTodayRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedApplicationsApplicationIdRoute: AuthedApplicationsApplicationIdRoute,
   AuthedLeadsLeadIdRoute: AuthedLeadsLeadIdRoute,
   AuthedLeadsNewRoute: AuthedLeadsNewRoute,
+  AuthedProvidersProviderIdRoute: AuthedProvidersProviderIdRoute,
   AuthedReviewFileIdRoute: AuthedReviewFileIdRoute,
   AuthedSettingsBranchesRoute: AuthedSettingsBranchesRoute,
   AuthedSettingsOrganisationRoute: AuthedSettingsOrganisationRoute,
@@ -719,10 +824,14 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
   AuthedStudentsNewRoute: AuthedStudentsNewRoute,
   AuthedTemplatesTemplateIdRoute: AuthedTemplatesTemplateIdRoute,
+  AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedLeadsIndexRoute: AuthedLeadsIndexRoute,
+  AuthedProvidersIndexRoute: AuthedProvidersIndexRoute,
   AuthedReviewIndexRoute: AuthedReviewIndexRoute,
   AuthedStudentsIndexRoute: AuthedStudentsIndexRoute,
   AuthedTemplatesIndexRoute: AuthedTemplatesIndexRoute,
+  AuthedApplicationsApplicationIdPackRoute:
+    AuthedApplicationsApplicationIdPackRoute,
   AuthedStudentsStudentIdAgreementRoute: AuthedStudentsStudentIdAgreementRoute,
 }
 

@@ -1406,3 +1406,168 @@ model Job {
   @@index([orgId, resourceType, resourceId, id])
   @@map("jobs")
 }
+
+// ---------- Providers and applications (Release 1, area 4) ----------
+
+/// Mirrors PROVIDER_CHANNELS in @aos/shared.
+enum ProviderChannel {
+  direct
+  aggregator
+}
+
+/// Mirrors PROVIDER_REGISTRATION_STATUSES in @aos/shared.
+enum ProviderRegistrationStatus {
+  registered
+  not_registered
+}
+
+/// Mirrors APPLICATION_STAGES in @aos/shared (the `au` pack's application track).
+/// Changes go through APPLICATION_STAGE_MACHINE.
+enum ApplicationStage {
+  preparing
+  submitted
+  provider_gs_check
+  conditional_offer
+  unconditional_offer
+  accepted_deposit_paid
+  coe_issued
+  deferred
+  withdrawn
+  rejected_by_provider
+  offer_lapsed
+}
+
+/// An institution the consultancy applies to. Registration facts are never in code:
+/// the `registration*` fields copy the check with the latest `checkedOn`, so the list
+/// and the gate need no second query. The checks themselves are kept as history.
+model Provider {
+  id                    String                      @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                 String                      @db.ObjectId
+  /// classification: public
+  name                  String
+  /// classification: internal. A served destination, `AU`.
+  destinationCountry    String
+  /// classification: internal
+  channel               ProviderChannel
+  /// classification: internal. Set when the channel is `aggregator`.
+  aggregatorName        String?
+  /// classification: internal. Opened by a person in their own session. Never fetched by us;
+  /// no portal credential is ever stored.
+  portalUrl             String?
+  /// classification: personal. Free text; can name the provider's staff.
+  allocationNote        String?
+  /// classification: internal. `YYYY-MM-DD`. The recruitment agreement in force.
+  agreementStartsOn     String?
+  /// classification: internal. `YYYY-MM-DD`; unset when open-ended.
+  agreementEndsOn       String?
+  /// classification: internal. The current check (latest `checkedOn`).
+  registrationCheckId   String?                     @db.ObjectId
+  /// classification: internal
+  registrationStatus    ProviderRegistrationStatus?
+  /// classification: public. As the register writes it.
+  registrationCode      String?
+  /// classification: internal. `YYYY-MM-DD`. Compared as text, which orders ISO dates.
+  registrationCheckedOn String?
+  archivedAt            DateTime?
+  /// classification: internal
+  createdByMemberId     String                      @db.ObjectId
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+
+  // The provider list, newest first, and loads by ID.
+  @@index([orgId, id])
+  @@map("providers")
+}
+
+/// What a person read on the official register, where and when. Append-only.
+model ProviderRegistrationCheck {
+  id                 String                     @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String                     @db.ObjectId
+  /// classification: internal
+  providerId         String                     @db.ObjectId
+  /// classification: internal
+  status             ProviderRegistrationStatus
+  /// classification: public. As the register writes it.
+  registrationCode   String?
+  /// classification: internal. The register page read.
+  sourceUrl          String
+  /// classification: internal. `YYYY-MM-DD`.
+  checkedOn          String
+  /// classification: personal. Free text.
+  note               String?
+  /// classification: internal
+  recordedByMemberId String                     @db.ObjectId
+  createdAt          DateTime                   @default(now())
+
+  // A provider's check history, newest first.
+  @@index([orgId, providerId, id])
+  @@map("provider_registration_checks")
+}
+
+/// One application by one student to one provider, for one course and intake.
+/// `branchId`, `counsellorMemberId` and `documentationOfficerMemberId` copy the student's,
+/// so the board is an indexed list per role scope. The students and members modules keep
+/// them in step in the same transaction as the student's change.
+model Application {
+  id                           String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                        String           @db.ObjectId
+  /// classification: internal
+  studentId                    String           @db.ObjectId
+  /// classification: internal
+  providerId                   String           @db.ObjectId
+  /// classification: internal. The provider's destination when the application was made.
+  destinationCountry           String
+  /// classification: internal
+  courseName                   String
+  /// classification: internal
+  courseCode                   String?
+  /// classification: internal. `YYYY-MM`.
+  intake                       String
+  /// classification: internal
+  stage                        ApplicationStage @default(preparing)
+  stageChangedAt               DateTime
+  /// classification: personal. The provider's ID for this student's application.
+  externalReference            String?
+  /// classification: internal
+  branchId                     String           @db.ObjectId
+  /// classification: internal
+  counsellorMemberId           String?          @db.ObjectId
+  /// classification: internal
+  documentationOfficerMemberId String?          @db.ObjectId
+  /// classification: internal
+  createdByMemberId            String           @db.ObjectId
+  createdAt                    DateTime         @default(now())
+  updatedAt                    DateTime         @updatedAt
+
+  // Board for the owner, by stage.
+  @@index([orgId, stage, id])
+  // Board for a branch manager, a counsellor and a documentation officer.
+  @@index([orgId, branchId, stage, id])
+  @@index([orgId, counsellorMemberId, stage, id])
+  @@index([orgId, documentationOfficerMemberId, stage, id])
+  // Board filtered by provider.
+  @@index([orgId, providerId, stage, id])
+  // A student's applications, the CoE gate and keeping the scope copy in step.
+  @@index([orgId, studentId, id])
+  @@map("applications")
+}
+
+/// One move of an application between stages, append-only, for its history.
+model ApplicationStageChange {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String            @db.ObjectId
+  /// classification: internal
+  applicationId     String            @db.ObjectId
+  /// classification: internal
+  studentId         String            @db.ObjectId
+  /// classification: internal. Unset for the creation.
+  fromStage         ApplicationStage?
+  /// classification: internal
+  toStage           ApplicationStage
+  /// classification: internal
+  changedByMemberId String            @db.ObjectId
+  createdAt         DateTime          @default(now())
+
+  @@index([orgId, applicationId, id])
+  @@map("application_stage_changes")
+}

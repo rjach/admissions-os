@@ -2,16 +2,10 @@ import { ComingLaterState } from '@/components/states';
 
 /**
  * Tabs of the student record that later parts of Release 1 fill
- * (.rstack/plans/release-1.md): Applications in area 4,
- * Visa in area 5, Money in area 6, Messages in area 9. Each says what it will
+ * (.rstack/plans/release-1.md): Visa in area 5, Money in area 6, Messages in area 9. Each says what it will
  * hold, so nobody mistakes it for an empty record.
  */
 const LATER_TABS = {
-  applications: {
-    title: 'Applications are added in a later update',
-    description:
-      'This tab will hold each application to a provider, its stage, the provider’s requests and the application pack.',
-  },
   visa: {
     title: 'Visa work is added in a later update',
     description:

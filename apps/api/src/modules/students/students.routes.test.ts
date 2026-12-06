@@ -381,6 +381,35 @@ describe('POST /students/:studentId/stage', () => {
     expect(response.json()).toEqual({ studentId: RECORD });
   });
 
+  const inEnrolment = (fake: Fake): Fake => {
+    fake.tenant.student?.findFirst?.mockResolvedValue({
+      id: RECORD,
+      branchId: BRANCH,
+      stage: 'enrolment',
+      leadId: null,
+    });
+    return fake;
+  };
+
+  it('keeps a student out of the visa stage until an application has its CoE issued', async () => {
+    const fake = inEnrolment(fakeWithMember());
+    const response = await move(fake, 'documentation_officer', 'visa');
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'gate', message: 'coe_issued' }] },
+    });
+    expect(fake.tenant.application?.count).toHaveBeenCalledWith({
+      where: { studentId: RECORD, stage: 'coe_issued' },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('lets a student with a CoE issued move to the visa stage', async () => {
+    const fake = inEnrolment(fakeWithMember());
+    fake.tenant.application?.count?.mockResolvedValue(1);
+    const response = await move(fake, 'documentation_officer', 'visa');
+    expect(response.json()).toEqual({ studentId: RECORD });
+  });
+
   it('never gates a move back', async () => {
     const fake = withStudent(fakeWithMember());
     fake.tenant.student?.findFirst?.mockResolvedValue({
@@ -426,6 +455,28 @@ describe('POST /students/:studentId/assign', () => {
     });
     expect(response.json()).toEqual({ studentId: RECORD });
     expect(auditActionsOf(fake.tenant)).toEqual(['student.assign']);
+  });
+  it('moves the student’s applications on the board with them', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.membership?.findUnique?.mockResolvedValue({
+      id: OTHER_MEMBER,
+      role: 'counsellor',
+      status: 'active',
+      branchIds: [],
+    });
+    await call(routes, fake, actorAs('branch_manager'), {
+      method: 'POST',
+      url: `/students/${RECORD}/assign`,
+      body: { counsellorMemberId: OTHER_MEMBER },
+    });
+    expect(fake.tenant.application?.updateMany).toHaveBeenCalledWith({
+      where: { studentId: RECORD },
+      data: {
+        branchId: undefined,
+        counsellorMemberId: OTHER_MEMBER,
+        documentationOfficerMemberId: undefined,
+      },
+    });
   });
 });
 

@@ -74,6 +74,7 @@ export const FILE_APPROVAL_BLOCKER_LABELS: Record<string, string> = {
 export const GATE_LABELS: Record<StudentStageGate, string> = {
   signed_agreement: 'The service agreement must be signed first.',
   file_approval: 'The documents file must be approved first.',
+  coe_issued: 'An application must have its CoE issued first.',
 };
 
 type Facts = GenerateChecklistBody['facts'];

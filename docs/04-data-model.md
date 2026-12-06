@@ -132,7 +132,7 @@ Rules as built:
 - **Sensitive fields are sealed** with AES-256-GCM under a key derived from `AUTH_ENCRYPTION_KEY` by HKDF with its own label (`platform/field-encryption.ts`), bound to organisation, model and field. Records show only whether each is set. Reading one in clear is a POST that writes `student.reveal_<field>` to the audit log in the same transaction. A separate key from a key management service is still the target (binding rule 7).
 - **Phone key:** digits only, at most the last ten, so `+977 98…` and `98…` match. Two numbers in different countries with the same last ten digits would collide inside one organisation; accepted as unlikely.
 - **Stages** change only through `LEAD_STAGE_MACHINE` and `STUDENT_STAGE_MACHINE` in `packages/shared`, with a conditional write so two people cannot both move one record. `converted` is reached only by converting the lead. There is no `refused` student stage: a visa refusal is sensitive and belongs to the visa case.
-- **Gates:** signed agreement and file approval are enforced since area 2 (below). Consent and CoE are added when the records they read exist (areas 8 and 4).
+- **Gates:** signed agreement and file approval are enforced since area 2 (below); CoE since area 4. Consent is added when the record it reads exists (area 8).
 - **Timeline** is read from three append-only sources: audit events whose resource is the student, stage changes, and notes on the student or its lead. Nothing is copied.
 - **Search** text is sent in a POST body, never a URL, escaped before it reaches MongoDB, and each search writes `student.search` (no text stored).
 
@@ -193,6 +193,28 @@ Rules as built:
 - **A job's writes and its end commit together.** Every write a handler makes under a job checks, in the same transaction, that this worker still holds the lease. A worker whose lease ran out has its writes rolled back.
 - **Status changes** are queued, running, then succeeded, retried (back to queued with a later `runAfter`) or failed. There is no route that changes a job.
 
+## Built: providers and applications (Release 1, area 4, 6 December 2026)
+
+`partner_agreement` is two dates on `Provider` for now (no document, no status of its own). `application_event` is `ApplicationStageChange`: stage moves only; provider requests and deadlines are not built. `offer` and `enrolment_confirmation` are not built: the `coe_issued` stage is what the CoE gate reads.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `Provider` | Name, destination (`AU`), channel (direct or aggregator, with the aggregator's name), portal address, allocation note, agreement start and end dates, archived time, and a copy of the current registration check (`registrationCheckId`, status, code, `checkedOn`) so the list and the gate need no second query | personal: `allocationNote` (free text; can name the provider's staff) | `orgId, id` (list and loads by ID) |
+| `ProviderRegistrationCheck` | What a person read on the official register: status (`registered`, `not_registered`), the code as written, the page read (`sourceUrl`), the day read (`checkedOn`), a note, who recorded it. Append-only | personal: `note` | `orgId, providerId, id` (a provider's check history) |
+| `Application` | Student, provider, destination, course name and code, intake, stage, when the stage changed, the provider's reference, who created it, and a copy of the student's `branchId`, `counsellorMemberId` and `documentationOfficerMemberId` | personal: `externalReference` (the provider's ID for this student's application) | `orgId, stage, id` (owner's board); `orgId, branchId, stage, id`; `orgId, counsellorMemberId, stage, id`; `orgId, documentationOfficerMemberId, stage, id` (board by role scope); `orgId, providerId, stage, id` (board by provider); `orgId, studentId, id` (a student's applications, the CoE gate, keeping the scope copy in step) |
+| `ApplicationStageChange` | One move between stages, append-only; `fromStage` unset for the creation | none | `orgId, applicationId, id` |
+
+Rules as built:
+
+- **No provider fact in code.** Registration is what a person recorded from the register, with the page and the day. The packs hold no provider register; the R2 register import (`13-tools-hub.md`) is the way to fill it from data. The check with the latest `checkedOn` is current; an older one recorded later is kept as history only (a conditional write, so two checks at once cannot leave an older one current).
+- **Provider gate** (`providerGates` in `packages/shared`): not archived; a current check that found the provider registered and is no older than `REGISTRATION_CHECK_MAX_AGE_DAYS` (30, a product default); an agreement in force today (started, not ended). Checked when an application is created and again when it is recorded as submitted. A refusal lists every closed gate under `provider_gate`.
+- **Creating an application** also needs the student at the `applications` or `enrolment` stage, a signed agreement and a file approval that still counts (`assertGatesPassed`, the student gates).
+- **Stages** come from the `au` pack's application track; the codes are `APPLICATION_STAGES` and moves go through `APPLICATION_STAGE_MACHINE` with a conditional write. A test fails if the pack and the code disagree. Stage names shown to people are read from the pack.
+- **Board scope** reads the copy of the student's scope on each application. `students` (assign, branch move) and `members` (bulk reassign) update the copy in the same transaction. A single application is always checked against the student itself.
+- **CoE gate:** a student moves from `enrolment` to `visa` only with an application at `coe_issued`.
+- **Application pack:** the consultancy's own records for one application: student contact fields, course, intake, provider's registration code and reference, approved documents with file names built from position and document type (no personal data), and checklist items still outstanding. Date of birth and passport number are never in the pack: the web reads each through the audited student reveal route. No portal login, no stored portal password, no submission.
+- **Retention:** below.
+
 ## Key relationships
 
 ```
@@ -237,3 +259,5 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | WhatsApp message content | 24 months | Delete, keep metadata |
 | AI run metadata | 13 months | Delete |
 | Background jobs (`Job`) | 30 days after the job finished | Delete. Not enforced until the retention service exists |
+| Providers and their registration checks | While the organisation is a customer | Delete with the organisation |
+| Applications and their stage changes | With the student record (commission and the quarterly report read them) | Keep with the minimal record |

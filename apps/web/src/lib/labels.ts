@@ -125,3 +125,15 @@ export function optionsOf<Code extends string>(
 ): { value: Code; label: string }[] {
   return codes.map((code) => ({ value: code, label: labels[code] }));
 }
+
+/**
+ * A label as it reads inside a sentence: "Provider GS check" becomes
+ * "provider GS check". Only the first letter changes, so acronyms later in
+ * the label stay; a first word that is itself an acronym ("CoE issued") is
+ * left as it is.
+ */
+export function inSentence(label: string): string {
+  const firstWord = label.split(' ')[0] ?? '';
+  if (/[A-Z]/.test(firstWord.slice(1))) return label;
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
