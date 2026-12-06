@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
 
 /**
  * File storage, described without naming a vendor.
@@ -15,8 +16,31 @@ import { randomUUID } from 'node:crypto';
 export const MAX_DOWNLOAD_LINK_SECONDS = 300;
 const ORG_PREFIX = 'org';
 const QUARANTINE_FOLDER = 'quarantine';
+const DOCUMENTS_FOLDER = 'documents';
 
-export type StoredFileKind = 'image' | 'raw';
+export const STORED_FILE_KINDS = ['image', 'raw', 'video'] as const;
+/** How the store classified a file when it arrived. Every later call on the file needs it. */
+export type StoredFileKind = (typeof STORED_FILE_KINDS)[number];
+
+/** A file in the store, named by the organisation that owns it. */
+export interface StoredFileRef {
+  orgId: string;
+  storageKey: string;
+}
+
+export interface ClassifiedFileRef extends StoredFileRef {
+  kind: StoredFileKind;
+}
+
+/** What the store knows about a file without reading it. */
+export interface StoredFileDescription {
+  kind: StoredFileKind;
+  bytes: number;
+  /** The format the store detected, such as `pdf` or `jpg`. Empty when it detected none. */
+  format: string;
+  /** Present for multi-page files. */
+  pages?: number;
+}
 
 export interface UploadTicket {
   /** Where the browser sends the file. */
@@ -40,6 +64,22 @@ export interface DocumentStorage {
     kind: StoredFileKind;
     ttlSeconds: number;
   }): string;
+  /** Size, format and page count from the store's records. Reads none of the file. */
+  describe(file: StoredFileRef): Promise<StoredFileDescription>;
+  /**
+   * The stored bytes, as a stream, for the upload check. Fetched through a
+   * short-lived link made on the server; the link is never logged or returned.
+   */
+  openReadStream(file: ClassifiedFileRef & { format: string }): Promise<Readable>;
+  /**
+   * Moves a checked file from quarantine to the documents folder, still
+   * readable only with a signature.
+   *
+   * @returns The file's new key
+   */
+  release(file: ClassifiedFileRef): Promise<string>;
+  /** Deletes a file. Deleting one that is already gone succeeds. */
+  remove(file: ClassifiedFileRef): Promise<void>;
 }
 
 export class StorageKeyError extends Error {
@@ -68,6 +108,22 @@ export function assertKeyBelongsToOrg(storageKey: string, orgId: string): void {
   if (!storageKey.startsWith(expectedPrefix) || climbsOut) {
     throw new StorageKeyError('The file does not belong to this organisation.');
   }
+}
+
+/**
+ * The key a quarantined file gets once it passes its check: same organisation,
+ * same ID, documents folder.
+ *
+ * @throws StorageKeyError when the key is not a quarantine key
+ */
+export function releasedKeyFor(storageKey: string): string {
+  const [prefix, orgId, folder, fileId, ...rest] = storageKey.split('/');
+  const isQuarantineKey =
+    prefix === ORG_PREFIX && orgId && folder === QUARANTINE_FOLDER && fileId && rest.length === 0;
+  if (!isQuarantineKey) {
+    throw new StorageKeyError('Only a file in quarantine can be released.');
+  }
+  return `${ORG_PREFIX}/${orgId}/${DOCUMENTS_FOLDER}/${fileId}`;
 }
 
 /** @throws StorageKeyError when a link would live longer than the allowed maximum */
