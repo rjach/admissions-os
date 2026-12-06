@@ -136,6 +136,11 @@ describe('the whole sign-in flow', () => {
       realPerson,
     );
     expect(confirm.json()).toMatchObject({ error: { code: 'conflict' } });
+    const person = await db.global.user.findUnique({ where: { email }, select: { id: true } });
+    expect(await lastAuditEventIn(orgId)).toEqual({
+      action: 'auth.two_factor_enrol_replaced',
+      actorUserId: person?.id,
+    });
     const stored = await db.global.user.findUnique({
       where: { email },
       select: { totpEnabledAt: true },

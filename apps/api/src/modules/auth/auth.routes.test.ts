@@ -631,6 +631,28 @@ describe('confirming an enrolment', () => {
     });
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
+
+  it('audits a replaced setup in the session’s active organisation', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(
+      storedSession({ enrolmentStartedAt: ENROLMENT_STARTED }),
+    );
+    fake.global.user.findUnique?.mockResolvedValue({
+      ...userWithSecret,
+      totpEnrolmentSessionId: 'ffffffffffffffffffffffff',
+    });
+    await confirm(fake);
+    expect(fake.tenant.auditEvent.create).toHaveBeenCalledTimes(1);
+    expect(fake.tenant.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: ORG,
+        actorUserId: USER,
+        action: 'auth.two_factor_enrol_replaced',
+        resourceType: 'user',
+        resourceId: USER,
+      }) as unknown,
+    });
+  });
 });
 
 describe('confirming an enrolment that was never started', () => {

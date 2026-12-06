@@ -248,6 +248,20 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
   if (!user.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
   if (enrolling && user.totpEnrolmentSessionId !== session.id) {
+    // Someone else with the password started setup over this one. The owner
+    // needs to see that, even if the other sign-in later confirms normally.
+    await auditInOrganisation(
+      db,
+      { userId: session.userId, orgId: session.activeOrgId },
+      context.requestId,
+      [
+        {
+          action: 'auth.two_factor_enrol_replaced',
+          resourceType: 'user',
+          resourceId: session.userId,
+        },
+      ],
+    );
     throw new AppError('conflict', ENROLMENT_REPLACED);
   }
 
