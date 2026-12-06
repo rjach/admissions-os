@@ -2,6 +2,7 @@ import { PanelLeft, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cloneElement, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { Logo } from '../brand/logo';
 import { Kbd } from '../components/display';
 import { SheetContent, Tooltip } from '../components/overlays';
 import { cn } from '../lib/cn';
@@ -50,6 +51,16 @@ export function Sidebar({ children, label }: { children: ReactNode; label: strin
 
 export function SidebarHeader({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-1 px-2 pt-2.5 pb-2">{children}</div>;
+}
+
+/** The product name at the top of the sidebar. With icons only, just the mark shows. */
+export function SidebarBrand({ product }: { product?: string }) {
+  const collapsed = useSidebarCollapsed();
+  return (
+    <div className="flex h-11 items-center px-1.5">
+      <Logo markOnly={collapsed} {...(product ? { product } : {})} />
+    </div>
+  );
 }
 
 export function SidebarContent({ children }: { children: ReactNode }) {
