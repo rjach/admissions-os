@@ -180,6 +180,44 @@ describe('the whole sign-in flow', () => {
 });
 
 describe('two organisations', () => {
+  it('lets owner A read only A’s audit log, even with a cursor from B', async () => {
+    const a = await ownerOfNewOrganisation('audit-a');
+    const b = await ownerOfNewOrganisation('audit-b');
+    const invitedInB = await post(
+      b.app,
+      '/members/invite',
+      {
+        email: emailFor('audit-b-member'),
+        name: 'Synthetic B Member',
+        role: 'counsellor',
+        branchIds: [],
+      },
+      b.owner.cookie,
+    );
+    const memberOfB = invitedInB.json<{ memberId: string }>().memberId;
+
+    interface Page {
+      items: { id: string; resourceId: string | null }[];
+    }
+    const logOfB = (await get(b.app, '/audit-events?limit=100', b.owner.cookie)).json<Page>();
+    const eventOfB = logOfB.items.find((item) => item.resourceId === memberOfB);
+    expect(eventOfB).toBeDefined();
+    const idsOfB = new Set(logOfB.items.map((item) => item.id));
+
+    const logOfA = await get(a.app, '/audit-events?limit=100', a.owner.cookie);
+    expect(logOfA.statusCode).toBe(200);
+    const itemsOfA = logOfA.json<Page>().items;
+    expect(itemsOfA.length).toBeGreaterThan(0);
+    expect(itemsOfA.filter((item) => idsOfB.has(item.id))).toEqual([]);
+
+    const pagedFromB = await get(
+      a.app,
+      `/audit-events?limit=100&cursor=${eventOfB?.id ?? ''}`,
+      a.owner.cookie,
+    );
+    expect(pagedFromB.json<Page>().items.filter((item) => idsOfB.has(item.id))).toEqual([]);
+  });
+
   it('lets owner A list, change and deactivate only A’s members', async () => {
     const a = await ownerOfNewOrganisation('iso-a');
     const b = await ownerOfNewOrganisation('iso-b');
