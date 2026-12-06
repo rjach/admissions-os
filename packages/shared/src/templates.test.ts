@@ -69,15 +69,15 @@ describe('placeholder scanning on hostile text', () => {
   const LIMIT_MS = 200;
 
   it('scans text with a long run of spaces after an opening brace pair in linear time', () => {
-    const started = performance.now();
+    const started = Date.now();
     scanPlaceholders('letter', hostile);
-    expect(performance.now() - started).toBeLessThan(LIMIT_MS);
+    expect(Date.now() - started).toBeLessThan(LIMIT_MS);
   });
 
   it('renders text with a long run of spaces after an opening brace pair in linear time', () => {
-    const started = performance.now();
+    const started = Date.now();
     renderTemplate(hostile, {});
-    expect(performance.now() - started).toBeLessThan(LIMIT_MS);
+    expect(Date.now() - started).toBeLessThan(LIMIT_MS);
   });
 
   it('still reads a placeholder written with spaces inside the braces', () => {
