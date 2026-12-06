@@ -28,6 +28,21 @@ const apiBoundaries = [
   onlyIn('pino', 'platform/logger', 'Use the application logger, which redacts personal data.'),
 ];
 
+/**
+ * A module is imported only through its index.ts (.claude/rules/backend.md). Enforced
+ * for modules/ai, whose internals (provider, prices, stores) must not be reached around runAi.
+ */
+const moduleBoundaries = [
+  {
+    regex: String.raw`(^|/)modules/ai/(?!index(\.ts)?$)`,
+    message: 'Import the AI gateway from modules/ai (its index.ts) only.',
+  },
+  {
+    regex: String.raw`^\.\./(\.\./)*ai/(?!index(\.ts)?$)`,
+    message: 'Import the AI gateway from modules/ai (its index.ts) only.',
+  },
+];
+
 const webBanned = [
   {
     name: 'zod',
@@ -78,7 +93,10 @@ export default tseslint.config(
     files: ['apps/api/**/*.ts'],
     languageOptions: { globals: globals.node },
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: apiBoundaries }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: apiBoundaries, patterns: moduleBoundaries },
+      ],
       'no-restricted-properties': [
         'error',
         {
@@ -93,6 +111,11 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // Inside the AI module its own files import each other directly.
+    files: ['apps/api/src/modules/ai/**'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: apiBoundaries }] },
   },
   {
     files: ['apps/api/src/platform/db/**'],

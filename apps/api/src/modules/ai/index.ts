@@ -1,18 +1,11 @@
 /**
  * The AI gateway. Every model call in the application goes through `runAi`
- * with a registered purpose. Import from this file only.
+ * with a registered purpose. Nothing outside modules/ai imports any other file
+ * in it (ESLint enforces this): the provider, prices and stores stay internal.
  * Rules: .claude/rules/ai-guardrails.md and docs/07-ai-system.md.
  */
-export { aiConfigFromEnv, aiProviderFromEnv, type AiConfig } from './config';
+export { createAiGatewayDeps, type AiGatewaySetup } from './deps';
 export { AiGatewayError, runAi, type AiGatewayDeps, type AiResult } from './gateway';
-export { COST_CURRENCY, MODEL_PRICES } from './pricing';
-export { createAnthropicProvider, type ModelProvider } from './provider';
-export { type AiPurpose, type PurposeRegistry } from './purpose';
+export { type AiPurpose } from './purpose';
 export { AI_PURPOSES } from './purposes';
-export {
-  AI_RUN_OUTCOMES,
-  createAiRunStore,
-  type AiRunOutcome,
-  type AiRunRecord,
-  type AiRunStore,
-} from './run-store';
+export { type AiRunOutcome } from './run-store';

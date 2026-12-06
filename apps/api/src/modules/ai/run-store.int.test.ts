@@ -2,13 +2,9 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext, type Actor } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
 import { EVAL_PURPOSES, RULES_REFUSAL_PROBE } from './evals/eval-purposes';
-import {
-  AiGatewayError,
-  aiConfigFromEnv,
-  createAiRunStore,
-  runAi,
-  type AiGatewayDeps,
-} from './index';
+import { aiConfigFromEnv } from './config';
+import { AiGatewayError, runAi, type AiGatewayDeps } from './gateway';
+import { createAiRunStore } from './run-store';
 import { ProviderError, type ModelProvider } from './provider';
 
 /**
