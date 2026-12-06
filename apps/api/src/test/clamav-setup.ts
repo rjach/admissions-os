@@ -41,7 +41,7 @@ export default async function setup(project: TestProject): Promise<void> {
   const host = process.env.CLAMAV_HOST;
   if (!host) {
     throw new Error(
-      'CLAMAV_HOST is not set. Start clamd with `docker compose --profile scan up -d clamav`, wait until it is healthy, then run with CLAMAV_HOST=127.0.0.1.',
+      'CLAMAV_HOST is not set. Start clamd with `docker compose --profile scan up -d clamav-local`, wait until it is healthy, then run with CLAMAV_HOST=127.0.0.1.',
     );
   }
   const port = Number(process.env.CLAMAV_PORT ?? CLAMD_DEFAULT_PORT);
