@@ -89,6 +89,9 @@ enum PlanChangeEffect {
 enum AuditActorKind {
   member
   platform_support
+  /// A background job of Admissions OS itself, such as the upload check. The person whose
+  /// action queued the job is in `onBehalfOfUserId`.
+  system
 }
 
 /// How one AI gateway call ended. Mirrors AI_RUN_OUTCOMES in src/modules/ai.
@@ -638,17 +641,20 @@ model Membership {
 
 /// Append-only record of every regulated change. Never updated or deleted by application code.
 model AuditEvent {
-  id           String          @id @default(auto()) @map("_id") @db.ObjectId
-  orgId        String          @db.ObjectId
-  actorUserId  String          @db.ObjectId
+  id               String          @id @default(auto()) @map("_id") @db.ObjectId
+  orgId            String          @db.ObjectId
+  actorUserId      String          @db.ObjectId
   /// classification: internal
   /// Unset on events written before this field existed: those are all `member`.
-  actorKind    AuditActorKind?
-  action       String
-  resourceType String
-  resourceId   String
-  requestId    String
-  occurredAt   DateTime        @default(now())
+  actorKind        AuditActorKind?
+  /// classification: internal. For `system` events: the user whose action queued the job.
+  /// Unset when nobody did (a job queued by another job) or the uploader was a student.
+  onBehalfOfUserId String?         @db.ObjectId
+  action           String
+  resourceType     String
+  resourceId       String
+  requestId        String
+  occurredAt       DateTime        @default(now())
 
   @@index([orgId, occurredAt])
   @@index([orgId, resourceType, resourceId])
@@ -1089,6 +1095,8 @@ model Document {
   /// classification: internal. For uploads from the student portal (later).
   uploadedByStudentId    String?            @db.ObjectId
   ticketIssuedAt         DateTime
+  /// When the uploader said the file was sent and the check was queued.
+  uploadReceivedAt       DateTime?
   checkedAt              DateTime?
   /// classification: internal
   supersededByDocumentId String?            @db.ObjectId
@@ -1342,4 +1350,59 @@ model ServiceAgreement {
   // The signed-agreement gate and voiding open agreements.
   @@index([orgId, studentId, status])
   @@map("service_agreements")
+}
+
+// ---------- Background jobs (Release 1, area 2b) ----------
+
+/// Where a background job stands. Mirrors JOB_STATUSES in src/platform/jobs.
+enum JobStatus {
+  queued
+  running
+  succeeded
+  failed
+}
+
+/// One unit of background work for one organisation: the upload check, a document
+/// reading. Queued in the same transaction as the change that needs it, claimed by a
+/// worker with a lease, retried with backoff, then marked failed. The payload holds IDs
+/// only, checked against the kind's list of ID fields. Retention: 30 days after it
+/// finishes (by the retention service, not built).
+model Job {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId            String    @db.ObjectId
+  /// classification: internal. A registered kind, for example `document.check`.
+  kind             String
+  /// classification: internal. IDs only: an object of ObjectId strings named by the kind.
+  payload          Json
+  /// classification: internal. What the job works on, for status reads and logs.
+  resourceType     String
+  /// classification: internal
+  resourceId       String    @db.ObjectId
+  /// classification: internal
+  status           JobStatus @default(queued)
+  /// Claims so far, including the one running now.
+  attempts         Int       @default(0)
+  maxAttempts      Int
+  /// Not claimed before this time. Moved forward by the backoff after a failed attempt.
+  runAfter         DateTime
+  /// classification: internal. The worker and claim holding the job; null when not running.
+  leaseOwner       String?
+  leaseExpiresAt   DateTime?
+  /// classification: internal. A code from a fixed list, never an error message.
+  lastErrorCode    String?
+  /// classification: internal. The user whose request queued it, if any.
+  enqueuedByUserId String?   @db.ObjectId
+  /// classification: internal. The request that queued it.
+  requestId        String
+  finishedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Claim: the oldest due queued job in the organisation.
+  @@index([orgId, status, runAfter])
+  // Claim: a running job whose worker stopped renewing its lease.
+  @@index([orgId, status, leaseExpiresAt])
+  // Status of the latest job on one record, for example the upload check of one document.
+  @@index([orgId, resourceType, resourceId, id])
+  @@map("jobs")
 }

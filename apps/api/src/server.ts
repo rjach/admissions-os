@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { ConfigurationError, loadEnv } from './config/env';
 import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
@@ -19,6 +20,11 @@ import {
   createCloudinaryStorage,
   unconfiguredStorage,
 } from './platform/storage/cloudinary-storage';
+import { createAiGatewayDeps } from './modules/ai';
+import { documentJobs } from './modules/documents';
+import { deriveFieldKey } from './platform/field-encryption';
+import { isOnGloballyAndForTenant } from './platform/flags/feature-flags';
+import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from './platform/jobs';
 import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -84,6 +90,40 @@ async function main(): Promise<void> {
       : undefined,
     logger,
   );
+  // AI is off unless Admissions OS turns its flag on for everyone and for the
+  // organisation (founder, 6 December 2026). Consent is not recorded anywhere yet
+  // (area 8), so every call about a student is refused until it is.
+  const ai = createAiGatewayDeps({
+    database: db,
+    env,
+    fetch,
+    isFeatureOn: (flagKey, orgId) => isOnGloballyAndForTenant(db.global, flagKey, orgId),
+    hasAiConsent: () => Promise.resolve(false),
+    now: clock,
+  });
+  const jobRunner = createJobRunner(
+    {
+      db,
+      jobs: createJobRegistry(
+        documentJobs({
+          storage,
+          scan,
+          logger,
+          fieldKey: deriveFieldKey(env.AUTH_ENCRYPTION_KEY),
+          ai,
+        }),
+      ),
+      logger,
+      reportError: (error, kind) => reportError(logger, error, { route: `job:${kind}` }),
+      clock,
+    },
+    {
+      ...DEFAULT_JOB_RUNNER_OPTIONS,
+      // IDs only: the lease owner is stored on the job.
+      workerId: `api-${randomUUID()}`,
+      concurrency: env.JOB_CONCURRENCY,
+    },
+  );
   const routes = createRoutes({
     db,
     storage,
@@ -91,6 +131,7 @@ async function main(): Promise<void> {
     logger,
     packs,
     clock,
+    ai,
     encryptionKey: env.AUTH_ENCRYPTION_KEY,
     checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
@@ -115,17 +156,19 @@ async function main(): Promise<void> {
   });
 
   for (const signal of SHUTDOWN_SIGNALS) {
-    // Finish requests in flight before exiting, so a deploy never cuts a write in half.
+    // Finish requests in flight and let running jobs finish (or give back their
+    // leases) before exiting, so a deploy never cuts a write in half.
     process.once(signal, () => {
       logger.info({ signal }, 'shutting down');
-      void app
-        .close()
+      void Promise.all([app.close(), jobRunner.stop()])
         .then(() => db.disconnect())
         .then(() => process.exit(0));
     });
   }
 
   await app.listen({ port: env.PORT, host: env.HOST });
+  if (env.JOB_WORKERS === 'on') jobRunner.start();
+  else logger.warn({ jobWorkers: 'off' }, 'background jobs are not run by this process');
 }
 
 main().catch((error: unknown) => {

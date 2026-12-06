@@ -11,7 +11,9 @@ import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 
 /**
  * One page of the organisation's own audit log, newest first. Events written
- * from the admin portal show as Admissions OS support, with no person named.
+ * from the admin portal show as Admissions OS support, with no person named;
+ * events written by a background job show as the system, with the person
+ * whose action queued it.
  *
  * @param db - The tenant client
  * @param page - Cursor and limit
@@ -34,20 +36,23 @@ async function listAuditEvents(db: TenantTransaction, page: PageQuery) {
       resourceId: true,
       actorUserId: true,
       actorKind: true,
+      onBehalfOfUserId: true,
       occurredAt: true,
     },
   });
   const pageRows = rows.slice(0, page.limit);
   return {
     items: pageRows.map((row) => {
-      const bySupport = row.actorKind === 'platform_support';
+      // Unset on events written before the field existed: those are all members.
+      const actorKind = row.actorKind ?? 'member';
       return {
         id: row.id,
         action: row.action,
         resourceType: row.resourceType,
         resourceId: row.resourceId,
-        actorKind: bySupport ? ('platform_support' as const) : ('member' as const),
-        actorUserId: bySupport ? null : row.actorUserId,
+        actorKind,
+        actorUserId: actorKind === 'member' ? row.actorUserId : null,
+        onBehalfOfUserId: actorKind === 'system' ? (row.onBehalfOfUserId ?? null) : null,
         occurredAt: row.occurredAt.toISOString(),
       };
     }),

@@ -42,6 +42,8 @@ const AiEnvShape = {
 };
 
 const MAX_TCP_PORT = 65_535;
+const MAX_JOB_CONCURRENCY = 16;
+const DEFAULT_JOB_CONCURRENCY = 2;
 
 const EnvSchema = z
   .object({
@@ -85,6 +87,17 @@ const EnvSchema = z
     // clamd, the malware scanner. Without it every upload stays in quarantine.
     CLAMAV_HOST: z.string().min(1).optional(),
     CLAMAV_PORT: z.coerce.number().int().min(1).max(MAX_TCP_PORT).optional(),
+
+    // Background jobs (the upload check, AI reading) in this process. `on` by default
+    // outside production; production must say, because with it off nothing checks uploads.
+    JOB_WORKERS: z.enum(['on', 'off']).optional(),
+    // Jobs run at once in this process.
+    JOB_CONCURRENCY: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_JOB_CONCURRENCY)
+      .default(DEFAULT_JOB_CONCURRENCY),
   })
   .superRefine((env, context) => {
     if (env.ANTHROPIC_API_KEY !== undefined && env.AI_MONTHLY_BUDGET_MINOR_UNITS === undefined) {
@@ -100,6 +113,13 @@ const EnvSchema = z
       context.addIssue({
         code: 'custom',
         path: ['TRUST_PROXY_HOPS'],
+        message: 'Required in production',
+      });
+    }
+    if (env.JOB_WORKERS === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JOB_WORKERS'],
         message: 'Required in production',
       });
     }
@@ -133,6 +153,7 @@ const EnvSchema = z
   .transform((env) => ({
     ...env,
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
+    JOB_WORKERS: env.JOB_WORKERS ?? ('on' as const),
   }));
 
 export type Env = z.infer<typeof EnvSchema>;

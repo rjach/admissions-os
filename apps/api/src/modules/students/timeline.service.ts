@@ -16,6 +16,7 @@ const STUDENT_RESOURCE = 'student';
 // audit event would only repeat it on the timeline.
 const STAGE_CHANGE_ACTION = 'student.stage_change';
 const PLATFORM_SUPPORT = 'platform_support';
+const SYSTEM = 'system';
 
 /**
  * Adds a note or an advice record to a student. Notes are never edited.
@@ -73,6 +74,20 @@ function memberActor(member: MemberRef | null) {
   return { kind: 'member' as const, member };
 }
 
+/** Who an audit event names: a colleague, support (never named), or the system for a colleague. */
+function eventActor(
+  event: { actorKind: string | null; actorUserId: string; onBehalfOfUserId: string | null },
+  byUserId: ReadonlyMap<string, MemberRef>,
+) {
+  if (event.actorKind === PLATFORM_SUPPORT)
+    return { kind: 'platform_support' as const, member: null };
+  if (event.actorKind === SYSTEM) {
+    const member = event.onBehalfOfUserId ? (byUserId.get(event.onBehalfOfUserId) ?? null) : null;
+    return { kind: 'system' as const, member };
+  }
+  return memberActor(byUserId.get(event.actorUserId) ?? null);
+}
+
 /**
  * One page of a student's timeline, newest first: audit events about the
  * student, stage changes, and notes on the student and on the lead it came
@@ -101,7 +116,14 @@ export async function readStudentTimeline(
     },
     orderBy: { id: 'desc' },
     take,
-    select: { id: true, action: true, actorUserId: true, actorKind: true, occurredAt: true },
+    select: {
+      id: true,
+      action: true,
+      actorUserId: true,
+      actorKind: true,
+      onBehalfOfUserId: true,
+      occurredAt: true,
+    },
   });
   const stageChanges = await db.studentStageChange.findMany({
     where: { studentId: student.id, ...before(page.cursor) },
@@ -121,7 +143,10 @@ export async function readStudentTimeline(
 
   const byUserId = await loadMembersByUserId(
     db,
-    events.filter((event) => event.actorKind !== PLATFORM_SUPPORT).map((e) => e.actorUserId),
+    events.flatMap((event) => {
+      if (event.actorKind === SYSTEM) return event.onBehalfOfUserId ? [event.onBehalfOfUserId] : [];
+      return event.actorKind === PLATFORM_SUPPORT ? [] : [event.actorUserId];
+    }),
   );
   const names = await loadMemberNames(db, [
     ...stageChanges.map((change) => change.changedByMemberId),
@@ -134,10 +159,7 @@ export async function readStudentTimeline(
       id: event.id,
       at: event.occurredAt.toISOString(),
       action: event.action,
-      actor:
-        event.actorKind === PLATFORM_SUPPORT
-          ? { kind: 'platform_support' as const, member: null }
-          : memberActor(byUserId.get(event.actorUserId) ?? null),
+      actor: eventActor(event, byUserId),
     })),
     ...stageChanges.map((change) => ({
       kind: 'stage_change' as const,
