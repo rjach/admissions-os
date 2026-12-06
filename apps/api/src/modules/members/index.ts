@@ -1,2 +1,2 @@
 export { memberRoutes, type MemberDependencies } from './members.routes';
-export { inviteMember, type RevokeMemberSessions } from './members.service';
+export { INVITE_LIFETIME_MS, inviteMember, type RevokeMemberSessions } from './members.service';

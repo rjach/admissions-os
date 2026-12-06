@@ -18,6 +18,7 @@ import {
   uniqueSuffix,
 } from '../../test/auth-harness';
 import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
+import { INVITE_LIFETIME_MS } from '../members';
 
 /**
  * Staff sign-in end to end on a real MongoDB: invite, accept, sign in, enrol
@@ -296,6 +297,52 @@ describe('accepting an invite with an existing account', () => {
     ).toContainEqual(
       expect.objectContaining({ email: a.email, name: 'Synthetic Name In B', status: 'active' }),
     );
+  });
+});
+
+describe('refusing an invite', () => {
+  async function invitedCounsellor(label: string) {
+    const owner = await ownerOfNewOrganisation(label);
+    const invited = await post(
+      owner.app,
+      '/members/invite',
+      { email: emailFor(label), name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      owner.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    const parsed = parseInviteToken(token);
+    if (!parsed) throw new Error('The invite link has no token');
+    const accept = (candidate: string) =>
+      post(owner.app, '/auth/accept-invite', {
+        token: candidate,
+        name: 'Synthetic Person',
+        password: SYNTHETIC_PASSWORD,
+      });
+    return { ...owner, token, parsed, accept };
+  }
+
+  it('answers not_found for a token whose organisation was swapped for another', async () => {
+    const a = await invitedCounsellor('swap-a');
+    const b = await ownerOfNewOrganisation('swap-b');
+    const swapped = formatInviteToken({ ...a.parsed, orgId: b.orgId });
+    expect((await a.accept(swapped)).json()).toMatchObject({ error: { code: 'not_found' } });
+    // The real token still works: the swapped one never reached A's invite.
+    expect((await a.accept(a.token)).json()).toEqual({ next: 'enrol_two_factor' });
+  });
+
+  it('answers not_found once the invite has expired', async () => {
+    const invite = await invitedCounsellor('expired');
+    invite.clock.advance(INVITE_LIFETIME_MS);
+    expect((await invite.accept(invite.token)).json()).toMatchObject({
+      error: { code: 'not_found' },
+    });
+  });
+
+  it('answers not_found for a wrong secret, and the right one still works', async () => {
+    const invite = await invitedCounsellor('wrong-secret');
+    const wrong = formatInviteToken({ ...invite.parsed, secret: createToken() });
+    expect((await invite.accept(wrong)).json()).toMatchObject({ error: { code: 'not_found' } });
+    expect((await invite.accept(invite.token)).json()).toEqual({ next: 'enrol_two_factor' });
   });
 });
 

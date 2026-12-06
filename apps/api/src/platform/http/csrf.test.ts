@@ -54,6 +54,24 @@ describe('cross-site request refusal', () => {
     expect(response.statusCode).toBe(403);
   });
 
+  it('refuses a change with Origin: null, as a sandboxed frame sends', async () => {
+    const response = await (
+      await app()
+    ).inject({ method: 'POST', url: '/api/change', headers: { origin: 'null' } });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('refuses Origin: null even with a referer from the web app', async () => {
+    const response = await (
+      await app()
+    ).inject({
+      method: 'POST',
+      url: '/api/change',
+      headers: { origin: 'null', referer: `${WEB_ORIGIN}/team` },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+
   it('accepts a change with no origin but a referer from the web app', async () => {
     const response = await (
       await app()
