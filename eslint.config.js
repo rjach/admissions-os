@@ -117,11 +117,12 @@ export default tseslint.config(
     },
   },
   {
-    // The entry points that read the environment: the server, the integration test set-up, and the dev seed.
+    // The entry points that read the environment: the server, the integration test set-up, the dev seed and the admin bootstrap.
     files: [
       'apps/api/src/server.ts',
       'apps/api/src/test/integration-setup.ts',
       'apps/api/scripts/seed-dev.ts',
+      'apps/api/scripts/admin-create-owner.ts',
     ],
     rules: { 'no-restricted-properties': 'off' },
   },
