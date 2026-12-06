@@ -35,7 +35,15 @@ export function fakeDatabase() {
     session: fakeModel('findUnique', 'create', 'update', 'updateMany'),
     organisation: fakeModel('findUnique', 'findMany'),
   };
-  const db = { tenant, global, ping: vi.fn(), disconnect: vi.fn() } as unknown as Database;
+  // The directory is a narrowed view of the same global models, so it shares their fakes.
+  const directory = { user: global.user, organisation: global.organisation };
+  const db = {
+    tenant,
+    global,
+    directory,
+    ping: vi.fn(),
+    disconnect: vi.fn(),
+  } as unknown as Database;
   return { db, tenant, global };
 }
 

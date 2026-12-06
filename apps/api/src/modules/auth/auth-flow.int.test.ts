@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { hashToken } from '../../platform/auth/tokens';
+import { formatInviteToken, parseInviteToken } from '../../platform/auth/invite-token';
+import { createToken, hashToken } from '../../platform/auth/tokens';
 import { totpAt } from '../../platform/auth/totp';
 import { runWithContext } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
@@ -13,9 +14,11 @@ import {
   sessionCookieFrom,
   SYNTHETIC_PASSWORD,
   TestClock,
+  tokenFromInviteUrl,
   uniqueSuffix,
 } from '../../test/auth-harness';
-import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './lockout';
+import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
+import { INVITE_LIFETIME_MS } from '../members';
 
 /**
  * Staff sign-in end to end on a real MongoDB: invite, accept, sign in, enrol
@@ -41,7 +44,7 @@ async function ownerOfNewOrganisation(label: string) {
   const orgId = await createOrganisation(db, label);
   const email = emailFor(label);
   const inviteUrl = await inviteOwner(db, orgId, email, clock.now());
-  const owner = await acceptAndEnrol(app, clock, inviteUrl, email);
+  const owner = await acceptAndEnrol(app, clock, inviteUrl);
   return { app, clock, orgId, email, owner };
 }
 
@@ -77,6 +80,25 @@ describe('the whole sign-in flow', () => {
     const signedOut = await post(app, '/auth/sign-out', undefined, secondSession);
     expect(signedOut.json()).toEqual({ next: 'sign_in' });
     expect((await get(app, '/auth/session', secondSession)).statusCode).toBe(401);
+  });
+
+  it('signs a new person in on acceptance, able only to set up two-factor, once', async () => {
+    const clock = new TestClock();
+    const app = await buildAuthApp(db, clock);
+    const orgId = await createOrganisation(db, 'pending');
+    const inviteUrl = await inviteOwner(db, orgId, emailFor('pending'), clock.now());
+    const accepted = await post(app, '/auth/accept-invite', {
+      token: tokenFromInviteUrl(inviteUrl),
+      name: 'Synthetic Person',
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(accepted.json()).toEqual({ next: 'enrol_two_factor' });
+    const pending = sessionCookieFrom(accepted);
+    expect((await get(app, '/auth/session', pending)).statusCode).toBe(401);
+
+    expect((await post(app, '/auth/two-factor/enrol', undefined, pending)).statusCode).toBe(200);
+    const again = await post(app, '/auth/two-factor/enrol', undefined, pending);
+    expect(again.json()).toMatchObject({ error: { code: 'conflict' } });
   });
 
   it('refuses a TOTP code that was already used', async () => {
@@ -164,6 +186,57 @@ describe('two organisations', () => {
     );
   });
 
+  it('will not let B’s invite set the first password of a person A invited first', async () => {
+    const a = await ownerOfNewOrganisation('first-a');
+    const b = await ownerOfNewOrganisation('first-b');
+    const email = emailFor('first-person');
+    const body = { email, name: 'Synthetic Person', role: 'counsellor', branchIds: [] };
+    const fromA = await post(a.app, '/members/invite', body, a.owner.cookie);
+    const fromB = await post(b.app, '/members/invite', body, b.owner.cookie);
+    const accept = (inviteUrl: string) =>
+      post(b.app, '/auth/accept-invite', {
+        token: inviteUrl.slice(inviteUrl.indexOf('#token=') + '#token='.length),
+        name: 'Someone Else',
+        password: SYNTHETIC_PASSWORD,
+      });
+
+    const throughB = await accept(fromB.json<{ inviteUrl: string }>().inviteUrl);
+    expect(throughB.json()).toMatchObject({ error: { code: 'not_found' } });
+    const throughA = await accept(fromA.json<{ inviteUrl: string }>().inviteUrl);
+    expect(throughA.statusCode).toBe(200);
+
+    const listedByA = await get(a.app, '/members', a.owner.cookie);
+    expect(listedByA.json<{ items: { email: string; name: string }[] }>().items).toContainEqual(
+      expect.objectContaining({ email, name: 'Someone Else' }),
+    );
+    const listedByB = await get(b.app, '/members', b.owner.cookie);
+    expect(listedByB.json<{ items: { email: string; name: string }[] }>().items).toContainEqual(
+      expect.objectContaining({ email, name: 'Synthetic Person' }),
+    );
+  });
+
+  it('records a switch in the organisation left and the one joined', async () => {
+    const a = await ownerOfNewOrganisation('switch-log-a');
+    const b = await ownerOfNewOrganisation('switch-log-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+    const switched = await post(
+      a.app,
+      '/auth/switch-organisation',
+      { organisationId: b.orgId },
+      a.owner.cookie,
+    );
+    expect(switched.statusCode).toBe(200);
+    expect((await auditedActionsIn(a.orgId)).at(-1)).toBe('auth.switch_organisation');
+    expect((await auditedActionsIn(b.orgId)).at(-1)).toBe('auth.switch_organisation');
+  });
+
   it('will not switch a session into an organisation the person does not belong to', async () => {
     const a = await ownerOfNewOrganisation('switch-a');
     const b = await ownerOfNewOrganisation('switch-b');
@@ -179,6 +252,139 @@ describe('two organisations', () => {
     });
   });
 });
+
+describe('accepting an invite with an existing account', () => {
+  it('takes no password, and joins only from inside the person’s own signed-in session', async () => {
+    const a = await ownerOfNewOrganisation('existing-a');
+    const b = await ownerOfNewOrganisation('existing-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Name In B', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+
+    const withPassword = await post(b.app, '/auth/accept-invite', {
+      token,
+      name: 'Someone Else',
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(withPassword.json()).toEqual({ next: 'sign_in_to_accept' });
+    const stillInvited = await get(b.app, '/members', b.owner.cookie);
+    expect(
+      stillInvited.json<{ items: { email: string; status: string }[] }>().items,
+    ).toContainEqual(expect.objectContaining({ email: a.email, status: 'invited' }));
+
+    // B's owner is signed in too, but the invite is not theirs.
+    const wrongPerson = await post(
+      b.app,
+      '/auth/accept-invite/current-user',
+      { token },
+      b.owner.cookie,
+    );
+    expect(wrongPerson.json()).toMatchObject({ error: { code: 'not_found' } });
+
+    const joined = await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+    expect(joined.json()).toEqual({ organisation: { id: b.orgId, name: 'Synthetic existing-b' } });
+    const session = await get(a.app, '/auth/session', a.owner.cookie);
+    expect(session.json<{ organisations: { id: string }[] }>().organisations).toContainEqual(
+      expect.objectContaining({ id: b.orgId }),
+    );
+    const listedByB = await get(b.app, '/members', b.owner.cookie);
+    expect(
+      listedByB.json<{ items: { email: string; name: string; status: string }[] }>().items,
+    ).toContainEqual(
+      expect.objectContaining({ email: a.email, name: 'Synthetic Name In B', status: 'active' }),
+    );
+  });
+});
+
+describe('refusing an invite', () => {
+  async function invitedCounsellor(label: string) {
+    const owner = await ownerOfNewOrganisation(label);
+    const invited = await post(
+      owner.app,
+      '/members/invite',
+      { email: emailFor(label), name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      owner.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    const parsed = parseInviteToken(token);
+    if (!parsed) throw new Error('The invite link has no token');
+    const accept = (candidate: string) =>
+      post(owner.app, '/auth/accept-invite', {
+        token: candidate,
+        name: 'Synthetic Person',
+        password: SYNTHETIC_PASSWORD,
+      });
+    return { ...owner, token, parsed, accept };
+  }
+
+  it('answers not_found for a token whose organisation was swapped for another', async () => {
+    const a = await invitedCounsellor('swap-a');
+    const b = await ownerOfNewOrganisation('swap-b');
+    const swapped = formatInviteToken({ ...a.parsed, orgId: b.orgId });
+    expect((await a.accept(swapped)).json()).toMatchObject({ error: { code: 'not_found' } });
+    // The real token still works: the swapped one never reached A's invite.
+    expect((await a.accept(a.token)).json()).toEqual({ next: 'enrol_two_factor' });
+  });
+
+  it('answers not_found once the invite has expired', async () => {
+    const invite = await invitedCounsellor('expired');
+    invite.clock.advance(INVITE_LIFETIME_MS);
+    expect((await invite.accept(invite.token)).json()).toMatchObject({
+      error: { code: 'not_found' },
+    });
+  });
+
+  it('answers not_found for a wrong secret, and the right one still works', async () => {
+    const invite = await invitedCounsellor('wrong-secret');
+    const wrong = formatInviteToken({ ...invite.parsed, secret: createToken() });
+    expect((await invite.accept(wrong)).json()).toMatchObject({ error: { code: 'not_found' } });
+    expect((await invite.accept(invite.token)).json()).toEqual({ next: 'enrol_two_factor' });
+  });
+});
+
+describe('guessing an invite', () => {
+  it('stops the invite working after five wrong secrets, even once the lockout is over', async () => {
+    const owner = await ownerOfNewOrganisation('guess');
+    const invited = await post(
+      owner.app,
+      '/members/invite',
+      { email: emailFor('guessed'), name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      owner.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    const parsed = parseInviteToken(token);
+    if (!parsed) throw new Error('The invite link has no token');
+    const accept = (candidate: string) =>
+      post(owner.app, '/auth/accept-invite', {
+        token: candidate,
+        name: 'Synthetic Person',
+        password: SYNTHETIC_PASSWORD,
+      });
+
+    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+      const wrong = await accept(formatInviteToken({ ...parsed, secret: createToken() }));
+      expect(wrong.json()).toMatchObject({ error: { code: 'not_found' } });
+    }
+    owner.clock.advance(LOCKOUT_MS);
+    expect((await accept(token)).json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+async function auditedActionsIn(orgId: string): Promise<string[]> {
+  const events = await runWithContext(
+    {
+      requestId: 'audit-check',
+      actor: { userId: '0123456789abcdef01234567', orgId, role: 'owner', branchIds: [] },
+    },
+    () =>
+      db.tenant.auditEvent.findMany({ select: { action: true }, orderBy: { occurredAt: 'asc' } }),
+  );
+  return events.map((event) => event.action);
+}
 
 describe('lockout', () => {
   it('locks the account after five wrong passwords, even for the right one, for 15 minutes', async () => {
@@ -196,6 +402,29 @@ describe('lockout', () => {
     const unlocked = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
     expect(unlocked.json()).toEqual({ next: 'two_factor' });
   });
+
+  it('records each failure and the lock in every organisation the person works in', async () => {
+    const a = await ownerOfNewOrganisation('failed-a');
+    const b = await ownerOfNewOrganisation('failed-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+
+    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+      await post(a.app, '/auth/sign-in', { email: a.email, password: 'wrong-password-000' });
+    }
+    const expected = [
+      ...Array<string>(MAX_FAILED_ATTEMPTS).fill('auth.sign_in_failed'),
+      'auth.locked',
+    ];
+    expect((await auditedActionsIn(a.orgId)).slice(-expected.length)).toEqual(expected);
+    expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
+  });
 });
 
 describe('deactivation', () => {
@@ -210,7 +439,7 @@ describe('deactivation', () => {
     );
     const { memberId, inviteUrl } = invite.json<{ memberId: string; inviteUrl: string }>();
     clock.nextTotpStep();
-    const counsellor = await acceptAndEnrol(app, clock, inviteUrl, counsellorEmail);
+    const counsellor = await acceptAndEnrol(app, clock, inviteUrl);
     expect((await get(app, '/auth/session', counsellor.cookie)).json()).toMatchObject({
       role: 'counsellor',
     });

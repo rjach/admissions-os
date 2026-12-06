@@ -29,6 +29,7 @@ export function runInOrganisation<TResult>(
 
 export interface ActiveMembership {
   orgId: string;
+  displayName: string;
   role: Role;
   branchIds: string[];
   createdAt: Date;
@@ -48,7 +49,7 @@ export function findActiveMembership(
   return runInOrganisation(orgId, userId, requestId, () =>
     db.tenant.membership.findFirst({
       where: { userId, status: 'active' },
-      select: { orgId: true, role: true, branchIds: true, createdAt: true },
+      select: { orgId: true, displayName: true, role: true, branchIds: true, createdAt: true },
     }),
   );
 }

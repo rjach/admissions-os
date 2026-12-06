@@ -43,6 +43,7 @@ Things we do not know yet. Each has an owner and a way to close it. When one clo
 | T6 | Vercel limits for upload and long jobs on the chosen plan | Check current limits |
 | T7 | Per-tenant data region for Australian customers | Decide when the first Australian customer asks |
 | T8 | Auth library fit for portal one-time codes at scale | Spike |
+| T9 | Staff invites are not bound to a verified email. Whoever holds the invite link can accept it; the email on the invite is not proven to belong to that person. Known gap since 6 December 2026 | Choose an email vendor, then send the invite by email and confirm the address before the first password is set |
 
 ## Legal (for counsel)
 
