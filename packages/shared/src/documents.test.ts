@@ -77,6 +77,10 @@ describe('student stage gates', () => {
     ]);
   });
 
+  it('gates the visa stage on a CoE issued for an application', () => {
+    expect(gatesForMove('enrolment', 'visa')).toEqual(['coe_issued']);
+  });
+
   it.each([
     ['documents', 'onboarding'],
     ['visa', 'applications'],

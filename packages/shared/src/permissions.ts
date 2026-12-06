@@ -83,6 +83,17 @@ export const PERMISSIONS = {
   'template.manage': ['owner'],
   'agreement.read': STUDENT_STAFF,
   'agreement.manage': COUNSELLING_STAFF,
+  // Providers and applications (Release 1, area 4). Record scope is applied in the service.
+  'provider.read': STUDENT_STAFF,
+  // Create, change, archive, and record a registration check: what opens the provider gate.
+  'provider.manage': MANAGERS,
+  'application.read': STUDENT_STAFF,
+  'application.create': COUNSELLING_STAFF,
+  'application.update': STUDENT_STAFF,
+  // Which transitions a role may make is decided by APPLICATION_STAGE_MACHINE.
+  'application.stage_change': STUDENT_STAFF,
+  // The pack a person copies into the provider's portal. Sensitive fields stay masked.
+  'application.pack_read': STUDENT_STAFF,
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
