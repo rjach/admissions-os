@@ -10,6 +10,7 @@ import {
   FindingsQuerySchema,
   pageOf,
   RevealedExtractionSchema,
+  ReadingRequestResultSchema,
   RevealedFindingSchema,
   StudentDocumentParamsSchema,
   StudentParamsSchema,
@@ -25,6 +26,7 @@ import {
   runConsistency,
 } from './document-ai.service';
 import { staffFileWork, type DocumentDependencies } from './documents.routes';
+import { requestDocumentReading } from './reading-requests.service';
 
 const studentResource = (result: { studentId: string }) => ({
   type: 'student',
@@ -33,6 +35,10 @@ const studentResource = (result: { studentId: string }) => ({
 const findingResource = (result: { findingId: string }) => ({
   type: 'document_finding',
   id: result.findingId,
+});
+const documentResource = (result: { documentId: string }) => ({
+  type: 'document',
+  id: result.documentId,
 });
 const extractionResource = (result: { extractionId: string }) => ({
   type: 'document_extraction',
@@ -43,17 +49,16 @@ const extractionResource = (result: { extractionId: string }) => ({
  * AI reading and consistency findings on the review screen (Release 1, area 3).
  * Reads are masked; values are revealed one record at a time, audited.
  *
- * Not here: the route that asks a model to read a document. It waits for a
- * founder decision on calling a model outside the request transaction (see
- * document-reading.service.ts).
+ * "Read this document" queues a background job (`document.extract`); the
+ * model is never called inside a request.
  *
- * @param dependencies - The field key and clock
+ * @param dependencies - The field key, clock and, optionally, the AI gateway
  * @returns The routes, for documentRoutes
  */
 export function documentAiRoutes(
-  dependencies: Pick<DocumentDependencies, 'fieldKey' | 'clock'>,
+  dependencies: Pick<DocumentDependencies, 'fieldKey' | 'clock' | 'ai'>,
 ): RegisteredRoute[] {
-  const { clock, fieldKey } = dependencies;
+  const { clock, fieldKey, ai } = dependencies;
   return [
     tenantRoute({
       method: 'GET',
@@ -62,7 +67,7 @@ export function documentAiRoutes(
       input: { params: StudentParamsSchema },
       output: FileAiViewSchema,
       handler: async (context) =>
-        readFileAi(await staffFileWork(context, clock), context.params.studentId),
+        readFileAi(await staffFileWork(context, clock), { ai }, context.params.studentId),
     }),
     tenantRoute({
       method: 'GET',
@@ -119,6 +124,17 @@ export function documentAiRoutes(
           outcome: context.body.outcome,
           reason: context.body.reason,
         }),
+    }),
+    tenantRoute({
+      // Queues the reading; answers at once. Refused with the reason when AI is not available.
+      method: 'POST',
+      url: '/students/:studentId/documents/:documentId/read',
+      action: 'document_ai.run',
+      input: { params: StudentDocumentParamsSchema },
+      output: ReadingRequestResultSchema,
+      audit: { action: 'document.read_request', resource: documentResource },
+      handler: async (context) =>
+        requestDocumentReading(await staffFileWork(context, clock), ai, context.params),
     }),
     tenantRoute({
       // Code only: compares readings already saved. Calls no model, so it fits the transaction.

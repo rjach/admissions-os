@@ -3,7 +3,6 @@ import {
   FINDING_CHECKS,
   FINDINGS_DISCLAIMER_EN,
   isReadableDocumentType,
-  type AiReadingStatus,
   type ConsistencyRunResult,
   type DocumentAiView,
   type ExtractionFieldKey,
@@ -16,6 +15,7 @@ import {
   type RevealedExtraction,
   type RevealedFinding,
 } from '@aos/shared';
+import { type AiGatewayDeps } from '../ai';
 import { AppError, notFound } from '../../platform/errors';
 import { type FieldKey } from '../../platform/field-encryption';
 import { loadMemberNames, memberRef } from '../members';
@@ -38,10 +38,12 @@ import {
   StoredFieldSummarySchema,
   toExtractionSummary,
 } from './document-ai-records';
+import { aiReadingStatus, readingJobsOf, readingJobView } from './reading-requests.service';
 import {
   assertPermittedWording,
   changedMeanwhile,
   loadVisibleFile,
+  type FileWork,
   type StaffFileWork,
 } from './file-work';
 
@@ -58,13 +60,6 @@ export interface DocumentAiDependencies {
   fieldKey: FieldKey;
 }
 
-/**
- * Whether a person can ask AI to read a document now. Not yet: the run needs
- * a route that calls the model outside the request's transaction (a reviewed
- * platform change) and the student's recorded consent (area 8).
- */
-const AI_READING_STATUS: AiReadingStatus = { available: false, reason: 'not_set_up' };
-
 const DECIDED_OR_OPEN: readonly FindingStatus[] = [
   'open',
   'resolved',
@@ -80,10 +75,7 @@ interface CurrentDocument {
 }
 
 /** The current document of each checklist item. Bounded: one item per document type. */
-async function currentDocuments(
-  work: StaffFileWork,
-  studentId: string,
-): Promise<CurrentDocument[]> {
+async function currentDocuments(work: FileWork, studentId: string): Promise<CurrentDocument[]> {
   const items = await work.db.checklistItem.findMany({
     where: { studentId },
     orderBy: { id: 'asc' },
@@ -143,6 +135,7 @@ export async function readDocumentAi(
   request: { studentId: string; documentId: string },
 ): Promise<DocumentAiView> {
   const { studentId, documentId, item } = await loadChecklistDocument(work, request);
+  const readingJob = await readingJobsOf(work.db, [documentId]);
   const row = await work.db.documentExtraction.findFirst({
     where: { documentId },
     orderBy: { id: 'desc' },
@@ -155,6 +148,7 @@ export async function readDocumentAi(
     documentType: item.documentType,
     readable: isReadableDocumentType(item.documentType),
     extraction: row ? toExtractionSummary(row, names) : null,
+    reading: readingJobView(readingJob.get(documentId)),
   };
 }
 
@@ -164,9 +158,17 @@ export async function readDocumentAi(
  *
  * @throws AppError not_found outside scope
  */
-export async function readFileAi(work: StaffFileWork, studentId: string): Promise<FileAiView> {
+export async function readFileAi(
+  work: StaffFileWork,
+  dependencies: { ai?: AiGatewayDeps | undefined },
+  studentId: string,
+): Promise<FileAiView> {
   const student = await loadVisibleFile(work, studentId);
   const documents = await currentDocuments(work, student.id);
+  const readingJobs = await readingJobsOf(
+    work.db,
+    documents.map((document) => document.documentId),
+  );
   const rows = await work.db.documentExtraction.findMany({
     where: {
       studentId: student.id,
@@ -185,13 +187,14 @@ export async function readFileAi(work: StaffFileWork, studentId: string): Promis
   });
   return {
     studentId: student.id,
-    aiReading: AI_READING_STATUS,
+    aiReading: await aiReadingStatus(dependencies.ai, student.id),
     documents: documents.map((document) => {
       const row = byDocument.get(document.documentId);
       return {
         ...document,
         readable: isReadableDocumentType(document.documentType),
         extraction: row ? toExtractionSummary(row, names) : null,
+        reading: readingJobView(readingJobs.get(document.documentId)),
       };
     }),
     openFindingCount,
@@ -414,7 +417,7 @@ export interface ConsistencyDependencies extends DocumentAiDependencies {
 }
 
 async function loadReadingsForCheck(
-  work: StaffFileWork,
+  work: FileWork,
   dependencies: DocumentAiDependencies,
   studentId: string,
   documentIds: readonly string[],
@@ -441,7 +444,7 @@ async function loadReadingsForCheck(
     readability: row.readability,
     instructionsFound: row.instructionsFound,
     fields: row.fields.map((field) => StoredFieldSummarySchema.parse(field)),
-    values: openReadValues(dependencies.fieldKey, work.actor.orgId, row.valuesSealed),
+    values: openReadValues(dependencies.fieldKey, work.auditActor.orgId, row.valuesSealed),
   }));
 }
 
@@ -485,38 +488,68 @@ function findingsToOutdate(
     .map((finding) => finding.id);
 }
 
+/** What a comparison found, before anything is written. */
+export interface PreparedComparison {
+  studentId: string;
+  currentDocumentIds: readonly string[];
+  readingsCompared: number;
+  drafts: readonly FindingDraft[];
+  /** Whether names in different scripts went to the model. */
+  modelRan: boolean;
+}
+
 /**
- * Compares the latest reading of every current document of one student and
- * records what differs. Code compares every value it can; names in different
- * scripts go to the model when `compareNames` is given, and to a person
- * otherwise. A finding already raised (open or decided) is not raised again;
- * an open finding that no longer holds is marked outdated. The route writes
- * `consistency.run`.
+ * Compares the latest reading of every current document of one student.
+ * Code compares every value it can; names in different scripts go to the
+ * model when `compareNames` is given, and to a person otherwise. Writes
+ * nothing, so a model call here never holds a transaction open.
  *
- * @throws AppError not_found outside scope
+ * @param work - The tenant client and the organisation; the student is already in the caller's scope
+ * @param dependencies - The field key and, optionally, the model name comparer
+ * @param studentId - The student
  */
-export async function runConsistency(
-  work: StaffFileWork,
+export async function prepareComparison(
+  work: FileWork,
   dependencies: ConsistencyDependencies,
   studentId: string,
-): Promise<ConsistencyRunResult> {
-  const { db, actor } = work;
-  const student = await loadVisibleFile(work, studentId);
-  const documents = await currentDocuments(work, student.id);
-  const currentDocumentIds = new Set(documents.map((document) => document.documentId));
-  const readings = await loadReadingsForCheck(work, dependencies, student.id, [
-    ...currentDocumentIds,
-  ]);
-
+): Promise<PreparedComparison> {
+  const documents = await currentDocuments(work, studentId);
+  const currentDocumentIds = documents.map((document) => document.documentId);
+  const readings = await loadReadingsForCheck(work, dependencies, studentId, currentDocumentIds);
   const result = checkConsistency(readings);
   const drafts = [
     ...result.findings,
     ...(await crossScriptDrafts(result.crossScriptPairs, dependencies.compareNames)),
   ];
-  const produced = new Map(drafts.map((draft) => [dedupeKeyOf(draft), draft]));
+  return {
+    studentId,
+    currentDocumentIds,
+    readingsCompared: readings.length,
+    drafts,
+    modelRan: dependencies.compareNames !== undefined,
+  };
+}
 
+/**
+ * Records what a comparison found. A finding already raised (open or decided)
+ * is not raised again; an open finding that no longer holds is marked
+ * outdated. Reads the existing findings again here, inside the transaction,
+ * so a decision made during the comparison is respected.
+ *
+ * @param work - The transaction and the organisation
+ * @param dependencies - The field key
+ * @param prepared - From `prepareComparison`
+ */
+export async function recordComparison(
+  work: FileWork,
+  dependencies: DocumentAiDependencies,
+  prepared: PreparedComparison,
+): Promise<ConsistencyRunResult> {
+  const { db } = work;
+  const orgId = work.auditActor.orgId;
+  const produced = new Map(prepared.drafts.map((draft) => [dedupeKeyOf(draft), draft]));
   const existing = await db.documentFinding.findMany({
-    where: { studentId: student.id, status: { in: [...DECIDED_OR_OPEN] } },
+    where: { studentId: prepared.studentId, status: { in: [...DECIDED_OR_OPEN] } },
     select: { id: true, status: true, source: true, dedupeKey: true, documentIds: true },
   });
   const known = new Set(
@@ -527,8 +560,8 @@ export async function runConsistency(
   if (fresh.length > 0) {
     await db.documentFinding.createMany({
       data: fresh.map(([dedupeKey, draft]) => ({
-        orgId: actor.orgId,
-        studentId: student.id,
+        orgId,
+        studentId: prepared.studentId,
         checklistItemId: draft.readings[0]?.checklistItemId ?? null,
         documentIds: draft.readings.map((reading) => reading.documentId),
         extractionIds: draft.readings.map((reading) => reading.extractionId),
@@ -539,7 +572,7 @@ export async function runConsistency(
         dedupeKey,
         valuesSealed:
           draft.values.length > 0
-            ? sealFindingValues(dependencies.fieldKey, actor.orgId, draft.values)
+            ? sealFindingValues(dependencies.fieldKey, orgId, draft.values)
             : null,
         aiRunId: draft.aiRunId,
       })),
@@ -547,9 +580,9 @@ export async function runConsistency(
   }
 
   const outdated = findingsToOutdate(existing, {
-    currentDocumentIds,
+    currentDocumentIds: new Set(prepared.currentDocumentIds),
     produced: new Set(produced.keys()),
-    modelRan: dependencies.compareNames !== undefined,
+    modelRan: prepared.modelRan,
   });
   if (outdated.length > 0) {
     await db.documentFinding.updateMany({
@@ -559,9 +592,25 @@ export async function runConsistency(
   }
 
   return {
-    studentId: student.id,
-    extractionsCompared: readings.length,
+    studentId: prepared.studentId,
+    extractionsCompared: prepared.readingsCompared,
     findingsOpened: fresh.length,
     findingsOutdated: outdated.length,
   };
+}
+
+/**
+ * Compares and records in one go, for the route: code only, so it fits the
+ * request's transaction. The route writes `consistency.run`.
+ *
+ * @throws AppError not_found outside scope
+ */
+export async function runConsistency(
+  work: StaffFileWork,
+  dependencies: ConsistencyDependencies,
+  studentId: string,
+): Promise<ConsistencyRunResult> {
+  const student = await loadVisibleFile(work, studentId);
+  const prepared = await prepareComparison(work, dependencies, student.id);
+  return recordComparison(work, dependencies, prepared);
 }

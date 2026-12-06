@@ -123,7 +123,11 @@ async function checklistOf(member: TestMember, studentId: string): Promise<Check
   return send<ChecklistView>(member, 'GET', `/students/${studentId}/checklist`);
 }
 
-/** Plays the browser: ticket, put the file, complete. */
+/**
+ * Plays the browser and the worker: ticket, put the file, complete (which
+ * only queues the check), run the organisation's due jobs, then read the
+ * outcome the screen would poll.
+ */
 async function upload(
   member: TestMember,
   studentId: string,
@@ -134,7 +138,14 @@ async function upload(
   const storageKey = ticket.fields.public_id;
   if (!storageKey) throw new Error('ticket without a key');
   session.storage.put(storageKey, bytes ? { bytes } : {});
-  return send(member, 'POST', `/students/${studentId}/documents/${ticket.documentId}/complete`);
+  const received = await send<{ outcome: string }>(
+    member,
+    'POST',
+    `/students/${studentId}/documents/${ticket.documentId}/complete`,
+  );
+  if (received.outcome !== 'pending') throw new Error(`completion answered ${received.outcome}`);
+  await session.runJobs(member.actor.orgId);
+  return send(member, 'GET', `/students/${studentId}/documents/${ticket.documentId}/check`);
 }
 
 async function auditActionsFor(org: TestOrganisation, resourceId: string): Promise<string[]> {
@@ -180,6 +191,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  expect(session.jobFaults).toEqual([]);
   await session.app.close();
   await db.disconnect();
 });
@@ -215,6 +227,7 @@ const RECORD_ROUTES: RouteCase[] = [
     '/students/:student/checklist/items/:item/upload-ticket',
   ],
   ['complete the upload', 'POST', '/students/:student/documents/:document/complete'],
+  ['read the upload check', 'GET', '/students/:student/documents/:document/check'],
   ['get a download link', 'POST', '/students/:student/documents/:document/download-link'],
   ['start review', 'POST', '/students/:student/documents/:document/start-review'],
   ['approve the document', 'POST', '/students/:student/documents/:document/approve'],

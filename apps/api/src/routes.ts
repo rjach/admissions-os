@@ -1,4 +1,5 @@
 import { adminAuditRoutes } from './modules/admin-audit';
+import type { AiGatewayDeps } from './modules/ai';
 import { adminAuthRoutes } from './modules/admin-auth';
 import { adminBillingRoutes } from './modules/admin-billing';
 import { adminFlagRoutes } from './modules/admin-flags';
@@ -37,6 +38,8 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   logger: UploadCheckDependencies['logger'];
   /** The validated country packs, loaded at start-up. */
   packs: PackLibrary;
+  /** The AI gateway. Absent in tests that need none: AI reading then reports `not_set_up`. */
+  ai?: AiGatewayDeps;
 }
 
 function adminPortalRoutes(
@@ -95,6 +98,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       packs: dependencies.packs,
       fieldKey,
       clock,
+      ...(dependencies.ai ? { ai: dependencies.ai } : {}),
     }),
     ...agreementRoutes({ storage: dependencies.storage, clock }),
     ...templateRoutes({ clock }),

@@ -4,8 +4,14 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { Logger } from 'pino';
 import { runWithContext, type Actor } from '../platform/context';
 import type { Database } from '../platform/db/database';
+import type { AiGatewayDeps } from '../modules/ai';
+import { documentJobs } from '../modules/documents';
+import { deriveFieldKey } from '../platform/field-encryption';
+import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
+import { createLogger } from '../platform/logger';
+import type { Scanner } from '../platform/storage/clamav';
 import { buildAuthApp, FROM_WEB_APP, TestClock, uniqueSuffix } from './auth-harness';
-import { createFakeStorage, type FakeStorage } from './fake-storage';
+import { createFakeStorage, fakeScanner, type FakeStorage } from './fake-storage';
 
 /**
  * Organisations with members, on the real database, and the real app with a
@@ -94,26 +100,72 @@ export interface SessionApp {
     url: string,
     body?: Record<string, unknown>,
   ) => Promise<LightMyRequestResponse>;
+  /**
+   * Runs the background jobs due in these organisations, as a worker would,
+   * one after another until none is due. Only the named organisations are
+   * polled: the test database holds every earlier run's.
+   *
+   * @returns How many jobs ran
+   */
+  runJobs: (...orgIds: string[]) => Promise<number>;
+  /** Errors the job runner reported. A test that expects none checks this is empty. */
+  jobFaults: unknown[];
+  /** The scanner the jobs use. A test may replace it, for example with one that times out. */
+  setScanner: (scanner: Scanner) => void;
 }
 
 /** The real app and routes on the real database, with the acting person set by the test. */
 export async function buildSessionApp(
   db: Database,
-  options: { logger?: Logger; encryptionKey?: Buffer } = {},
+  options: { logger?: Logger; encryptionKey?: Buffer; ai?: AiGatewayDeps } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
   const storage = createFakeStorage();
+  const encryptionKey = options.encryptionKey ?? randomBytes(32);
+  const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
   let current: Actor | null = null;
+  let scanner: Scanner = fakeScanner;
+  const jobFaults: unknown[] = [];
   const app = await buildAuthApp(db, clock, {
     storage: storage.storage,
     resolveSession: () => Promise.resolve(current),
-    ...(options.logger ? { logger: options.logger } : {}),
-    ...(options.encryptionKey ? { encryptionKey: options.encryptionKey } : {}),
+    logger,
+    encryptionKey,
+    ...(options.ai ? { ai: options.ai } : {}),
   });
+  const jobs = createJobRegistry(
+    documentJobs({
+      storage: storage.storage,
+      scan: (source) => scanner(source),
+      logger,
+      fieldKey: deriveFieldKey(encryptionKey),
+      ...(options.ai ? { ai: options.ai } : {}),
+    }),
+  );
+  const runJobs = (...orgIds: string[]) =>
+    createJobRunner(
+      {
+        db,
+        jobs,
+        logger,
+        reportError: (error) => {
+          jobFaults.push(error);
+          return Promise.resolve();
+        },
+        clock: clock.now,
+        organisationIds: () => Promise.resolve(orgIds),
+      },
+      { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'integration-test' },
+    ).runDue();
   return {
     app,
     clock,
     storage,
+    runJobs,
+    jobFaults,
+    setScanner: (next) => {
+      scanner = next;
+    },
     signInAs: (member) => {
       current = member?.actor ?? null;
     },

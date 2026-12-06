@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { Logger } from 'pino';
+import type { AiGatewayDeps } from '../modules/ai';
 import { inviteMember } from '../modules/members';
 import { createSessionResolver, type SessionResolver } from '../platform/auth/session';
 import { SESSION_COOKIE_NAME } from '../platform/auth/session-cookie';
@@ -64,6 +65,8 @@ export async function buildAuthApp(
     storage?: DocumentStorage;
     /** The key sealed fields are derived from, for a test that seeds sealed rows itself. */
     encryptionKey?: Buffer;
+    /** The AI gateway, for tests of AI reading with a fake provider. */
+    ai?: AiGatewayDeps;
   } = {},
 ): Promise<FastifyInstance> {
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
@@ -79,6 +82,7 @@ export async function buildAuthApp(
       encryptionKey: options.encryptionKey ?? randomBytes(32),
       checkPasswordBreached: () => Promise.resolve(false),
       webOrigin: WEB_ORIGIN,
+      ...(options.ai ? { ai: options.ai } : {}),
     }),
   });
 }

@@ -60,6 +60,7 @@ function gateway(answers: unknown[], overrides: Partial<AiGatewayDeps> = {}) {
     },
     runs: {
       reserve: () => Promise.resolve(true),
+      committedSpend: () => Promise.resolve(0),
       settle: () => Promise.resolve(),
       record: (_orgId, run) => {
         recorded.push(run.outcome);

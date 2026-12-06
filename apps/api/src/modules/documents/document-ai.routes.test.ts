@@ -14,6 +14,7 @@ import {
   type Fake,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
+import { AI_PURPOSES, type AiGatewayDeps } from '../ai';
 import { sealFindingValues, sealReadValues } from './document-ai-records';
 import { documentAiRoutes } from './document-ai.routes';
 
@@ -87,6 +88,14 @@ describeRouteContracts(routes, [
     action: 'finding.decide',
     body: { outcome: 'resolved', reason: 'Synthetic reason text' },
     invalid: { body: { outcome: 'resolved', reason: 'Synthetic reason', orgId: ORG }, echo: ORG },
+  },
+  {
+    name: 'POST /students/:studentId/documents/:documentId/read',
+    method: 'POST',
+    url: `/students/${RECORD}/documents/${DOCUMENT}/read`,
+    action: 'document_ai.run',
+    invalid: { url: `/students/${RECORD}/documents/SYNTHETIC-DOC/read`, echo: 'SYNTHETIC-DOC' },
+    readsRecord: true,
   },
   {
     name: 'POST /students/:studentId/consistency-checks',
@@ -527,5 +536,174 @@ describe('POST /students/:studentId/consistency-checks', () => {
     ]);
     const response = await request(fake, 'POST', `/students/${RECORD}/consistency-checks`);
     expect(response.json()).toMatchObject({ findingsOutdated: 0 });
+  });
+});
+
+/** Gateway dependencies with every switch on; a test turns one off. Never calls a model. */
+function gateway(overrides: Partial<AiGatewayDeps> = {}): AiGatewayDeps {
+  return {
+    registry: AI_PURPOSES,
+    config: {
+      models: {
+        fast: {
+          id: 'claude-haiku-5-5',
+          price: { inputCentsPerMillion: 10, outputCentsPerMillion: 50 },
+        },
+        strong: {
+          id: 'claude-opus-5-5',
+          price: { inputCentsPerMillion: 400, outputCentsPerMillion: 2000 },
+        },
+      },
+      disabledPurposes: new Set(),
+      monthlyBudgetMinorUnits: 1_000_000,
+    },
+    provider: { complete: () => Promise.reject(new Error('no model call inside a request')) },
+    runs: {
+      reserve: () => Promise.resolve(true),
+      settle: () => Promise.resolve(),
+      record: () => Promise.resolve('a'.repeat(24)),
+      committedSpend: () => Promise.resolve(0),
+    },
+    isKillSwitchOn: () => Promise.resolve(false),
+    hasAiConsent: () => Promise.resolve(true),
+    now: () => NOW,
+    ...overrides,
+  };
+}
+
+function withAi(overrides: Partial<AiGatewayDeps> = {}) {
+  return documentAiRoutes({ fieldKey: FIELD_KEY, clock: () => NOW, ai: gateway(overrides) });
+}
+
+function withCurrentPassport(fake: Fake = withFile()): Fake {
+  fake.tenant.document?.findFirst?.mockResolvedValue({ id: DOCUMENT, checklistItemId: ITEM });
+  fake.tenant.checklistItem?.findFirst?.mockResolvedValue({ documentType: 'np.passport' });
+  fake.tenant.job?.create?.mockResolvedValue({ id: FINDING });
+  return fake;
+}
+
+const readUrl = `/students/${RECORD}/documents/${DOCUMENT}/read`;
+const asOfficer = actorAs('documentation_officer');
+
+describe('POST /students/:studentId/documents/:documentId/read', () => {
+  it('queues a reading for the job runner, calls no model, and writes document.read_request', async () => {
+    const fake = withCurrentPassport();
+    const response = await call(withAi(), fake, asOfficer, { method: 'POST', url: readUrl });
+    expect(response.json()).toEqual({ studentId: RECORD, documentId: DOCUMENT, status: 'queued' });
+    expect(fake.tenant.job?.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          kind: 'document.extract',
+          payload: { studentId: RECORD, documentId: DOCUMENT },
+          orgId: ORG,
+        }) as unknown,
+      }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['document.read_request']);
+  });
+
+  it('does not queue a second reading while one is waiting', async () => {
+    const fake = withCurrentPassport();
+    fake.tenant.job?.findFirst?.mockResolvedValue({
+      id: FINDING,
+      status: 'running',
+      attempts: 1,
+      lastErrorCode: null,
+    });
+    const response = await call(withAi(), fake, asOfficer, { method: 'POST', url: readUrl });
+    expect(response.json()).toMatchObject({ status: 'running' });
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the AI flag is off for the organisation', { isKillSwitchOn: () => Promise.resolve(true) }],
+    ['the student has not consented', { hasAiConsent: () => Promise.resolve(false) }],
+    ['no provider is set up', { provider: undefined }],
+  ])('refuses at once, queuing nothing, when %s', async (_case, overrides) => {
+    const fake = withCurrentPassport();
+    const response = await call(withAi(overrides), fake, asOfficer, {
+      method: 'POST',
+      url: readUrl,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'ai_unavailable' } });
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('refuses when no gateway is configured', async () => {
+    const fake = withCurrentPassport();
+    const response = await request(fake, 'POST', readUrl);
+    expect(response.json()).toMatchObject({ error: { code: 'ai_unavailable' } });
+  });
+
+  it('refuses a document type AI does not read', async () => {
+    const fake = withCurrentPassport();
+    fake.tenant.checklistItem?.findFirst?.mockResolvedValue({ documentType: 'np.bank_statement' });
+    const response = await call(withAi(), fake, asOfficer, { method: 'POST', url: readUrl });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
+  });
+
+  it('answers not_found for a document that is not the student’s current file', async () => {
+    const fake = withCurrentPassport();
+    fake.tenant.document?.findFirst?.mockResolvedValue(null);
+    const response = await call(withAi(), fake, asOfficer, { method: 'POST', url: readUrl });
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+describe('GET /students/:studentId/document-ai with the gateway', () => {
+  function fileWithPassport(): Fake {
+    const fake = withFile();
+    fake.tenant.checklistItem?.findMany?.mockResolvedValue([
+      { id: ITEM, documentType: 'np.passport', nameEn: 'Passport', currentDocumentId: DOCUMENT },
+    ]);
+    return fake;
+  }
+  const fileUrl = `/students/${RECORD}/document-ai`;
+
+  it('says AI reading is turned off, in plain words, before any other reason', async () => {
+    const response = await call(
+      withAi({
+        isKillSwitchOn: () => Promise.resolve(true),
+        provider: undefined,
+        hasAiConsent: () => Promise.resolve(false),
+      }),
+      fileWithPassport(),
+      asOfficer,
+      { method: 'GET', url: fileUrl },
+    );
+    expect(response.json()).toMatchObject({
+      aiReading: {
+        available: false,
+        reason: 'turned_off',
+        explanationEn: expect.stringContaining('turned off') as unknown,
+      },
+    });
+  });
+
+  it('says AI reading is available when every switch is on and consent is recorded', async () => {
+    const response = await call(withAi(), fileWithPassport(), asOfficer, {
+      method: 'GET',
+      url: fileUrl,
+    });
+    expect(response.json()).toMatchObject({ aiReading: { available: true, reason: null } });
+  });
+
+  it.each([
+    ['queued', null, { status: 'queued', failure: null }],
+    ['failed', 'consent_missing', { status: 'failed', failure: 'consent_missing' }],
+    ['failed', 'timeout', { status: 'failed', failure: 'ai_did_not_answer' }],
+    ['failed', 'SOMETHING_ELSE', { status: 'failed', failure: 'something_went_wrong' }],
+    ['succeeded', null, null],
+  ])('shows a %s reading job (%s) on its document', async (status, code, expected) => {
+    const fake = fileWithPassport();
+    fake.tenant.job?.findMany?.mockResolvedValue([
+      { id: FINDING, resourceId: DOCUMENT, status, attempts: 1, lastErrorCode: code },
+    ]);
+    const response = await call(withAi(), fake, asOfficer, { method: 'GET', url: fileUrl });
+    expect(response.json()).toMatchObject({
+      documents: [{ documentId: DOCUMENT, reading: expected }],
+    });
   });
 });

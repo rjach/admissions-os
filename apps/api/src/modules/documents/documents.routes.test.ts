@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { PackLibrary } from '@aos/shared/packs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deriveFieldKey } from '../../platform/field-encryption';
@@ -6,14 +6,9 @@ import { createLogger } from '../../platform/logger';
 import { loadPackLibrary } from '../../platform/packs/load-packs';
 import { MAX_DOWNLOAD_LINK_SECONDS } from '../../platform/storage/storage';
 import { auditActionsOf } from '../../test/fake-tenant';
+import { createFakeStorage, fakeScanner, type FakeStorage } from '../../test/fake-storage';
 import {
-  createFakeStorage,
-  fakeScanner,
-  SYNTHETIC_MALWARE_MARKER,
-  SYNTHETIC_PDF,
-  type FakeStorage,
-} from '../../test/fake-storage';
-import {
+  ACTOR_USER,
   actorAs,
   BRANCH,
   call,
@@ -29,7 +24,6 @@ import { documentRoutes } from './documents.routes';
 const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
 const ITEM = '111111111111111111111111';
 const DOCUMENT = '222222222222222222222222';
-const PREVIOUS_DOCUMENT = '333333333333333333333333';
 const NOW = new Date('2026-12-06T10:00:00.000Z');
 
 let packs: PackLibrary;
@@ -136,6 +130,17 @@ describeRouteContracts(
       action: 'document.upload',
       invalid: {
         url: `/students/${RECORD}/documents/SYNTHETIC-DOC/complete`,
+        echo: 'SYNTHETIC-DOC',
+      },
+      readsRecord: true,
+    },
+    {
+      name: 'GET /students/:studentId/documents/:documentId/check',
+      method: 'GET',
+      url: `/students/${RECORD}/documents/${DOCUMENT}/check`,
+      action: 'document.upload',
+      invalid: {
+        url: `/students/${RECORD}/documents/SYNTHETIC-DOC/check`,
         echo: 'SYNTHETIC-DOC',
       },
       readsRecord: true,
@@ -269,143 +274,162 @@ describe('POST .../upload-ticket', () => {
 });
 
 describe('POST .../complete', () => {
-  function pendingUpload(store: FakeStorage, bytes: Buffer = SYNTHETIC_PDF) {
-    const storageKey = `org/${ORG}/quarantine/0f0f0f0f-0000-4000-8000-000000000001`;
-    store.put(storageKey, { bytes, pages: 1 });
+  const QUARANTINE_KEY = `org/${ORG}/quarantine/0f0f0f0f-0000-4000-8000-000000000001`;
+
+  function receivedUpload(document: Record<string, unknown> = {}) {
     const fake = withFile();
     fake.tenant.document?.findFirst?.mockResolvedValue({
       id: DOCUMENT,
       purpose: 'checklist',
       status: 'pending_check',
-      storageKey,
       checklistItemId: ITEM,
       serviceAgreementId: null,
+      uploadReceivedAt: null,
+      ...document,
     });
     fake.tenant.checklistItem?.findUniqueOrThrow?.mockResolvedValue({
       id: ITEM,
       status: 'approved',
-      versionCount: 1,
-      currentDocumentId: PREVIOUS_DOCUMENT,
     });
-    return { fake, storageKey };
+    fake.tenant.job?.create?.mockResolvedValue({ id: RECORD });
+    return fake;
   }
 
-  const complete = (store: FakeStorage, fake: Fake, scan = fakeScanner) =>
-    post(routesWith(store, scan), fake, `/students/${RECORD}/documents/${DOCUMENT}/complete`);
+  const complete = (fake: Fake, store: FakeStorage = createFakeStorage()) =>
+    post(routesWith(store), fake, `/students/${RECORD}/documents/${DOCUMENT}/complete`);
 
-  it('releases a clean file as the next version and supersedes the old one', async () => {
+  it('records the arrival, queues the check in the same transaction and answers pending', async () => {
     const store = createFakeStorage();
-    const { fake } = pendingUpload(store);
-    const response = await complete(store, fake);
+    store.put(QUARANTINE_KEY);
+    const fake = receivedUpload();
+    const response = await complete(fake, store);
     expect(response.json()).toEqual({
       documentId: DOCUMENT,
       studentId: RECORD,
-      outcome: 'clean',
+      outcome: 'pending',
       rejectionReason: null,
     });
-    expect(fake.tenant.checklistItem?.updateMany).toHaveBeenCalledWith({
-      where: { id: ITEM, versionCount: 1, status: 'approved' },
-      data: expect.objectContaining({
-        versionCount: 2,
-        status: 'uploaded',
-        currentDocumentId: DOCUMENT,
-      }) as unknown,
-    });
     expect(fake.tenant.document?.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: DOCUMENT },
-        data: expect.objectContaining({
-          status: 'current',
-          version: 2,
-          storageKey: expect.stringMatching(new RegExp(`^org/${ORG}/documents/`)) as unknown,
-          sha256: createHash('sha256').update(SYNTHETIC_PDF).digest('hex'),
-        }) as unknown,
-      }),
+      expect.objectContaining({ where: { id: DOCUMENT }, data: { uploadReceivedAt: NOW } }),
     );
-    expect(fake.tenant.document?.update).toHaveBeenCalledWith(
+    expect(fake.tenant.job?.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: PREVIOUS_DOCUMENT },
-        data: { status: 'superseded', supersededByDocumentId: DOCUMENT },
+        data: expect.objectContaining({
+          orgId: ORG,
+          kind: 'document.check',
+          payload: { studentId: RECORD, documentId: DOCUMENT },
+          resourceType: 'document',
+          resourceId: DOCUMENT,
+          runAfter: NOW,
+          enqueuedByUserId: ACTOR_USER,
+        }) as unknown,
       }),
     );
     expect(auditActionsOf(fake.tenant)).toEqual(['document.upload_complete']);
   });
 
-  it('cancels a file approval when an approved document gets a new version', async () => {
+  it('scans nothing and changes no file inside the request', async () => {
     const store = createFakeStorage();
-    const { fake } = pendingUpload(store);
-    fake.tenant.fileApproval?.findFirst?.mockResolvedValue({
-      id: RECORD,
-      approvedByMemberId: ME,
-      approvedAt: NOW,
-    });
-    await complete(store, fake);
-    expect(fake.tenant.fileApproval?.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ revokeCause: 'document_changed' }) as unknown,
-      }),
-    );
-    expect(auditActionsOf(fake.tenant)).toEqual(['file.revoke', 'document.upload_complete']);
-  });
-
-  it('deletes a file the scanner flags and records only the reason', async () => {
-    const store = createFakeStorage();
-    const { fake, storageKey } = pendingUpload(
-      store,
-      Buffer.from(`%PDF-1.7\n${SYNTHETIC_MALWARE_MARKER}`, 'latin1'),
-    );
-    const response = await complete(store, fake);
-    expect(response.json()).toMatchObject({ outcome: 'rejected', rejectionReason: 'malware' });
-    expect(store.files.has(storageKey)).toBe(false);
-    expect(fake.tenant.document?.updateMany).toHaveBeenCalledWith({
-      where: { id: DOCUMENT, status: 'pending_check' },
-      data: { status: 'rejected', rejectionReason: 'malware', checkedAt: NOW },
-    });
+    store.put(QUARANTINE_KEY);
+    const fake = receivedUpload();
+    await complete(fake, store);
+    expect([...store.files.keys()]).toEqual([QUARANTINE_KEY]);
     expect(fake.tenant.checklistItem?.updateMany).not.toHaveBeenCalled();
   });
 
-  it('leaves a file in quarantine when the scan cannot finish', async () => {
-    const store = createFakeStorage();
-    const { fake, storageKey } = pendingUpload(store);
-    const response = await complete(store, fake, () =>
-      Promise.resolve({ verdict: 'failed', problem: 'unreachable' }),
-    );
-    expect(response.json()).toMatchObject({ outcome: 'pending', rejectionReason: null });
-    expect(store.files.has(storageKey)).toBe(true);
-    expect(fake.tenant.document?.update).not.toHaveBeenCalled();
-    expect(fake.tenant.document?.updateMany).not.toHaveBeenCalled();
+  it.each(['queued', 'running'])('queues nothing more while a check is %s', async (status) => {
+    const fake = receivedUpload({ uploadReceivedAt: NOW });
+    fake.tenant.job?.findFirst?.mockResolvedValue({
+      id: RECORD,
+      status,
+      attempts: 1,
+      lastErrorCode: null,
+    });
+    const response = await complete(fake);
+    expect(response.json()).toMatchObject({ outcome: 'pending' });
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
+  });
+
+  it('queues the check again after the last one gave up', async () => {
+    const fake = receivedUpload({ uploadReceivedAt: NOW });
+    fake.tenant.job?.findFirst?.mockResolvedValue({
+      id: RECORD,
+      status: 'failed',
+      attempts: 6,
+      lastErrorCode: 'check_unfinished',
+    });
+    await complete(fake);
+    expect(fake.tenant.job?.create).toHaveBeenCalledTimes(1);
   });
 
   it('refuses an upload that was already checked', async () => {
-    const store = createFakeStorage();
-    const { fake } = pendingUpload(store);
-    fake.tenant.document?.findFirst?.mockResolvedValue({
-      id: DOCUMENT,
-      purpose: 'checklist',
-      status: 'current',
-      storageKey: `org/${ORG}/documents/x`,
-      checklistItemId: ITEM,
-      serviceAgreementId: null,
-    });
-    const response = await complete(store, fake);
+    const fake = receivedUpload({ status: 'current' });
+    const response = await complete(fake);
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses an upload for an item that no longer takes a file', async () => {
+    const fake = receivedUpload();
+    fake.tenant.checklistItem?.findUniqueOrThrow?.mockResolvedValue({
+      id: ITEM,
+      status: 'not_applicable',
+    });
+    const response = await complete(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
   });
 
   it('refuses to sign an agreement for a role that does not manage agreements', async () => {
-    const store = createFakeStorage();
-    const { fake } = pendingUpload(store);
-    fake.tenant.document?.findFirst?.mockResolvedValue({
-      id: DOCUMENT,
+    const fake = receivedUpload({
       purpose: 'agreement',
-      status: 'pending_check',
-      storageKey: `org/${ORG}/quarantine/x`,
       checklistItemId: null,
       serviceAgreementId: RECORD,
     });
-    const response = await complete(store, fake);
+    const response = await complete(fake);
     expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
     expect(auditActionsOf(fake.tenant)).toEqual([]);
+    expect(fake.tenant.job?.create).not.toHaveBeenCalled();
   });
+});
+
+describe('GET .../check', () => {
+  const read = (fake: Fake) =>
+    call(routesWith(), fake, actorAs('documentation_officer'), {
+      method: 'GET',
+      url: `/students/${RECORD}/documents/${DOCUMENT}/check`,
+    });
+
+  it.each([
+    ['current', null, null, 'clean', null],
+    ['superseded', null, null, 'clean', null],
+    ['rejected', 'malware', null, 'rejected', 'malware'],
+    ['pending_check', null, null, 'pending', null],
+    ['pending_check', null, 'queued', 'pending', null],
+    ['pending_check', null, 'running', 'pending', null],
+    ['pending_check', null, 'failed', 'failed', null],
+  ])(
+    'reports a %s document (job %s, %s) as %s',
+    async (status, rejectionReason, jobStatus, outcome, reason) => {
+      const fake = withFile();
+      fake.tenant.document?.findFirst?.mockResolvedValue({ id: DOCUMENT, status, rejectionReason });
+      if (jobStatus) {
+        fake.tenant.job?.findFirst?.mockResolvedValue({
+          id: RECORD,
+          status: jobStatus,
+          attempts: 1,
+          lastErrorCode: null,
+        });
+      }
+      const response = await read(fake);
+      expect(response.json()).toEqual({
+        documentId: DOCUMENT,
+        studentId: RECORD,
+        outcome,
+        rejectionReason: reason,
+      });
+    },
+  );
 });
 
 describe('POST .../download-link', () => {

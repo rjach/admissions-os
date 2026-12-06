@@ -1,19 +1,14 @@
 import {
   canMoveAgreement,
   canMoveChecklistItem,
-  type ChecklistItemStatus,
   type DocumentVersion,
   type UploadCompletion,
   type UploaderKind,
 } from '@aos/shared';
-import { recordAudit } from '../../platform/audit/audit';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
-import {
-  checkUpload,
-  type ReleasedFile,
-  type UploadCheckDependencies,
-} from '../../platform/storage/check-upload';
+import { enqueueJob, latestJobOn, type JobStatus } from '../../platform/jobs';
+import type { UploadCheckDependencies } from '../../platform/storage/check-upload';
 import { assertKeyInFolder, type DocumentStorage } from '../../platform/storage/storage';
 import { assertIdCursor } from '../students';
 import { loadMemberNames } from '../members';
@@ -24,14 +19,15 @@ import {
   toDocumentVersion,
   type DocumentVersionRow,
 } from './document-views';
-import { refreshFileReviewState, revokeActiveApproval } from './file-state';
-import { changedMeanwhile, type FileWork } from './file-work';
+import { DOCUMENT_CHECK_JOB } from './document-job-kinds';
+import { type FileWork } from './file-work';
 
 /**
  * Uploads: a signed ticket sends the file from the browser straight to the
- * organisation's quarantine; completion runs the upload check and releases a
- * clean file to the documents folder. Fails closed: a file the check could not
- * finish stays in quarantine, and nothing can use it.
+ * organisation's quarantine; completion queues the upload check, which runs as
+ * a background job (upload-check.service.ts) and releases a clean file to the
+ * documents folder. Fails closed: a file the check could not finish stays in
+ * quarantine, and nothing can use it.
  *
  * The functions take the uploader rather than a colleague, so the student
  * portal (Release 1, area 8) calls the same code with the student as uploader.
@@ -145,54 +141,28 @@ export async function issueAgreementUploadTicket(
   });
 }
 
-interface PendingDocument {
+interface ReceivedDocument {
   id: string;
   purpose: 'checklist' | 'agreement';
   status: DocumentVersion['status'];
-  storageKey: string;
   checklistItemId: string | null;
   serviceAgreementId: string | null;
+  uploadReceivedAt: Date | null;
 }
 
-function releasedFields(file: ReleasedFile, now: Date) {
-  return {
-    status: 'current' as const,
-    storageKey: file.storageKey,
-    storedKind: file.kind,
-    bytes: file.bytes,
-    format: file.format,
-    pages: file.pages ?? null,
-    sha256: file.sha256,
-    checkedAt: now,
-  };
-}
-
-async function markRejected(
-  db: TenantTransaction,
-  documentId: string,
-  reason: Exclude<UploadCompletion['rejectionReason'], null>,
-  now: Date,
-): Promise<void> {
-  const updated = await db.document.updateMany({
-    where: { id: documentId, status: 'pending_check' },
-    data: { status: 'rejected', rejectionReason: reason, checkedAt: now },
-  });
-  if (updated.count !== 1) throw changedMeanwhile('upload', documentId);
-}
-
-/** Refuses before the scan anything that could not accept a clean file afterwards. */
-async function assertTargetAcceptsFile(db: TenantTransaction, document: PendingDocument) {
+/** Refuses an upload whose item or agreement no longer takes a file, before anything is queued. */
+async function assertTargetAcceptsFile(db: TenantTransaction, document: ReceivedDocument) {
   if (document.purpose === 'checklist') {
     const item = await db.checklistItem.findUniqueOrThrow({
       where: { id: document.checklistItemId ?? '' },
-      select: { id: true, status: true, versionCount: true, currentDocumentId: true },
+      select: { id: true, status: true },
     });
     if (!canMoveChecklistItem(item.status, 'uploaded')) {
       throw new AppError('conflict', 'This document does not take an upload now', {
         logContext: { itemId: item.id },
       });
     }
-    return { kind: 'checklist' as const, item };
+    return;
   }
   const agreement = await db.serviceAgreement.findUniqueOrThrow({
     where: { id: document.serviceAgreementId ?? '' },
@@ -203,112 +173,36 @@ async function assertTargetAcceptsFile(db: TenantTransaction, document: PendingD
       logContext: { agreementId: agreement.id },
     });
   }
-  return { kind: 'agreement' as const, agreement };
 }
 
-async function attachToItem(
-  work: FileWork,
-  studentId: string,
-  document: PendingDocument,
-  item: {
-    id: string;
-    status: ChecklistItemStatus;
-    versionCount: number;
-    currentDocumentId: string | null;
-  },
-  file: ReleasedFile,
-): Promise<void> {
-  const { db } = work;
-  const version = item.versionCount + 1;
-  // Conditional on the count read, so two uploads cannot take the same version.
-  const moved = await db.checklistItem.updateMany({
-    where: { id: item.id, versionCount: item.versionCount, status: item.status },
-    data: {
-      versionCount: version,
-      status: 'uploaded',
-      currentDocumentId: document.id,
-      statusReason: null,
-      reviewerMemberId: null,
-      decidedByMemberId: null,
-      decidedAt: null,
-    },
-  });
-  if (moved.count !== 1) throw changedMeanwhile('document', item.id);
-  await db.document.update({
-    where: { id: document.id },
-    data: { ...releasedFields(file, work.now), version },
-    select: { id: true },
-  });
-  if (item.currentDocumentId !== null) {
-    await db.document.update({
-      where: { id: item.currentDocumentId },
-      data: { status: 'superseded', supersededByDocumentId: document.id },
-      select: { id: true },
-    });
-  }
-  await revokeActiveApproval(work, studentId, 'document_changed');
-  await refreshFileReviewState(work, studentId);
-}
-
-async function attachToAgreement(
-  work: FileWork,
-  document: PendingDocument,
-  agreement: { id: string; status: 'draft' | 'sent' | 'signed' | 'void' },
-  uploader: Uploader,
-  file: ReleasedFile,
-): Promise<void> {
-  const { db } = work;
-  const signed = await db.serviceAgreement.updateMany({
-    where: { id: agreement.id, status: agreement.status },
-    data: {
-      status: 'signed',
-      signedAt: work.now,
-      signatureMethod: 'signed_copy_upload',
-      signedDocumentId: document.id,
-      signedRecordedByKind: uploader.kind,
-      signedRecordedByMemberId: uploader.kind === 'member' ? uploader.memberId : null,
-    },
-  });
-  if (signed.count !== 1) throw changedMeanwhile('agreement', agreement.id);
-  await db.document.update({
-    where: { id: document.id },
-    data: { ...releasedFields(file, work.now), version: 1 },
-    select: { id: true },
-  });
-  // A second regulated change in the same request: the agreement is now signed.
-  await recordAudit(db, work.auditActor, work.requestId, {
-    action: 'agreement.sign',
-    resourceType: 'agreement',
-    resourceId: agreement.id,
-  });
-}
+const RUNNING_JOB_STATUSES: readonly JobStatus[] = ['queued', 'running'];
 
 /**
- * Runs the upload check on a file the browser says it has sent, and acts on
- * the result. A clean file becomes the current version of its item (the old
- * one is superseded, never overwritten) or the signed copy of its agreement.
- * A rejected file is deleted and recorded with the reason. A check that could
- * not finish leaves the file in quarantine: `pending`, and it may be retried.
+ * Records that the browser says it has sent a file, and queues its upload
+ * check in the same transaction. Answers `pending` at once: the check runs in
+ * the background (`document.check`) and the screen polls `readUploadCheck`.
+ *
+ * Asked again while a check is queued or running, it queues nothing more.
+ * Asked again after the check gave up, it queues a new one ("check again").
  *
  * @param request.allowAgreement - Whether this caller may sign an agreement with the upload
  * @throws AppError not_found for a document not the student's; conflict when already checked or
  *   when its item or agreement no longer takes a file; forbidden for an agreement copy without permission
  */
-export async function completeUpload(
+export async function receiveUpload(
   work: FileWork,
-  deps: UploadDependencies,
-  request: { studentId: string; documentId: string; uploader: Uploader; allowAgreement: boolean },
+  request: { studentId: string; documentId: string; allowAgreement: boolean },
 ): Promise<UploadCompletion> {
   const { db } = work;
-  const document: PendingDocument | null = await db.document.findFirst({
+  const document: ReceivedDocument | null = await db.document.findFirst({
     where: { id: request.documentId, studentId: request.studentId },
     select: {
       id: true,
       purpose: true,
       status: true,
-      storageKey: true,
       checklistItemId: true,
       serviceAgreementId: true,
+      uploadReceivedAt: true,
     },
   });
   if (!document) throw notFound('Document', { documentId: request.documentId });
@@ -320,26 +214,65 @@ export async function completeUpload(
       logContext: { documentId: document.id },
     });
   }
-  const target = await assertTargetAcceptsFile(db, document);
-  const result = { documentId: document.id, studentId: request.studentId };
+  await assertTargetAcceptsFile(db, document);
+  const pending = {
+    documentId: document.id,
+    studentId: request.studentId,
+    outcome: 'pending' as const,
+    rejectionReason: null,
+  };
 
-  const outcome = await checkUpload(
-    { orgId: work.auditActor.orgId, storageKey: document.storageKey },
-    deps,
+  const latest = await latestJobOn(db, DOCUMENT_CHECK_JOB, document.id);
+  if (latest && RUNNING_JOB_STATUSES.includes(latest.status)) return pending;
+
+  if (document.uploadReceivedAt === null) {
+    await db.document.update({
+      where: { id: document.id },
+      data: { uploadReceivedAt: work.now },
+      select: { id: true },
+    });
+  }
+  await enqueueJob(
+    db,
+    { orgId: work.auditActor.orgId, userId: work.auditActor.userId, requestId: work.requestId },
+    DOCUMENT_CHECK_JOB,
+    { studentId: request.studentId, documentId: document.id },
+    work.now,
   );
-  if (outcome.status === 'rejected') {
-    if (outcome.reason === 'unreadable') {
-      return { ...result, outcome: 'pending', rejectionReason: null };
+  return pending;
+}
+
+/**
+ * Where the upload check of one file stands, for the screen to poll:
+ * `pending` while it is queued or running (or the file has not arrived),
+ * `clean` once released, `rejected` with the reason, or `failed` when the
+ * check gave up and the file stays in quarantine (upload it again, or ask
+ * for the check again).
+ *
+ * @throws AppError not_found for a document not the student's
+ */
+export async function readUploadCheck(
+  work: FileWork,
+  request: { studentId: string; documentId: string },
+): Promise<UploadCompletion> {
+  const document = await work.db.document.findFirst({
+    where: { id: request.documentId, studentId: request.studentId },
+    select: { id: true, status: true, rejectionReason: true },
+  });
+  if (!document) throw notFound('Document', { documentId: request.documentId });
+  const base = { documentId: document.id, studentId: request.studentId };
+  switch (document.status) {
+    case 'current':
+    case 'superseded':
+      return { ...base, outcome: 'clean', rejectionReason: null };
+    case 'rejected':
+      return { ...base, outcome: 'rejected', rejectionReason: document.rejectionReason };
+    case 'pending_check': {
+      const latest = await latestJobOn(work.db, DOCUMENT_CHECK_JOB, document.id);
+      const outcome = latest?.status === 'failed' ? 'failed' : 'pending';
+      return { ...base, outcome, rejectionReason: null };
     }
-    await markRejected(db, document.id, outcome.reason, work.now);
-    return { ...result, outcome: 'rejected', rejectionReason: outcome.reason };
   }
-  if (target.kind === 'checklist') {
-    await attachToItem(work, request.studentId, document, target.item, outcome);
-  } else {
-    await attachToAgreement(work, document, target.agreement, request.uploader, outcome);
-  }
-  return { ...result, outcome: 'clean', rejectionReason: null };
 }
 
 /**
