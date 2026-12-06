@@ -112,14 +112,14 @@ function AcceptAsNewUser({ token }: { token: string }) {
     return <InvalidInvite />;
   }
 
-  if (accept.data?.next === 'sign_in') {
+  if (accept.data?.next === 'sign_in_to_accept') {
     return (
       <AuthCard
-        title="Your account is ready"
-        description="Sign in with your email and new password. You will then set up two-factor."
+        title="You already have an account"
+        description="Sign in with your existing password and two-factor code. You will then come back here to accept the invite."
       >
-        <Button autoFocus onClick={() => void navigate({ to: '/sign-in' })} className="w-full">
-          Sign in
+        <Button autoFocus onClick={signInToAccept} className="w-full">
+          Sign in to accept this invite
         </Button>
       </AuthCard>
     );

@@ -1,15 +1,18 @@
 import {
+  AcceptInviteResultSchema,
+  JoinedOrganisationResultSchema,
   SessionSchema,
   SignedInResultSchema,
   SignInNextResultSchema,
   SignInResultSchema,
   SwitchOrganisationResultSchema,
   TwoFactorEnrolmentSchema,
+  type AcceptInviteBody,
+  type AcceptInviteResult,
   type Session,
   type SignInResult,
   type TwoFactorEnrolment,
 } from '@aos/shared';
-import * as z from 'zod/mini';
 import { ApiError, apiRequest } from './api-client';
 
 /*
@@ -19,14 +22,6 @@ import { ApiError, apiRequest } from './api-client';
 */
 
 const NO_INPUT = {};
-
-/**
- * Today the API answers an accepted invite with "sign in". The fixed API will
- * answer a new user with a session that still needs two-factor setup, so both
- * answers are accepted here.
- */
-const AcceptInviteResultSchema = z.object({ next: z.enum(['sign_in', 'enrol_two_factor']) });
-const AcceptInviteAsCurrentUserResultSchema = z.object({});
 
 /**
  * Reads who is signed in. "Not signed in" is an answer, not a failure, so it
@@ -87,17 +82,19 @@ export async function switchOrganisation(organisationId: string): Promise<void> 
   });
 }
 
-/** Accepts an invite as a person new to Admissions OS, setting their name and password. */
-export function acceptInviteAsNewUser(body: { token: string; name: string; password: string }) {
+/**
+ * Accepts an invite as a person new to Admissions OS, setting their name and password.
+ *
+ * @returns `enrol_two_factor` for a new person, whose session now needs two-factor setup;
+ *   `sign_in_to_accept` when the email already has an account, which must sign in to accept
+ */
+export function acceptInviteAsNewUser(body: AcceptInviteBody): Promise<AcceptInviteResult> {
   return apiRequest('/auth/accept-invite', AcceptInviteResultSchema, { method: 'POST', body });
 }
 
-/**
- * Accepts an invite as the person already signed in.
- * The route is being added to the API; its path may still change.
- */
+/** Accepts an invite as the person already signed in with two-factor. */
 export async function acceptInviteAsCurrentUser(token: string): Promise<void> {
-  await apiRequest('/auth/accept-invite/current-user', AcceptInviteAsCurrentUserResultSchema, {
+  await apiRequest('/auth/accept-invite/current-user', JoinedOrganisationResultSchema, {
     method: 'POST',
     body: { token },
   });

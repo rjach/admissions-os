@@ -29,13 +29,11 @@ describe('accept invite screen, from the link', () => {
   });
 
   it('sends the token in the request body with the new account', async () => {
-    const api = fakeApi({ 'POST /auth/accept-invite': ok({ next: 'sign_in' }) });
+    const api = fakeApi({ 'POST /auth/accept-invite': ok({ next: 'enrol_two_factor' }) });
     renderApp(INVITE_PATH);
     await fillNewAccount();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Your account is ready' }),
-    ).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Set up two-factor' });
     expect(api.callsTo('POST /auth/accept-invite')[0]?.body).toEqual({
       token: TOKEN,
       name: 'Synthetic Counsellor',
@@ -49,6 +47,21 @@ describe('accept invite screen, from the link', () => {
     await fillNewAccount();
     expect(await screen.findByRole('heading', { name: 'Set up two-factor' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/enrol-two-factor');
+  });
+
+  it('asks a person who already has an account to sign in, and keeps the invite for after', async () => {
+    fakeApi({ 'POST /auth/accept-invite': ok({ next: 'sign_in_to_accept' }) });
+    const { router } = renderApp(INVITE_PATH);
+    await fillNewAccount();
+
+    expect(
+      await screen.findByRole('heading', { name: 'You already have an account' }),
+    ).toBeInTheDocument();
+    expect(hasHeldInviteToken()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to accept this invite' }));
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(hasHeldInviteToken()).toBe(true);
   });
 
   it('shows the 12-character rule and holds back a short password', async () => {
@@ -121,7 +134,9 @@ describe('accept invite screen, signed in with a waiting invite', () => {
   it('accepts as the current user and opens the home screen', async () => {
     holdInviteToken(TOKEN);
     const api = fakeApi({
-      'POST /auth/accept-invite/current-user': ok({}),
+      'POST /auth/accept-invite/current-user': ok({
+        organisation: { id: 'org-b', name: 'Synthetic Partner Consultancy' },
+      }),
       'GET /auth/session': ok(OWNER_SESSION),
     });
     const { router } = renderApp('/accept-invite');
