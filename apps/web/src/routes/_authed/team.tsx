@@ -88,7 +88,8 @@ function TeamList({ session }: { session: Session }) {
               key={member.id}
               className="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-4"
             >
-              <div className="min-w-0 flex-1">
+              {/* At least 12rem wide, so on a phone the buttons wrap below instead of squeezing the name. */}
+              <div className="min-w-48 flex-1">
                 <p className="truncate font-medium">{member.name}</p>
                 <p className="text-muted-foreground truncate text-sm">{member.email}</p>
                 <p className="mt-1 text-sm">

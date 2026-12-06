@@ -14,8 +14,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   return (
-    <main className="min-h-dvh">
+    <div className="min-h-dvh">
       <Outlet />
-    </main>
+    </div>
   );
 }

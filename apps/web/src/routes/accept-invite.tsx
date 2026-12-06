@@ -24,13 +24,13 @@ function tokenFromFragment(hash: string): string | null {
 
 function InvalidInvite() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4">
       <EmptyState
         illustration={NotFoundIllustration}
         title="This invite link does not work"
         description="It may have expired, been used already, or been replaced by a newer link. Ask the person who invited you to send a new one."
       />
-    </div>
+    </main>
   );
 }
 

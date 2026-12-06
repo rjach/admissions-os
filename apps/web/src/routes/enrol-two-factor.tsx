@@ -130,11 +130,17 @@ function EnrolTwoFactorScreen() {
           <p className="text-sm font-medium" id="setup-key-label">
             Setup key
           </p>
+          {/* Each group is kept whole on one line, so a group is never split while typing. */}
           <p
             aria-labelledby="setup-key-label"
-            className="bg-muted rounded-md p-3 font-mono text-base break-all"
+            className="bg-muted flex flex-wrap gap-x-3 gap-y-1 rounded-md p-3 font-mono text-base"
           >
-            {groupSetupKey(start.data.secret).join(' ')}
+            {groupSetupKey(start.data.secret).map((group, index) => (
+              <span key={index}>
+                {group}
+                {/* A space between groups, so copying the text by hand keeps them apart. */}{' '}
+              </span>
+            ))}
           </p>
           <CopyButton value={start.data.secret} label="Copy setup key" />
         </section>

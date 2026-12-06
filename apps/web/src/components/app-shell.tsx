@@ -30,9 +30,9 @@ export function AppShell({ session, children }: { session: Session; children: Re
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
-          <LogoMark aria-hidden="true" className="text-primary size-6" />
-          <span className="mr-auto truncate text-sm font-medium">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-2">
+          <LogoMark aria-hidden="true" className="text-primary size-6 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
             {session.organisation.name}
             <span className="text-muted-foreground font-normal">
               {' · '}

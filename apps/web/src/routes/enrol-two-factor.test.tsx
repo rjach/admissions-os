@@ -20,7 +20,7 @@ describe('enrol two-factor screen', () => {
     expect(api.callsTo('POST /auth/two-factor/enrol')).toHaveLength(0);
 
     await showKey();
-    expect(await screen.findByText('SYNT HETI CSEC RETK EY23')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Setup key')).toHaveTextContent('SYNT HETI CSEC RETK EY23');
     expect(api.callsTo('POST /auth/two-factor/enrol')[0]?.body).toEqual({});
   });
 
@@ -81,7 +81,7 @@ describe('enrol two-factor screen', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The code is wrong or has expired.');
-    expect(screen.getByText('SYNT HETI CSEC RETK EY23')).toBeInTheDocument();
+    expect(screen.getByLabelText('Setup key')).toHaveTextContent('SYNT HETI CSEC RETK EY23');
   });
 
   it('points to the code screen when two-factor is already set up', async () => {
