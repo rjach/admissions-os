@@ -6,9 +6,15 @@ import { adminStaffRoutes } from './modules/admin-staff';
 import { adminTenantRoutes } from './modules/admin-tenants';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
+import { homeRoutes } from './modules/home';
+import { leadRoutes } from './modules/leads';
 import { inviteMember, memberRoutes } from './modules/members';
+import { organisationRoutes } from './modules/organisation';
+import { studentRoutes } from './modules/students';
+import { taskRoutes } from './modules/tasks';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
+import { deriveFieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
 import type { RegisteredRoute } from './platform/http/route';
 import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
@@ -52,7 +58,8 @@ function adminPortalRoutes(
  */
 export function createRoutes(dependencies: RouteListDependencies): readonly RegisteredRoute[] {
   const auth = createStaffAuth(dependencies);
-  const { adminAccounts } = dependencies;
+  const { adminAccounts, clock } = dependencies;
+  const fieldKey = deriveFieldKey(dependencies.encryptionKey);
   return [
     healthRoute,
     readyRoute(() => dependencies.db.ping()),
@@ -63,6 +70,11 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       revokeMemberSessions: auth.revokeMemberSessions,
     }),
     ...auditRoutes(),
+    ...organisationRoutes({ clock }),
+    ...leadRoutes({ clock, fieldKey }),
+    ...studentRoutes({ fieldKey }),
+    ...taskRoutes({ clock }),
+    ...homeRoutes({ clock }),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

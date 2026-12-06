@@ -46,3 +46,13 @@ Scope: every R1 item in `docs/10-roadmap.md` and every R1 page in `docs/02-produ
 ## Blocked or waiting on the founder
 
 Filled in as found.
+
+| Area | Item | Default taken | Founder can say instead |
+|---|---|---|---|
+| 1 | Sensitive student fields (date of birth, passport number) need a field key; no key management service exists | Key derived from `AUTH_ENCRYPTION_KEY` with HKDF under its own label. Rotating that key needs a re-seal script first | A separate `FIELD_ENCRYPTION_KEY`, or a KMS |
+| 1 | Student stage gates (consent, signed agreement, file approval, CoE) read records that do not exist yet | Stage table enforces roles only; gates are added with areas 2, 4 and 8 | Block those transitions until the gates exist |
+| 1 | Finance and front desk have no student access | Deny until fees (area 6) defines what finance needs | Read-only student list for either role |
+| 1 | `tenantRoute` cannot set a per-route rate limit, so student search has only the server-wide limit (`08-security-soc2.md` asks for one on search) | Not changed: `route.ts` is a reviewed platform change of its own | Approve that change |
+| 1 | Team: members invited before branches had a picker have no branches, so as non-owners they cannot create leads or students | `POST /members/:memberId/branches` added; the owner sets branches | |
+
+Area 1 backend: built 6 December 2026 (API contract in the area 1 report). Screens next.

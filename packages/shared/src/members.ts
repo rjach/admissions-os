@@ -49,3 +49,28 @@ export const MemberChangeResultSchema = z.object({ memberId: z.string() });
 
 export type Member = z.infer<typeof MemberSchema>;
 export type InviteMemberBody = z.infer<typeof InviteMemberBodySchema>;
+
+/** An active colleague, for picking a person by name. No email: that is for the team screen. */
+export const MemberDirectoryEntrySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.enum(ROLES),
+  branchIds: z.array(z.string()),
+});
+
+/** Moves a member's students, open leads and open tasks to another active member. */
+export const ReassignWorkBodySchema = z.strictObject({ toMemberId: ObjectIdSchema });
+
+export const ReassignWorkResultSchema = z.object({
+  memberId: z.string(),
+  students: z.number(),
+  leads: z.number(),
+  tasks: z.number(),
+});
+
+export type MemberDirectoryEntry = z.infer<typeof MemberDirectoryEntrySchema>;
+
+/** The offices a member works in. Replaces the list. Branch scope follows from it. */
+export const SetMemberBranchesBodySchema = z.strictObject({
+  branchIds: z.array(ObjectIdSchema).check(z.maxLength(MAX_BRANCHES_PER_MEMBER)),
+});

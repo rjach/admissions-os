@@ -38,6 +38,35 @@ export async function recordAudit(
 }
 
 /**
+ * Writes several audit events for one change in a single write, inside the
+ * change's transaction: for example one per student when a departing member's
+ * students are reassigned in bulk. IDs only, as for recordAudit.
+ *
+ * @param transaction - The tenant client in the change's transaction
+ * @param actor - Who made the change
+ * @param requestId - The request
+ * @param changes - One entry per record changed. Nothing is written for an empty list
+ */
+export async function recordAuditEvents(
+  transaction: TenantTransaction,
+  actor: Pick<Actor, 'userId' | 'orgId'>,
+  requestId: string,
+  changes: readonly AuditedChange[],
+): Promise<void> {
+  if (changes.length === 0) return;
+  await transaction.auditEvent.createMany({
+    data: changes.map((change) => ({
+      orgId: actor.orgId,
+      actorUserId: actor.userId,
+      action: change.action,
+      resourceType: change.resourceType,
+      resourceId: change.resourceId,
+      requestId,
+    })),
+  });
+}
+
+/**
  * Stands in for "a person at Admissions OS" in a tenant's audit log. Not a user:
  * the tenant sees "changed by Admissions OS support", never which of our staff.
  * The named person is in the admin audit log.

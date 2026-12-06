@@ -107,6 +107,78 @@ enum AiRunOutcome {
   wording_blocked
 }
 
+/// Mirrors LEAD_STAGES in @aos/shared. Changes go through LEAD_STAGE_MACHINE.
+enum LeadStage {
+  new
+  contacted
+  qualified
+  converted
+  lost
+}
+
+/// Mirrors LEAD_SOURCES in @aos/shared.
+enum LeadSource {
+  walk_in
+  phone
+  whatsapp
+  facebook
+  website
+  referral
+  other
+}
+
+/// Mirrors CONTACT_CHANNELS in @aos/shared.
+enum ContactChannel {
+  phone
+  whatsapp
+  walk_in
+  email
+  other
+}
+
+/// Mirrors STUDY_LEVELS in @aos/shared.
+enum StudyLevel {
+  english
+  vocational
+  diploma
+  bachelor
+  master
+  doctorate
+  other
+}
+
+/// Mirrors PREFERRED_LANGUAGES in @aos/shared.
+enum PreferredLanguage {
+  en
+  ne
+}
+
+/// Mirrors STUDENT_STAGES in @aos/shared. Changes go through STUDENT_STAGE_MACHINE.
+enum StudentStage {
+  onboarding
+  documents
+  applications
+  enrolment
+  visa
+  pre_departure
+  abroad
+  completed
+  withdrawn
+}
+
+/// Mirrors NOTE_KINDS in @aos/shared.
+enum NoteKind {
+  note
+  advice
+  contact
+}
+
+/// Mirrors TASK_STATES in @aos/shared.
+enum TaskState {
+  open
+  done
+}
+
 // ---------- Global models: no orgId, reachable only through globalDb ----------
 
 /// A consultancy. The tenant.
@@ -334,14 +406,38 @@ model FeatureFlag {
 // ---------- Tenant models: every one carries orgId ----------
 
 model Branch {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  orgId     String   @db.ObjectId
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String    @db.ObjectId
+  /// classification: internal
   name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  /// classification: internal. The office's business address.
+  address   String?
+  /// classification: internal. Set when the office closes. Branches are never deleted:
+  /// students, leads and the audit log keep pointing at them.
+  closedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@unique([orgId, name])
   @@map("branches")
+}
+
+/// The organisation's own settings that are tenant data. The trading name stays on the
+/// global Organisation; what the owner edits lives here. One per organisation.
+model OrganisationProfile {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId         String   @db.ObjectId
+  /// classification: internal
+  legalName     String?
+  /// classification: internal. The licence from the consultancy's regulator.
+  licenceNumber String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // One per organisation, written only by the owner's settings route. Not a unique index:
+  // the tenancy rules refuse a single-field unique on a tenant model.
+  @@index([orgId])
+  @@map("organisation_profiles")
 }
 
 model Membership {
@@ -503,4 +599,193 @@ model AiBudgetPeriod {
 
   @@unique([orgId, period])
   @@map("ai_budget_periods")
+}
+
+// ---------- Students core (Release 1, area 1) ----------
+// People in an organisation are referred to by membership ID (`...MemberId`), because a
+// person's name is per membership. Retention: docs/04-data-model.md.
+
+/// An enquiry before onboarding. Retention: 12 months after last contact if never onboarded.
+model Lead {
+  id                 String          @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String          @db.ObjectId
+  /// classification: internal
+  branchId           String          @db.ObjectId
+  /// classification: personal
+  fullName           String
+  /// classification: personal. As typed.
+  phone              String
+  /// classification: personal. Digits only, at most the last ten, to match duplicates:
+  /// one phone number is one lead in an organisation.
+  phoneKey           String
+  /// classification: personal
+  email              String?
+  /// classification: internal
+  source             LeadSource
+  /// classification: internal
+  campaign           String?
+  /// classification: internal
+  stage              LeadStage       @default(new)
+  /// classification: internal
+  ownerMemberId      String?         @db.ObjectId
+  /// classification: internal
+  destinationCountry String?
+  /// classification: internal. `YYYY-MM`.
+  preferredIntake    String?
+  /// classification: internal
+  levelSought        StudyLevel?
+  /// classification: internal
+  firstContactAt     DateTime?
+  /// classification: internal
+  lastContactAt      DateTime?
+  /// classification: internal
+  lastContactChannel ContactChannel?
+  /// classification: personal. Free text; can name people.
+  nextAction         String?
+  /// classification: internal
+  nextActionDueAt    DateTime?
+  /// classification: internal. Set when converted.
+  studentId          String?         @db.ObjectId
+  /// classification: internal
+  createdByMemberId  String          @db.ObjectId
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([orgId, phoneKey])
+  // Newest first for the owner's list.
+  @@index([orgId, id])
+  // Branch manager and front desk: their branches, by stage for the board.
+  @@index([orgId, branchId, stage, id])
+  // Counsellor: their own leads, by stage for the board.
+  @@index([orgId, ownerMemberId, stage, id])
+  @@index([orgId, stage, id])
+  // /today follow-ups.
+  @@index([orgId, ownerMemberId, nextActionDueAt])
+  @@map("leads")
+}
+
+/// A person who has onboarded. Retention: while abroad plus 2 years, then a minimal record.
+model Student {
+  id                           String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                        String            @db.ObjectId
+  /// classification: internal
+  branchId                     String            @db.ObjectId
+  /// classification: personal. As the student gives it. Names as written on each
+  /// document are stored with the document, never "corrected" here.
+  fullName                     String
+  /// classification: personal
+  phone                        String
+  /// classification: personal. Digits only, at most the last ten, for search.
+  phoneKey                     String
+  /// classification: personal
+  email                        String?
+  /// classification: internal
+  preferredLanguage            PreferredLanguage @default(en)
+  /// classification: internal
+  destinationCountry           String?
+  /// classification: internal. `YYYY-MM`.
+  intake                       String?
+  /// classification: internal
+  levelSought                  StudyLevel?
+  /// classification: internal
+  stage                        StudentStage      @default(onboarding)
+  /// classification: internal
+  counsellorMemberId           String?           @db.ObjectId
+  /// classification: internal
+  documentationOfficerMemberId String?           @db.ObjectId
+  /// classification: internal. The lead this student was converted from.
+  leadId                       String?           @db.ObjectId
+  /// classification: sensitive. AD date `YYYY-MM-DD`, sealed with the field key
+  /// (platform/field-encryption.ts). Read in clear only through the audited reveal.
+  dateOfBirthSealed            String?
+  /// classification: sensitive. Sealed with the field key. Read in clear only through the audited reveal.
+  passportNumberSealed         String?
+  /// classification: internal
+  createdByMemberId            String            @db.ObjectId
+  createdAt                    DateTime          @default(now())
+  updatedAt                    DateTime          @updatedAt
+
+  @@index([orgId, id])
+  // Branch manager scope, branch filter and the dashboard's counts by branch and stage.
+  @@index([orgId, branchId, stage, id])
+  // Counsellor scope.
+  @@index([orgId, counsellorMemberId, stage, id])
+  // Documentation officer scope and /today files.
+  @@index([orgId, documentationOfficerMemberId, stage, id])
+  @@index([orgId, stage, id])
+  @@map("students")
+}
+
+/// One move of a student between stages. Append-only. Feeds the timeline.
+model StudentStageChange {
+  id                String       @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String       @db.ObjectId
+  /// classification: internal
+  studentId         String       @db.ObjectId
+  /// classification: internal
+  fromStage         StudentStage
+  /// classification: internal
+  toStage           StudentStage
+  /// classification: internal
+  changedByMemberId String       @db.ObjectId
+  createdAt         DateTime     @default(now())
+
+  @@index([orgId, studentId, id])
+  @@map("student_stage_changes")
+}
+
+/// An internal note or advice record on a student or a lead. Immutable once saved;
+/// a correction is a new note. Retention: advice notes 7 years.
+model Note {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String   @db.ObjectId
+  /// classification: internal. Exactly one of studentId and leadId is set.
+  studentId      String?  @db.ObjectId
+  /// classification: internal
+  leadId         String?  @db.ObjectId
+  /// classification: internal
+  kind           NoteKind
+  /// classification: personal. Free text about a person.
+  text           String
+  /// classification: internal
+  authorMemberId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  @@index([orgId, studentId, id])
+  @@index([orgId, leadId, id])
+  @@map("notes")
+}
+
+/// Work for one person, by a date. Retention: with the record it is about.
+model Task {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String    @db.ObjectId
+  /// classification: personal. Free text; can name people.
+  title               String
+  /// classification: internal
+  dueAt               DateTime
+  /// classification: internal
+  state               TaskState @default(open)
+  /// classification: internal
+  assigneeMemberId    String    @db.ObjectId
+  /// classification: internal
+  createdByMemberId   String    @db.ObjectId
+  /// classification: internal. At most one of studentId and leadId is set.
+  studentId           String?   @db.ObjectId
+  /// classification: internal
+  leadId              String?   @db.ObjectId
+  /// classification: internal. The branch of the record it is about, for a branch manager's view.
+  branchId            String?   @db.ObjectId
+  /// classification: internal
+  completedAt         DateTime?
+  /// classification: internal
+  completedByMemberId String?   @db.ObjectId
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // My tasks and /today, soonest first.
+  @@index([orgId, assigneeMemberId, state, dueAt, id])
+  @@index([orgId, studentId, dueAt, id])
+  @@index([orgId, leadId, dueAt, id])
+  @@map("tasks")
 }

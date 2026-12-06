@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreateTenantBodySchema,
-  DateOnlySchema,
   FlagKeySchema,
   InviteStaffBodySchema,
   ReasonSchema,
   SetFlagBodySchema,
 } from './admin';
+import { DateOnlySchema } from './records';
 
 const validTenant = {
   organisationName: 'Synthetic Consultancy',

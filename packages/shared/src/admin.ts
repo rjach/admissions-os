@@ -3,6 +3,7 @@ import { PLATFORM_ROLES } from './admin-permissions';
 import { EmailSchema, NewPasswordSchema, PersonNameSchema } from './auth';
 import { ObjectIdSchema } from './ids';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './pagination';
+import { DateOnlySchema } from './records';
 
 /**
  * Contracts of the admin portal (docs/12-platform-admin.md). Everything the
@@ -19,7 +20,6 @@ const PLAN_CODE_MAX_LENGTH = 64;
 const STAFF_INVITE_TOKEN_MAX_LENGTH = 200;
 const ACTION_MAX_LENGTH = 64;
 const MIN_PAGE_SIZE = 1;
-const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
 const PLAN_CODE_PATTERN = /^[a-z0-9-]+$/;
 const ACTION_PATTERN = /^[a-z_]+(\.[a-z_]+)*$/;
@@ -30,19 +30,6 @@ const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)*$/;
 export const ReasonSchema = z
   .string()
   .check(z.trim(), z.minLength(REASON_MIN_LENGTH), z.maxLength(REASON_MAX_LENGTH));
-
-function isRealDate(value: string): boolean {
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
-}
-
-/** A calendar date, `YYYY-MM-DD`, read as midnight UTC. */
-export const DateOnlySchema = z
-  .string()
-  .check(
-    z.regex(DATE_ONLY_PATTERN, 'Expected a date as YYYY-MM-DD'),
-    z.refine(isRealDate, 'Expected a real date'),
-  );
 
 const OrganisationNameSchema = z
   .string()

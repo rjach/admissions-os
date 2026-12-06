@@ -3,8 +3,12 @@ import {
   InviteMemberBodySchema,
   InviteMemberResultSchema,
   MemberChangeResultSchema,
+  MemberDirectoryEntrySchema,
   MemberParamsSchema,
   MemberSchema,
+  ReassignWorkBodySchema,
+  ReassignWorkResultSchema,
+  SetMemberBranchesBodySchema,
   PageQuerySchema,
   pageOf,
 } from '@aos/shared';
@@ -18,6 +22,7 @@ import {
   inviteMember,
   listMembers,
 } from './members.service';
+import { listMemberDirectory, reassignMemberWork, setMemberBranches } from './team.service';
 
 export interface MemberDependencies {
   clock: Clock;
@@ -91,5 +96,47 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
       deactivateMember(db, revokeMemberSessions, actor, { memberId: params.memberId }),
   });
 
-  return [listRoute, inviteRoute, changeRoleRoute, deactivateRoute];
+  const directoryRoute = tenantRoute({
+    method: 'GET',
+    url: '/members/directory',
+    action: 'member.directory',
+    input: { query: PageQuerySchema },
+    output: pageOf(MemberDirectoryEntrySchema),
+    handler: ({ db, query }) => listMemberDirectory(db, query),
+  });
+
+  const setBranchesRoute = tenantRoute({
+    method: 'POST',
+    url: '/members/:memberId/branches',
+    action: 'member.manage',
+    input: { params: MemberParamsSchema, body: SetMemberBranchesBodySchema },
+    output: MemberChangeResultSchema,
+    audit: { action: 'member.branches_change', resource: memberResource },
+    handler: ({ db, params, body }) =>
+      setMemberBranches(db, { memberId: params.memberId, branchIds: body.branchIds }),
+  });
+
+  const reassignRoute = tenantRoute({
+    method: 'POST',
+    url: '/members/:memberId/reassign',
+    action: 'member.manage',
+    input: { params: MemberParamsSchema, body: ReassignWorkBodySchema },
+    output: ReassignWorkResultSchema,
+    audit: { action: 'member.reassign_work', resource: memberResource },
+    handler: ({ db, actor, requestId, params, body }) =>
+      reassignMemberWork(db, actor, requestId, {
+        fromMemberId: params.memberId,
+        toMemberId: body.toMemberId,
+      }),
+  });
+
+  return [
+    listRoute,
+    directoryRoute,
+    inviteRoute,
+    changeRoleRoute,
+    deactivateRoute,
+    setBranchesRoute,
+    reassignRoute,
+  ];
 }
