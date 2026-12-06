@@ -1,6 +1,7 @@
 import { pino, type DestinationStream, type Logger } from 'pino';
 
 export const REDACTED = '[redacted]';
+const UNMATCHED_ROUTE = 'unmatched';
 
 /**
  * Field names that hold secrets or personal data. They are removed wherever
@@ -55,11 +56,12 @@ export function createLogger(options: LoggerOptions, destination?: DestinationSt
   const config = {
     level: options.level,
     redact: { paths: REDACT_PATHS, censor: REDACTED },
-    // Query strings can carry search terms such as a student's name, so only the path is logged.
+    // The path and query a client sends can hold anything, including a passport number,
+    // so the matched route pattern (`/students/:studentId`) is logged instead.
     serializers: {
-      req: (request: { method: string; url: string; id: string }) => ({
+      req: (request: { method: string; id: string; routeOptions?: { url?: string } }) => ({
         method: request.method,
-        path: request.url.split('?')[0],
+        route: request.routeOptions?.url ?? UNMATCHED_ROUTE,
         requestId: request.id,
       }),
     },

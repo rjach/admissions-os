@@ -4,6 +4,8 @@ The mode reads this file at the start of every task and cites a lesson by id whe
 
 | id | date | scope | trigger | rule | enforced by | status |
 |---|---|---|---|---|---|---|
+| L-001 | 2026-12-06 | eng | "Root cause: the query ran with no organisation because Prisma queries are lazy and the helper returned the query unawaited from runWithContext" | Tenant work awaits inside the context; `runWithContext` takes async work and awaits it itself | `apps/api/src/platform/context.ts` (signature), `platform/db/tenant-isolation.int.test.ts` | active |
+| L-002 | 2026-12-06 | eng | "Root cause: a passport number reached the log because the request serializer logged the raw path the client sent" | Log the matched route pattern, never the raw path or query | `apps/api/src/platform/logger.ts`, `platform/http/personal-data-leak.int.test.ts` | active |
 
 Columns:
 

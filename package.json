@@ -20,7 +20,8 @@
     "db:generate": "pnpm --filter @aos/api db:generate",
     "db:push": "pnpm --filter @aos/api db:push",
     "db:up": "docker compose up -d mongo",
-    "size": "pnpm --filter @aos/web size"
+    "size": "pnpm --filter @aos/web size",
+    "test:integration": "pnpm --filter @aos/api test:integration"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
