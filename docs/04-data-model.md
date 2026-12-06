@@ -132,9 +132,35 @@ Rules as built:
 - **Sensitive fields are sealed** with AES-256-GCM under a key derived from `AUTH_ENCRYPTION_KEY` by HKDF with its own label (`platform/field-encryption.ts`), bound to organisation, model and field. Records show only whether each is set. Reading one in clear is a POST that writes `student.reveal_<field>` to the audit log in the same transaction. A separate key from a key management service is still the target (binding rule 7).
 - **Phone key:** digits only, at most the last ten, so `+977 98…` and `98…` match. Two numbers in different countries with the same last ten digits would collide inside one organisation; accepted as unlikely.
 - **Stages** change only through `LEAD_STAGE_MACHINE` and `STUDENT_STAGE_MACHINE` in `packages/shared`, with a conditional write so two people cannot both move one record. `converted` is reached only by converting the lead. There is no `refused` student stage: a visa refusal is sensitive and belongs to the visa case.
-- **Gates not yet enforced:** consent, signed agreement, file approval and CoE (`03-workflows.md`) are added to the student stage machine when the records they read exist (areas 2, 4 and 8).
+- **Gates:** signed agreement and file approval are enforced since area 2 (below). Consent and CoE are added when the records they read exist (areas 8 and 4).
 - **Timeline** is read from three append-only sources: audit events whose resource is the student, stage changes, and notes on the student or its lead. Nothing is copied.
 - **Search** text is sent in a POST body, never a URL, escaped before it reaches MongoDB, and each search writes `student.search` (no text stored).
+
+## Built: documents, agreements and templates (Release 1, area 2, 6 December 2026)
+
+The `document_file` and `document` entities above are one model here, `Document`: one row per uploaded file, each a version of a checklist item or the signed copy of an agreement. `extraction` is not built (area 3).
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `DocumentChecklist` | One per student: corridor, generation number, pack versions used, required and undetermined rules, who generated it | sensitive, sealed: `factsSealed` (funding route, refusal history and other facts). Names of the facts are kept in clear | unique `orgId, studentId` |
+| `ChecklistItem` | One per document type per student: status, reason, reviewer, current document, version count, whether the current generation still asks for it | personal: `statusReason` (the return reason the student sees) | unique `orgId, studentId, documentType`; `orgId, studentId, status` |
+| `Document` | One uploaded file: purpose, status (pending_check, rejected, current, superseded), storage key, kind, size, format, pages, SHA-256, uploader (member or student), decision and its reason | sensitive: the file itself (in storage). personal: `decisionReason` | `orgId, checklistItemId, id`; `orgId, studentId, id`; `orgId, serviceAgreementId, id` |
+| `DocumentFinding` | Room for neutral findings from document checks (area 3): check code, severity, fields, status. No writer yet | sensitive, sealed: `valuesSealed`. personal: `resolutionNote` | `orgId, studentId, status` |
+| `FileApproval` | Who approved the whole file, against which checklist generation; revocation with cause, person and reason | personal: `revokeReason` | `orgId, studentId, id` |
+| `Template` | Agreement, receipt, letter or message template: kind, name, language, current version, default key, archived | none | `orgId, id`; `orgId, kind, id` |
+| `TemplateVersion` | The text of one version and the placeholders it uses. Never changed | none (placeholders, not values) | unique `orgId, templateId, version` |
+| `ServiceAgreement` | Generated from one template version: rendered text and its SHA-256, status (draft, sent, signed, void), handover channel, signed copy | personal: `renderedText` | `orgId, studentId, id`; `orgId, studentId, status` |
+| `Student` (changed) | Adds `fileReviewState` and `fileReviewStateAt`, so the review queue is an indexed list | none | `orgId, fileReviewState, fileReviewStateAt, id`; the same after `branchId` and after `documentationOfficerMemberId` |
+
+Rules as built:
+
+- **Uploads** go straight from the browser to storage with a ticket for `org/{orgId}/quarantine/{documentId}`. Completing runs `checkUpload`; only a clean file is released to `documents` and becomes the item's current version. A rejected or unreadable file stays out. A new upload supersedes the current version; nothing is overwritten.
+- **Downloads** are a POST that writes `document.download` and returns a link that lives 120 seconds, only for a current or superseded document the tenant client returned.
+- **Item statuses** move only through `CHECKLIST_ITEM_TRANSITIONS`; agreements through `AGREEMENT_TRANSITIONS` (`packages/shared`). Writes are conditional, so two people cannot both change one record.
+- **File approval** needs every current item approved or not applicable, no undetermined rule and no open finding. A new upload, a returned document or a checklist whose requirements changed revokes it, with an audit event.
+- **Gates:** onboarding to documents needs a signed agreement; documents to applications needs the signed agreement and an active file approval (`gatesForMove`).
+- **Source pack:** Release 1 uses `np` as the source pack for every organisation. Reading the organisation's country needs `countryCode` made readable through the directory client, a reviewed change in `platform/db`.
+- **Wording:** template text, generated agreements and return reasons pass the wording filter; promised outcomes, predictions and verdicts are refused without echoing the text.
 
 ## Key relationships
 
@@ -171,6 +197,11 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Student records and documents | While abroad, plus 2 years | Delete documents, keep a minimal record |
 | Fee receipts and invoices | At least 5 years | Delete |
 | Agreements, advice notes | 7 years | Delete |
+| Document checklists (with their sealed facts) and checklist items | With the student's documents | Delete with the documents |
+| Uploaded documents, rejected uploads, findings | With the student's documents | Delete with the documents |
+| File approvals | With the student record | Keep with the minimal record |
+| Templates and their versions | While the organisation is a customer; a version an agreement used is kept as long as the agreement | Delete with the organisation |
+| Service agreements, including void ones, and the signed copy (a `Document`) | 7 years | Delete |
 | Audit events | 7 years | Archive |
 | WhatsApp message content | 24 months | Delete, keep metadata |
 | AI run metadata | 13 months | Delete |

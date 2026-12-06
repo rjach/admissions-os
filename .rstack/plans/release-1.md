@@ -50,9 +50,19 @@ Filled in as found.
 | Area | Item | Default taken | Founder can say instead |
 |---|---|---|---|
 | 1 | Sensitive student fields (date of birth, passport number) need a field key; no key management service exists | Key derived from `AUTH_ENCRYPTION_KEY` with HKDF under its own label. Rotating that key needs a re-seal script first | A separate `FIELD_ENCRYPTION_KEY`, or a KMS |
-| 1 | Student stage gates (consent, signed agreement, file approval, CoE) read records that do not exist yet | Stage table enforces roles only; gates are added with areas 2, 4 and 8 | Block those transitions until the gates exist |
+| 1 | Student stage gates (consent, signed agreement, file approval, CoE) read records that do not exist yet | Signed agreement and file approval enforced since area 2; consent and CoE come with areas 8 and 4 | Block those transitions until the gates exist |
 | 1 | Finance and front desk have no student access | Deny until fees (area 6) defines what finance needs | Read-only student list for either role |
 | 1 | `tenantRoute` cannot set a per-route rate limit, so student search has only the server-wide limit (`08-security-soc2.md` asks for one on search) | Not changed: `route.ts` is a reviewed platform change of its own | Approve that change |
 | 1 | Team: members invited before branches had a picker have no branches, so as non-owners they cannot create leads or students | `POST /members/:memberId/branches` added; the owner sets branches | |
+| 2 | The upload check runs inside the route's database transaction (Prisma default 5 seconds). A slow scan of a large file could time out after the file was released, leaving the record pending with the file already in `documents` | Not changed: needs a per-route transaction timeout in `route.ts` (a reviewed platform change) or a background job | Approve either |
+| 2 | Source pack: the directory client cannot read the organisation's `countryCode` | `np` for every organisation in Release 1 | Make `countryCode` readable in `platform/db/directory-scope.ts` (reviewed change) |
+| 2 | Gate placement: onboarding to documents needs a signed agreement; documents to applications needs it and file approval. Uploads are not blocked by stage | As stated | Gate uploads on the signed agreement too |
+| 2 | `template.manage` is owner only | As stated | Add branch managers |
+| 2 | A clean upload of the signed copy marks the agreement signed at once | As stated, for staff uploads. A student upload (area 8) may need a staff confirmation | Always require a staff confirmation |
+| 2 | Default templates are English only, in code (`modules/templates/default-templates.ts`), with bracketed lines for refunds and grievances and a blank BS date line | No BS converter yet; Nepali text needs a native speaker | Ship Nepali defaults after review; move defaults into `packs/` |
+| 2 | Generated agreements are plain text; no PDF | As stated | A printable view on the web side |
+| 2 | Nothing writes `DocumentFinding` until area 3, and nothing limits how many unfinished upload tickets a file can have | As stated | A cap on open tickets |
 
 Area 1 backend: built 6 December 2026 (API contract in the area 1 report). Screens next.
+
+Area 2 backend: built 6 December 2026 (checklist, uploads, review queue, file approval, templates, agreements, gates). Screens next.

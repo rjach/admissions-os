@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: The fake directory client accepts fields the real one refuses
+- **We believed:** a handler could read any field of the global `Organisation` through `context.directory`, since the unit test's fake directory returned `countryCode` happily.
+- **We learned:** the real directory client (`platform/db/directory-scope.ts`) allows only `id`, `name` and `status` on `Organisation`, and refuses anything else with a `TenantScopeError` (a 500). Checklist generation read `countryCode` to choose the source pack and failed on the first real request. Found by `documents.int.test.ts`; the unit tests passed.
+- **Source of correction:** incident (integration test, Release 1 area 2)
+- **Changed:** `apps/api/src/modules/documents/checklist.service.ts` (source pack fixed to `np` for Release 1, with the reason), `documents.routes.test.ts`, `docs/04-data-model.md`, `.rstack/plans/release-1.md` (decision row).
+- **Rule going forward:** before reading a global model through `context.directory`, check its field is in the directory's readable list; a new field there is a reviewed `platform/db` change. Every route that uses the directory gets an integration test.
+
 ### 2026-12-06: Prisma's `contains` on MongoDB is a raw regular expression
 - **We believed:** a Prisma `contains` filter matches literal text, as it does on SQL databases, so search text could be passed straight in.
 - **We learned:** on MongoDB, Prisma 6 sends `contains` as an unescaped `$regex`. A search for `.*(` failed the request with a 500, and any search text could have been a pattern, including a slow one. Found by `students.int.test.ts` against the real database; unit tests with a fake client could not see it.
