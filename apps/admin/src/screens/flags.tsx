@@ -130,7 +130,7 @@ function FlagDialog({
     mutationFn: adminChanges.setFlag,
     onSuccess: async (_result, body) => {
       const sent = body as { key: string; enabled: boolean };
-      toast.success(`${sent.key} turned ${sent.enabled ? 'on' : 'off'}`);
+      toast.success(`${flagName(sent.key)} turned ${sent.enabled ? 'on' : 'off'}`);
       await queryClient.invalidateQueries({ queryKey: adminKeys.allFlags });
       onClose();
     },
@@ -353,7 +353,7 @@ function FeatureSwitches({
   });
   if (rows.length === 0) return null;
   return (
-    <section aria-labelledby="feature-switches" className="grid gap-2">
+    <section aria-labelledby="feature-switches" className="mb-8 grid gap-2">
       <h2 id="feature-switches" className="text-sm font-medium">
         {forTenant ? 'Features for this tenant' : 'Features for everyone'}
       </h2>
@@ -455,7 +455,7 @@ export function FlagsScreen({
           setDraft({ key, organisationId: organisationId ?? null, enabled, existing: true })
         }
       />
-      <h2 className="text-sm font-medium">All flags</h2>
+      <h2 className="mb-2 text-sm font-medium">All flags</h2>
       {flags.isPending ? (
         <ListSkeleton label="Loading flags" />
       ) : flags.isError ? (
