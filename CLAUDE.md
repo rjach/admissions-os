@@ -71,6 +71,7 @@ Node 24 and pnpm 10. Docker for MongoDB.
 | `pnpm db:generate` | Generate the Prisma client after a schema change |
 | `pnpm db:push` | Sync the schema and indexes to the local database |
 | `pnpm dev` | API on port 4000, web on port 5173 |
+| `pnpm --filter @aos/api seed:dev` | Create the synthetic organisation and print an owner invite link (never in production) |
 | `pnpm check` | Dependency allowlist, format, lint, type check, unit tests. Run before calling work done |
 | `pnpm build` | Build both apps |
 | `pnpm size` | Check the web bundle against its budget (after a build) |

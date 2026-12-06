@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: On MongoDB, a Prisma filter for null misses a field that was never written
+- **We believed:** `where: { revokedAt: null }` finds every session not yet revoked (first version of `revokeSessionsInOrganisation` in `apps/api/src/platform/auth/session.ts`).
+- **We learned:** Prisma on MongoDB matches `{ field: null }` only where null is stored. A field the create never wrote is unset and does not match. Measured on the test database: 13 sessions, 0 matched `revokedAt: null`, 12 matched `revokedAt: { isSet: false }`. Deactivation revoked nothing; the membership check in the session resolver hid it.
+- **Source of correction:** review (the deactivation integration test).
+- **Changed:** `platform/auth/session.ts`, `modules/members/members.routes.test.ts`, `.claude/rules/backend.md`.
+- **Rule going forward:** to find "not set" on an optional field, filter on `OR: [{ field: { isSet: false } }, { field: null }]`, and prove it in an integration test. A unit test with a fake client cannot catch this.
+
 ### 2026-12-06: The founder set the stack; MongoDB removes the database-level isolation layer
 - **We believed:** Next.js on Vercel with Postgres row-level security, and private S3 for documents (ADR-0001, ADR-0002).
 - **We learned:** the founder chose Vite and TanStack on the web, Node.js with Pino, MongoDB through Prisma, Cloudinary for files, and Docker. MongoDB has no row-level security, so tenant isolation is one guarded client in `apps/api/src/platform/db` plus tests, with nothing behind it.
