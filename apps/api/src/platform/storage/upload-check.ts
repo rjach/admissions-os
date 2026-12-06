@@ -114,10 +114,7 @@ export function judgeStoredFacts(facts: StoredFileFacts): RejectionReason | unde
  * @param storedFormat - The format the store reported
  * @returns `type` when the bytes are not an allowed type or disagree with the store, otherwise undefined
  */
-export function judgeContent(
-  prefix: Uint8Array,
-  storedFormat: string,
-): RejectionReason | undefined {
+export function judgeContent(prefix: Uint8Array, storedFormat: string): 'type' | undefined {
   const detected = detectFileType(prefix);
   if (detected === undefined) return 'type';
   return allowedTypeOfStoredFormat(storedFormat) === detected ? undefined : 'type';
