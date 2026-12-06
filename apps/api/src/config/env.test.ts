@@ -1,12 +1,15 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from './env';
 
 const SYNTHETIC_SECRET = 'x'.repeat(32);
+const SYNTHETIC_ENCRYPTION_KEY = randomBytes(32).toString('base64');
 
 const validEnv = {
   DATABASE_URL: 'mongodb://localhost:27017/test',
   WEB_ORIGIN: 'http://localhost:5173',
   COOKIE_SECRET: SYNTHETIC_SECRET,
+  AUTH_ENCRYPTION_KEY: SYNTHETIC_ENCRYPTION_KEY,
 };
 
 describe('loadEnv', () => {
@@ -41,5 +44,33 @@ describe('loadEnv', () => {
 
   it('does not require storage settings in development', () => {
     expect(loadEnv(validEnv).CLOUDINARY_API_KEY).toBeUndefined();
+  });
+
+  it('reads the encryption key as 32 bytes', () => {
+    expect(loadEnv(validEnv).AUTH_ENCRYPTION_KEY).toHaveLength(32);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['16 bytes', randomBytes(16).toString('base64')],
+    ['not base64', 'not a key'],
+  ])('refuses an encryption key that is %s without printing it', (_case, value) => {
+    try {
+      loadEnv({ ...validEnv, AUTH_ENCRYPTION_KEY: value });
+      expect.unreachable('loadEnv should have thrown');
+    } catch (error) {
+      expect(String(error)).toContain('AUTH_ENCRYPTION_KEY');
+      if (value) expect(String(error)).not.toContain(value);
+    }
+  });
+
+  it('turns the password breach check on by default', () => {
+    expect(loadEnv(validEnv).PASSWORD_BREACH_CHECK).toBe('on');
+  });
+
+  it('lets the breach check be switched off', () => {
+    expect(loadEnv({ ...validEnv, PASSWORD_BREACH_CHECK: 'off' }).PASSWORD_BREACH_CHECK).toBe(
+      'off',
+    );
   });
 });

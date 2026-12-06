@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseEncryptionKey } from '../platform/auth/secret-box';
 
 const MIN_COOKIE_SECRET_LENGTH = 32;
 const DEFAULT_PORT = 4000;
@@ -14,6 +15,15 @@ const EnvSchema = z
     DATABASE_URL: z.string().min(1),
     WEB_ORIGIN: z.url(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
+    // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
+    AUTH_ENCRYPTION_KEY: z.string().transform((value, context) => {
+      const key = parseEncryptionKey(value);
+      if (key) return key;
+      context.addIssue({ code: 'custom', message: 'Must be 32 bytes, base64 encoded' });
+      return z.NEVER;
+    }),
+    // Checks new passwords against the Have I Been Pwned range API. Off only where there is no network.
+    PASSWORD_BREACH_CHECK: z.enum(['on', 'off']).default('on'),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),

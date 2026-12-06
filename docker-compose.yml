@@ -46,6 +46,8 @@ services:
       WEB_ORIGIN: http://localhost:8080
       # Local-only placeholder. A real deployment supplies its own secret.
       COOKIE_SECRET: local-development-only-not-a-real-secret
+      # Local-only placeholder: base64 of "local-dev-only-key-not-a-secret!".
+      AUTH_ENCRYPTION_KEY: bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=
     depends_on:
       mongo:
         condition: service_healthy
