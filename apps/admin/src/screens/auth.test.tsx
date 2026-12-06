@@ -126,6 +126,13 @@ describe('accept-invite screen', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   });
 
+  it('removes the token from the address before the person can see it', async () => {
+    const { router } = renderApp('/accept-invite#token=synthetic.token', {});
+    await screen.findByRole('heading', { name: 'Join the admin portal' });
+    expect(router.state.location.hash).toBe('');
+    expect(router.state.location.href).not.toContain('synthetic.token');
+  });
+
   it('sets the name and password, then moves to two-factor setup', async () => {
     const { router, changes } = renderApp('/accept-invite#token=synthetic.token', {
       'POST /admin/auth/accept-invite': { body: { next: 'enrol_two_factor' } },
