@@ -1,4 +1,4 @@
-import { type TenantDb } from '../../platform/db/database';
+import { type Database } from '../../platform/db/database';
 import { COST_CURRENCY } from './pricing';
 
 export const AI_RUN_OUTCOMES = [
@@ -40,10 +40,15 @@ export interface AiRunStore {
 /**
  * AI runs in the database, through the tenant client.
  *
- * @param db - The tenant client, or the transaction a handler received
+ * Takes the database, not a handler's transaction, on purpose: a model call
+ * costs money whether or not the request around it commits, so its record
+ * must survive a rollback. Each write commits on its own.
+ *
+ * @param database - The database; its tenant client is used, never a transaction
  * @returns A store limited to the organisation in the request context
  */
-export function createAiRunStore(db: Pick<TenantDb, 'aiRun'>): AiRunStore {
+export function createAiRunStore(database: Pick<Database, 'tenant'>): AiRunStore {
+  const db = database.tenant;
   return {
     async spentSince(since) {
       const total = await db.aiRun.aggregate({
