@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_AUTH_MODEL_OPERATIONS,
+  ADMIN_MODEL_ACCESS,
   ADMIN_MODEL_OPERATIONS,
   assertAdminCall,
   assertAllowedOperation,
@@ -68,12 +69,24 @@ describe('the admin client allow-list', () => {
 
 describe('credential fields on the handlers client', () => {
   it.each([
-    ['select', { select: { id: true, passwordHash: true } }],
-    ['where', { where: { inviteTokenHash: 'x' }, select: { id: true } }],
-    ['nested where', { where: { OR: [{ lockedUntil: null }] }, select: { id: true } }],
-    ['orderBy', { select: { id: true }, orderBy: { failedSignInCount: 'asc' } }],
-  ])('refuses a staff read that names a credential in %s', (_part, args) => {
-    expect(() => assertAdminCall('PlatformStaff', 'findMany', args)).toThrow(/credential/);
+    ['select', { select: { id: true, passwordHash: true } }, 'the select names passwordHash'],
+    [
+      'where',
+      { where: { inviteTokenHash: 'x' }, select: { id: true } },
+      'the filter names inviteTokenHash',
+    ],
+    [
+      'nested where',
+      { where: { OR: [{ lockedUntil: null }] }, select: { id: true } },
+      'the filter names lockedUntil',
+    ],
+    [
+      'orderBy',
+      { select: { id: true }, orderBy: { failedSignInCount: 'asc' } },
+      'the order names failedSignInCount',
+    ],
+  ])('refuses a staff read that names a credential in %s', (_part, args, refusal) => {
+    expect(() => assertAdminCall('PlatformStaff', 'findMany', args)).toThrow(refusal);
   });
 
   it('refuses a staff write that sets a credential', () => {
@@ -83,7 +96,7 @@ describe('credential fields on the handlers client', () => {
         data: { totpSecretEncrypted: 'x' },
         select: { id: true },
       }),
-    ).toThrow(/credential/);
+    ).toThrow('the data names totpSecretEncrypted');
   });
 
   it('refuses a staff read without select, which would return every field', () => {
@@ -93,22 +106,144 @@ describe('credential fields on the handlers client', () => {
   it('refuses include on a model with credentials', () => {
     expect(() =>
       assertAdminCall('User', 'findMany', { select: { id: true }, include: { x: true } }),
-    ).toThrow(/select only/);
+    ).toThrow('the argument include is not allowed');
   });
 
   it('refuses reading a membership invite hash', () => {
     expect(() =>
       assertAdminCall('Membership', 'findFirst', { select: { inviteTokenHash: true } }),
-    ).toThrow(/credential/);
+    ).toThrow('the select names inviteTokenHash');
   });
 
+  // User has no name column: the owner's name is read from the membership.
   it('allows the owner contact read', () => {
     expect(() =>
-      assertAdminCall('User', 'findUnique', {
-        where: { id: 'a' },
-        select: { name: true, email: true },
-      }),
+      assertAdminCall('User', 'findUnique', { where: { id: 'a' }, select: { email: true } }),
     ).not.toThrow();
+  });
+
+  it('lists only fields that exist in the schema', () => {
+    const fieldsOf = (model: string) =>
+      Prisma.dmmf.datamodel.models
+        .find((entry) => entry.name === model)
+        ?.fields.map((f) => f.name) ?? [];
+    for (const [model, access] of Object.entries(ADMIN_MODEL_ACCESS)) {
+      for (const field of [...access.readable, ...access.writable]) {
+        expect(fieldsOf(model), `${model}.${field}`).toContain(field);
+      }
+    }
+  });
+});
+
+describe('arguments and fields outside the allow-list', () => {
+  // The review's probe calls (064e24f..adafa8d, finding 1): each read a credential before this guard.
+  it.each([
+    ['Membership', 'groupBy', { by: ['inviteTokenHash'], _count: { _all: true } }],
+    ['Membership', 'groupBy', { by: ['orgId'], _max: { inviteTokenHash: true } }],
+    ['User', 'findMany', { select: { id: true }, distinct: ['passwordHash'] }],
+    ['Membership', 'groupBy', { by: ['orgId'], having: { inviteTokenHash: { not: null } } }],
+  ])('refuses the probe %s.%s %j', (model, operation, args) => {
+    expect(() => assertAdminCall(model, operation, args)).toThrow(TenantScopeError);
+  });
+
+  it.each(['_min', '_max', '_sum', '_avg', 'having', 'distinct', 'include', 'omit', 'skip'])(
+    'refuses the argument %s, which is not on the list',
+    (argument) => {
+      expect(() =>
+        assertAdminCall('Organisation', 'findMany', { select: { id: true }, [argument]: {} }),
+      ).toThrow(`the argument ${argument} is not allowed`);
+    },
+  );
+
+  it('refuses a grouping key the model does not list', () => {
+    expect(() =>
+      assertAdminCall('Branch', 'groupBy', { by: ['orgId', 'createdAt'], _count: { _all: true } }),
+    ).toThrow('the grouping names createdAt');
+  });
+
+  it('refuses a count of a field the model does not list', () => {
+    expect(() =>
+      assertAdminCall('Membership', 'groupBy', {
+        by: ['orgId'],
+        _count: { inviteTokenHash: true },
+      }),
+    ).toThrow('the count names inviteTokenHash');
+  });
+
+  it('refuses a column nobody has listed, so a new column is unreadable until reviewed', () => {
+    expect(() =>
+      assertAdminCall('Organisation', 'findMany', { select: { id: true, newColumn: true } }),
+    ).toThrow('the select names newColumn');
+  });
+
+  it('refuses a row read without select on a model with no credentials', () => {
+    expect(() => assertAdminCall('Plan', 'findMany', {})).toThrow('must name its fields');
+  });
+
+  it('refuses a nested select, which would reach another model', () => {
+    expect(() =>
+      assertAdminCall('Organisation', 'findMany', { select: { id: true, name: { select: {} } } }),
+    ).toThrow('the select names name');
+  });
+
+  it('refuses a filter on a field the model does not list', () => {
+    expect(() =>
+      assertAdminCall('Membership', 'count', { where: { OR: [{ inviteTokenHash: null }] } }),
+    ).toThrow('the filter names inviteTokenHash');
+  });
+
+  it('refuses writing a field the model does not list, such as back-dating an audit event', () => {
+    expect(() =>
+      assertAdminCall('PlatformAuditEvent', 'create', {
+        data: {
+          staffId: 'a',
+          action: 'tenant.create',
+          targetType: 'organisation',
+          targetId: 'b',
+          reason: 'synthetic',
+          requestId: 'r',
+          occurredAt: new Date(0),
+        },
+        select: { id: true },
+      }),
+    ).toThrow('the data names occurredAt');
+  });
+
+  it.each([
+    [
+      'Branch',
+      'groupBy',
+      { by: ['orgId'], where: { orgId: { in: ['a'] } }, _count: { _all: true } },
+    ],
+    ['Membership', 'count', { where: { orgId: 'a', status: 'active' } }],
+    [
+      'FeatureFlag',
+      'upsert',
+      {
+        where: { key_targetOrganisationId: { key: 'k', targetOrganisationId: '' } },
+        create: {
+          key: 'k',
+          scope: 'global',
+          targetOrganisationId: '',
+          enabled: true,
+          changedByStaffId: 's',
+        },
+        update: { enabled: true, changedByStaffId: 's' },
+        select: { id: true },
+      },
+    ],
+    [
+      'PlatformAuditEvent',
+      'findMany',
+      {
+        where: { action: 'plan.change', id: { lt: 'a' } },
+        orderBy: { id: 'desc' },
+        take: 51,
+        select: { id: true, staffId: true, action: true, reason: true, occurredAt: true },
+      },
+    ],
+  ])('allows %s.%s as the handlers call it', (model, operation, args) => {
+    expect(() => assertAdminCall(model, operation, args)).not.toThrow();
   });
 });
 
