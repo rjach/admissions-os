@@ -61,7 +61,7 @@ Displayed in AUD and NPR with the exchange rate, its date and its source. The wo
 
 ## Corridor overlay: Nepal to Australia
 
-- Evidence Level 3 since 8 January 2026 `[M]`: financial capacity and English evidence are required with the application. The checklist marks them as required, not conditional.
+- Evidence Level 3 since 8 January 2026 `[M]`: financial capacity and English evidence are required with the application. The checklist marks English evidence as required. Financial documents are required for the student's funding route once it is recorded; until then the financial rules show as undetermined, with the funding route as the fact to collect.
 - Refusal rates are high. The product does not display or estimate them for a student. The owner's dashboard shows the consultancy's own outcomes only.
 
 ## Genuine Student questions (`gs.json`, not built yet)

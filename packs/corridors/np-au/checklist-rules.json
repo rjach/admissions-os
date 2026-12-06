@@ -41,7 +41,7 @@
       "document_type": "np.loan_sanction"
     },
     "reason_en": "Nepal is at Evidence Level 3, so financial evidence is lodged with the application. A loan-funded file includes the loan sanction letter.",
-    "source_ids": ["np-practice-001"],
+    "source_ids": ["np-practice-001", "A8", "A9"],
     "retrieved_on": "2026-12-05",
     "confidence": "L"
   },
@@ -101,7 +101,7 @@
       "document_type": "np.bank_balance_cert"
     },
     "reason_en": "Nepal is at Evidence Level 3, so financial evidence is lodged with the application. A savings-funded file includes the bank balance certificate.",
-    "source_ids": ["np-practice-001"],
+    "source_ids": ["np-practice-001", "A8", "A9"],
     "retrieved_on": "2026-12-05",
     "confidence": "L"
   },
