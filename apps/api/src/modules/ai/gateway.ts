@@ -6,7 +6,12 @@ import { type AiConfig } from './config';
 import { toProviderJsonSchema } from './json-schema';
 import { costInMinorUnits, type ModelPrice, type TokenUsage } from './pricing';
 import { ProviderError, type ModelProvider, type ModelRequest } from './provider';
-import { type AiPurpose, type PurposeRegistry } from './purpose';
+import {
+  ATTACHMENT_MEDIA_TYPES,
+  type AiPurpose,
+  type AttachmentMediaType,
+  type PurposeRegistry,
+} from './purpose';
 import { type AiRunOutcome, type AiRunStore } from './run-store';
 import { buildUntrustedMessage, type UntrustedValue } from './untrusted';
 import { findForbiddenWording } from './wording-filter';
@@ -23,7 +28,31 @@ export interface AiGatewayDeps {
   runs: AiRunStore;
   /** The per-feature, per-tenant kill switch. */
   isKillSwitchOn: (purposeId: string, orgId: string) => Promise<boolean>;
+  /**
+   * Whether the student has consented to AI processing for this purpose and to
+   * sending their data abroad. Asked before any purpose whose subject is a student.
+   */
+  hasAiConsent: (input: {
+    orgId: string;
+    studentId: string;
+    purposeId: string;
+  }) => Promise<boolean>;
   now: () => Date;
+}
+
+/** One stored file for a purpose that reads one. Never logged, never recorded. */
+export interface AiAttachment {
+  mediaType: AttachmentMediaType;
+  bytes: Uint8Array;
+  pages: number;
+}
+
+/** What a call is about, beyond its input fields. */
+export interface AiCallOptions {
+  /** Required by a purpose whose subject is a student: the one student whose data is sent. */
+  studentId?: string;
+  /** Required by a purpose that reads a file, refused by any other. */
+  attachment?: AiAttachment;
 }
 
 /** A validated answer. `aiProduced` is there so every screen can mark it as AI output. */
@@ -33,6 +62,8 @@ export interface AiResult<TOutput> {
   purposeId: string;
   promptVersion: string;
   model: string;
+  /** The AiRun record of this call, which saved results refer to. */
+  aiRunId: string;
 }
 
 const OUTCOME_ERRORS: Record<Exclude<AiRunOutcome, 'ok'>, { code: ErrorCode; message: string }> = {
@@ -42,6 +73,10 @@ const OUTCOME_ERRORS: Record<Exclude<AiRunOutcome, 'ok'>, { code: ErrorCode; mes
   budget_exhausted: {
     code: 'ai_unavailable',
     message: 'The AI allowance for this month is used up. Do this step by hand.',
+  },
+  consent_missing: {
+    code: 'ai_unavailable',
+    message: 'The student has not consented to AI reading. Do this step by hand.',
   },
   input_invalid: { code: 'invalid_input', message: 'The input for this AI step is not valid' },
   input_too_large: { code: 'invalid_input', message: 'The input is too long for this AI step' },
@@ -83,14 +118,15 @@ export class AiGatewayError extends AppError {
 
 /**
  * The single path to a model. Checks, in order: tenant, registry, kill switch,
- * configuration, input, size, budget. Then calls the provider with a timeout,
+ * configuration, the student's consent, input, attachment, size, budget. Then calls the provider with a timeout,
  * validates the answer against the purpose's schema (one retry), runs the
  * wording filter, and records an AiRun for every outcome after the tenant is known.
  *
  * @param purpose - A registered purpose
  * @param input - The input, unvalidated; it is parsed with the purpose's schema
- * @param deps - Registry, settings, provider, run store, kill switch and clock
- * @returns The validated, filtered answer, marked as AI-produced
+ * @param deps - Registry, settings, provider, run store, kill switch, consent and clock
+ * @param options - The student the call is about, and the file it reads
+ * @returns The validated, filtered answer, marked as AI-produced, with its AiRun ID
  * @throws TenantContextMissingError outside a tenant context
  * @throws AiGatewayError for every other refusal or failure; `ai_unavailable` means fall back to the manual step
  */
@@ -98,6 +134,7 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
   purpose: AiPurpose<TInput, TOutput>,
   input: unknown,
   deps: AiGatewayDeps,
+  options: AiCallOptions = {},
 ): Promise<AiResult<TOutput>> {
   const orgId = requireOrgId(`ai.${purpose.id}`);
   const startedAt = deps.now().getTime();
@@ -110,7 +147,7 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
   const period = monthOf(deps.now());
   let reservedMinorUnits = 0;
 
-  const finish = async (outcome: AiRunOutcome): Promise<void> => {
+  const finish = async (outcome: AiRunOutcome): Promise<string> => {
     const costMinorUnits = costInMinorUnits(model.price, {
       inputTokens: usage.inputTokens + assumedUsage.inputTokens,
       outputTokens: usage.outputTokens + assumedUsage.outputTokens,
@@ -119,7 +156,7 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
     if (reservedMinorUnits > 0) {
       await deps.runs.settle(orgId, period, costMinorUnits - reservedMinorUnits);
     }
-    await deps.runs.record(orgId, {
+    return deps.runs.record(orgId, {
       purposeId: purpose.id,
       promptVersion: String(purpose.prompt.version),
       model: model.id,
@@ -142,6 +179,16 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
   if (await isDisabled(purpose.id, orgId, deps)) return fail('disabled');
   const provider = deps.provider;
   if (!provider) return fail('unavailable');
+  if (purpose.subject === 'student') {
+    // One student per call: the call names exactly one, and their consent is on record.
+    if (options.studentId === undefined) return fail('input_invalid');
+    const consented = await deps.hasAiConsent({
+      orgId,
+      studentId: options.studentId,
+      purposeId: purpose.id,
+    });
+    if (!consented) return fail('consent_missing');
+  }
 
   const parsedInput = purpose.input.safeParse(input);
   if (!parsedInput.success) {
@@ -153,11 +200,23 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
     return fail('input_invalid', { issues });
   }
 
+  const attachmentCheck = checkAttachment(purpose, options.attachment);
+  if (attachmentCheck !== 'ok') return fail(attachmentCheck);
+  const attachment = options.attachment;
+
   const userMessage = buildUntrustedMessage(
     untrustedValues(purpose, parsedInput.data),
     randomBytes(BOUNDARY_BYTES).toString('hex'),
+    { fileAttached: attachment !== undefined },
   );
-  if (promptTokenUpperBound(purpose.prompt.system, userMessage) > purpose.maxInputTokens) {
+  const attachmentTokens =
+    attachment && purpose.attachment
+      ? attachment.pages * purpose.attachment.tokensPerPageUpperBound
+      : 0;
+  if (
+    promptTokenUpperBound(purpose.prompt.system, userMessage) + attachmentTokens >
+    purpose.maxInputTokens
+  ) {
     return fail('input_too_large');
   }
 
@@ -175,6 +234,14 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
     model: model.id,
     system: purpose.prompt.system,
     userMessage,
+    ...(attachment
+      ? {
+          attachment: {
+            mediaType: attachment.mediaType,
+            base64: Buffer.from(attachment.bytes).toString('base64'),
+          },
+        }
+      : {}),
     maxOutputTokens: purpose.maxOutputTokens,
     effort: purpose.effort,
     outputJsonSchema: toProviderJsonSchema(purpose.output),
@@ -208,13 +275,14 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
     });
     if (wordingHit) return fail('wording_blocked');
 
-    await finish('ok');
+    const aiRunId = await finish('ok');
     return {
       output: output.value,
       aiProduced: true,
       purposeId: purpose.id,
       promptVersion: String(purpose.prompt.version),
       model: model.id,
+      aiRunId,
     };
   }
   return fail('output_invalid');
@@ -223,6 +291,25 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
 async function isDisabled(purposeId: string, orgId: string, deps: AiGatewayDeps): Promise<boolean> {
   if (deps.config.disabledPurposes.has(purposeId)) return true;
   return deps.isKillSwitchOn(purposeId, orgId);
+}
+
+/**
+ * A purpose that reads a file gets exactly one, of a type the provider reads,
+ * within the purpose's size and page limits. Any other purpose gets none.
+ */
+function checkAttachment<TInput extends Partial<Record<string, string>>, TOutput>(
+  purpose: AiPurpose<TInput, TOutput>,
+  attachment: AiAttachment | undefined,
+): 'ok' | 'input_invalid' | 'input_too_large' {
+  const policy = purpose.attachment;
+  if (!policy) return attachment === undefined ? 'ok' : 'input_invalid';
+  if (!attachment) return 'input_invalid';
+  if (!ATTACHMENT_MEDIA_TYPES.includes(attachment.mediaType)) return 'input_invalid';
+  if (!Number.isInteger(attachment.pages) || attachment.pages < 1) return 'input_invalid';
+  if (attachment.bytes.byteLength > policy.maxBytes || attachment.pages > policy.maxPages) {
+    return 'input_too_large';
+  }
+  return 'ok';
 }
 
 function untrustedValues<TInput extends Partial<Record<string, string>>, TOutput>(

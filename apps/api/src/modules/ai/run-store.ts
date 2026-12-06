@@ -7,6 +7,7 @@ export const AI_RUN_OUTCOMES = [
   'disabled',
   'unavailable',
   'budget_exhausted',
+  'consent_missing',
   'input_invalid',
   'input_too_large',
   'provider_error',
@@ -46,7 +47,8 @@ export interface AiRunStore {
   ): Promise<boolean>;
   /** Corrects a month's spend once a call's actual cost is known. Negative releases a reservation. */
   settle(orgId: string, period: string, deltaMinorUnits: number): Promise<void>;
-  record(orgId: string, run: AiRunRecord): Promise<void>;
+  /** @returns The ID of the run record, which saved results refer to */
+  record(orgId: string, run: AiRunRecord): Promise<string>;
 }
 
 /**
@@ -97,10 +99,11 @@ export function createAiRunStore(database: Pick<Database, 'tenant'>): AiRunStore
       await addWithRetry(orgId, period, delta);
     },
     async record(orgId, run) {
-      await db.aiRun.create({
+      const created = await db.aiRun.create({
         data: { orgId, ...run, costCurrency: COST_CURRENCY },
         select: { id: true },
       });
+      return created.id;
     },
   };
 }
@@ -116,6 +119,13 @@ function isUniqueConflict(error: unknown): boolean {
     'code' in error &&
     error.code === UNIQUE_CONFLICT_CODE
   );
+}
+
+const OBJECT_ID_HEX_LENGTH = 24;
+
+/** An ObjectId-shaped ID for the nth run kept in memory. */
+function inMemoryRunId(position: number): string {
+  return position.toString(16).padStart(OBJECT_ID_HEX_LENGTH, '0');
 }
 
 /** An AI run store in memory, for evaluation runs and tests. */
@@ -152,7 +162,7 @@ export function createInMemoryAiRunStore(priorSpendMinorUnits = 0): InMemoryAiRu
     },
     record: (orgId, run) => {
       runs.push({ orgId, ...run });
-      return Promise.resolve();
+      return Promise.resolve(inMemoryRunId(runs.length));
     },
   };
 }

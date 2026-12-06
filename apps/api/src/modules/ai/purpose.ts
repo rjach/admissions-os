@@ -24,6 +24,32 @@ export interface InputFieldPolicy {
 
 type InputShape = Partial<Record<string, string>>;
 
+/** File types a model can read, as the provider names them. */
+export const ATTACHMENT_MEDIA_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+export type AttachmentMediaType = (typeof ATTACHMENT_MEDIA_TYPES)[number];
+
+/**
+ * A purpose that reads one stored file. The file is untrusted data like any
+ * text field: the prompt says so and the user turn says so again.
+ */
+export interface AttachmentPolicy {
+  dataClass: DataClass;
+  maxBytes: number;
+  maxPages: number;
+  /**
+   * An upper bound on the prompt tokens one page can cost, image and text
+   * together, so the size check can refuse before the call.
+   */
+  tokensPerPageUpperBound: number;
+}
+
+/**
+ * Whose data a purpose sends. `student`: the call names one student, and the
+ * gateway refuses it unless that student's consent to AI processing and to
+ * sending data abroad is recorded (`.claude/rules/personal-data.md`).
+ */
+export type PurposeSubject = 'student' | 'none';
+
 /**
  * Everything the gateway needs to know about one use of a model. A purpose
  * is code, reviewed like code; the gateway refuses any purpose not in its registry.
@@ -33,6 +59,9 @@ export interface AiPurpose<TInput extends InputShape, TOutput> {
   id: string;
   description: string;
   allowedDataClasses: readonly DataClass[];
+  subject: PurposeSubject;
+  /** Present when the purpose reads one stored file. */
+  attachment?: AttachmentPolicy;
   tier: ModelTier;
   effort: Effort;
   prompt: AiPrompt;
@@ -66,7 +95,7 @@ const PURPOSE_ID_PATTERN = /^[a-z]+(?:\.[a-z_]+)+$/;
  *
  * @param purpose - The definition
  * @returns The same definition
- * @throws Error when the ID is malformed, a limit is not a positive integer, or a field's data class is not allowed
+ * @throws Error when the ID is malformed, a limit is not a positive integer, or a field's or the attachment's data class is not allowed
  */
 export function definePurpose<TInput extends InputShape, TOutput>(
   purpose: AiPurpose<TInput, TOutput>,
@@ -79,7 +108,15 @@ export function definePurpose<TInput extends InputShape, TOutput>(
       throw new Error(`AI purpose ${purpose.id}: ${limit} must be a positive integer`);
     }
   }
-  const fieldPolicies: InputFieldPolicy[] = Object.values(purpose.fields);
+  const fieldPolicies: { dataClass: DataClass }[] = Object.values(purpose.fields);
+  if (purpose.attachment) {
+    for (const limit of ['maxBytes', 'maxPages', 'tokensPerPageUpperBound'] as const) {
+      if (!Number.isInteger(purpose.attachment[limit]) || purpose.attachment[limit] <= 0) {
+        throw new Error(`AI purpose ${purpose.id}: attachment ${limit} must be a positive integer`);
+      }
+    }
+    fieldPolicies.push(purpose.attachment);
+  }
   for (const policy of fieldPolicies) {
     if (!purpose.allowedDataClasses.includes(policy.dataClass)) {
       throw new Error(

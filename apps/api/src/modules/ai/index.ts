@@ -5,8 +5,26 @@
  * Rules: .claude/rules/ai-guardrails.md and docs/07-ai-system.md.
  */
 export { createAiGatewayDeps, type AiGatewaySetup } from './deps';
-export { AiGatewayError, runAi, type AiGatewayDeps, type AiResult } from './gateway';
-export { type AiPurpose } from './purpose';
+export {
+  AiGatewayError,
+  runAi,
+  type AiAttachment,
+  type AiCallOptions,
+  type AiGatewayDeps,
+  type AiResult,
+} from './gateway';
+export { type AiPurpose, type AttachmentMediaType } from './purpose';
+export {
+  DOCUMENT_CONSISTENCY,
+  DOCUMENT_EXTRACT,
+  encodeNamePairs,
+  MAX_NAME_PAIRS_PER_CALL,
+  type DocumentConsistencyOutput,
+  type DocumentExtractOutput,
+  type ExtractedFieldOutput,
+  type NamePair,
+  type NameRelation,
+} from './document-purposes';
 export { AI_PURPOSES } from './purposes';
 export { type AiRunOutcome } from './run-store';
 // The same wording rules guard text people write that students read: templates and return reasons.

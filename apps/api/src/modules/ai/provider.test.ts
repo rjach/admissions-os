@@ -76,6 +76,33 @@ describe('createAnthropicProvider', () => {
     });
   });
 
+  it.each([
+    ['application/pdf', 'document'],
+    ['image/jpeg', 'image'],
+    ['image/png', 'image'],
+  ] as const)('sends a %s file as a %s block before the text', async (mediaType, blockType) => {
+    const fetchFake = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(okBody));
+    const provider = createAnthropicProvider({ apiKey: SYNTHETIC_KEY, fetch: fetchFake });
+
+    await provider.complete(request({ attachment: { mediaType, base64: 'c3ludGhldGlj' } }));
+
+    const body = JSON.parse(fetchFake.mock.calls[0]?.[1]?.body as string) as {
+      messages: unknown[];
+    };
+    expect(body.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          {
+            type: blockType,
+            source: { type: 'base64', media_type: mediaType, data: 'c3ludGhldGlj' },
+          },
+          { type: 'text', text: 'user text' },
+        ],
+      },
+    ]);
+  });
+
   it('uses another base URL when given one', async () => {
     const fetchFake = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(okBody));
     const provider = createAnthropicProvider({

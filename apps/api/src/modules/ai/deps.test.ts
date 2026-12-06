@@ -16,6 +16,7 @@ describe('createAiGatewayDeps', () => {
       env,
       fetch,
       isKillSwitchOn: () => Promise.resolve(false),
+      hasAiConsent: () => Promise.resolve(false),
     });
     expect(deps.registry).toBe(AI_PURPOSES);
   });
@@ -26,6 +27,7 @@ describe('createAiGatewayDeps', () => {
       env,
       fetch,
       isKillSwitchOn: () => Promise.resolve(false),
+      hasAiConsent: () => Promise.resolve(false),
     });
     expect(deps.provider).toBeUndefined();
   });
@@ -36,6 +38,7 @@ describe('createAiGatewayDeps', () => {
       env: { ...env, ANTHROPIC_API_KEY: 'synthetic-key', AI_MONTHLY_BUDGET_MINOR_UNITS: 500 },
       fetch,
       isKillSwitchOn: () => Promise.resolve(false),
+      hasAiConsent: () => Promise.resolve(false),
     });
     expect([deps.provider === undefined, deps.config.monthlyBudgetMinorUnits]).toEqual([
       false,
