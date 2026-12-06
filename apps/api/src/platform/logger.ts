@@ -66,6 +66,10 @@ const SENSITIVE_FIELDS = [
   'uploadUrl',
   'url',
   'fields',
+  // AI document reading (Release 1, area 3): values copied from a document, and the
+  // name pairs sent for comparison across scripts.
+  'valueAsWritten',
+  'namePairs',
 ];
 
 const REDACT_PATHS = [

@@ -98,6 +98,7 @@ enum AiRunOutcome {
   disabled
   unavailable
   budget_exhausted
+  consent_missing
   input_invalid
   input_too_large
   provider_error
@@ -254,11 +255,26 @@ enum FileApprovalRevokeCause {
 }
 
 /// A neutral observation for a person: what differs and where. Never a verdict.
+/// Mirrors FINDING_STATUSES in @aos/shared. `outdated`: a document it compares was replaced.
 enum FindingStatus {
   open
   resolved
   accepted
   document_requested
+  outdated
+}
+
+/// Mirrors FINDING_SOURCES in @aos/shared: who compared the values, code or a model.
+enum FindingSource {
+  rule
+  model
+}
+
+/// Mirrors EXTRACTION_READABILITIES in @aos/shared.
+enum ExtractionReadability {
+  readable
+  not_expected_type
+  unreadable
 }
 
 enum FindingSeverity {
@@ -1096,21 +1112,95 @@ model Document {
 /// An observation from a document check for a person to resolve (filled by area 3).
 /// Neutral by design: which check, which documents and fields, never a verdict. The
 /// compared values are sealed. Retention: with the student's documents.
+/// A page region as fractions of the page, from the top left.
+type FieldRegion {
+  x      Float
+  y      Float
+  width  Float
+  height Float
+}
+
+/// One field as read from a document, without its value. Values are in `valuesSealed`.
+type ExtractedFieldSummary {
+  /// An EXTRACTION_FIELDS key from @aos/shared.
+  key         String
+  /// `read`, `not_present` or `unreadable`.
+  status      String
+  /// `high` or `low`. Null unless read.
+  confidence  String?
+  /// `AD` or `BS` for a date field that was read.
+  calendar    String?
+  page        Int?
+  region      FieldRegion?
+  /// Low confidence, unreadable, or an AD date that does not exist: a person checks it.
+  needsPerson Boolean
+}
+
+/// One reading of one released document by a model. A new reading never changes an
+/// earlier one; the latest of a document is the one shown and compared.
+model DocumentExtraction {
+  id                  String                  @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String                  @db.ObjectId
+  /// classification: internal
+  studentId           String                  @db.ObjectId
+  /// classification: internal
+  documentId          String                  @db.ObjectId
+  /// classification: internal
+  checklistItemId     String                  @db.ObjectId
+  /// classification: internal. The pack document type code the reading was asked for.
+  documentType        String
+  /// classification: internal. The AiRun that produced it: model, prompt version, tokens, cost.
+  aiRunId             String                  @db.ObjectId
+  /// classification: internal
+  model               String
+  /// classification: internal
+  promptVersion       String
+  /// classification: internal
+  readability         ExtractionReadability
+  /// classification: internal. EXTRACTION_QUALITY_NOTES values.
+  qualityNotes        String[]
+  /// classification: internal. The document holds text addressed to software; it was ignored.
+  instructionsFound   Boolean
+  /// classification: internal. Keys, status, confidence, calendar and evidence; never values.
+  fields              ExtractedFieldSummary[]
+  /// classification: sensitive. The values as written, sealed with the field key. Names,
+  /// dates of birth, identity numbers.
+  valuesSealed        String
+  /// classification: internal
+  requestedByMemberId String?                 @db.ObjectId
+  /// classification: internal. True on the latest reading of its document only.
+  current             Boolean
+  createdAt           DateTime                @default(now())
+
+  // The latest reading of one document, newest first.
+  @@index([orgId, documentId, id])
+  // The latest readings of one student's file, for the file view and the consistency check.
+  @@index([orgId, studentId, current])
+  @@map("document_extractions")
+}
+
 model DocumentFinding {
   id                 String          @id @default(auto()) @map("_id") @db.ObjectId
   orgId              String          @db.ObjectId
   /// classification: internal
   studentId          String          @db.ObjectId
-  /// classification: internal
+  /// classification: internal. The item of the first document, for the per-item count.
   checklistItemId    String?         @db.ObjectId
-  /// classification: internal
+  /// classification: internal. One or two documents.
   documentIds        String[]        @db.ObjectId
-  /// classification: internal. The registered check that raised it.
+  /// classification: internal. The readings compared.
+  extractionIds      String[]        @db.ObjectId
+  /// classification: internal. The registered check that raised it (FINDING_CHECKS).
   checkCode          String
+  /// classification: internal. Code compared the values, or a model did.
+  source             FindingSource   @default(rule)
   /// classification: internal
   severity           FindingSeverity
   /// classification: internal. Field names compared, never their values.
   fieldPaths         String[]
+  /// classification: internal. Check, fields and documents, so a second run does not
+  /// raise the same finding again. IDs and names only, never values.
+  dedupeKey          String?
   /// classification: sensitive. The compared values, sealed with the field key.
   valuesSealed       String?
   /// classification: internal
@@ -1120,13 +1210,15 @@ model DocumentFinding {
   /// classification: internal
   resolvedByMemberId String?         @db.ObjectId
   resolvedAt         DateTime?
-  /// classification: internal
+  /// classification: internal. The AiRun of a model comparison; null when code compared.
   aiRunId            String?         @db.ObjectId
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
   // Open findings of one file, for the review view and the file approval gate.
   @@index([orgId, studentId, status])
+  // The findings list of one file, newest first, and the repeat check of a run.
+  @@index([orgId, studentId, id])
   @@map("document_findings")
 }
 
