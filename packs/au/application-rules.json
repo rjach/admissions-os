@@ -2,7 +2,7 @@
   {
     "code": "au.apply.location",
     "rule_en": "A current subclass 500 holder applying for another student visa, and holders of a listed set of other visas, must generally apply from outside Australia and be outside when it is granted, unless an exemption applies.",
-    "behaviour_en": "The student visa checker asks for the current visa and location and states the rule. The visa board shows \"offshore only\".",
+    "behaviour_en": "The student visa checker states the rule and lists the exemptions. It never decides whether an exemption applies to a student. The visa board shows \"offshore only\".",
     "effective_from": "2026-10-02",
     "source_ids": ["A27", "A28"],
     "retrieved_on": "2026-12-05",
@@ -12,7 +12,7 @@
   {
     "code": "au.apply.onshore_exemptions",
     "rule_en": "Exemptions for a current student: Defence or Foreign Affairs students; school students; doctoral students; provider default (within 12 months); completing the current course (within 12 months of the CoE end date); progression to no more than one further course at a higher AQF level.",
-    "behaviour_en": "The checker lists the exemption that may apply. A person confirms it.",
+    "behaviour_en": "The checker lists every exemption as written. It never matches an exemption to a student; a person decides. Open question L12 in docs/11-open-questions.md.",
     "effective_from": "2026-10-02",
     "source_ids": ["A27", "A28"],
     "retrieved_on": "2026-12-05",
