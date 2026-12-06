@@ -60,6 +60,8 @@ Student documents are stored on Cloudinary, behind the `DocumentStorage` interfa
 - Storage keys start with `org/{orgId}/` and contain only IDs.
 - A file is unusable until `checkUpload` has passed it: real type from its first bytes, size, page count and a ClamAV scan. Uploads land in `quarantine` and only a clean file is released to `documents`. Never decide a file's type from its name or the browser's content type.
 - The upload check fails closed. An error or an unfinished scan leaves the file in quarantine. Never release a file whose scan did not return clean.
+- Download links are only for `org/{orgId}/documents/{id}` keys. `remove` only deletes `org/{orgId}/quarantine/{id}` keys; released documents are deleted by the retention service only.
+- clamd's limits and alerts live in `config/clamav/clamd.conf`. Keep its size limits in step with `upload-check.ts`, and never turn off `AlertExceedsMax` or `AlertEncrypted`: without them clamd calls unscannable content clean.
 
 ## Webhooks
 

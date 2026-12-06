@@ -121,20 +121,39 @@ Open points for the founder, as infrastructure: Cloudinary's region and data pro
 
 ### The upload check
 
-Every upload lands in `org/{orgId}/quarantine/`. `checkUpload` in `platform/storage/check-upload.ts` decides whether it may leave:
+Every upload lands in `org/{orgId}/quarantine/`. `checkUpload` in `platform/storage/check-upload.ts` decides whether it may leave. It accepts only a key of exactly `org/{orgId}/quarantine/{id}` for the caller's organisation; any other key is `unreadable` and nothing in the store is touched.
 
 1. Read the store's record of the file: size, format, page count. Nothing is downloaded yet. A wrong format, more than 20 MB or more than 50 pages rejects it. A PDF with no page count cannot be judged.
-2. Stream the file once from the store through a short-lived link made on the server. The stream goes to clamd, the ClamAV daemon, over its INSTREAM command. The first 16 bytes are kept on the way through.
-3. Read the type from those bytes, never from the file name or the browser's content type. Allowed: PDF, JPEG, PNG, HEIC and HEIF. The bytes must agree with the store's format.
-4. Clean: move the file to `org/{orgId}/documents/`, still delivery type `authenticated`, and return the new key. Rejected for type, size, pages or malware: delete it.
+2. Stream the file once from the store through a short-lived link made on the server. The stream goes to clamd, the ClamAV daemon, over its INSTREAM command. The first 16 bytes are kept and every byte is counted on the way through.
+3. The bytes streamed must equal the size in the store's record. If they differ, the verdict does not cover the whole file and the result is `unreadable`.
+4. Read the type from the first bytes, never from the file name or the browser's content type. Allowed: PDF, JPEG, PNG, HEIC and HEIF. The bytes must agree with the store's format.
+5. Clean: move the file to `org/{orgId}/documents/`, still delivery type `authenticated`, and return the new key. Rejected for type, size, pages or malware: delete it.
 
 It fails closed. If the store, the scanner or the network fails, or the scanner is not configured, the result is `unreadable` and the file stays in quarantine, where nothing can use it. Results and log lines hold storage keys and reasons only. Limits and allowed types are named constants in `platform/storage/upload-check.ts`.
 
-ClamAV runs in its own container (`clamav/clamav:1.5.5-debian13-slim`, profiles `scan` and `full`). It needs about 1 to 2 GB of memory with signatures loaded; the container is capped at 3 GB because a signature reload briefly holds two copies. The image ships with signatures and freshclam keeps them current. `pnpm --filter @aos/api test:clamav` scans the EICAR test file against a running clamd and fails when clamd is not reachable.
+Storage keys are checked by shape, not only by prefix. The organisation ID must be a MongoDB ObjectId. Download links are made only for `documents/` keys, so an unchecked file has no link. `remove` deletes only `quarantine/` keys: a released document is deleted only by the retention service, which is not built.
+
+#### clamd
+
+clamd's settings are in `config/clamav/clamd.conf`, mounted read-only over the image's own file. The image's documentation describes overriding files in `/etc/clamav` this way. The settings:
+
+- `StreamMaxLength` and `MaxFileSize` are 20M, the policy limit. `MaxScanSize`, the total clamd may unpack from one file, is 100M: at 20M nearly every large compressed PDF would fail on its own contents.
+- `MaxRecursion 10`, `MaxFiles 1000`, `MaxScanTime 50000` (under the client's 60-second timeout).
+- `AlertExceedsMax`, `AlertEncrypted` and `AlertBrokenExecutables` are on. clamd's defaults answer OK for content it could not scan. With these on it answers `Heuristics.<...> FOUND`, which the check treats as malware.
+
+What this means for users: **an encrypted or password-protected PDF is rejected**, because its contents cannot be scanned. So is a PDF with one part that unpacks to more than 20 MB. Measured on synthetic files: with the image's defaults clamd answered OK to both; with ours it flagged `Heuristics.Encrypted.PDF` and `Heuristics.Limits.Exceeded.MaxFileSize`. How often real bank statements are password-protected, or a real scan has an over-limit part, is not measured yet. Interface copy for these rejections must tell the user to upload an unprotected copy, not that the file is infected.
+
+Two services run the same image (`clamav/clamav:1.5.5-debian13-slim`):
+
+- `clamav`, profile `full`: no published port. It shares the internal `scanner` network with the API only. The web server is not on it, and it has a separate network for signature updates.
+- `clamav-local`, profile `scan`: published on 127.0.0.1:3310 for `pnpm --filter @aos/api test:clamav`, which scans EICAR, an encrypted PDF, an over-limit PDF and a clean PDF, and fails when clamd is not reachable.
+
+clamd needs about 1 to 2 GB of memory with signatures loaded (measured: 1,018 MiB). Each container is capped at 3 GB because a signature reload briefly holds two copies. The image ships with signatures and freshclam keeps them current.
 
 Not built yet:
 
-- Nothing calls `checkUpload`. It waits for the document model, the upload route and background jobs. The caller will save the released key on the document record and write the audit event.
+- Nothing calls `checkUpload`. It waits for the document model, the upload route and background jobs. The caller will save the released key on the document record.
+- Deleting a rejected file is not in a transaction and not audited. `checkUpload` deletes from the store directly. The caller must write the audit event for the check's outcome (release or deletion, with the reason) and record it in the same transaction as the document record change. If the store deletion succeeds and the record update fails, the record points at nothing; the caller must handle that.
 - Files rejected as `unreadable` stay in quarantine with no retry or clean-up. That belongs to the job runner and the retention service.
 - `describe` finds a file by trying Cloudinary's image, raw and video kinds in turn, because uploads use resource type `auto`. Each try is one Admin API call; a check of an allowed file costs one. The account's Admin API rate limit has not been checked against expected volume.
 - CI does not run the ClamAV test. It needs a 1 GB container that CI does not start.
