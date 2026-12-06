@@ -2,6 +2,7 @@
 #
 #   Daily work:        pnpm db:up   then   pnpm dev      (database in Docker, code on the host)
 #   Full stack check:  docker compose --profile full up --build   then open http://localhost:8080
+#   Malware scanner:   docker compose --profile scan up -d clamav   (for pnpm --filter @aos/api test:clamav)
 #
 # This file is for local use. Production secrets and hosting are set up by the founder.
 
@@ -33,6 +34,32 @@ services:
       retries: 12
       start_period: 5s
 
+  # clamd, the ClamAV scanning daemon. The upload check streams each quarantined
+  # file to it. Not started by `pnpm db:up`: it needs about 1 to 2 GB of memory
+  # once its signatures are loaded, and twice that for a moment while freshclam
+  # reloads them, and the first start downloads the signatures (several minutes).
+  clamav:
+    profiles: [scan, full]
+    image: clamav/clamav:1.5.5-debian13-slim
+    ports:
+      # Bound to this machine only, for the scanner test run from the host.
+      - '127.0.0.1:3310:3310'
+    volumes:
+      # Keeps downloaded signatures between restarts, so only the first start is slow.
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      # The image's own check: clamd answers PING with PONG once signatures are loaded.
+      test: ['CMD-SHELL', 'clamdcheck.sh']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 6m
+    # The start script needs root to own the signature folder, then runs clamd as user clamav.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 3g
+
   api:
     profiles: [full]
     build:
@@ -46,6 +73,9 @@ services:
       WEB_ORIGIN: http://localhost:8080
       # Local-only placeholder. A real deployment supplies its own secret.
       COOKIE_SECRET: local-development-only-not-a-real-secret
+      # Until clamd has loaded its signatures, scans fail and uploads stay in quarantine.
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
     depends_on:
       mongo:
         condition: service_healthy
@@ -71,3 +101,4 @@ services:
 
 volumes:
   mongo-data:
+  clamav-db:
