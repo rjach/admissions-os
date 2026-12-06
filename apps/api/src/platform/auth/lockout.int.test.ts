@@ -14,7 +14,6 @@ async function newUser(): Promise<string> {
   const user = await db.global.user.create({
     data: {
       email: `lockout-${Date.now().toString()}-${Math.floor(performance.now()).toString()}@synthetic.invalid`,
-      name: 'Synthetic Person',
     },
     select: { id: true },
   });

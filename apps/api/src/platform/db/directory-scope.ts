@@ -31,8 +31,8 @@ const ACCESS: Record<string, ModelAccess> = {
   },
   User: {
     operations: new Set([...READ_OPERATIONS, 'create', 'update']),
-    readable: new Set(['id', 'email', 'name', 'membershipOrgIds']),
-    writable: new Set(['email', 'name', 'membershipOrgIds']),
+    readable: new Set(['id', 'email', 'membershipOrgIds']),
+    writable: new Set(['email', 'membershipOrgIds', 'createdByOrgId']),
   },
 };
 

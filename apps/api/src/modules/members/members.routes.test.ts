@@ -57,10 +57,17 @@ describe('GET /members', () => {
   it('returns a page of members with only the listed fields', async () => {
     const fake = setUp();
     fake.tenant.membership.findMany?.mockResolvedValue([
-      { id: MEMBER, userId: INVITEE, role: 'counsellor', status: 'invited', branchIds: [BRANCH] },
+      {
+        id: MEMBER,
+        userId: INVITEE,
+        displayName: SYNTHETIC.studentName,
+        role: 'counsellor',
+        status: 'invited',
+        branchIds: [BRANCH],
+      },
     ]);
     fake.global.user.findMany?.mockResolvedValue([
-      { id: INVITEE, name: SYNTHETIC.studentName, email: SYNTHETIC.email, passwordHash: 'x' },
+      { id: INVITEE, email: SYNTHETIC.email, passwordHash: 'x' },
     ]);
     const response = await list(fake, actorWithRole('branch_manager'));
     expect(response.json()).toEqual({
@@ -83,6 +90,7 @@ describe('GET /members', () => {
     const row = (id: string) => ({
       id,
       userId: INVITEE,
+      displayName: SYNTHETIC.studentName,
       role: 'finance',
       status: 'active',
       branchIds: [],
@@ -147,7 +155,7 @@ describe('POST /members/invite', () => {
 
     expect(fake.global.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { email: SYNTHETIC.email, name: SYNTHETIC.studentName, membershipOrgIds: [ORG] },
+        data: { email: SYNTHETIC.email, membershipOrgIds: [ORG], createdByOrgId: ORG },
       }),
     );
     expect(fake.tenant.membership.create).toHaveBeenCalledWith(
@@ -156,6 +164,7 @@ describe('POST /members/invite', () => {
           orgId: ORG,
           userId: INVITEE,
           role: 'counsellor',
+          displayName: SYNTHETIC.studentName,
           status: 'invited',
           inviteTokenHash: hashToken(token?.secret ?? ''),
           inviteExpiresAt: new Date(NOW.getTime() + INVITE_LIFETIME_MS),

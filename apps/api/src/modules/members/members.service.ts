@@ -24,7 +24,7 @@ export interface MemberPage {
  * One page of the organisation's members, oldest first.
  *
  * @param db - The tenant client
- * @param directory - For names and emails, which live on the global user
+ * @param directory - For emails, which live on the global user
  * @param page - Cursor and limit from PageQuerySchema
  * @throws AppError invalid_input for a cursor that is not a member ID
  */
@@ -42,17 +42,24 @@ export async function listMembers(
     where: page.cursor ? { id: { gt: page.cursor } } : {},
     orderBy: { id: 'asc' },
     take: page.limit + 1,
-    select: { id: true, userId: true, role: true, status: true, branchIds: true },
+    select: {
+      id: true,
+      userId: true,
+      displayName: true,
+      role: true,
+      status: true,
+      branchIds: true,
+    },
   });
   const pageRows = rows.slice(0, page.limit);
   const users = await directory.user.findMany({
     where: { id: { in: pageRows.map((row) => row.userId) } },
-    select: { id: true, name: true, email: true },
+    select: { id: true, email: true },
   });
   const userById = new Map(users.map((user) => [user.id, user]));
   const items = pageRows.map((row) => ({
     id: row.id,
-    name: userById.get(row.userId)?.name ?? '',
+    name: row.displayName,
     email: userById.get(row.userId)?.email ?? '',
     role: row.role,
     status: row.status,
@@ -74,16 +81,16 @@ async function assertBranchesInOrganisation(
 
 async function findOrCreateUser(
   directory: DirectoryDb,
-  invitee: { email: string; name: string },
+  email: string,
   orgId: string,
 ): Promise<string> {
   const existing = await directory.user.findUnique({
-    where: { email: invitee.email },
+    where: { email },
     select: { id: true, membershipOrgIds: true },
   });
   if (!existing) {
     const created = await directory.user.create({
-      data: { email: invitee.email, name: invitee.name, membershipOrgIds: [orgId] },
+      data: { email, membershipOrgIds: [orgId], createdByOrgId: orgId },
       select: { id: true },
     });
     return created.id;
@@ -125,7 +132,7 @@ export async function inviteMember(
   context: { now: Date; webOrigin: string },
 ): Promise<{ memberId: string; inviteUrl: string }> {
   await assertBranchesInOrganisation(db, invitation.branchIds);
-  const userId = await findOrCreateUser(directory, invitation, inviter.orgId);
+  const userId = await findOrCreateUser(directory, invitation.email, inviter.orgId);
   const existing = await db.membership.findFirst({
     where: { userId },
     select: { id: true, status: true },
@@ -139,6 +146,7 @@ export async function inviteMember(
   const secret = createToken();
   const invite = {
     role: invitation.role,
+    displayName: invitation.name,
     branchIds: invitation.branchIds,
     status: 'invited' as const,
     inviteTokenHash: hashToken(secret),

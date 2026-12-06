@@ -164,6 +164,35 @@ describe('two organisations', () => {
     );
   });
 
+  it('will not let B’s invite set the first password of a person A invited first', async () => {
+    const a = await ownerOfNewOrganisation('first-a');
+    const b = await ownerOfNewOrganisation('first-b');
+    const email = emailFor('first-person');
+    const body = { email, name: 'Synthetic Person', role: 'counsellor', branchIds: [] };
+    const fromA = await post(a.app, '/members/invite', body, a.owner.cookie);
+    const fromB = await post(b.app, '/members/invite', body, b.owner.cookie);
+    const accept = (inviteUrl: string) =>
+      post(b.app, '/auth/accept-invite', {
+        token: inviteUrl.slice(inviteUrl.indexOf('#token=') + '#token='.length),
+        name: 'Someone Else',
+        password: SYNTHETIC_PASSWORD,
+      });
+
+    const throughB = await accept(fromB.json<{ inviteUrl: string }>().inviteUrl);
+    expect(throughB.json()).toMatchObject({ error: { code: 'not_found' } });
+    const throughA = await accept(fromA.json<{ inviteUrl: string }>().inviteUrl);
+    expect(throughA.statusCode).toBe(200);
+
+    const listedByA = await get(a.app, '/members', a.owner.cookie);
+    expect(listedByA.json<{ items: { email: string; name: string }[] }>().items).toContainEqual(
+      expect.objectContaining({ email, name: 'Someone Else' }),
+    );
+    const listedByB = await get(b.app, '/members', b.owner.cookie);
+    expect(listedByB.json<{ items: { email: string; name: string }[] }>().items).toContainEqual(
+      expect.objectContaining({ email, name: 'Synthetic Person' }),
+    );
+  });
+
   it('will not switch a session into an organisation the person does not belong to', async () => {
     const a = await ownerOfNewOrganisation('switch-a');
     const b = await ownerOfNewOrganisation('switch-b');

@@ -323,7 +323,7 @@ export async function describeSession(
 ): Promise<Session> {
   const user = await db.global.user.findUnique({
     where: { id: actor.userId },
-    select: { id: true, name: true, email: true, membershipOrgIds: true },
+    select: { id: true, email: true, membershipOrgIds: true },
   });
   if (!user) throw signInFirst();
   const memberships = await findActiveMemberships(db, user.id, user.membershipOrgIds, requestId);
@@ -333,9 +333,10 @@ export async function describeSession(
     orderBy: { name: 'asc' },
   });
   const current = organisations.find((organisation) => organisation.id === actor.orgId);
-  if (!current) throw signInFirst();
+  const membership = memberships.find((candidate) => candidate.orgId === actor.orgId);
+  if (!current || !membership) throw signInFirst();
   return {
-    user: { id: user.id, name: user.name, email: user.email },
+    user: { id: user.id, name: membership.displayName, email: user.email },
     organisation: current,
     role: actor.role,
     organisations,
@@ -412,6 +413,29 @@ async function loadAcceptableInvite(
   };
 }
 
+/**
+ * Whether the organisation whose invite created this person still has that
+ * invite open. If so, only that invite may set the first password: another
+ * organisation that invited the same email cannot claim the account first.
+ */
+async function firstInviteIsElsewhere(
+  db: Database,
+  userId: string,
+  user: { createdByOrgId: string | null },
+  orgId: string,
+  context: AuthContext,
+): Promise<boolean> {
+  const creatorOrgId = user.createdByOrgId;
+  if (!creatorOrgId || creatorOrgId === orgId) return false;
+  const pending = await runInOrganisation(creatorOrgId, userId, context.requestId, () =>
+    db.tenant.membership.findFirst({
+      where: { userId, status: 'invited' },
+      select: { inviteExpiresAt: true },
+    }),
+  );
+  return (pending?.inviteExpiresAt?.getTime() ?? 0) > context.now.getTime();
+}
+
 async function newPasswordHash(password: string, checkBreached: BreachCheck): Promise<string> {
   if (await checkBreached(password)) {
     throw new AppError('invalid_input', BREACHED_PASSWORD, {
@@ -443,9 +467,15 @@ export async function acceptInvite(
     const invite = await loadAcceptableInvite(db, body.token, context.now);
     const user = await db.global.user.findUnique({
       where: { id: invite.userId },
-      select: { passwordHash: true },
+      select: { passwordHash: true, createdByOrgId: true },
     });
     if (!user) throw invalidInvite();
+    if (
+      !user.passwordHash &&
+      (await firstInviteIsElsewhere(db, invite.userId, user, orgId, context))
+    ) {
+      throw invalidInvite();
+    }
 
     let newHash: string | null = null;
     if (user.passwordHash) {
@@ -457,7 +487,12 @@ export async function acceptInvite(
     await db.tenant.$transaction(async (transaction) => {
       const activated = await transaction.membership.updateMany({
         where: { id: invite.membershipId, status: 'invited', inviteTokenHash: invite.storedHash },
-        data: { status: 'active', inviteTokenHash: null, inviteExpiresAt: null },
+        data: {
+          status: 'active',
+          displayName: body.name,
+          inviteTokenHash: null,
+          inviteExpiresAt: null,
+        },
       });
       // Someone accepted the same invite a moment earlier.
       if (activated.count !== 1) throw invalidInvite();
@@ -466,7 +501,7 @@ export async function acceptInvite(
         // before the commit: if it fails, the membership stays invited.
         await db.global.user.update({
           where: { id: invite.userId },
-          data: { name: body.name, passwordHash: newHash },
+          data: { passwordHash: newHash },
           select: { id: true },
         });
       }

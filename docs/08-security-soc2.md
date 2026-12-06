@@ -38,6 +38,7 @@ Mapped to the SOC 2 common criteria so evidence is easy to find.
 - Authorisation: deny by default. One function, `can(actor, action, resource)`, used by every service. Permission matrix is a tested table.
 - Record scoping: counsellors see their students; managers their branch; finance sees money views with identity masked where not needed.
 - Rate limiting and lockout on login, one-time codes, invite acceptance and search.
+- Known gap (6 December 2026): a staff invite is not bound to a verified email until an email vendor is chosen. The link holder can accept it. Mitigations now: the token is single-use, hashed, expires, travels only in the URL fragment, and the new user must enrol two-factor before the session works. A person invited by one organisation cannot have their first password set through another organisation's invite while the first is pending. Tracked as T9 in `11-open-questions.md`.
 - Internal access: the admin portal (`12-platform-admin.md`) has its own login, mandatory two-factor and its own database role, which can read account, billing and usage tables but no student tables. Reading student data requires a customer-approved request, a reason, a time limit, and writes audit events visible to the customer. Plan changes and suspensions are audited and shown to the tenant.
 
 ### Tenant isolation (CC6)

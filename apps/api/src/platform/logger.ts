@@ -26,6 +26,7 @@ const SENSITIVE_FIELDS = [
   'email',
   'phone',
   'name',
+  'displayName',
   'fullName',
   'address',
   'dateOfBirth',
