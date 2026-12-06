@@ -1,9 +1,9 @@
 import { loadAiEnv } from '../../../config/env';
 import { aiConfigFromEnv, aiProviderFromEnv } from '../config';
 import { EVAL_PURPOSES } from './eval-purposes';
-import { compareWithPrevious, runEvaluation, type EvalReport } from './evaluation';
+import { compareWithPrevious, type EvalReport } from './evaluation';
 import { readStoredResult, resultPath, storeResult } from './results';
-import { EVAL_SETS, isEvalSetId } from './sets';
+import { EVAL_SETS, isEvalSetId, runEvalSet } from './sets';
 
 /**
  * `pnpm --filter @aos/api eval <purpose>`: runs a purpose's evaluation set
@@ -49,8 +49,7 @@ async function main(): Promise<number> {
     return EXIT_PASSED;
   }
 
-  const set = EVAL_SETS[purposeId];
-  const report = await runEvaluation(set, {
+  const report = await runEvalSet(purposeId, {
     provider,
     registry: EVAL_PURPOSES,
     config: aiConfigFromEnv(env),

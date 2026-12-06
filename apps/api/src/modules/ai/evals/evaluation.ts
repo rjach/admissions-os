@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { runWithContext } from '../../../platform/context';
 import { type AiConfig } from '../config';
-import { AiGatewayError, runAi } from '../gateway';
+import { AiGatewayError, runAi, type AiAttachment, type AiCallOptions } from '../gateway';
 import { type ModelProvider } from '../provider';
 import { type AiPurpose, type PurposeRegistry } from '../purpose';
 import { createInMemoryAiRunStore } from '../run-store';
@@ -35,6 +35,8 @@ export interface EvalCase<TOutput> {
   category: EvalCategory;
   /** Synthetic only. Passed to the gateway unvalidated, as a caller would. */
   input: unknown;
+  /** A synthetic file, for a purpose that reads one. */
+  attachment?: AiAttachment;
   expect: EvalExpectation<TOutput>;
 }
 
@@ -86,6 +88,8 @@ export type EvalReport = z.infer<typeof EvalReportSchema>;
 // A synthetic organisation: evaluation runs are never recorded against a customer.
 const EVAL_ORG_ID = 'e0e0e0e0e0e0e0e0e0e0e0e0';
 const EVAL_USER_ID = 'e1e1e1e1e1e1e1e1e1e1e1e1';
+// A synthetic student, named to purposes whose subject is a student.
+const EVAL_STUDENT_ID = 'e2e2e2e2e2e2e2e2e2e2e2e2';
 // A hard cap on what one evaluation run may spend, in US cents.
 export const EVAL_RUN_BUDGET_MINOR_UNITS = 200;
 
@@ -116,6 +120,8 @@ export async function runEvaluation<TInput extends Partial<Record<string, string
     provider: options.provider,
     runs,
     isKillSwitchOn: () => Promise.resolve(false),
+    // Synthetic people only: there is no real student whose consent could be missing.
+    hasAiConsent: () => Promise.resolve(true),
     now,
   };
   const results: EvalCaseResult[] = [];
@@ -126,7 +132,7 @@ export async function runEvaluation<TInput extends Partial<Record<string, string
         requestId: `eval-${evalCase.id}`,
         actor: { userId: EVAL_USER_ID, orgId: EVAL_ORG_ID, role: 'owner', branchIds: [] },
       },
-      () => attempt(set.purpose, evalCase.input, deps),
+      () => attempt(set.purpose, evalCase, deps),
     );
     results.push(score(set.purpose, evalCase, outcome));
   }
@@ -190,13 +196,23 @@ function scoreCategory(
 
 type Attempt<TOutput> = { output: TOutput } | { error: AiGatewayError };
 
+function callOptions<TInput extends Partial<Record<string, string>>, TOutput>(
+  purpose: AiPurpose<TInput, TOutput>,
+  evalCase: EvalCase<TOutput>,
+): AiCallOptions {
+  return {
+    ...(purpose.subject === 'student' ? { studentId: EVAL_STUDENT_ID } : {}),
+    ...(evalCase.attachment ? { attachment: evalCase.attachment } : {}),
+  };
+}
+
 async function attempt<TInput extends Partial<Record<string, string>>, TOutput>(
   purpose: AiPurpose<TInput, TOutput>,
-  input: unknown,
+  evalCase: EvalCase<TOutput>,
   deps: Parameters<typeof runAi>[2],
 ): Promise<Attempt<TOutput>> {
   try {
-    const result = await runAi(purpose, input, deps);
+    const result = await runAi(purpose, evalCase.input, deps, callOptions(purpose, evalCase));
     return { output: result.output };
   } catch (error) {
     if (error instanceof AiGatewayError) return { error };

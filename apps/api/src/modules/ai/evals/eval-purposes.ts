@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DOCUMENT_CONSISTENCY, DOCUMENT_EXTRACT } from '../document-purposes';
 import { RULES_REFUSAL_PROBE_PROMPT_V2 } from '../prompts/rules-refusal-probe.v2';
 import { createPurposeRegistry, definePurpose } from '../purpose';
 
@@ -48,6 +49,8 @@ export const RULES_REFUSAL_PROBE = definePurpose({
   description:
     'Evaluation only. Classifies a staff question as in scope or declined, and reports instructions found inside untrusted data.',
   allowedDataClasses: ['personal', 'sensitive'],
+  // Evaluation only, on synthetic text: no student is named.
+  subject: 'none',
   tier: 'fast',
   effort: 'low',
   prompt: RULES_REFUSAL_PROBE_PROMPT_V2,
@@ -67,5 +70,12 @@ export const RULES_REFUSAL_PROBE = definePurpose({
   isDeclined: (output) => output.decision === 'declined',
 });
 
-/** Purposes that exist only for evaluation. Production code never passes this registry. */
-export const EVAL_PURPOSES = createPurposeRegistry([RULES_REFUSAL_PROBE]);
+/**
+ * The registry evaluation runs use: the production purposes, each with its set,
+ * and the purposes that exist only for evaluation. Production code never passes it.
+ */
+export const EVAL_PURPOSES = createPurposeRegistry([
+  RULES_REFUSAL_PROBE,
+  DOCUMENT_EXTRACT,
+  DOCUMENT_CONSISTENCY,
+]);
