@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { runWithContext, type Actor } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import { buildAuthApp, FROM_WEB_APP, TestClock, uniqueSuffix } from './auth-harness';
+import { createFakeStorage, type FakeStorage } from './fake-storage';
 
 /**
  * Organisations with members, on the real database, and the real app with a
@@ -84,6 +85,8 @@ export async function createTestOrganisation(
 export interface SessionApp {
   app: FastifyInstance;
   clock: TestClock;
+  /** The in-memory document store behind the app. The test plays the browser with it. */
+  storage: FakeStorage;
   /** Who the next request comes from. Null for no session. */
   signInAs: (member: TestMember | null) => void;
   request: (
@@ -99,14 +102,17 @@ export async function buildSessionApp(
   options: { logger?: Logger } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
+  const storage = createFakeStorage();
   let current: Actor | null = null;
   const app = await buildAuthApp(db, clock, {
+    storage: storage.storage,
     resolveSession: () => Promise.resolve(current),
     ...(options.logger ? { logger: options.logger } : {}),
   });
   return {
     app,
     clock,
+    storage,
     signInAs: (member) => {
       current = member?.actor ?? null;
     },
@@ -124,4 +130,36 @@ export async function buildSessionApp(
 export function syntheticPhone(): string {
   const digits = randomBytes(5).readUIntBE(0, 5).toString().padStart(9, '0').slice(-9);
   return `9${digits}`;
+}
+
+/**
+ * Records a signed service agreement directly, for tests about what the
+ * onboarding gate unlocks. The real path (generate, upload the signed copy,
+ * check it) is proved in modules/documents/documents.int.test.ts.
+ */
+export async function recordSignedAgreement(
+  db: Database,
+  org: TestOrganisation,
+  studentId: string,
+): Promise<void> {
+  const now = new Date();
+  await runWithContext({ requestId: 'harness', actor: org.owner.actor }, () =>
+    db.tenant.serviceAgreement.create({
+      data: {
+        orgId: org.orgId,
+        studentId,
+        templateId: objectId(),
+        templateVersionId: objectId(),
+        templateVersion: 1,
+        renderedText: 'Synthetic agreement text',
+        renderedSha256: '0'.repeat(64),
+        status: 'signed',
+        generatedByMemberId: org.owner.memberId,
+        generatedAt: now,
+        signedAt: now,
+        signatureMethod: 'signed_copy_upload',
+      },
+      select: { id: true },
+    }),
+  );
 }

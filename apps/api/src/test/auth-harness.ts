@@ -10,6 +10,9 @@ import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
 import { createRoutes } from '../routes';
+import { createFakeStorage, fakeScanner } from './fake-storage';
+import { loadPackLibrary } from '../platform/packs/load-packs';
+import type { DocumentStorage } from '../platform/storage/storage';
 
 export const WEB_ORIGIN = 'http://localhost:5173';
 export const FROM_WEB_APP = { origin: WEB_ORIGIN };
@@ -34,19 +37,38 @@ export function uniqueSuffix(): string {
   return `${Date.now().toString()}-${randomBytes(4).toString('hex')}`;
 }
 
-/** The real app, routes and session resolver on a real database. */
-export function buildAuthApp(
+/** The repository's country packs, as the server loads them. */
+const PACKS_DIRECTORY = new URL('../../../../packs', import.meta.url).pathname;
+
+/**
+ * What the document routes need in a test: a fake store (or the test's own),
+ * the fake scanner, the logger and the repository's packs.
+ */
+export async function documentTestDependencies(
+  logger: Logger,
+  storage: DocumentStorage = createFakeStorage().storage,
+) {
+  return { storage, scan: fakeScanner, logger, packs: await loadPackLibrary(PACKS_DIRECTORY) };
+}
+
+/**
+ * The real app, routes and session resolver on a real database. Storage is an
+ * in-memory fake unless the test passes its own, and the scanner is the fake one.
+ */
+export async function buildAuthApp(
   db: Database,
   clock: TestClock,
-  options: { logger?: Logger; resolveSession?: SessionResolver } = {},
+  options: { logger?: Logger; resolveSession?: SessionResolver; storage?: DocumentStorage } = {},
 ): Promise<FastifyInstance> {
+  const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
   return buildApp({
     env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
-    logger: options.logger ?? createLogger({ level: 'silent', pretty: false }),
+    logger,
     db,
     resolveSession: options.resolveSession ?? createSessionResolver(db, clock.now, false),
     routes: createRoutes({
       db,
+      ...(await documentTestDependencies(logger, options.storage)),
       clock: clock.now,
       encryptionKey: randomBytes(32),
       checkPasswordBreached: () => Promise.resolve(false),
