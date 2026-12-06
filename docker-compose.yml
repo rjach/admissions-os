@@ -47,6 +47,8 @@ services:
     volumes:
       # Keeps downloaded signatures between restarts, so only the first start is slow.
       - clamav-db:/var/lib/clamav
+      # Our limits and alerts. Read-only: nothing in the container may change them.
+      - ./config/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
     healthcheck:
       # The image's own check: clamd answers PING with PONG once signatures are loaded.
       test: ['CMD-SHELL', 'clamdcheck.sh']

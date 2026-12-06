@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { deflateSync } from 'node:zlib';
 import { describe, expect, inject, it } from 'vitest';
 import { captureLogs } from '../../test/log-capture';
 import { checkUpload } from './check-upload';
@@ -20,8 +21,53 @@ const EICAR = [
 
 const CLEAN_PDF = '%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n';
 
-function streamOf(...parts: string[]): Readable {
-  return Readable.from(parts.map((part) => Buffer.from(part, 'latin1')));
+function streamOf(...parts: (string | Buffer)[]): Readable {
+  return Readable.from(
+    parts.map((part) => (Buffer.isBuffer(part) ? part : Buffer.from(part, 'latin1'))),
+  );
+}
+
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+/** More than clamd's 20 MB file limit once inflated, about 25 kB as stored. */
+const INFLATED_MEGABYTES = 25;
+
+/**
+ * A one-page synthetic PDF. clamd reads it by its objects, so no xref table is
+ * needed, but it finds the trailer (and so `/Encrypt`) only after `startxref`.
+ */
+function syntheticPdf(
+  content: Buffer,
+  streamFilter: string,
+  { trailerExtra = '', extraObjects = '' } = {},
+): Buffer {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>',
+  ];
+  const head = objects.map((body, index) => `${String(index + 1)} 0 obj\n${body}\nendobj\n`);
+  return Buffer.concat([
+    Buffer.from(
+      `%PDF-1.7\n${head.join('')}4 0 obj\n<< /Length ${String(content.length)}${streamFilter} >>\nstream\n`,
+      'latin1',
+    ),
+    content,
+    Buffer.from(
+      `\nendstream\nendobj\n${extraObjects}trailer\n<< /Size 6 /Root 1 0 R ${trailerExtra}>>\nstartxref\n0\n%%EOF\n`,
+      'latin1',
+    ),
+  ]);
+}
+
+/** A PDF with the standard security handler: the body cannot be read, so it cannot be scanned. */
+function encryptedPdf(): Buffer {
+  const hash = 'ab'.repeat(32);
+  const fileId = '01'.repeat(16);
+  const encryptDictionary = `5 0 obj\n<< /Filter /Standard /V 1 /R 2 /O <${hash}> /U <${hash}> /P -4 >>\nendobj\n`;
+  return syntheticPdf(Buffer.from('synthetic'), '', {
+    trailerExtra: `/Encrypt 5 0 R /ID [<${fileId}> <${fileId}>] `,
+    extraObjects: encryptDictionary,
+  });
 }
 
 describe('clamd', () => {
@@ -38,6 +84,24 @@ describe('clamd', () => {
   it('passes a clean synthetic PDF', async () => {
     await expect(scanWithClamd(streamOf(CLEAN_PDF), address)).resolves.toEqual({
       verdict: 'clean',
+    });
+  });
+
+  it('flags an encrypted PDF, which it cannot scan', async () => {
+    await expect(scanWithClamd(streamOf(encryptedPdf()), address)).resolves.toEqual({
+      verdict: 'infected',
+      signature: 'Heuristics.Encrypted.PDF',
+    });
+  });
+
+  it('flags a PDF that unpacks past its file limit', async () => {
+    const inflating = syntheticPdf(
+      deflateSync(Buffer.alloc(INFLATED_MEGABYTES * BYTES_PER_MEGABYTE, ' ')),
+      ' /Filter /FlateDecode',
+    );
+    await expect(scanWithClamd(streamOf(inflating), address)).resolves.toEqual({
+      verdict: 'infected',
+      signature: 'Heuristics.Limits.Exceeded.MaxFileSize',
     });
   });
 
