@@ -28,6 +28,10 @@ export const PENDING_SESSION_LIFETIME_MS = 10 * MINUTE_MS;
 // Activity is recorded at most once a minute, so reads do not each become a write.
 const LAST_SEEN_RESOLUTION_MS = MINUTE_MS;
 
+// On MongoDB, Prisma's `{ revokedAt: null }` matches only a stored null, not a
+// field that was never written, and new sessions never write it. Both are "not revoked".
+const NOT_REVOKED = [{ revokedAt: { isSet: false } }, { revokedAt: null }];
+
 const SESSION_FIELDS = {
   id: true,
   userId: true,
@@ -133,7 +137,7 @@ export async function revokeSessionsInOrganisation(
   now: Date,
 ): Promise<number> {
   const result = await globalDb.session.updateMany({
-    where: { userId, activeOrgId: orgId, revokedAt: null },
+    where: { userId, activeOrgId: orgId, OR: NOT_REVOKED },
     data: { revokedAt: now },
   });
   return result.count;

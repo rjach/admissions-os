@@ -259,7 +259,11 @@ describe.each([
       expect.objectContaining({ where: { id: MEMBER }, data: expectedData }),
     );
     expect(fake.global.session.updateMany).toHaveBeenCalledWith({
-      where: { userId: INVITEE, activeOrgId: ORG, revokedAt: null },
+      where: {
+        userId: INVITEE,
+        activeOrgId: ORG,
+        OR: [{ revokedAt: { isSet: false } }, { revokedAt: null }],
+      },
       data: { revokedAt: NOW },
     });
     expect(auditedActions(fake.tenant)).toEqual([auditAction]);
