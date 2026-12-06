@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { requireOrgId } from '../context';
+import { currentContext, requireOrgId } from '../context';
 import { assertDirectoryCall } from './directory-scope';
 import {
   assertGlobalModel,
@@ -57,7 +57,9 @@ function createDirectoryClient(base: PrismaClient) {
         if (!model) {
           throw new TenantScopeError(`Raw command ${operation} is not allowed.`);
         }
-        assertDirectoryCall(model, operation, args as Record<string, unknown>);
+        // Reads need no organisation; writes are refused without one.
+        const actorOrgId = currentContext()?.actor?.orgId;
+        assertDirectoryCall(model, operation, args as Record<string, unknown>, actorOrgId);
         const result: unknown = await query(args);
         return result;
       },

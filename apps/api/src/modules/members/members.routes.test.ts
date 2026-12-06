@@ -1,6 +1,6 @@
 import type { Role } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
-import { parseInviteToken } from '../../platform/auth/invite-token';
+import { MAX_INVITE_FAILURES, parseInviteToken } from '../../platform/auth/invite-token';
 import { revokeSessionsInOrganisation } from '../../platform/auth/session';
 import { hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
@@ -206,6 +206,43 @@ describe('POST /members/invite', () => {
     const response = await invite(fake, actorWithRole('owner'));
     expect(response.json()).toMatchObject({ memberId: MEMBER });
     expect(fake.tenant.membership.create).not.toHaveBeenCalled();
+  });
+
+  it('renews an invite without forgetting the wrong tries made on earlier ones', async () => {
+    const fake = setUp();
+    newPerson(fake);
+    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteFailedAttemptCount: MAX_INVITE_FAILURES - 1,
+    });
+    fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
+    await invite(fake, actorWithRole('owner'));
+    const renewal = fake.tenant.membership.update?.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(Object.keys(renewal.data)).not.toContain('inviteFailedAttemptCount');
+  });
+
+  it('refuses to renew an invite once its wrong tries reach the limit', async () => {
+    const fake = setUp();
+    newPerson(fake);
+    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteFailedAttemptCount: MAX_INVITE_FAILURES,
+    });
+    const response = await invite(fake, actorWithRole('owner'));
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        message: 'Too many wrong tries were made on this person’s invites. It cannot be sent again',
+      },
+    });
+    expect(fake.tenant.membership.update).not.toHaveBeenCalled();
+    expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
   it('answers not_found for a branch outside the organisation', async () => {

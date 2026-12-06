@@ -80,6 +80,7 @@ describe('loadEnv', () => {
     CLOUDINARY_CLOUD_NAME: 'synthetic',
     CLOUDINARY_API_KEY: 'synthetic',
     CLOUDINARY_API_SECRET: 'synthetic',
+    TRUST_PROXY_HOPS: '1',
   };
 
   it('accepts real-looking secrets in production', () => {
@@ -113,6 +114,16 @@ describe('loadEnv', () => {
 
   it('trusts one proxy hop by default', () => {
     expect(loadEnv(validEnv).TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it('requires the number of proxy hops in production, with no default', () => {
+    const withoutHops: Record<string, string> = { ...production };
+    delete withoutHops.TRUST_PROXY_HOPS;
+    expect(() => loadEnv(withoutHops)).toThrow(/TRUST_PROXY_HOPS: Required in production/);
+  });
+
+  it('accepts zero proxy hops in production, for an API reached directly', () => {
+    expect(loadEnv({ ...production, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0);
   });
 
   it('refuses a negative number of proxy hops', () => {

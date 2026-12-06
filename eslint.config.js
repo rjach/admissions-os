@@ -132,6 +132,26 @@ export default tseslint.config(
     files: ['apps/api/src/modules/**/*.ts'],
     ignores: TEST_FILES,
     rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: apiBoundaries,
+          patterns: [
+            {
+              group: ['**/platform/db/database'],
+              allowTypeImports: true,
+              message:
+                'Modules never create or hold a database client. Use the tenant client and directory a handler receives.',
+            },
+            {
+              group: ['**/platform/auth/staff-auth'],
+              allowTypeImports: true,
+              message:
+                'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
+            },
+          ],
+        },
+      ],
       'no-restricted-syntax': [
         'error',
         {
