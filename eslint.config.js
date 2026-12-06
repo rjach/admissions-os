@@ -322,6 +322,23 @@ export default tseslint.config(
         { name: 'fetch', message: 'Call the API through apiRequest() in lib/api-client.ts.' },
         { name: 'localStorage', message: 'No tokens or personal data in browser storage.' },
         { name: 'sessionStorage', message: 'No tokens or personal data in browser storage.' },
+        {
+          name: 'XMLHttpRequest',
+          message:
+            'Call the API through apiRequest(). Files go to storage through lib/storage-upload.ts only.',
+        },
+      ],
+    },
+  },
+  {
+    // The one place a file is sent to storage, with upload progress, which fetch cannot report.
+    files: ['apps/web/src/lib/storage-upload.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Call the API through apiRequest() in lib/api-client.ts.' },
+        { name: 'localStorage', message: 'No tokens or personal data in browser storage.' },
+        { name: 'sessionStorage', message: 'No tokens or personal data in browser storage.' },
       ],
     },
   },

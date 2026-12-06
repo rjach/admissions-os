@@ -1,23 +1,15 @@
 import {
-  AcceptInviteResultSchema,
-  JoinedOrganisationResultSchema,
   SessionSchema,
-  SignedInResultSchema,
   SignInNextResultSchema,
-  SignInResultSchema,
   SwitchOrganisationResultSchema,
-  TwoFactorEnrolmentSchema,
-  type AcceptInviteBody,
-  type AcceptInviteResult,
   type Session,
-  type SignInResult,
-  type TwoFactorEnrolment,
 } from '@aos/shared';
 import { ApiError, apiRequest } from './api-client';
 
 /*
-  Every call to the sign-in API, in one place, so a change to the contract is
-  a change to this file. POSTs that take no input send {} because the API
+  The session calls the signed-in frame needs at once: who is signed in,
+  sign out and switch organisation. The sign-in, two-factor and invite steps
+  are in auth-actions.ts, loaded only with their screens. POSTs that take no input send {} because the API
   refuses an empty JSON body.
 */
 
@@ -40,35 +32,6 @@ export async function fetchSession(signal?: AbortSignal): Promise<Session | null
   }
 }
 
-/** Checks the password. @returns which two-factor step comes next */
-export function signInWithPassword(body: {
-  email: string;
-  password: string;
-}): Promise<SignInResult> {
-  return apiRequest('/auth/sign-in', SignInResultSchema, { method: 'POST', body });
-}
-
-/** Finishes sign-in with an authenticator code. */
-export async function verifyTwoFactorCode(code: string): Promise<void> {
-  await apiRequest('/auth/two-factor', SignedInResultSchema, { method: 'POST', body: { code } });
-}
-
-/** Creates a new authenticator secret. It is shown once and never again. */
-export function startTwoFactorEnrolment(): Promise<TwoFactorEnrolment> {
-  return apiRequest('/auth/two-factor/enrol', TwoFactorEnrolmentSchema, {
-    method: 'POST',
-    body: NO_INPUT,
-  });
-}
-
-/** Proves the authenticator app is set up, which finishes sign-in. */
-export async function confirmTwoFactorEnrolment(code: string): Promise<void> {
-  await apiRequest('/auth/two-factor/enrol/confirm', SignedInResultSchema, {
-    method: 'POST',
-    body: { code },
-  });
-}
-
 /** Ends the session on the server. The caller clears the query cache. */
 export async function signOut(): Promise<void> {
   await apiRequest('/auth/sign-out', SignInNextResultSchema, { method: 'POST', body: NO_INPUT });
@@ -79,23 +42,5 @@ export async function switchOrganisation(organisationId: string): Promise<void> 
   await apiRequest('/auth/switch-organisation', SwitchOrganisationResultSchema, {
     method: 'POST',
     body: { organisationId },
-  });
-}
-
-/**
- * Accepts an invite as a person new to Admissions OS, setting their name and password.
- *
- * @returns `enrol_two_factor` for a new person, whose session now needs two-factor setup;
- *   `sign_in_to_accept` when the email already has an account, which must sign in to accept
- */
-export function acceptInviteAsNewUser(body: AcceptInviteBody): Promise<AcceptInviteResult> {
-  return apiRequest('/auth/accept-invite', AcceptInviteResultSchema, { method: 'POST', body });
-}
-
-/** Accepts an invite as the person already signed in with two-factor. */
-export async function acceptInviteAsCurrentUser(token: string): Promise<void> {
-  await apiRequest('/auth/accept-invite/current-user', JoinedOrganisationResultSchema, {
-    method: 'POST',
-    body: { token },
   });
 }

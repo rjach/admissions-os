@@ -27,6 +27,20 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: A model call does not fit inside a request transaction
+- **We believed:** "Read this document" would be one staff route that calls the gateway, as the area 3 brief and `docs/07-ai-system.md` describe, and that the gateway could send any document a purpose needs.
+- **We learned:** every route that changes data runs its handler inside a Prisma interactive transaction with a five-second limit (`platform/http/route.ts`), and a model reading a passport takes longer; the area 2 upload check has the same limit. The gateway also sent text only, so a document file could not reach a model, and no consent record exists to satisfy the consent check `docs/07` requires before the first purpose that sends student data.
+- **Source of correction:** review (area 3 build)
+- **Changed:** `apps/api/src/modules/ai` (file attachments, `hasAiConsent`, `consent_missing`, `aiRunId` on results), `modules/documents/document-reading.service.ts` (built, not routed), `docs/07-ai-system.md`, `docs/04-data-model.md`, `docs/vendors.md`, `.rstack/plans/release-1.md`
+- **Rule going forward:** never call a model, a scanner or another slow vendor inside a route's transaction. Until a reviewed route option or a job runner exists, such work is built as a service and left unrouted, and the report names the decision.
+
+### 2026-12-06: The fake directory client accepts fields the real one refuses
+- **We believed:** a handler could read any field of the global `Organisation` through `context.directory`, since the unit test's fake directory returned `countryCode` happily.
+- **We learned:** the real directory client (`platform/db/directory-scope.ts`) allows only `id`, `name` and `status` on `Organisation`, and refuses anything else with a `TenantScopeError` (a 500). Checklist generation read `countryCode` to choose the source pack and failed on the first real request. Found by `documents.int.test.ts`; the unit tests passed.
+- **Source of correction:** incident (integration test, Release 1 area 2)
+- **Changed:** `apps/api/src/modules/documents/checklist.service.ts` (source pack fixed to `np` for Release 1, with the reason), `documents.routes.test.ts`, `docs/04-data-model.md`, `.rstack/plans/release-1.md` (decision row).
+- **Rule going forward:** before reading a global model through `context.directory`, check its field is in the directory's readable list; a new field there is a reviewed `platform/db` change. Every route that uses the directory gets an integration test.
+
 ### 2026-12-06: Prisma's `contains` on MongoDB is a raw regular expression
 - **We believed:** a Prisma `contains` filter matches literal text, as it does on SQL databases, so search text could be passed straight in.
 - **We learned:** on MongoDB, Prisma 6 sends `contains` as an unescaped `$regex`. A search for `.*(` failed the request with a 500, and any search text could have been a pattern, including a slow one. Found by `students.int.test.ts` against the real database; unit tests with a fake client could not see it.

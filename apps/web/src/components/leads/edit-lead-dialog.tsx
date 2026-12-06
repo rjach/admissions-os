@@ -25,7 +25,7 @@ import { useState, type SubmitEvent } from 'react';
 import { IntakePicker } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
-import { updateLead } from '@/lib/leads-api';
+import { updateLead } from '@/lib/leads-actions';
 import { useLeadRefresh } from './use-lead-refresh';
 
 type Level = (typeof STUDY_LEVELS)[number];

@@ -16,6 +16,7 @@ import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
 import { createRoutes } from '../routes';
 import {
+  documentTestDependencies,
   base32Decode,
   SYNTHETIC_PASSWORD,
   uniqueSuffix,
@@ -42,14 +43,16 @@ export async function buildAdminApp(
     adminOrigin: ADMIN_ORIGIN,
   });
   await seedDraftPlans(db);
+  const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
   return buildApp({
     env: { WEB_ORIGIN, ADMIN_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
-    logger: options.logger ?? createLogger({ level: 'silent', pretty: false }),
+    logger,
     db,
     resolveSession: createSessionResolver(db, clock.now, false),
     resolveAdminSession: createAdminSessionResolver(db.adminAuth, clock.now, false),
     routes: createRoutes({
       db,
+      ...(await documentTestDependencies(logger)),
       clock: clock.now,
       encryptionKey,
       checkPasswordBreached,

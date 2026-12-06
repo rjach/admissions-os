@@ -12,6 +12,8 @@ export interface AiGatewaySetup {
   fetch: typeof fetch;
   /** The per-feature, per-tenant kill switch, from feature flags once they exist. */
   isKillSwitchOn: (purposeId: string, orgId: string) => Promise<boolean>;
+  /** Whether a student's consent to AI processing and to sending data abroad is recorded. */
+  hasAiConsent: AiGatewayDeps['hasAiConsent'];
   now?: () => Date;
 }
 
@@ -20,7 +22,7 @@ export interface AiGatewaySetup {
  * application code gets them, so the production registry, the configured
  * provider and the database-backed budget cannot be swapped by a caller.
  *
- * @param setup - Database, AI settings, fetch and kill switch
+ * @param setup - Database, AI settings, fetch, kill switch and consent check
  * @returns The dependencies to pass to runAi
  * @throws Error when a configured model has no price
  */
@@ -31,6 +33,7 @@ export function createAiGatewayDeps(setup: AiGatewaySetup): AiGatewayDeps {
     provider: aiProviderFromEnv(setup.env, setup.fetch),
     runs: createAiRunStore(setup.database),
     isKillSwitchOn: setup.isKillSwitchOn,
+    hasAiConsent: setup.hasAiConsent,
     now: setup.now ?? (() => new Date()),
   };
 }

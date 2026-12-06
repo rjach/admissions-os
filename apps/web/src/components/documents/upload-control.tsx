@@ -1,0 +1,172 @@
+import type { UploadCompletion } from '@aos/shared';
+import { Button, FormMessage, Progress, toast } from '@aos/ui';
+import { useMutation } from '@tanstack/react-query';
+import { RotateCw, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { completeUpload } from '@/lib/documents-actions';
+import { documentFailureMessage } from '@/lib/document-errors';
+import { REJECTION_REASON_LABELS } from '@/lib/document-labels';
+import { uploadDocument, type StorageTicket, type UploadSteps } from '@/lib/storage-upload';
+
+/** The file types the upload check accepts. It decides by the file's bytes; this only narrows the picker. */
+const ACCEPTED_FILES = 'application/pdf,image/jpeg,image/png,image/heic,.pdf,.jpg,.jpeg,.png,.heic';
+
+/**
+ * Uploads one file straight to storage with a ticket, then asks the API to
+ * check it. Shows progress and a way to cancel while the file moves, and
+ * says plainly what the check found. A file whose check could not finish
+ * stays in quarantine; "Check again" asks for the check once more.
+ */
+export function UploadControl({
+  studentId,
+  name,
+  label,
+  requestTicket,
+  onUploaded,
+  send,
+}: {
+  studentId: string;
+  /** What is uploaded, for the progress label: "Passport". */
+  name: string;
+  /** The button: "Upload" or "Upload a new version". */
+  label: string;
+  requestTicket: () => Promise<StorageTicket>;
+  /** Called after every completed check, so the file can refresh. */
+  onUploaded: () => Promise<unknown>;
+  /** For tests: replaces the transfer to storage. */
+  send?: UploadSteps['send'];
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const controller = useRef<AbortController | null>(null);
+  const [percent, setPercent] = useState<number | undefined>();
+  const [waitingDocumentId, setWaitingDocumentId] = useState<string | null>(null);
+
+  // Leaving the screen stops an upload in flight.
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const settle = async (result: UploadCompletion) => {
+    setWaitingDocumentId(result.outcome === 'pending' ? result.documentId : null);
+    if (result.outcome === 'clean') toast.success(`${name} uploaded and checked`);
+    await onUploaded();
+  };
+
+  const upload = useMutation({
+    mutationFn: (file: File) => {
+      controller.current = new AbortController();
+      setPercent(0);
+      return uploadDocument(
+        {
+          requestTicket,
+          complete: (documentId) => completeUpload(studentId, documentId),
+          ...(send ? { send } : {}),
+        },
+        file,
+        setPercent,
+        controller.current.signal,
+      );
+    },
+    onSuccess: settle,
+    onSettled: () => {
+      controller.current = null;
+      setPercent(undefined);
+    },
+  });
+
+  const recheck = useMutation({
+    mutationFn: (documentId: string) => completeUpload(studentId, documentId),
+    onSuccess: settle,
+  });
+
+  function choose(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Clear the input so choosing the same file again starts a new upload.
+    event.target.value = '';
+    if (!file) return;
+    setWaitingDocumentId(null);
+    recheck.reset();
+    upload.mutate(file);
+  }
+
+  const outcome = upload.data ?? recheck.data;
+  const failure = upload.error ?? recheck.error;
+
+  return (
+    <div className="grid w-full justify-items-start gap-2 sm:w-auto sm:justify-items-end">
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPTED_FILES}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={choose}
+      />
+      {upload.isPending ? (
+        <div className="flex w-full items-center gap-2 sm:w-56">
+          <Progress label={`Uploading ${name}`} {...(percent === 100 ? {} : { value: percent })} />
+          <span className="text-muted-foreground tabular w-24 shrink-0 text-xs">
+            {percent === 100 ? 'Checking' : `${String(percent ?? 0)}%`}
+          </span>
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={`Cancel the upload of ${name}`}
+            onClick={() => controller.current?.abort()}
+            disabled={percent === 100}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+      ) : waitingDocumentId ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          pending={recheck.isPending}
+          onClick={() => recheck.mutate(waitingDocumentId)}
+        >
+          <RotateCw aria-hidden="true" />
+          {recheck.isPending ? 'Checking' : 'Check again'}
+        </Button>
+      ) : (
+        <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
+          <Upload aria-hidden="true" />
+          {label}
+        </Button>
+      )}
+      <UploadOutcome outcome={upload.isPending ? undefined : outcome} failure={failure} />
+    </div>
+  );
+}
+
+function UploadOutcome({
+  outcome,
+  failure,
+}: {
+  outcome: UploadCompletion | undefined;
+  failure: unknown;
+}) {
+  if (failure) {
+    return (
+      <FormMessage>
+        {documentFailureMessage(failure, 'Could not upload the file. Try again.')}
+      </FormMessage>
+    );
+  }
+  if (outcome?.outcome === 'rejected') {
+    return (
+      <FormMessage>
+        {outcome.rejectionReason
+          ? REJECTION_REASON_LABELS[outcome.rejectionReason]
+          : 'The upload check refused this file.'}
+      </FormMessage>
+    );
+  }
+  if (outcome?.outcome === 'pending') {
+    return (
+      <p role="status" className="text-muted-foreground max-w-xs text-xs leading-snug">
+        The file arrived, but its check has not finished. It stays unusable until the check passes.
+      </p>
+    );
+  }
+  return null;
+}

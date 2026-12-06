@@ -23,9 +23,11 @@ import {
   CalendarCheck,
   ChartColumn,
   Contact,
+  FileText,
   GraduationCap,
   ListChecks,
   MapPin,
+  SearchCheck,
   Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -37,7 +39,9 @@ type Place =
   | '/dashboard'
   | '/leads'
   | '/students'
+  | '/review'
   | '/tasks'
+  | '/templates'
   | '/settings/organisation'
   | '/settings/branches'
   | '/settings/team';
@@ -70,7 +74,19 @@ const WORK: NavItem[] = [
     icon: <GraduationCap aria-hidden="true" />,
     action: 'student.read',
   },
+  {
+    to: '/review',
+    label: 'Review',
+    icon: <SearchCheck aria-hidden="true" />,
+    action: 'review.read',
+  },
   { to: '/tasks', label: 'Tasks', icon: <ListChecks aria-hidden="true" />, action: 'task.read' },
+  {
+    to: '/templates',
+    label: 'Templates',
+    icon: <FileText aria-hidden="true" />,
+    action: 'template.read',
+  },
 ];
 
 const SETTINGS: NavItem[] = [

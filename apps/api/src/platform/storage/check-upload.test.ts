@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { captureLogs } from '../../test/log-capture';
@@ -72,11 +73,16 @@ function fakeStore(options: FakeOptions = {}): FakeStore {
 const file = { orgId: ORG_A, storageKey: QUARANTINE_KEY };
 
 describe('checkUpload', () => {
-  it('releases a clean file and returns its new key', async () => {
+  it('releases a clean file and returns its new key, its facts and its hash', async () => {
     const store = fakeStore();
     await expect(checkUpload(file, store.deps)).resolves.toEqual({
       status: 'clean',
       storageKey: DOCUMENT_KEY,
+      kind: 'image',
+      bytes: PDF_BYTES.length,
+      format: 'pdf',
+      pages: 2,
+      sha256: createHash('sha256').update(PDF_BYTES, 'latin1').digest('hex'),
     });
     expect(store.calls).toEqual([
       `describe ${QUARANTINE_KEY}`,
@@ -92,6 +98,16 @@ describe('checkUpload', () => {
     });
     await checkUpload(file, store.deps);
     expect(store.scanned.join('')).toBe('%PDF-1.7\nrest');
+  });
+
+  it('hashes the whole stream, not only the first chunk', async () => {
+    const store = fakeStore({
+      content: ['%PD', 'F-1.7', '\nrest'],
+      description: { kind: 'image', bytes: 13, format: 'pdf', pages: 1 },
+    });
+    await expect(checkUpload(file, store.deps)).resolves.toMatchObject({
+      sha256: createHash('sha256').update('%PDF-1.7\nrest', 'latin1').digest('hex'),
+    });
   });
 
   it('reads the type from bytes split across chunks', async () => {

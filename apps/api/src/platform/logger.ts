@@ -48,6 +48,28 @@ const SENSITIVE_FIELDS = [
   'title',
   // Free text an admin writes about a tenant; it can name people.
   'reason',
+  // Documents, templates and agreements (Release 1, area 2): reasons a student reads,
+  // sealed checklist facts and finding values, generated agreement text, and the
+  // signed links and form fields of uploads and downloads. (`signature` stays readable:
+  // the upload check logs the malware signature name under it.)
+  'statusReason',
+  'decisionReason',
+  'revokeReason',
+  'resolutionNote',
+  'factsSealed',
+  'facts',
+  'valuesSealed',
+  'renderedText',
+  'services',
+  'fees',
+  'institutions',
+  'uploadUrl',
+  'url',
+  'fields',
+  // AI document reading (Release 1, area 3): values copied from a document, and the
+  // name pairs sent for comparison across scripts.
+  'valueAsWritten',
+  'namePairs',
 ];
 
 const REDACT_PATHS = [

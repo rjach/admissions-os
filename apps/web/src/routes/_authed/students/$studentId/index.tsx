@@ -2,6 +2,7 @@ import { can, type Student } from '@aos/shared';
 import { buttonVariants, DescriptionList, Section } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { AgreementGlance } from '@/components/agreements/agreement-glance';
 import { AddNoteForm } from '@/components/notes/add-note-form';
 import { useBranchNames } from '@/components/pickers';
 import { RecordTasks } from '@/components/tasks/record-tasks';
@@ -59,6 +60,7 @@ function StudentOverview() {
         <Section title="At a glance">
           <DescriptionList items={glanceOf(student, branchName(student.branchId))} />
         </Section>
+        {can(role, 'agreement.read') ? <AgreementGlance studentId={student.id} /> : null}
       </div>
       <div className="grid content-start gap-8">
         <RecordTasks subject={{ type: 'student', id: student.id }} role={role} />

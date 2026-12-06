@@ -29,7 +29,7 @@ import { useState, type SubmitEvent } from 'react';
 import { BranchSelect, IntakePicker } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { LANGUAGE_LABELS, optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
-import { updateStudentProfile } from '@/lib/students-api';
+import { updateStudentProfile } from '@/lib/students-actions';
 import { DateOfBirthField } from './date-of-birth-field';
 import { useStudentRefresh } from './use-student-refresh';
 

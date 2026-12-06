@@ -14,7 +14,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { RoleSelect, type AssignableRole } from '@/components/role-select';
 import { ApiError } from '@/lib/api-client';
-import { changeMemberRole, memberKeys } from '@/lib/members-api';
+import { memberKeys } from '@/lib/members-api';
+import { changeMemberRole } from '@/lib/members-actions';
 import { ROLE_LABELS } from '@/lib/roles';
 
 function startingRole(member: Member): AssignableRole {

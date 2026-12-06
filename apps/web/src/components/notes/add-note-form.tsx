@@ -2,7 +2,8 @@ import { NoteTextSchema, type WRITABLE_NOTE_KINDS } from '@aos/shared';
 import { Button, Field, FormMessage, SegmentedControl, Textarea, toast } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
-import { addStudentNote, studentKeys } from '@/lib/students-api';
+import { studentKeys } from '@/lib/students-api';
+import { addStudentNote } from '@/lib/students-actions';
 
 type WritableKind = (typeof WRITABLE_NOTE_KINDS)[number];
 

@@ -15,11 +15,8 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
-import {
-  organisationKeys,
-  organisationQueryOptions,
-  updateOrganisation,
-} from '@/lib/organisation-api';
+import { organisationKeys, organisationQueryOptions } from '@/lib/organisation-api';
+import { updateOrganisation } from '@/lib/organisation-actions';
 
 const crumbs = (
   <>

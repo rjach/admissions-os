@@ -3,7 +3,8 @@ import { Button, formatIsoDate } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect } from 'react';
-import { revealStudentField, studentKeys } from '@/lib/students-api';
+import { studentKeys } from '@/lib/students-api';
+import { revealStudentField } from '@/lib/students-actions';
 
 /** A revealed value hides itself after this long, so it is not left on a screen in a busy office. */
 const REVEAL_LIFETIME_MS = 60_000;

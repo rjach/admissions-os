@@ -14,6 +14,11 @@ import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
 import { loadPackLibrary } from './platform/packs/load-packs';
 import { createPostHogErrorSink } from './platform/posthog-errors';
+import { createScanner } from './platform/storage/clamav';
+import {
+  createCloudinaryStorage,
+  unconfiguredStorage,
+} from './platform/storage/cloudinary-storage';
 import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -63,8 +68,28 @@ async function main(): Promise<void> {
         adminOrigin,
       })
     : undefined;
+  // Both are required in production (config/env.ts). Elsewhere, without them, uploads report
+  // that storage is not configured, or stay in quarantine because nothing can scan them.
+  const storage =
+    env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
+      ? createCloudinaryStorage({
+          cloudName: env.CLOUDINARY_CLOUD_NAME,
+          apiKey: env.CLOUDINARY_API_KEY,
+          apiSecret: env.CLOUDINARY_API_SECRET,
+        })
+      : unconfiguredStorage;
+  const scan = createScanner(
+    env.CLAMAV_HOST && env.CLAMAV_PORT
+      ? { host: env.CLAMAV_HOST, port: env.CLAMAV_PORT }
+      : undefined,
+    logger,
+  );
   const routes = createRoutes({
     db,
+    storage,
+    scan,
+    logger,
+    packs,
     clock,
     encryptionKey: env.AUTH_ENCRYPTION_KEY,
     checkPasswordBreached,

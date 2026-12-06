@@ -6,24 +6,37 @@ import { adminStaffRoutes } from './modules/admin-staff';
 import { adminTenantRoutes } from './modules/admin-tenants';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
+import { agreementRoutes, documentRoutes } from './modules/documents';
 import { homeRoutes } from './modules/home';
 import { leadRoutes } from './modules/leads';
 import { inviteMember, memberRoutes } from './modules/members';
 import { organisationRoutes } from './modules/organisation';
 import { studentRoutes } from './modules/students';
 import { taskRoutes } from './modules/tasks';
+import { templateRoutes } from './modules/templates';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { deriveFieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
 import type { RegisteredRoute } from './platform/http/route';
 import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
+import type { UploadCheckDependencies } from './platform/storage/check-upload';
+import type { DocumentStorage } from './platform/storage/storage';
+import type { PackLibrary } from '@aos/shared/packs';
 
 export interface RouteListDependencies extends StaffAuthDependencies {
   /** Invite links point at the web app. */
   webOrigin: string;
   /** Present only when the admin portal is configured (ADMIN_ORIGIN is set). */
   adminAccounts?: AdminAccounts;
+  /** Student documents. Reports "storage not configured" when no credentials are set. */
+  storage: DocumentStorage;
+  /** The malware scanner. Without clamd every scan fails and uploads stay in quarantine. */
+  scan: UploadCheckDependencies['scan'];
+  /** For the upload check's own lines: storage keys and reasons, never file content. */
+  logger: UploadCheckDependencies['logger'];
+  /** The validated country packs, loaded at start-up. */
+  packs: PackLibrary;
 }
 
 function adminPortalRoutes(
@@ -75,6 +88,16 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...studentRoutes({ fieldKey }),
     ...taskRoutes({ clock }),
     ...homeRoutes({ clock }),
+    ...documentRoutes({
+      storage: dependencies.storage,
+      scan: dependencies.scan,
+      logger: dependencies.logger,
+      packs: dependencies.packs,
+      fieldKey,
+      clock,
+    }),
+    ...agreementRoutes({ storage: dependencies.storage, clock }),
+    ...templateRoutes({ clock }),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

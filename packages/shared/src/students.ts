@@ -47,9 +47,8 @@ const MANAGERS = ['owner', 'branch_manager'] as const;
 
 /**
  * Who may move a student between stages. Gates from `docs/03-workflows.md`
- * (consent, signed agreement, file approval, CoE) are added to the service
- * when the records they read exist: consent and agreement with the portal and
- * documents areas, CoE with applications. Until then this table is the only check.
+ * sit on top, in STUDENT_STAGE_GATES: signed agreement and file approval are
+ * enforced; consent arrives with the portal and CoE with applications.
  */
 export const STUDENT_STAGE_MACHINE: StageMachine<StudentStage> = {
   onboarding: [
@@ -87,6 +86,32 @@ export const STUDENT_STAGE_MACHINE: StageMachine<StudentStage> = {
   // Reopening a withdrawn student is a manager's decision.
   withdrawn: [{ to: 'onboarding', roles: MANAGERS }],
 };
+
+/**
+ * Gates (`docs/03-workflows.md`): a condition a named person completes before
+ * the student moves on. The onboarding gates block the documents stage; the
+ * file approval blocks applications. Moves back and withdrawals are never gated.
+ */
+export const STUDENT_STAGE_GATES = ['signed_agreement', 'file_approval'] as const;
+export type StudentStageGate = (typeof STUDENT_STAGE_GATES)[number];
+
+const GATED_MOVES: readonly {
+  from: StudentStage;
+  to: StudentStage;
+  gates: readonly StudentStageGate[];
+}[] = [
+  { from: 'onboarding', to: 'documents', gates: ['signed_agreement'] },
+  { from: 'documents', to: 'applications', gates: ['signed_agreement', 'file_approval'] },
+];
+
+/**
+ * The gates a stage move must pass, on top of the stage machine.
+ *
+ * @returns The gates, empty when the move has none
+ */
+export function gatesForMove(from: StudentStage, to: StudentStage): readonly StudentStageGate[] {
+  return GATED_MOVES.find((move) => move.from === from && move.to === to)?.gates ?? [];
+}
 
 /**
  * Sensitive fields on the student record. Stored encrypted, never in a list,

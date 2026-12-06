@@ -1,11 +1,13 @@
 import { z } from 'zod';
-import { type Effort } from './purpose';
+import { type AttachmentMediaType, type Effort } from './purpose';
 
 /** One request to a model. The gateway builds it; nothing else does. */
 export interface ModelRequest {
   model: string;
   system: string;
   userMessage: string;
+  /** One file the model reads, sent before the text of the user turn. */
+  attachment?: { mediaType: AttachmentMediaType; base64: string };
   maxOutputTokens: number;
   effort: Effort;
   /** The response must be one JSON object matching this schema. */
@@ -115,13 +117,29 @@ async function send(
   }
 }
 
+// A PDF is a `document` block and an image an `image` block, each with a base64 source.
+// Source: claude-api skill, typescript/claude-api/README.md ("Base64") and files-api.md
+// ("PDF / Text Document"), read 6 December 2026.
+const PDF_MEDIA_TYPE: AttachmentMediaType = 'application/pdf';
+
+function userContent(request: ModelRequest): string | Record<string, unknown>[] {
+  const attachment = request.attachment;
+  if (!attachment) return request.userMessage;
+  const source = { type: 'base64', media_type: attachment.mediaType, data: attachment.base64 };
+  const fileBlock =
+    attachment.mediaType === PDF_MEDIA_TYPE
+      ? { type: 'document', source }
+      : { type: 'image', source };
+  return [fileBlock, { type: 'text', text: request.userMessage }];
+}
+
 function requestBody(request: ModelRequest): Record<string, unknown> {
   // Thinking is left at the model's default (adaptive where supported); effort sets its depth.
   return {
     model: request.model,
     max_tokens: request.maxOutputTokens,
     system: request.system,
-    messages: [{ role: 'user', content: request.userMessage }],
+    messages: [{ role: 'user', content: userContent(request) }],
     output_config: {
       effort: request.effort,
       format: { type: 'json_schema', schema: request.outputJsonSchema },

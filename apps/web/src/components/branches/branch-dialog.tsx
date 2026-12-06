@@ -16,7 +16,8 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
-import { branchKeys, createBranch, updateBranch } from '@/lib/organisation-api';
+import { branchKeys } from '@/lib/organisation-api';
+import { createBranch, updateBranch } from '@/lib/organisation-actions';
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict')

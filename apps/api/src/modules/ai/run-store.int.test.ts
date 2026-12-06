@@ -61,6 +61,7 @@ function gatewayDeps(modelProvider: ModelProvider, budget = 10_000): AiGatewayDe
     provider: modelProvider,
     runs: createAiRunStore(db),
     isKillSwitchOn: () => Promise.resolve(false),
+    hasAiConsent: () => Promise.resolve(true),
     now: () => NOW,
   };
 }

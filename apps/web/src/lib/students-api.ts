@@ -1,20 +1,10 @@
 import {
   DEFAULT_PAGE_SIZE,
-  NoteChangeResultSchema,
   pageOf,
-  RevealedStudentFieldSchema,
-  SENSITIVE_STUDENT_FIELDS,
-  StudentChangeResultSchema,
   StudentListItemSchema,
   StudentSchema,
   TimelineEntrySchema,
-  type AssignStudentBody,
-  type CreateNoteBody,
-  type CreateStudentBody,
-  type SensitiveStudentField,
   type StudentListQuery,
-  type StudentStage,
-  type UpdateStudentProfileBody,
 } from '@aos/shared';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
@@ -92,49 +82,4 @@ export function studentTimelineQueryOptions(studentId: string) {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
-}
-
-export function createStudent(body: CreateStudentBody) {
-  return apiRequest('/students', StudentChangeResultSchema, { method: 'POST', body });
-}
-
-export function updateStudentProfile(studentId: string, body: UpdateStudentProfileBody) {
-  return apiRequest(`/students/${segment(studentId)}`, StudentChangeResultSchema, {
-    method: 'PATCH',
-    body,
-  });
-}
-
-export function assignStudent(studentId: string, body: AssignStudentBody) {
-  return apiRequest(`/students/${segment(studentId)}/assign`, StudentChangeResultSchema, {
-    method: 'POST',
-    body,
-  });
-}
-
-export function changeStudentStage(studentId: string, stage: StudentStage) {
-  return apiRequest(`/students/${segment(studentId)}/stage`, StudentChangeResultSchema, {
-    method: 'POST',
-    body: { stage },
-  });
-}
-
-export function addStudentNote(studentId: string, body: CreateNoteBody) {
-  return apiRequest(`/students/${segment(studentId)}/notes`, NoteChangeResultSchema, {
-    method: 'POST',
-    body,
-  });
-}
-
-/**
- * Reads one sensitive field in clear. Each call is audited by the API and
- * appears on the student's timeline. The value is never cached: it lives only
- * in the mutation that asked for it, and is gone when the person hides it.
- */
-export function revealStudentField(studentId: string, field: SensitiveStudentField) {
-  return apiRequest(
-    `/students/${segment(studentId)}/reveal/${SENSITIVE_STUDENT_FIELDS[field]}`,
-    RevealedStudentFieldSchema,
-    { method: 'POST', body: {} },
-  );
 }

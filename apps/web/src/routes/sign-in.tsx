@@ -5,7 +5,7 @@ import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { Button, Field, FormMessage, Input } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
-import { signInWithPassword } from '@/lib/auth-api';
+import { signInWithPassword } from '@/lib/auth-actions';
 import { hasHeldInviteToken } from '@/lib/held-invite';
 
 export const Route = createFileRoute('/sign-in')({

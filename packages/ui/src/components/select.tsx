@@ -45,7 +45,9 @@ export function Select<Value extends string>({
   const hasDescriptions = options.some((option) => option.description);
   return (
     <SelectPrimitive.Root
-      value={value || undefined}
+      // Radix reads '' as "nothing chosen, show the placeholder". Passing undefined instead
+      // would make the select uncontrolled until the first choice, which React warns about.
+      value={value}
       onValueChange={(next) => {
         const chosen = options.find((option) => option.value === next);
         if (chosen) onChange(chosen.value);

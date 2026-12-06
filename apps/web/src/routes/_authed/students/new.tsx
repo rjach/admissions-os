@@ -32,7 +32,8 @@ import { homeKeys } from '@/lib/home-api';
 import { LANGUAGE_LABELS, optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
 import { directoryQueryOptions } from '@/lib/members-api';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
-import { createStudent, studentKeys } from '@/lib/students-api';
+import { studentKeys } from '@/lib/students-api';
+import { createStudent } from '@/lib/students-actions';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 
 const crumbs = (

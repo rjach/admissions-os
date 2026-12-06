@@ -1,6 +1,12 @@
 import {
   Button,
   ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -11,7 +17,7 @@ import {
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api-client';
 
 /**
@@ -25,6 +31,7 @@ export function StageMenu<Stage extends string>({
   change,
   onChanged,
   confirm = {},
+  explainRefusal,
 }: {
   nextStages: readonly Stage[];
   labels: Record<Stage, string>;
@@ -32,8 +39,14 @@ export function StageMenu<Stage extends string>({
   onChanged: () => Promise<unknown>;
   /** Stages that need a confirmation, with the sentence that says what happens. */
   confirm?: Partial<Record<Stage, string>>;
+  /**
+   * Explains a move the API refused because a step is not done, such as a
+   * signed agreement. Returns null for any other failure.
+   */
+  explainRefusal?: (error: unknown) => ReactNode;
 }) {
   const [confirming, setConfirming] = useState<Stage | null>(null);
+  const [refusal, setRefusal] = useState<ReactNode>(null);
   const move = useMutation({
     mutationFn: change,
     onSuccess: async (_, stage) => {
@@ -42,6 +55,12 @@ export function StageMenu<Stage extends string>({
       await onChanged();
     },
     onError: (error) => {
+      const explanation = explainRefusal?.(error) ?? null;
+      if (explanation) {
+        setConfirming(null);
+        setRefusal(explanation);
+        return;
+      }
       if (error instanceof ApiError && error.code === 'conflict') void onChanged();
       if (confirming) return;
       toast.error(failureMessage(error));
@@ -93,6 +112,22 @@ export function StageMenu<Stage extends string>({
           {move.isError ? <FormMessage>{failureMessage(move.error)}</FormMessage> : null}
         </ConfirmDialog>
       ) : null}
+      <Dialog open={refusal !== null} onOpenChange={(open) => !open && setRefusal(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>This move needs a step first</DialogTitle>
+            <DialogDescription>
+              The stage did not change. A named person must complete each step below.
+            </DialogDescription>
+          </DialogHeader>
+          {refusal}
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setRefusal(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

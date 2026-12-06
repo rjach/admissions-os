@@ -1,14 +1,7 @@
-import {
-  pageOf,
-  TaskChangeResultSchema,
-  TaskSchema,
-  type CreateTaskBody,
-  type TASK_STATES,
-  type UpdateTaskBody,
-} from '@aos/shared';
+import { pageOf, TaskSchema, type TASK_STATES } from '@aos/shared';
 import { infiniteQueryOptions } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
-import { segment, withQuery } from './query-string';
+import { withQuery } from './query-string';
 
 const TaskPageSchema = pageOf(TaskSchema);
 
@@ -40,21 +33,4 @@ export function taskListQueryOptions(filters: TaskFilters) {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
-}
-
-export function createTask(body: CreateTaskBody) {
-  return apiRequest('/tasks', TaskChangeResultSchema, { method: 'POST', body });
-}
-
-export function updateTask(taskId: string, body: UpdateTaskBody) {
-  return apiRequest(`/tasks/${segment(taskId)}`, TaskChangeResultSchema, { method: 'PATCH', body });
-}
-
-/** Marks a task done, or open again. */
-export function setTaskDone(taskId: string, done: boolean) {
-  return apiRequest(
-    `/tasks/${segment(taskId)}/${done ? 'complete' : 'reopen'}`,
-    TaskChangeResultSchema,
-    { method: 'POST', body: {} },
-  );
 }
