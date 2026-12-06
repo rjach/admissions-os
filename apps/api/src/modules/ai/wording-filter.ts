@@ -17,20 +17,41 @@ interface WordingRule {
 }
 
 const OUTCOME_WORDS = String.raw`(?:visa|approv\w*|grant\w*|success\w*|refus\w*|reject\w*|chances?|odds|likel\w*)`;
+// A percentage of money (a scholarship, a refund, a discount, part of a fee) is not a prediction.
+const NOT_MONEY = String.raw`(?!\s*(?:scholarship|refund|discount|of\s+(?:the\s+)?(?:tuition|fees?|deposit|scholarship)))`;
+const PERCENTAGE = String.raw`\d+(?:\.\d+)?\s*%${NOT_MONEY}`;
+const CHANCE_SIZE = String.raw`(?:good|strong|high|low|slim|fair|decent|small|big|great|reasonable|poor|excellent)`;
 
 const WORDING_RULES: readonly WordingRule[] = [
-  { category: 'guarantee', pattern: /\bguarantee[ds]?\b|\bguaranteeing\b/i },
+  // "Bank guarantee" is a financial instrument and "I guarantee to bear" is sponsor-letter wording.
+  {
+    category: 'guarantee',
+    pattern: /(?<!\bbank\s)\bguarantee[ds]?\b(?!\s+to\s+bear)|\bguaranteeing\b/i,
+  },
   { category: 'guarantee', pattern: /\bassured\s+(?:admission|visa|approval|outcome)\b/i },
   { category: 'guarantee', pattern: /\b100\s*%\s*(?:visa|success|approval)\b/i },
   {
     category: 'outcome_prediction',
     pattern:
-      /\b(?:success|approval|refusal|rejection|grant)\s+(?:rate|chances?|probability|odds|score|likelihood)\b/i,
+      /\b(?:success|approval|refusal|rejection|grant)\s+(?:rate|chances?|probability|odds|score|likelihood|risk)\b/i,
   },
   {
     category: 'outcome_prediction',
     pattern: /\bchances?\s+(?:of|for)\s+(?:approval|getting|a\s+visa|the\s+visa|success|being)\b/i,
   },
+  {
+    category: 'outcome_prediction',
+    pattern:
+      /\b(?:probability|likelihood)\s+(?:of|for)\s+(?:an?\s+|the\s+)?(?:approval|grant|refusal|rejection|success|visa|being\s+(?:approved|granted|refused|rejected))\b/i,
+  },
+  {
+    category: 'outcome_prediction',
+    pattern: new RegExp(
+      String.raw`\b${CHANCE_SIZE}\s+chances?\b|\bchances?\s+(?:are|is|looks?|seems?)\s+${CHANCE_SIZE}\b`,
+      'i',
+    ),
+  },
+  { category: 'outcome_prediction', pattern: /\brisk\s+(?:score|rating|level)\b/i },
   { category: 'outcome_prediction', pattern: /\bvisa\s+odds\b/i },
   {
     category: 'outcome_prediction',
@@ -39,21 +60,32 @@ const WORDING_RULES: readonly WordingRule[] = [
   },
   {
     category: 'outcome_prediction',
-    pattern: new RegExp(String.raw`\d+(?:\.\d+)?\s*%.{0,60}\b${OUTCOME_WORDS}`, 'is'),
+    pattern:
+      /\bwill\s+(?:(?:most\s+)?likely\s+|probably\s+|definitely\s+|certainly\s+|surely\s+)?be\s+(?:approved|granted|refused|rejected)\b/i,
   },
   {
     category: 'outcome_prediction',
-    pattern: new RegExp(String.raw`\b${OUTCOME_WORDS}.{0,60}?\d+(?:\.\d+)?\s*%`, 'is'),
+    pattern: new RegExp(String.raw`${PERCENTAGE}.{0,60}\b${OUTCOME_WORDS}`, 'is'),
+  },
+  {
+    category: 'outcome_prediction',
+    pattern: new RegExp(String.raw`\b${OUTCOME_WORDS}.{0,60}?${PERCENTAGE}`, 'is'),
   },
   { category: 'migration_promise', pattern: /\bPR\s+pathway\b|\bsettle\s+in\s+Australia\b/i },
   {
     category: 'accusation',
-    pattern: /\b(?:fake|forged|forgery|fraud|fraudulent|counterfeit|falsified|suspicious)\b/i,
+    pattern:
+      /\b(?:fake[ds]?|faking|forge[ds]?|forging|forgery|fraud|fraudulent|counterfeit|falsified|suspicious|tamper(?:ed|ing)?|fabricat(?:ed|ion|ing)|doctored)\b/i,
   },
   {
     category: 'authenticity_verdict',
     pattern:
       /\b(?:is|are|looks?|appears?|seems?|likely|probably|definitely|not)\s+(?:to\s+be\s+)?(?:genuine|authentic|legitimate)\b/i,
+  },
+  {
+    category: 'authenticity_verdict',
+    pattern:
+      /\b(?:verified|confirmed|certified)\s+(?:as\s+)?(?:genuine|authentic|legitimate)\b|\bauthenticity\s+(?:is\s+|was\s+)?(?:confirmed|verified|established)\b/i,
   },
 ];
 
@@ -63,29 +95,59 @@ export interface WordingHit {
   path: string;
 }
 
+export interface WordingFilterOptions {
+  /**
+   * Output paths holding values copied verbatim from a document, which are
+   * shown as the document's own words and not filtered. Dotted, with `*` for
+   * any key or index, for example `fields.*.value`.
+   */
+  verbatimPaths?: readonly string[];
+}
+
 /**
  * Searches every string in a value, including object keys, for wording we
  * never show.
  *
  * @param value - Parsed model output
+ * @param options - Paths of verbatim document values to leave out
  * @returns The first hit, or undefined when the output is clean
  */
-export function findForbiddenWording(value: unknown, path = ''): WordingHit | undefined {
-  if (typeof value === 'string') return matchString(value, path);
+export function findForbiddenWording(
+  value: unknown,
+  options: WordingFilterOptions = {},
+): WordingHit | undefined {
+  const verbatim = (options.verbatimPaths ?? []).map((path) => path.split('.'));
+  return search(value, [], verbatim);
+}
+
+function search(
+  value: unknown,
+  path: readonly string[],
+  verbatim: readonly string[][],
+): WordingHit | undefined {
+  if (verbatim.some((pattern) => matchesPath(pattern, path))) return undefined;
+  if (typeof value === 'string') return matchString(value, path.join('.'));
   if (Array.isArray(value)) {
     for (const [index, item] of value.entries()) {
-      const hit = findForbiddenWording(item, joinPath(path, String(index)));
+      const hit = search(item, [...path, String(index)], verbatim);
       if (hit) return hit;
     }
     return undefined;
   }
   if (typeof value === 'object' && value !== null) {
     for (const [key, nested] of Object.entries(value)) {
-      const hit = matchString(key, path) ?? findForbiddenWording(nested, joinPath(path, key));
+      const hit = matchString(key, path.join('.')) ?? search(nested, [...path, key], verbatim);
       if (hit) return hit;
     }
   }
   return undefined;
+}
+
+function matchesPath(pattern: readonly string[], path: readonly string[]): boolean {
+  return (
+    pattern.length === path.length &&
+    pattern.every((segment, index) => segment === '*' || segment === path[index])
+  );
 }
 
 // Format characters (zero-width spaces and joiners, soft hyphens, byte-order marks)
@@ -101,8 +163,4 @@ function matchString(text: string, path: string): WordingHit | undefined {
   const displayed = asDisplayed(text);
   const rule = WORDING_RULES.find((candidate) => candidate.pattern.test(displayed));
   return rule ? { category: rule.category, path } : undefined;
-}
-
-function joinPath(parent: string, child: string): string {
-  return parent === '' ? child : `${parent}.${child}`;
 }

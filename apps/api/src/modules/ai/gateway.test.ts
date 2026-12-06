@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { runWithContext, TenantContextMissingError } from '../../platform/context';
 import { SYNTHETIC } from '../../test/synthetic';
 import { aiConfigFromEnv } from './config';
@@ -320,6 +321,24 @@ describe('runAi', () => {
     expect([error.code, error.outcome]).toEqual(['ai_output_rejected', 'wording_blocked']);
     expect(requests).toHaveLength(1);
     expectOneContentFreeRun(deps.runs, 'wording_blocked');
+  });
+
+  it('leaves fields the purpose marks as verbatim document values out of the wording filter', async () => {
+    const quotingPurpose = definePurpose({
+      ...RULES_REFUSAL_PROBE,
+      id: 'rules.quoting_probe',
+      output: z.strictObject({ note: z.string(), quotedLine: z.string() }),
+      isDeclined: undefined,
+      verbatimOutputPaths: ['quotedLine'],
+    });
+    const body = {
+      note: 'One line was copied.',
+      quotedLine: 'Bank guarantee: forged copy not accepted',
+    };
+    const { provider } = fakeProvider(answer(body));
+    const deps = makeDeps({ provider, registry: createPurposeRegistry([quotingPurpose]) });
+    const result = await asOrg(ORG_A, () => runAi(quotingPurpose, INPUT, deps));
+    expect(result.output).toEqual(body);
   });
 
   it('fails closed when the model declines the request', async () => {

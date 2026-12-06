@@ -40,6 +40,11 @@ export interface AiPurpose<TInput extends InputShape, TOutput> {
   /** Field order is the order the values appear in the prompt. */
   fields: { readonly [Key in keyof TInput]-?: InputFieldPolicy };
   output: z.ZodType<TOutput>;
+  /**
+   * Output paths that hold values copied verbatim from a document (dotted, `*` for
+   * any key or index). The wording filter skips them; every other string is prose and filtered.
+   */
+  verbatimOutputPaths?: readonly string[];
   /** Upper bound on prompt tokens, checked before the call. */
   maxInputTokens: number;
   maxOutputTokens: number;

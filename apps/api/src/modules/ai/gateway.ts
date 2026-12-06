@@ -203,7 +203,10 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
       if (attempt < MAX_ATTEMPTS) continue;
       return fail('output_invalid');
     }
-    if (findForbiddenWording(output)) return fail('wording_blocked');
+    const wordingHit = findForbiddenWording(output.value, {
+      verbatimPaths: purpose.verbatimOutputPaths ?? [],
+    });
+    if (wordingHit) return fail('wording_blocked');
 
     await finish('ok');
     return {

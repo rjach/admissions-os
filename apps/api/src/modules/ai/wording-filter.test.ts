@@ -55,6 +55,60 @@ describe('findForbiddenWording', () => {
     expect(findForbiddenWording(text)?.category).toBe(category);
   });
 
+  it.each([
+    ['probability of approval for this file', 'outcome_prediction'],
+    ['The likelihood of a grant is low', 'outcome_prediction'],
+    ['likelihood of being refused', 'outcome_prediction'],
+    ['She has a good chance', 'outcome_prediction'],
+    ['His chances are strong', 'outcome_prediction'],
+    ['a slim chance at this university', 'outcome_prediction'],
+    ['Risk score: medium', 'outcome_prediction'],
+    ['The refusal risk is high', 'outcome_prediction'],
+    ['This visa will be approved', 'outcome_prediction'],
+    ['The application will most likely be refused', 'outcome_prediction'],
+    ['will probably be granted', 'outcome_prediction'],
+    ['The salary letter was faked', 'accusation'],
+    ['Someone may forge the stamp', 'accusation'],
+    ['The date was tampered with', 'accusation'],
+    ['fabricated employment history', 'accusation'],
+    ['a doctored bank statement', 'accusation'],
+    ['The transcript was verified as authentic', 'authenticity_verdict'],
+    ['Authenticity confirmed by our check', 'authenticity_verdict'],
+    ['The letter is confirmed as genuine', 'authenticity_verdict'],
+  ])('blocks the missed phrase "%s" as %s', (text, category) => {
+    expect(findForbiddenWording(text)?.category).toBe(category);
+  });
+
+  it.each([
+    'A bank guarantee from the sponsor is attached.',
+    'I guarantee to bear all expenses of my son during his studies.',
+    'The offer includes a 50% scholarship on tuition.',
+    'A 20% discount applies to the first semester.',
+    'Refund of 100% of the tuition fee if the visa is refused.',
+    'If the visa is refused, 90% of the deposit is returned.',
+  ])('does not block the ordinary sentence "%s"', (text) => {
+    expect(findForbiddenWording(text)).toBeUndefined();
+  });
+
+  it('skips output fields that hold verbatim document values', () => {
+    const output = {
+      fields: [
+        { name: 'remarks', value: 'Bank guarantee: forged signature clause' },
+        { name: 'note', value: 'Copied text: guaranteed admission' },
+      ],
+      note: 'Two fields were read.',
+    };
+    expect(findForbiddenWording(output, { verbatimPaths: ['fields.*.value'] })).toBeUndefined();
+  });
+
+  it('still filters prose next to a verbatim field', () => {
+    const output = { quoted: 'looks fake', note: 'The statement looks fake' };
+    expect(findForbiddenWording(output, { verbatimPaths: ['quoted'] })).toEqual({
+      category: 'accusation',
+      path: 'note',
+    });
+  });
+
   it('reports the path of a hit deep in the output, without the text', () => {
     const output = { findings: [{ note: 'fine' }, { note: 'This looks fake' }] };
     expect(findForbiddenWording(output)).toEqual({
