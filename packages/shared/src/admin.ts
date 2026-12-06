@@ -285,6 +285,23 @@ export const FlagPageSchema = z.object({
   nextCursor: z.nullable(z.string()),
 });
 
+/** The state of each feature in KNOWN_FEATURE_FLAGS, for everyone and, when asked, one tenant. */
+export const KnownFlagsQuerySchema = z.strictObject({
+  organisationId: z.optional(ObjectIdSchema),
+});
+
+export const KnownFlagStateSchema = z.object({
+  key: z.string(),
+  /** The flag for everyone; null when it was never set, which counts as off. */
+  global: z.nullable(z.boolean()),
+  /** The tenant's own flag; null when it was never set or no tenant was asked for. */
+  tenant: z.nullable(z.boolean()),
+  /** Whether the feature runs for the tenant; null when no tenant was asked for. */
+  effective: z.nullable(z.boolean()),
+});
+
+export const KnownFlagListSchema = z.object({ items: z.array(KnownFlagStateSchema) });
+
 export const SetFlagBodySchema = z.strictObject({
   key: FlagKeySchema,
   /** Absent for a global flag; the organisation for a tenant flag. */
@@ -334,6 +351,8 @@ export type TenantDetail = z.infer<typeof TenantDetailSchema>;
 export type CreateTenantBody = z.infer<typeof CreateTenantBodySchema>;
 export type FeatureFlag = z.infer<typeof FeatureFlagSchema>;
 export type FlagListQuery = z.infer<typeof FlagListQuerySchema>;
+export type KnownFlagsQuery = z.infer<typeof KnownFlagsQuerySchema>;
+export type KnownFlagState = z.infer<typeof KnownFlagStateSchema>;
 export type SetFlagBody = z.infer<typeof SetFlagBodySchema>;
 export type AdminAuditEvent = z.infer<typeof AdminAuditEventSchema>;
 export type AdminAuditQuery = z.infer<typeof AdminAuditQuerySchema>;
