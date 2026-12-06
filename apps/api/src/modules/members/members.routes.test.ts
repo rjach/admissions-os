@@ -1,6 +1,6 @@
 import type { Role } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
-import { MAX_INVITE_FAILURES, parseInviteToken } from '../../platform/auth/invite-token';
+import { MAX_AUDITED_INVITE_FAILURES, parseInviteToken } from '../../platform/auth/invite-token';
 import { revokeSessionsInOrganisation } from '../../platform/auth/session';
 import { hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
@@ -216,14 +216,14 @@ describe('POST /members/invite', () => {
     expect(fake.tenant.membership.create).not.toHaveBeenCalled();
   });
 
-  it('renews an invite with fresh tries and records when it was sent again', async () => {
+  it('renews an invite with its failure count at zero and records when it was sent again', async () => {
     const fake = setUp();
     newPerson(fake);
     fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
     fake.tenant.membership.findFirst?.mockResolvedValue({
       id: MEMBER,
       status: 'invited',
-      inviteFailedAttemptCount: MAX_INVITE_FAILURES,
+      inviteFailedAttemptCount: MAX_AUDITED_INVITE_FAILURES,
       inviteResentAt: [],
     });
     fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
