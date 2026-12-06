@@ -17,6 +17,7 @@ import { useState, type SubmitEvent } from 'react';
 import { RoleSelect, type AssignableRole } from '@/components/role-select';
 import { ApiError } from '@/lib/api-client';
 import { inviteMember, memberKeys } from '@/lib/members-api';
+import { BranchCheckboxes } from './branch-checkboxes';
 
 const DEFAULT_ROLE: AssignableRole = 'counsellor';
 
@@ -54,11 +55,11 @@ export function InviteMemberDialog({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<AssignableRole>(DEFAULT_ROLE);
+  const [branchIds, setBranchIds] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<InviteErrors>({});
 
   const invite = useMutation({
-    // No branch picker yet: branches have no screen, so invites start with none.
-    mutationFn: () => inviteMember({ name, email, role, branchIds: [] }),
+    mutationFn: () => inviteMember({ name, email, role, branchIds }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: memberKeys.all() }),
   });
 
@@ -71,6 +72,7 @@ export function InviteMemberDialog({
     setName('');
     setEmail('');
     setRole(DEFAULT_ROLE);
+    setBranchIds([]);
     setFieldErrors({});
   }
 
@@ -126,6 +128,7 @@ export function InviteMemberDialog({
                 />
               </Field>
               <RoleSelect value={role} onChange={setRole} />
+              <BranchCheckboxes value={branchIds} onChange={setBranchIds} />
             </div>
             {invite.isError ? <FormMessage>{failureMessage(invite.error)}</FormMessage> : null}
             <DialogFooter>

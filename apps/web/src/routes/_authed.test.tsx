@@ -1,7 +1,7 @@
 import { openMenu } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { apiError, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
+import { apiError, EMPTY_TODAY, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
 const EMPTY_TEAM = { items: [], nextCursor: null };
@@ -21,13 +21,13 @@ describe('the sign-in gate', () => {
     expect(router.state.location.pathname).toBe('/sign-in');
   });
 
-  it('shows the home screen with the organisation name to a signed-in person', async () => {
-    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
-    renderApp('/');
-    expect(
-      await screen.findByRole('heading', { name: 'Synthetic Consultancy' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('You are signed in as Synthetic Owner.')).toBeInTheDocument();
+  it('opens the person’s day at the home address, in their organisation', async () => {
+    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /today': ok(EMPTY_TODAY) });
+    const { router } = renderApp('/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/today');
+    // With one organisation the sidebar names it without offering a switch.
+    expect(screen.getAllByText('Synthetic Consultancy').length).toBeGreaterThan(0);
   });
 
   it('shows the error state with a retry when the session cannot be checked', async () => {
@@ -51,33 +51,37 @@ describe('the sign-in gate', () => {
 
 describe('the signed-in frame', () => {
   it('shows the team link to an owner', async () => {
-    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
+    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /today': ok(EMPTY_TODAY) });
     renderApp('/');
     expect(await screen.findByRole('link', { name: 'Team' })).toBeInTheDocument();
   });
 
   it('hides the team link from a counsellor', async () => {
-    fakeApi({ 'GET /auth/session': ok(sessionAs({ role: 'counsellor' })) });
+    fakeApi({
+      'GET /auth/session': ok(sessionAs({ role: 'counsellor' })),
+      'GET /today': ok(EMPTY_TODAY),
+    });
     renderApp('/');
-    await screen.findByRole('heading', { name: 'Synthetic Consultancy' });
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
     expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument();
   });
 
   it('asks before signing out, and stays when the person cancels', async () => {
-    const api = fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
-    const { router } = renderApp('/');
+    const api = fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /today': ok(EMPTY_TODAY) });
+    const { router } = renderApp('/today');
     const confirmation = await chooseSignOut();
     expect(api.callsTo('POST /auth/sign-out')).toHaveLength(0);
     fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(api.callsTo('POST /auth/sign-out')).toHaveLength(0);
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/today');
   });
 
   it('signs out with an empty JSON object, clears the cache and goes to sign-in', async () => {
     const api = fakeApi({
       'GET /auth/session': ok(OWNER_SESSION),
       'POST /auth/sign-out': ok({ next: 'sign_in' }),
+      'GET /today': ok(EMPTY_TODAY),
     });
     const { router, queryClient } = renderApp('/');
     const confirmation = await chooseSignOut();
@@ -93,18 +97,19 @@ describe('the signed-in frame', () => {
     fakeApi({
       'GET /auth/session': ok(OWNER_SESSION),
       'POST /auth/sign-out': apiError('internal'),
+      'GET /today': ok(EMPTY_TODAY),
     });
     const { router } = renderApp('/');
     const confirmation = await chooseSignOut();
     fireEvent.click(confirmation.getByRole('button', { name: 'Sign out' }));
     expect(await confirmation.findByRole('alert')).toHaveTextContent('Could not sign out');
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/today');
   });
 
   it('offers no organisation switch to a person in one organisation', async () => {
-    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION) });
+    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /today': ok(EMPTY_TODAY) });
     renderApp('/');
-    await screen.findByRole('heading', { name: 'Synthetic Consultancy' });
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
     expect(screen.queryByRole('button', { name: /Switch organisation/ })).not.toBeInTheDocument();
   });
 
@@ -117,6 +122,7 @@ describe('the signed-in frame', () => {
       'GET /auth/session': ok(sessionAs({ organisations: twoOrganisations })),
       'GET /members': ok(EMPTY_TEAM),
       'POST /auth/switch-organisation': ok({ organisation: twoOrganisations[1] }),
+      'GET /today': ok(EMPTY_TODAY),
     });
     const { queryClient } = renderApp('/');
     const switcher = await screen.findByRole('button', { name: /Switch organisation/ });
@@ -130,7 +136,9 @@ describe('the signed-in frame', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Second Synthetic Consultancy' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Second Synthetic Consultancy' }),
+      await screen.findByRole('button', {
+        name: 'Organisation: Second Synthetic Consultancy. Switch organisation',
+      }),
     ).toBeInTheDocument();
     expect(api.callsTo('POST /auth/switch-organisation')[0]?.body).toEqual({
       organisationId: 'org-b',

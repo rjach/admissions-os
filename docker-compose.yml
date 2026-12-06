@@ -2,7 +2,8 @@
 #
 #   Daily work:        pnpm db:up   then   pnpm dev      (database in Docker, code on the host)
 #   Full stack check:  docker compose --profile full up --build   then open http://localhost:8080
-#                      (staff app) and http://localhost:8081 (platform admin app)
+#                      (staff app), http://localhost:8081 (platform admin app) and
+#                      http://localhost:8082 (public website)
 #   Malware scanner:   docker compose --profile scan up -d clamav-local   (for pnpm --filter @aos/api test:clamav)
 #
 # This file is for local use. Production secrets and hosting are set up by the founder.
@@ -131,6 +132,28 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     mem_limit: 128m
+
+  # The public marketing website. Needs nothing else in this file: no database, no API.
+  website:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: apps/website/Dockerfile
+    ports:
+      - '127.0.0.1:8082:3000'
+    environment:
+      SITE_URL: http://localhost:8082
+      # Demo requests are emailed through Resend. Left unset here, the form says email is not
+      # configured. Set the three names in a local override to try it.
+      RESEND_API_KEY: ''
+      DEMO_REQUEST_TO: ''
+      DEMO_REQUEST_FROM: ''
+      WEBSITE_TRUST_PROXY_HOPS: 0
+    read_only: true
+    tmpfs: [/tmp, /app/apps/website/dist/cache]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
 
 networks:
   # The API and clamd only. Internal: no route out, and the web server is not on it.

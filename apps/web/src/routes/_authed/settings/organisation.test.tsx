@@ -1,0 +1,69 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { apiError, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
+import { renderApp } from '@/test/render-app';
+
+const SETTINGS = {
+  id: 'org-a',
+  name: 'Synthetic Consultancy',
+  legalName: null,
+  licenceNumber: null,
+};
+
+describe('organisation settings', () => {
+  it('lets the owner set the legal name and licence number', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /organisation': ok(SETTINGS),
+      'PUT /organisation': ok({ organisationId: 'org-a' }),
+    });
+    renderApp('/settings/organisation');
+    fireEvent.change(await screen.findByLabelText('Legal name'), {
+      target: { value: 'Synthetic Consultancy Private Limited' },
+    });
+    fireEvent.change(screen.getByLabelText('Licence number'), {
+      target: { value: 'SYNTHETIC-LICENCE-000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.callsTo('PUT /organisation')).toHaveLength(1));
+    expect(api.callsTo('PUT /organisation')[0]?.body).toEqual({
+      legalName: 'Synthetic Consultancy Private Limited',
+      licenceNumber: 'SYNTHETIC-LICENCE-000',
+    });
+  });
+
+  it('asks for both fields before saving', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /organisation': ok(SETTINGS),
+    });
+    renderApp('/settings/organisation');
+    fireEvent.change(await screen.findByLabelText('Legal name'), {
+      target: { value: 'Synthetic' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByLabelText('Licence number')).toHaveAccessibleDescription(
+      'Enter the licence number from your regulator.',
+    );
+    expect(api.callsTo('PUT /organisation')).toHaveLength(0);
+  });
+
+  it('shows other roles the registration without a form', async () => {
+    fakeApi({
+      'GET /auth/session': ok(sessionAs({ role: 'counsellor' })),
+      'GET /organisation': ok(SETTINGS),
+    });
+    renderApp('/settings/organisation');
+    expect(await screen.findByText('Trading name')).toBeInTheDocument();
+    expect(screen.getAllByText('Not set yet')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  it('shows the error state when the settings fail to load', async () => {
+    fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /organisation': apiError('internal') });
+    renderApp('/settings/organisation');
+    expect(
+      await screen.findByRole('heading', { name: 'Something went wrong' }),
+    ).toBeInTheDocument();
+  });
+});

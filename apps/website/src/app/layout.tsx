@@ -1,0 +1,44 @@
+import '@fontsource-variable/ibm-plex-sans';
+import '@fontsource-variable/geist-mono';
+import './globals.css';
+import { type Metadata, type Viewport } from 'next';
+import { connection } from 'next/server';
+import { type ReactNode } from 'react';
+import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
+import { websiteEnv } from '@/config/env';
+import { SITE_NAME } from '@/content/site';
+
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(websiteEnv().siteUrl),
+    title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+    applicationName: SITE_NAME,
+    icons: { icon: { url: '/icon.svg', type: 'image/svg+xml' } },
+    formatDetection: { telephone: false },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f2ea' },
+    { media: '(prefers-color-scheme: dark)', color: '#101316' },
+  ],
+};
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Every page is rendered per request so its scripts carry the nonce from src/proxy.ts.
+  await connection();
+  return (
+    <html lang="en-GB">
+      <body>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
+        <SiteHeader />
+        <main id="main">{children}</main>
+        <SiteFooter />
+      </body>
+    </html>
+  );
+}

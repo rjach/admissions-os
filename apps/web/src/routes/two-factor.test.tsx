@@ -1,7 +1,14 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { holdInviteToken } from '@/lib/held-invite';
-import { apiError, fakeApi, ok, OWNER_SESSION, RAW_SERVER_MESSAGE } from '@/test/fake-api';
+import {
+  apiError,
+  fakeApi,
+  ok,
+  OWNER_SESSION,
+  RAW_SERVER_MESSAGE,
+  EMPTY_TODAY,
+} from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
 async function enterCode(code: string) {
@@ -42,15 +49,15 @@ describe('two-factor screen', () => {
     const api = fakeApi({
       'POST /auth/two-factor': ok({ next: 'app' }),
       'GET /auth/session': ok(OWNER_SESSION),
+      'GET /today': ok(EMPTY_TODAY),
     });
     const { router, queryClient } = renderApp('/two-factor');
     queryClient.setQueryData(['session'], null);
     await enterCode('123456');
 
-    expect(
-      await screen.findByRole('heading', { name: 'Synthetic Consultancy' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    // The home address opens the person's day.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/today');
     expect(api.callsTo('POST /auth/two-factor')[0]?.body).toEqual({ code: '123456' });
   });
 

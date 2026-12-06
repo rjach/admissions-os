@@ -2,9 +2,12 @@ import { buttonVariants, EmptyState } from '@aos/ui';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
+  AllDoneIllustration,
+  ComingLaterIllustration,
   ErrorIllustration,
   NoAccessIllustration,
   NoRecordsIllustration,
+  NoResultsIllustration,
   NotFoundIllustration,
 } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
@@ -27,9 +30,37 @@ export function NotFoundState() {
   );
 }
 
+/**
+ * One record that cannot be shown. The API answers "not found" both for a
+ * record that does not exist and for one outside the person's scope, so the
+ * words cover both without saying which.
+ */
+export function RecordNotFoundState(props: {
+  title: string;
+  description: string;
+  action: ReactNode;
+}) {
+  return <EmptyState illustration={NotFoundIllustration} {...props} />;
+}
+
 /** A list or table with nothing in it. Say what would appear here, and offer the way to add one. */
 export function NoRecordsState(props: { title: string; description: string; action?: ReactNode }) {
   return <EmptyState illustration={NoRecordsIllustration} {...props} />;
+}
+
+/** A search or a set of filters that matches nothing. Offer to clear them. */
+export function NoResultsState(props: { title: string; description: string; action?: ReactNode }) {
+  return <EmptyState illustration={NoResultsIllustration} {...props} />;
+}
+
+/** Nothing is due: a list of work that is empty because the work is done. */
+export function AllDoneState(props: { title: string; description: string; action?: ReactNode }) {
+  return <EmptyState illustration={AllDoneIllustration} {...props} />;
+}
+
+/** A part of a screen that a later part of the release adds. Says what it will hold. */
+export function ComingLaterState(props: { title: string; description: string }) {
+  return <EmptyState illustration={ComingLaterIllustration} {...props} />;
 }
 
 /** The person is signed in but their role does not allow this. */

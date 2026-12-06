@@ -113,6 +113,29 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 - **data_request**: access, correction, deletion; decision and reason.
 - **outbox_event**, **webhook_receipt**: idempotent processing.
 
+## Built: students core (Release 1, area 1, 6 December 2026)
+
+Prisma models in `apps/api/prisma/schema.prisma`. Every field carries a `/// classification:` comment there; personal field names are in the logger's redaction list. People inside an organisation are referred to by membership ID (`...MemberId`), because a person's name belongs to the membership.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `OrganisationProfile` | Legal name, licence number. One per organisation; the trading name stays on the global `Organisation` | none | `orgId` |
+| `Branch` (changed) | Adds `address` and `closedAt`. Branches close; they are never deleted | none | unchanged |
+| `Lead` | Enquiry: source, stage, owner, branch, contact times, next action, link to the student once converted | personal: `fullName`, `phone`, `phoneKey`, `email`, `nextAction` | unique `orgId, phoneKey` (one number is one lead); `orgId, id`; `orgId, branchId, stage, id`; `orgId, ownerMemberId, stage, id`; `orgId, stage, id`; `orgId, ownerMemberId, nextActionDueAt` |
+| `Student` | Profile, stage, branch, counsellor, documentation officer, lead it came from | personal: `fullName`, `phone`, `phoneKey`, `email`. sensitive, sealed: `dateOfBirthSealed`, `passportNumberSealed` | `orgId, id`; `orgId, branchId, stage, id`; `orgId, counsellorMemberId, stage, id`; `orgId, documentationOfficerMemberId, stage, id`; `orgId, stage, id` |
+| `StudentStageChange` | One move between stages, append-only, for the timeline | none | `orgId, studentId, id` |
+| `Note` | Note, advice record or lead contact summary on a student or lead. Immutable | personal: `text` | `orgId, studentId, id`; `orgId, leadId, id` |
+| `Task` | Title, due date, open or done, assignee, creator, optional student or lead | personal: `title` | `orgId, assigneeMemberId, state, dueAt, id`; `orgId, studentId, dueAt, id`; `orgId, leadId, dueAt, id` |
+
+Rules as built:
+
+- **Sensitive fields are sealed** with AES-256-GCM under a key derived from `AUTH_ENCRYPTION_KEY` by HKDF with its own label (`platform/field-encryption.ts`), bound to organisation, model and field. Records show only whether each is set. Reading one in clear is a POST that writes `student.reveal_<field>` to the audit log in the same transaction. A separate key from a key management service is still the target (binding rule 7).
+- **Phone key:** digits only, at most the last ten, so `+977 98…` and `98…` match. Two numbers in different countries with the same last ten digits would collide inside one organisation; accepted as unlikely.
+- **Stages** change only through `LEAD_STAGE_MACHINE` and `STUDENT_STAGE_MACHINE` in `packages/shared`, with a conditional write so two people cannot both move one record. `converted` is reached only by converting the lead. There is no `refused` student stage: a visa refusal is sensitive and belongs to the visa case.
+- **Gates not yet enforced:** consent, signed agreement, file approval and CoE (`03-workflows.md`) are added to the student stage machine when the records they read exist (areas 2, 4 and 8).
+- **Timeline** is read from three append-only sources: audit events whose resource is the student, stage changes, and notes on the student or its lead. Nothing is copied.
+- **Search** text is sent in a POST body, never a URL, escaped before it reaches MongoDB, and each search writes `student.search` (no text stored).
+
 ## Key relationships
 
 ```
@@ -141,6 +164,10 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Record | Keep | Then |
 |---|---|---|
 | Leads that never onboarded | 12 months after last contact | Delete |
+| Notes on a lead that never onboarded | With the lead | Delete |
+| Tasks | With the student or lead they are about; unlinked tasks 12 months after done | Delete |
+| Student stage changes | With the student record | Keep with the minimal record |
+| Organisation profile | While the organisation is a customer | Delete with the organisation |
 | Student records and documents | While abroad, plus 2 years | Delete documents, keep a minimal record |
 | Fee receipts and invoices | At least 5 years | Delete |
 | Agreements, advice notes | 7 years | Delete |

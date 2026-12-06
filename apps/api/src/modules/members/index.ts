@@ -1,3 +1,14 @@
+export {
+  COUNSELLOR_ROLES,
+  DOCUMENTATION_OFFICER_ROLES,
+  findActorMemberId,
+  loadActiveMember,
+  loadMemberNames,
+  loadMembersByUserId,
+  memberRef,
+  type ActiveMember,
+  type MemberNames,
+} from './member-lookup';
 export { memberRoutes, type MemberDependencies } from './members.routes';
 export {
   INVITE_LIFETIME_MS,
@@ -6,3 +17,4 @@ export {
   MAX_INVITE_RESENDS_PER_DAY,
   type RevokeMemberSessions,
 } from './members.service';
+export { OPEN_BRANCH } from './team.service';

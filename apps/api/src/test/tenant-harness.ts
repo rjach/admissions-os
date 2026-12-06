@@ -1,0 +1,127 @@
+import { randomBytes } from 'node:crypto';
+import type { Role } from '@aos/shared';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { Logger } from 'pino';
+import { runWithContext, type Actor } from '../platform/context';
+import type { Database } from '../platform/db/database';
+import { buildAuthApp, FROM_WEB_APP, TestClock, uniqueSuffix } from './auth-harness';
+
+/**
+ * Organisations with members, on the real database, and the real app with a
+ * session resolver the test sets. Sign-in itself is proved in auth-flow.int.test.ts;
+ * these tests are about what one signed-in person can reach.
+ */
+
+export interface TestMember {
+  actor: Actor;
+  memberId: string;
+}
+
+export interface TestOrganisation {
+  orgId: string;
+  branchId: string;
+  owner: TestMember;
+  counsellor: TestMember;
+  manager: TestMember;
+  officer: TestMember;
+  frontDesk: TestMember;
+}
+
+function objectId(): string {
+  return randomBytes(12).toString('hex');
+}
+
+async function addMember(
+  db: Database,
+  orgId: string,
+  role: Role,
+  branchIds: string[],
+): Promise<TestMember> {
+  const actor: Actor = { userId: objectId(), orgId, role, branchIds };
+  const membership = await runWithContext({ requestId: 'harness', actor }, () =>
+    db.tenant.membership.create({
+      data: {
+        orgId,
+        userId: actor.userId,
+        role,
+        displayName: `Synthetic ${role}`,
+        branchIds,
+        status: 'active',
+        inviteResentAt: [],
+      },
+      select: { id: true },
+    }),
+  );
+  return { actor, memberId: membership.id };
+}
+
+/** A new organisation with one branch and one active member per staff role. */
+export async function createTestOrganisation(
+  db: Database,
+  label: string,
+): Promise<TestOrganisation> {
+  const organisation = await db.global.organisation.create({
+    data: { name: `Synthetic ${label}`, slug: `${label}-${uniqueSuffix()}`, countryCode: 'NP' },
+    select: { id: true },
+  });
+  const orgId = organisation.id;
+  const seedActor: Actor = { userId: objectId(), orgId, role: 'owner', branchIds: [] };
+  const branch = await runWithContext({ requestId: 'harness', actor: seedActor }, () =>
+    db.tenant.branch.create({ data: { orgId, name: 'Main' }, select: { id: true } }),
+  );
+  const branches = [branch.id];
+  return {
+    orgId,
+    branchId: branch.id,
+    owner: await addMember(db, orgId, 'owner', []),
+    manager: await addMember(db, orgId, 'branch_manager', branches),
+    counsellor: await addMember(db, orgId, 'counsellor', branches),
+    officer: await addMember(db, orgId, 'documentation_officer', branches),
+    frontDesk: await addMember(db, orgId, 'front_desk', branches),
+  };
+}
+
+export interface SessionApp {
+  app: FastifyInstance;
+  clock: TestClock;
+  /** Who the next request comes from. Null for no session. */
+  signInAs: (member: TestMember | null) => void;
+  request: (
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    url: string,
+    body?: Record<string, unknown>,
+  ) => Promise<LightMyRequestResponse>;
+}
+
+/** The real app and routes on the real database, with the acting person set by the test. */
+export async function buildSessionApp(
+  db: Database,
+  options: { logger?: Logger } = {},
+): Promise<SessionApp> {
+  const clock = new TestClock();
+  let current: Actor | null = null;
+  const app = await buildAuthApp(db, clock, {
+    resolveSession: () => Promise.resolve(current),
+    ...(options.logger ? { logger: options.logger } : {}),
+  });
+  return {
+    app,
+    clock,
+    signInAs: (member) => {
+      current = member?.actor ?? null;
+    },
+    request: (method, url, body) =>
+      app.inject({
+        method,
+        url: `/api${url}`,
+        headers: FROM_WEB_APP,
+        ...(body ? { payload: body } : {}),
+      }),
+  };
+}
+
+/** A synthetic phone number unique to this run, so leads never collide across runs. */
+export function syntheticPhone(): string {
+  const digits = randomBytes(5).readUIntBE(0, 5).toString().padStart(9, '0').slice(-9);
+  return `9${digits}`;
+}

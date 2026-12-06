@@ -10,3 +10,4 @@ marketing/
 .claude/
 *.md
 *.svg
+**/next-env.d.ts

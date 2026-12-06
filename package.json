@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @aos/api --filter @aos/web --filter @aos/admin dev",
+    "dev:website": "pnpm --filter @aos/website dev",
     "build": "pnpm -r build",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",

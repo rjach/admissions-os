@@ -36,6 +36,16 @@ const SENSITIVE_FIELDS = [
   'balance',
   'income',
   'documentText',
+  // Students core (Release 1, area 1).
+  'phoneKey',
+  'dateOfBirthSealed',
+  'passportNumberSealed',
+  // Free text that can name people: notes, contact summaries, next actions, task titles,
+  // and search text.
+  'text',
+  'summary',
+  'nextAction',
+  'title',
   // Free text an admin writes about a tenant; it can name people.
   'reason',
 ];

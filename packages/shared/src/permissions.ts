@@ -17,6 +17,12 @@ export const ROLES = [
 
 export type Role = (typeof ROLES)[number];
 
+/** Roles that work on student files. Record scope (own students, own branch) is applied in the service. */
+const STUDENT_STAFF = ['owner', 'branch_manager', 'counsellor', 'documentation_officer'] as const;
+/** Roles that take enquiries. Front desk records walk-ins and calls. */
+const LEAD_STAFF = ['owner', 'branch_manager', 'counsellor', 'front_desk'] as const;
+const MANAGERS = ['owner', 'branch_manager'] as const;
+
 export const PERMISSIONS = {
   'organisation.read': ROLES,
   'organisation.update': ['owner'],
@@ -24,7 +30,30 @@ export const PERMISSIONS = {
   'branch.manage': ['owner'],
   'member.read': ['owner', 'branch_manager'],
   'member.manage': ['owner'],
+  // Names and roles of active colleagues, so anyone can pick a person by name (never type an ID).
+  'member.directory': ROLES,
   'audit.read': ['owner'],
+  'lead.read': LEAD_STAFF,
+  'lead.create': LEAD_STAFF,
+  'lead.update': LEAD_STAFF,
+  'lead.assign': MANAGERS,
+  'lead.convert': ['owner', 'branch_manager', 'counsellor'],
+  'student.read': STUDENT_STAFF,
+  'student.create': ['owner', 'branch_manager', 'counsellor'],
+  'student.update': STUDENT_STAFF,
+  'student.assign': MANAGERS,
+  // Which transitions a role may make is decided by the stage machine (student-stages.ts).
+  'student.stage_change': STUDENT_STAFF,
+  // Reading a sensitive field in clear. Audited per read. Finance never sees identity numbers.
+  'student.reveal_sensitive': STUDENT_STAFF,
+  'student.search': STUDENT_STAFF,
+  'note.create': STUDENT_STAFF,
+  'task.read': ROLES,
+  'task.create': ROLES,
+  'task.update': ROLES,
+  'today.read': ROLES,
+  // Aggregates only: counts by stage and branch. No student appears by name.
+  'dashboard.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

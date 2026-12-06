@@ -49,6 +49,8 @@ As in `05-architecture-and-stack.md`: one guarded database client that adds the 
 - TLS everywhere; HSTS.
 - Database and object storage encrypted at rest.
 - Field-level encryption for `sensitive` identifiers with keys from a key management service; key rotation supported from the first schema.
+  - As built (6 December 2026): student date of birth and passport number are sealed with AES-256-GCM under a key derived from `AUTH_ENCRYPTION_KEY` by HKDF with its own label (`platform/field-encryption.ts`), and bound to organisation, model and field. Records show only whether a field is set; reading it in clear is an audited POST. Gap: the key is not yet from a key management service, and rotating `AUTH_ENCRYPTION_KEY` would make sealed fields unreadable until a re-seal script exists.
+- Personal search text (names, phones, emails) is sent in a request body, never in a URL, because the proxy's access log records URLs. It is escaped before it reaches MongoDB. Search has no per-route rate limit yet: `tenantRoute` does not take one, so only the server-wide limit applies.
 - Tokens for WhatsApp and other integrations are encrypted with a separate key.
 - Hash portal invite tokens, API keys and one-time codes; never store them in clear.
 

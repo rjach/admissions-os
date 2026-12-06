@@ -129,6 +129,8 @@ interface ComboboxProps {
   className?: string;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
+  /** For a control with no visible label, such as a filter above a list. */
+  'aria-label'?: string;
 }
 
 /**

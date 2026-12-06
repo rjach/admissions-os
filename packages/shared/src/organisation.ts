@@ -1,0 +1,70 @@
+import * as z from 'zod/mini';
+import { ObjectIdSchema } from './ids';
+
+/** Settings: the organisation and its offices (`/settings/organisation`, `/settings/branches`). */
+
+const LEGAL_NAME_MAX_LENGTH = 200;
+const LICENCE_NUMBER_MAX_LENGTH = 100;
+const BRANCH_NAME_MAX_LENGTH = 100;
+const ADDRESS_MAX_LENGTH = 300;
+
+const LegalNameSchema = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(LEGAL_NAME_MAX_LENGTH));
+const LicenceNumberSchema = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(LICENCE_NUMBER_MAX_LENGTH));
+const BranchNameSchema = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(BRANCH_NAME_MAX_LENGTH));
+const AddressSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(ADDRESS_MAX_LENGTH));
+
+export const OrganisationSettingsSchema = z.object({
+  id: z.string(),
+  /** The trading name, set when the organisation was created. */
+  name: z.string(),
+  /** As registered. Null until the owner sets it. */
+  legalName: z.nullable(z.string()),
+  /** The consultancy's licence from its regulator. Null until the owner sets it. */
+  licenceNumber: z.nullable(z.string()),
+});
+
+/** Both fields are required: a PUT replaces what was there. */
+export const UpdateOrganisationBodySchema = z.strictObject({
+  legalName: LegalNameSchema,
+  licenceNumber: LicenceNumberSchema,
+});
+
+export const OrganisationChangeResultSchema = z.object({ organisationId: z.string() });
+
+export const BRANCH_STATUSES = ['open', 'closed'] as const;
+
+export const BranchSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  address: z.nullable(z.string()),
+  status: z.enum(BRANCH_STATUSES),
+});
+
+export const BranchParamsSchema = z.strictObject({ branchId: ObjectIdSchema });
+
+export const CreateBranchBodySchema = z.strictObject({
+  name: BranchNameSchema,
+  address: z.optional(AddressSchema),
+});
+
+/** Send only what changes. `address: null` clears it. */
+export const UpdateBranchBodySchema = z
+  .strictObject({
+    name: z.optional(BranchNameSchema),
+    address: z.optional(z.nullable(AddressSchema)),
+  })
+  .check(z.refine((body) => Object.keys(body).length > 0, 'Send at least one field to change'));
+
+export const BranchChangeResultSchema = z.object({ branchId: z.string() });
+
+export type OrganisationSettings = z.infer<typeof OrganisationSettingsSchema>;
+export type UpdateOrganisationBody = z.infer<typeof UpdateOrganisationBodySchema>;
+export type Branch = z.infer<typeof BranchSchema>;
+export type CreateBranchBody = z.infer<typeof CreateBranchBodySchema>;
+export type UpdateBranchBody = z.infer<typeof UpdateBranchBodySchema>;

@@ -113,6 +113,9 @@ Route names are proposals. `R1`, `R2`, `R3` mark the release each page belongs t
 | Compliance officer | Compliance hub, audit log, read-only elsewhere |
 | Sub-agent | Own submitted students and statements only |
 | Auditor (time-limited) | Read-only compliance hub |
+| Front desk | Walk-in and phone enquiries for own branch; own tasks |
+
+Record scope as built for leads and students (6 December 2026, `packages/shared/src/permissions.ts` and the services): the owner sees every lead and student; a branch manager those of their branches; a counsellor the leads they own and the students they counsel; a documentation officer the files assigned to them; front desk the leads of their branches and no students; finance no leads or students yet (fees arrive in area 6). A record outside a person's scope answers "not found". Compliance officer, sub-agent and auditor are not roles yet.
 
 ## B. Student portal (`my.` subdomain, mobile first)
 

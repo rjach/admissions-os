@@ -49,6 +49,7 @@ export {
   Tooltip,
 } from './components/overlays';
 export { Select, type SelectOption } from './components/select';
+export { TabBar, TabBarItem } from './components/tab-bar';
 export { toast } from './components/toaster';
 export { cn } from './lib/cn';
 export { modifierKeyLabel } from './lib/platform';

@@ -18,23 +18,94 @@ import {
 import { can, type Action, type Session } from '@aos/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { House, Users } from 'lucide-react';
+import {
+  Building2,
+  CalendarCheck,
+  ChartColumn,
+  Contact,
+  GraduationCap,
+  ListChecks,
+  MapPin,
+  Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { signOut, switchOrganisation } from '@/lib/auth-api';
 import { ROLE_LABELS } from '@/lib/roles';
 
+type Place =
+  | '/today'
+  | '/dashboard'
+  | '/leads'
+  | '/students'
+  | '/tasks'
+  | '/settings/organisation'
+  | '/settings/branches'
+  | '/settings/team';
+
 interface NavItem {
-  to: '/' | '/team';
+  to: Place;
   label: string;
   icon: ReactNode;
   /** The action the API checks for this screen. Hiding is for display; the API refuses either way. */
   action: Action;
 }
 
-const NAV: NavItem[] = [
-  { to: '/', label: 'Home', icon: <House aria-hidden="true" />, action: 'session.read' },
-  { to: '/team', label: 'Team', icon: <Users aria-hidden="true" />, action: 'member.read' },
+const WORK: NavItem[] = [
+  {
+    to: '/today',
+    label: 'Today',
+    icon: <CalendarCheck aria-hidden="true" />,
+    action: 'today.read',
+  },
+  {
+    to: '/dashboard',
+    label: 'Dashboard',
+    icon: <ChartColumn aria-hidden="true" />,
+    action: 'dashboard.read',
+  },
+  { to: '/leads', label: 'Leads', icon: <Contact aria-hidden="true" />, action: 'lead.read' },
+  {
+    to: '/students',
+    label: 'Students',
+    icon: <GraduationCap aria-hidden="true" />,
+    action: 'student.read',
+  },
+  { to: '/tasks', label: 'Tasks', icon: <ListChecks aria-hidden="true" />, action: 'task.read' },
 ];
+
+const SETTINGS: NavItem[] = [
+  {
+    to: '/settings/organisation',
+    label: 'Organisation',
+    icon: <Building2 aria-hidden="true" />,
+    action: 'organisation.read',
+  },
+  {
+    to: '/settings/branches',
+    label: 'Branches',
+    icon: <MapPin aria-hidden="true" />,
+    action: 'branch.read',
+  },
+  {
+    to: '/settings/team',
+    label: 'Team',
+    icon: <Users aria-hidden="true" />,
+    action: 'member.read',
+  },
+];
+
+function NavSection({ label, items }: { label: string; items: NavItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <SidebarSection label={label}>
+      {items.map((item) => (
+        <SidebarItem key={item.to} icon={item.icon} label={item.label}>
+          <Link to={item.to} />
+        </SidebarItem>
+      ))}
+    </SidebarSection>
+  );
+}
 
 /**
  * Switches the active organisation for a person who belongs to more than one.
@@ -48,7 +119,7 @@ function useOrganisationSwitch() {
     mutationFn: switchOrganisation,
     onSuccess: async () => {
       queryClient.clear();
-      await router.navigate({ to: '/' });
+      await router.navigate({ to: '/today' });
       await router.invalidate();
     },
     onError: () => toast.error('Could not switch organisation. Try again.'),
@@ -75,8 +146,10 @@ export function WebShell({ session, children }: { session: Session; children: Re
   const navigate = useNavigate();
   const switcher = useOrganisationSwitch();
   const signOutMutation = useSignOut();
-  const places = NAV.filter((item) => can(session.role, item.action));
-  const goTo: CommandAction[] = places.map((item) => ({
+  const allowed = (item: NavItem) => can(session.role, item.action);
+  const work = WORK.filter(allowed);
+  const settings = SETTINGS.filter(allowed);
+  const goTo: CommandAction[] = [...work, ...settings].map((item) => ({
     id: item.to,
     label: `Go to ${item.label.toLowerCase()}`,
     icon: item.icon,
@@ -98,13 +171,8 @@ export function WebShell({ session, children }: { session: Session; children: Re
             <SidebarSearch />
           </SidebarHeader>
           <SidebarContent>
-            <SidebarSection label="Workspace">
-              {places.map((item) => (
-                <SidebarItem key={item.to} icon={item.icon} label={item.label}>
-                  <Link to={item.to} activeOptions={{ exact: item.to === '/' }} />
-                </SidebarItem>
-              ))}
-            </SidebarSection>
+            <NavSection label="Workspace" items={work} />
+            <NavSection label="Settings" items={settings} />
           </SidebarContent>
           <SidebarFooter>
             <UserMenu

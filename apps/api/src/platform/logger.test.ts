@@ -35,6 +35,15 @@ describe('logger redaction', () => {
     expect(output()).not.toContain(SYNTHETIC_PASSPORT);
   });
 
+  it.each(['text', 'summary', 'nextAction', 'title', 'phoneKey', 'passportNumberSealed'])(
+    'removes the students-core field %s',
+    (field) => {
+      const { logger, output } = captureLogs();
+      logger.info({ student: { [field]: SYNTHETIC_PASSPORT } }, 'changed');
+      expect(output()).not.toContain(SYNTHETIC_PASSPORT);
+    },
+  );
+
   it('removes session headers', () => {
     const { logger, output } = captureLogs();
     logger.info({ req: { method: 'GET', url: '/x', id: '1', headers: { cookie: 'sid=abc123' } } });

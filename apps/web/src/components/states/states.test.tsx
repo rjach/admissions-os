@@ -8,9 +8,12 @@ import { ErrorState, NoAccessState, NoRecordsState } from './index';
 vi.mock('@/illustrations', () => {
   const Illustration = () => <svg data-testid="illustration" />;
   return {
+    AllDoneIllustration: Illustration,
+    ComingLaterIllustration: Illustration,
     ErrorIllustration: Illustration,
     NoAccessIllustration: Illustration,
     NoRecordsIllustration: Illustration,
+    NoResultsIllustration: Illustration,
     NotFoundIllustration: Illustration,
   };
 });

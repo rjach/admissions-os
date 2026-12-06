@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { apiError, fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
+import { apiError, fakeApi, ok, OWNER_SESSION, EMPTY_TODAY } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
 const ENROLMENT = {
@@ -52,6 +52,7 @@ describe('enrol two-factor screen', () => {
       'POST /auth/two-factor/enrol': ok(ENROLMENT),
       'POST /auth/two-factor/enrol/confirm': ok({ next: 'app' }),
       'GET /auth/session': ok(OWNER_SESSION),
+      'GET /today': ok(EMPTY_TODAY),
     });
     const { router } = renderApp('/enrol-two-factor');
     await showKey();
@@ -60,10 +61,9 @@ describe('enrol two-factor screen', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Synthetic Consultancy' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    // The home address opens the person's day.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/today');
     expect(api.callsTo('POST /auth/two-factor/enrol/confirm')[0]?.body).toEqual({
       code: '654321',
     });

@@ -27,6 +27,20 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: Prisma's `contains` on MongoDB is a raw regular expression
+- **We believed:** a Prisma `contains` filter matches literal text, as it does on SQL databases, so search text could be passed straight in.
+- **We learned:** on MongoDB, Prisma 6 sends `contains` as an unescaped `$regex`. A search for `.*(` failed the request with a 500, and any search text could have been a pattern, including a slow one. Found by `students.int.test.ts` against the real database; unit tests with a fake client could not see it.
+- **Source of correction:** incident (integration test, Release 1 area 1)
+- **Changed:** `apps/api/src/modules/students/students.service.ts` (`literalPattern` escapes search text), `students.service.test.ts`, `students.int.test.ts`, `docs/04-data-model.md`, `.rstack/lessons.md` (L-008).
+- **Rule going forward:** text from a person never reaches `contains`, `startsWith` or `endsWith` on MongoDB without `literalPattern`; prove every text filter against the real database.
+
+### 2026-12-06: Students core design choices the founder may want to change
+- **We believed:** the data model's sensitive fields would wait for a key management service, and search would be a query string.
+- **We learned:** both needed a decision to build R1 area 1. Sensitive student fields are sealed now with a key derived from `AUTH_ENCRYPTION_KEY` (HKDF, own label) so no new secret is needed; search text is personal data, so it goes in a POST body and each search is audited. The schema rules also refuse `@@unique([orgId])`, so one-per-organisation records use a plain index, as `Subscription` does.
+- **Source of correction:** review (backend build)
+- **Changed:** `docs/04-data-model.md`, `docs/08-security-soc2.md`, `.rstack/plans/release-1.md`.
+- **Rule going forward:** a sensitive field is sealed with `platform/field-encryption.ts` and read in clear only through an audited POST; personal search text never goes in a URL.
+
 ### 2026-12-06: The interface must be picked, not typed, and built to a Linear or Notion bar
 - **We believed:** native form controls and a header bar were enough for the first screens, typing a staff ID to filter the admin audit log was acceptable, and signing out needed no confirmation (`apps/web`, `apps/admin`, `.claude/rules/frontend.md`: "system fonts only", "no animation library").
 - **We learned:** the founder found the screens full of friction and not premium. In their words: "Why do I need to type the staff ID? Why can I not get it on the dropdown?", "I don't want native" selects and inputs, "there should be no navbar", sign-out "directly logs me out. It should ask me for confirmation." They want dark and light mode, several accents and fonts, sidebar and motion preferences, a better logo and title, and accept a larger bundle for it.
