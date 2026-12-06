@@ -53,17 +53,21 @@ const isClaim = (data: Record<string, unknown>) =>
 /**
  * How the fake answers conditional user updates: the claim of an attempt
  * (refused when the account is locked or out of attempts), the claim of a
- * TOTP step (refused for a replay), and anything else.
+ * TOTP step (refused for a replay), the lock at the limit (not reached unless
+ * the test says so), and anything else.
  */
 function answerUpdates(
   fake: ReturnType<typeof fakeDatabase>,
-  answers: { attemptClaimed?: boolean; stepClaimed?: boolean } = {},
+  answers: { attemptClaimed?: boolean; stepClaimed?: boolean; locksNow?: boolean } = {},
 ) {
   fake.global.user.updateMany?.mockImplementation((args: { data: Record<string, unknown> }) => {
     if (isClaim(args.data))
       return Promise.resolve({ count: answers.attemptClaimed === false ? 0 : 1 });
     if ('lastTotpStep' in args.data) {
       return Promise.resolve({ count: answers.stepClaimed === false ? 0 : 1 });
+    }
+    if (args.data.lockedUntil instanceof Date) {
+      return Promise.resolve({ count: answers.locksNow ? 1 : 0 });
     }
     return Promise.resolve({ count: 1 });
   });
@@ -86,6 +90,14 @@ const releaseClaim = expect.objectContaining({
   where: { id: USER, failedSignInCount: { gt: 0 } },
   data: { failedSignInCount: { decrement: 1 } },
 }) as unknown;
+
+/** The organisations each audit event was written in, in order. */
+function auditedOrganisations(fake: ReturnType<typeof fakeDatabase>): unknown[] {
+  return (fake.tenant.auditEvent.create?.mock.calls ?? []).map((call: unknown[]) => {
+    const argument = call[0] as { data: { orgId: string } };
+    return argument.data.orgId;
+  });
+}
 
 /** Membership updates that would make an invite active. */
 function activations(fake: ReturnType<typeof fakeDatabase>): unknown[] {
@@ -214,6 +226,48 @@ describe('POST /auth/sign-in', () => {
     expect(fake.global.user.updateMany).toHaveBeenLastCalledWith(lockAtLimit);
   });
 
+  it('audits a wrong password in every organisation the person is an active member of', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user({ membershipOrgIds: [ORG, OTHER_ORG] }));
+    fake.tenant.membership.findFirst
+      ?.mockResolvedValueOnce(activeMembership)
+      .mockResolvedValueOnce({ ...activeMembership, orgId: OTHER_ORG });
+    await signIn(fake, { email: SYNTHETIC.email, password: 'wrong-password-000' });
+    expect(auditedActions(fake.tenant)).toEqual(['auth.sign_in_failed', 'auth.sign_in_failed']);
+    expect(auditedOrganisations(fake)).toEqual([ORG, OTHER_ORG]);
+    expect(fake.tenant.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        actorUserId: USER,
+        resourceType: 'user',
+        resourceId: USER,
+      }) as unknown,
+    });
+  });
+
+  it('audits the lock when the attempt reaches the limit', async () => {
+    const fake = setUp();
+    answerUpdates(fake, { locksNow: true });
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    await signIn(fake, { email: SYNTHETIC.email, password: 'wrong-password-000' });
+    expect(auditedActions(fake.tenant)).toEqual(['auth.sign_in_failed', 'auth.locked']);
+  });
+
+  it('audits a refused attempt on a locked account', async () => {
+    const fake = setUp();
+    answerUpdates(fake, { attemptClaimed: false });
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    await signIn(fake);
+    expect(auditedActions(fake.tenant)).toEqual(['auth.sign_in_failed']);
+  });
+
+  it('audits nothing for an unknown email', async () => {
+    const fake = setUp();
+    await signIn(fake);
+    expect(fake.tenant.auditEvent.create).not.toHaveBeenCalled();
+  });
+
   it('gives back the claim of a correct password, without forgiving earlier failures', async () => {
     const fake = setUp();
     fake.global.user.findUnique?.mockResolvedValue(user());
@@ -258,6 +312,7 @@ describe('POST /auth/two-factor', () => {
       totpSecretEncrypted: encryptSecret(encryptionKey, totpSecret, USER),
       totpEnabledAt: new Date('2026-01-01'),
       lastTotpStep: null,
+      membershipOrgIds: [ORG],
       ...overrides,
     });
   }
@@ -331,7 +386,16 @@ describe('POST /auth/two-factor', () => {
     });
     expect(fake.global.user.updateMany).toHaveBeenNthCalledWith(1, attemptClaim);
     expect(fake.global.user.updateMany).toHaveBeenLastCalledWith(lockAtLimit);
-    expect(auditedActions(fake.tenant)).toEqual([]);
+  });
+
+  it('audits a wrong code as a failed sign-in, and no sign-in', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    const wrong = totpAt(totpSecret, NOW) === '000000' ? '111111' : '000000';
+    await verify(fake, wrong);
+    expect(auditedActions(fake.tenant)).toEqual(['auth.sign_in_failed']);
+    expect(auditedOrganisations(fake)).toEqual([ORG]);
   });
 
   it('refuses a correct code while the account is locked, without checking it', async () => {
@@ -932,7 +996,12 @@ describe('POST /auth/switch-organisation', () => {
     expect(fake.global.session.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: SESSION }, data: { activeOrgId: OTHER_ORG } }),
     );
-    expect(auditedActions(fake.tenant)).toEqual(['auth.switch_organisation']);
+    expect(auditedActions(fake.tenant)).toEqual([
+      'auth.switch_organisation',
+      'auth.switch_organisation',
+    ]);
+    // Both organisations' logs show the session moving: the one left and the one joined.
+    expect(auditedOrganisations(fake).sort()).toEqual([ORG, OTHER_ORG].sort());
   });
 
   it('answers not_found for an organisation without an active membership', async () => {

@@ -214,6 +214,28 @@ describe('two organisations', () => {
     );
   });
 
+  it('records a switch in the organisation left and the one joined', async () => {
+    const a = await ownerOfNewOrganisation('switch-log-a');
+    const b = await ownerOfNewOrganisation('switch-log-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+    const switched = await post(
+      a.app,
+      '/auth/switch-organisation',
+      { organisationId: b.orgId },
+      a.owner.cookie,
+    );
+    expect(switched.statusCode).toBe(200);
+    expect((await auditedActionsIn(a.orgId)).at(-1)).toBe('auth.switch_organisation');
+    expect((await auditedActionsIn(b.orgId)).at(-1)).toBe('auth.switch_organisation');
+  });
+
   it('will not switch a session into an organisation the person does not belong to', async () => {
     const a = await ownerOfNewOrganisation('switch-a');
     const b = await ownerOfNewOrganisation('switch-b');
@@ -305,6 +327,18 @@ describe('guessing an invite', () => {
   });
 });
 
+async function auditedActionsIn(orgId: string): Promise<string[]> {
+  const events = await runWithContext(
+    {
+      requestId: 'audit-check',
+      actor: { userId: '0123456789abcdef01234567', orgId, role: 'owner', branchIds: [] },
+    },
+    () =>
+      db.tenant.auditEvent.findMany({ select: { action: true }, orderBy: { occurredAt: 'asc' } }),
+  );
+  return events.map((event) => event.action);
+}
+
 describe('lockout', () => {
   it('locks the account after five wrong passwords, even for the right one, for 15 minutes', async () => {
     const { app, clock, email } = await ownerOfNewOrganisation('lockout');
@@ -320,6 +354,29 @@ describe('lockout', () => {
     clock.advance(LOCKOUT_MS);
     const unlocked = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
     expect(unlocked.json()).toEqual({ next: 'two_factor' });
+  });
+
+  it('records each failure and the lock in every organisation the person works in', async () => {
+    const a = await ownerOfNewOrganisation('failed-a');
+    const b = await ownerOfNewOrganisation('failed-b');
+    const invited = await post(
+      b.app,
+      '/members/invite',
+      { email: a.email, name: 'Synthetic Person', role: 'counsellor', branchIds: [] },
+      b.owner.cookie,
+    );
+    const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
+    await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
+
+    for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
+      await post(a.app, '/auth/sign-in', { email: a.email, password: 'wrong-password-000' });
+    }
+    const expected = [
+      ...Array<string>(MAX_FAILED_ATTEMPTS).fill('auth.sign_in_failed'),
+      'auth.locked',
+    ];
+    expect((await auditedActionsIn(a.orgId)).slice(-expected.length)).toEqual(expected);
+    expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
   });
 });
 

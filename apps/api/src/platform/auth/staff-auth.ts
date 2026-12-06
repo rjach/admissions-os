@@ -85,6 +85,45 @@ async function auditInOrganisation(
   );
 }
 
+interface AttemptOwner {
+  id: string;
+  membershipOrgIds: readonly string[];
+}
+
+/**
+ * Settles a failed attempt (locking the account at the limit) and audits it,
+ * with IDs only, in every organisation where the person is an active member,
+ * so each owner can see attacks on their staff's accounts.
+ */
+async function recordFailedAttempt(
+  db: Database,
+  owner: AttemptOwner,
+  context: AuthContext,
+): Promise<void> {
+  const lockedNow = await settleFailedAttempt(db.global, owner.id, context.now);
+  const failed: AuditedChange = {
+    action: 'auth.sign_in_failed',
+    resourceType: 'user',
+    resourceId: owner.id,
+  };
+  const changes = lockedNow ? [failed, { ...failed, action: 'auth.locked' }] : [failed];
+  const memberships = await findActiveMemberships(
+    db,
+    owner.id,
+    owner.membershipOrgIds,
+    context.requestId,
+  );
+  for (const membership of memberships) {
+    // One write per organisation, in sequence: each runs in its own tenant context.
+    await auditInOrganisation(
+      db,
+      { userId: owner.id, orgId: membership.orgId },
+      context.requestId,
+      changes,
+    );
+  }
+}
+
 /**
  * Checks the password and starts a session that still needs two-factor.
  *
@@ -105,13 +144,13 @@ export async function signIn(
     select: { id: true, passwordHash: true, totpEnabledAt: true, membershipOrgIds: true },
   });
   if (!user?.passwordHash || !(await claimAttempt(db.global, user.id, context.now))) {
-    if (user) await settleFailedAttempt(db.global, user.id, context.now);
+    if (user) await recordFailedAttempt(db, user, context);
     // The same work as a real check, so the response time does not say which case this was.
     await spendPasswordCheckTime(body.password);
     throw wrongCredentials();
   }
   if (!(await verifyPassword(body.password, user.passwordHash))) {
-    await settleFailedAttempt(db.global, user.id, context.now);
+    await recordFailedAttempt(db, user, context);
     throw wrongCredentials();
   }
   await releaseAttempt(db.global, user.id);
@@ -185,7 +224,12 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   const { session, code, enrolling } = check;
   const user = await db.global.user.findUnique({
     where: { id: session.userId },
-    select: { totpSecretEncrypted: true, totpEnabledAt: true, lastTotpStep: true },
+    select: {
+      totpSecretEncrypted: true,
+      totpEnabledAt: true,
+      lastTotpStep: true,
+      membershipOrgIds: true,
+    },
   });
   if (!user) throw signInFirst();
   const enabled = user.totpEnabledAt !== null;
@@ -193,8 +237,9 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
   if (!user.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
 
+  const owner = { id: session.userId, membershipOrgIds: user.membershipOrgIds };
   if (!(await claimAttempt(db.global, session.userId, context.now))) {
-    await settleFailedAttempt(db.global, session.userId, context.now);
+    await recordFailedAttempt(db, owner, context);
     throw wrongCode();
   }
   const secret = decryptSecret(context.encryptionKey, user.totpSecretEncrypted, session.userId);
@@ -204,7 +249,7 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
     step !== null &&
     (await claimTotpStep(db.global, session.userId, step, enrolling ? context.now : null));
   if (!accepted) {
-    await settleFailedAttempt(db.global, session.userId, context.now);
+    await recordFailedAttempt(db, owner, context);
     throw wrongCode();
   }
 }
@@ -411,6 +456,19 @@ export async function switchOrganisation(
     data: { activeOrgId: organisation.id },
     select: { id: true },
   });
+  // The route audits in the organisation left; this records the arrival.
+  await auditInOrganisation(
+    db,
+    { userId: actor.userId, orgId: organisation.id },
+    context.requestId,
+    [
+      {
+        action: 'auth.switch_organisation',
+        resourceType: 'organisation',
+        resourceId: organisation.id,
+      },
+    ],
+  );
   return { organisation };
 }
 
@@ -451,9 +509,10 @@ async function countInviteFailure(db: Database, membershipId: string): Promise<v
 async function loadAcceptableInvite(
   db: Database,
   token: string,
-  now: Date,
+  context: AuthContext,
   expectedUserId?: string,
 ): Promise<InviteAcceptance> {
+  const { now } = context;
   const invite = parseInviteToken(token);
   if (!invite) throw invalidInvite();
   const membership = await db.tenant.membership.findUnique({
@@ -468,8 +527,13 @@ async function loadAcceptableInvite(
     membership.inviteExpiresAt.getTime() > now.getTime();
   if (!open) throw invalidInvite();
 
+  const invited = await db.global.user.findUnique({
+    where: { id: membership.userId },
+    select: { membershipOrgIds: true },
+  });
+  const owner = { id: membership.userId, membershipOrgIds: invited?.membershipOrgIds ?? [] };
   if (!(await claimAttempt(db.global, membership.userId, now))) {
-    await settleFailedAttempt(db.global, membership.userId, now);
+    await recordFailedAttempt(db, owner, context);
     throw invalidInvite();
   }
   const right =
@@ -477,7 +541,7 @@ async function loadAcceptableInvite(
     (expectedUserId === undefined || expectedUserId === membership.userId);
   if (!right) {
     await countInviteFailure(db, membership.id);
-    await settleFailedAttempt(db.global, membership.userId, now);
+    await recordFailedAttempt(db, owner, context);
     throw invalidInvite();
   }
   await releaseAttempt(db.global, membership.userId);
@@ -573,7 +637,7 @@ export async function acceptInvite(
   if (!orgId) throw invalidInvite();
 
   return runInOrganisation(orgId, NOBODY_YET, context.requestId, async () => {
-    const invite = await loadAcceptableInvite(db, body.token, context.now);
+    const invite = await loadAcceptableInvite(db, body.token, context);
     const user = await db.global.user.findUnique({
       where: { id: invite.userId },
       select: { passwordHash: true, createdByOrgId: true },
@@ -630,7 +694,7 @@ export async function acceptInviteAsCurrentUser(
   if (!orgId) throw invalidInvite();
 
   await runInOrganisation(orgId, session.userId, context.requestId, async () => {
-    const invite = await loadAcceptableInvite(db, inviteToken, context.now, session.userId);
+    const invite = await loadAcceptableInvite(db, inviteToken, context, session.userId);
     await activateMembership(db, invite, orgId, context.requestId);
   });
   const organisation = await db.global.organisation.findUnique({
