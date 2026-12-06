@@ -6,6 +6,8 @@ import { refusedGates } from '@/lib/document-errors';
 import { GATE_LABELS } from '@/lib/document-labels';
 
 function GateLink({ studentId, gate }: { studentId: string; gate: StudentStageGate }) {
+  // The applications screens are not built yet, so the CoE gate has nowhere to link to.
+  if (gate === 'coe_issued') return null;
   const className =
     'text-primary-ink inline-flex items-center gap-1 text-[13px] font-medium hover:underline';
   // Closing the dialog as the link is followed, so it does not stay open over the next screen.
