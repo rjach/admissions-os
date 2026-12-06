@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AppError } from '../errors';
 import {
   assertKeyBelongsToOrg,
+  assertKeyInFolder,
   assertShortLived,
   newQuarantineKey,
   releasedKeyFor,
@@ -128,7 +129,7 @@ export function createCloudinaryStorage(credentials: CloudinaryCredentials): Doc
     },
 
     createDownloadUrl({ orgId, storageKey, kind, ttlSeconds }) {
-      assertKeyBelongsToOrg(storageKey, orgId);
+      assertKeyInFolder(storageKey, orgId, 'documents');
       assertShortLived(ttlSeconds);
       return cloudinary.utils.private_download_url(storageKey, '', {
         type: DELIVERY_TYPE,
@@ -172,8 +173,7 @@ export function createCloudinaryStorage(credentials: CloudinaryCredentials): Doc
     },
 
     async release({ orgId, storageKey, kind }) {
-      assertKeyBelongsToOrg(storageKey, orgId);
-      const documentKey = releasedKeyFor(storageKey);
+      const documentKey = releasedKeyFor(storageKey, orgId);
       const renamed = await callStore('Releasing the file', () =>
         cloudinary.uploader.rename(storageKey, documentKey, {
           resource_type: kind,
@@ -188,7 +188,7 @@ export function createCloudinaryStorage(credentials: CloudinaryCredentials): Doc
     },
 
     async remove({ orgId, storageKey, kind }) {
-      assertKeyBelongsToOrg(storageKey, orgId);
+      assertKeyInFolder(storageKey, orgId, 'quarantine');
       const destroyed = await callStore('Removing the file', () =>
         cloudinary.uploader.destroy(storageKey, {
           resource_type: kind,

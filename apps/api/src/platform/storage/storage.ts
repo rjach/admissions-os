@@ -17,6 +17,13 @@ export const MAX_DOWNLOAD_LINK_SECONDS = 300;
 const ORG_PREFIX = 'org';
 const QUARANTINE_FOLDER = 'quarantine';
 const DOCUMENTS_FOLDER = 'documents';
+/** Organisation IDs are MongoDB ObjectIds, as Prisma returns them. */
+const ORG_ID_PATTERN = /^[0-9a-f]{24}$/;
+/** File IDs are UUIDs from `newQuarantineKey`; the pattern also refuses `.` and `..`. */
+const FILE_ID_PATTERN = /^[0-9A-Za-z][0-9A-Za-z-]*$/;
+
+/** Where a file sits: in quarantine until checked, in documents once released. */
+export type StorageFolder = typeof QUARANTINE_FOLDER | typeof DOCUMENTS_FOLDER;
 
 export const STORED_FILE_KINDS = ['image', 'raw', 'video'] as const;
 /** How the store classified a file when it arrived. Every later call on the file needs it. */
@@ -55,7 +62,8 @@ export interface DocumentStorage {
   /** A one-time permission for the browser to upload one file into the organisation's quarantine. */
   createUploadTicket(orgId: string): UploadTicket;
   /**
-   * A link that downloads one file and stops working after `ttlSeconds`.
+   * A link that downloads one released document and stops working after
+   * `ttlSeconds`. Quarantined files have no link: they are unchecked.
    * Call only after the database has confirmed the caller may see the document.
    */
   createDownloadUrl(input: {
@@ -78,7 +86,10 @@ export interface DocumentStorage {
    * @returns The file's new key
    */
   release(file: ClassifiedFileRef): Promise<string>;
-  /** Deletes a file. Deleting one that is already gone succeeds. */
+  /**
+   * Deletes a file still in quarantine. Deleting one that is already gone
+   * succeeds. Released documents are deleted only by the retention service.
+   */
   remove(file: ClassifiedFileRef): Promise<void>;
 }
 
@@ -100,9 +111,14 @@ export function newQuarantineKey(orgId: string): string {
 /**
  * Refuses a key outside the organisation's own folder.
  *
- * @throws StorageKeyError when the key belongs to another organisation or tries to climb out of the folder
+ * @throws StorageKeyError when the organisation ID is not an ID, the key belongs to another organisation, or it tries to climb out of the folder
  */
 export function assertKeyBelongsToOrg(storageKey: string, orgId: string): void {
+  // An empty or malformed organisation would turn the prefix check into a
+  // check against a prefix that other keys can share.
+  if (!ORG_ID_PATTERN.test(orgId)) {
+    throw new StorageKeyError('The organisation ID is not valid.');
+  }
   const expectedPrefix = `${ORG_PREFIX}/${orgId}/`;
   const climbsOut = storageKey.split('/').includes('..');
   if (!storageKey.startsWith(expectedPrefix) || climbsOut) {
@@ -111,18 +127,34 @@ export function assertKeyBelongsToOrg(storageKey: string, orgId: string): void {
 }
 
 /**
+ * Accepts exactly `org/{orgId}/{folder}/{fileId}` and nothing else.
+ *
+ * @throws StorageKeyError when the key is another organisation's, in another folder, or not that shape
+ */
+export function assertKeyInFolder(storageKey: string, orgId: string, folder: StorageFolder): void {
+  assertKeyBelongsToOrg(storageKey, orgId);
+  const [prefix, keyOrgId, keyFolder, fileId, ...rest] = storageKey.split('/');
+  const matches =
+    prefix === ORG_PREFIX &&
+    keyOrgId === orgId &&
+    keyFolder === folder &&
+    fileId !== undefined &&
+    FILE_ID_PATTERN.test(fileId) &&
+    rest.length === 0;
+  if (!matches) {
+    throw new StorageKeyError(`The file is not in the ${folder} folder.`);
+  }
+}
+
+/**
  * The key a quarantined file gets once it passes its check: same organisation,
  * same ID, documents folder.
  *
- * @throws StorageKeyError when the key is not a quarantine key
+ * @throws StorageKeyError when the key is not a quarantine key of that organisation
  */
-export function releasedKeyFor(storageKey: string): string {
-  const [prefix, orgId, folder, fileId, ...rest] = storageKey.split('/');
-  const isQuarantineKey =
-    prefix === ORG_PREFIX && orgId && folder === QUARANTINE_FOLDER && fileId && rest.length === 0;
-  if (!isQuarantineKey) {
-    throw new StorageKeyError('Only a file in quarantine can be released.');
-  }
+export function releasedKeyFor(storageKey: string, orgId: string): string {
+  assertKeyInFolder(storageKey, orgId, QUARANTINE_FOLDER);
+  const fileId = storageKey.split('/').at(-1) ?? '';
   return `${ORG_PREFIX}/${orgId}/${DOCUMENTS_FOLDER}/${fileId}`;
 }
 

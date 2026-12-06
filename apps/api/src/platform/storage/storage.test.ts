@@ -7,6 +7,7 @@ import {
   assertShortLived,
   MAX_DOWNLOAD_LINK_SECONDS,
   newQuarantineKey,
+  assertKeyInFolder,
   releasedKeyFor,
   StorageKeyError,
 } from './storage';
@@ -41,6 +42,34 @@ describe('storage keys', () => {
     ['no organisation at all', 'documents/x'],
   ])('refuses a key for %s', (_label, key) => {
     expect(() => assertKeyBelongsToOrg(key, ORG_A)).toThrow(StorageKeyError);
+  });
+
+  it.each([
+    ['an empty organisation', ''],
+    ['an organisation that is not an ID', 'synthetic-org'],
+    ['an ID in capitals', ORG_A.toUpperCase()],
+    ['an ID one character short', ORG_A.slice(1)],
+  ])('refuses %s, even for a key that starts with it', (_label, orgId) => {
+    expect(() => assertKeyBelongsToOrg(`org/${orgId}/documents/x`, orgId)).toThrow(StorageKeyError);
+  });
+});
+
+describe('assertKeyInFolder', () => {
+  it.each([
+    ['quarantine', `org/${ORG_A}/quarantine/file-1`],
+    ['documents', `org/${ORG_A}/documents/file-1`],
+  ] as const)('accepts a key in %s', (folder, key) => {
+    expect(() => assertKeyInFolder(key, ORG_A, folder)).not.toThrow();
+  });
+
+  it.each([
+    ['a key in the other folder', `org/${ORG_A}/documents/file-1`],
+    ['a key nested deeper', `org/${ORG_A}/quarantine/file-1/extra`],
+    ['a key with no ID', `org/${ORG_A}/quarantine/`],
+    ['a key whose ID climbs out', `org/${ORG_A}/quarantine/..`],
+    ['a key of another organisation', `org/${ORG_B}/quarantine/file-1`],
+  ])('refuses %s', (_label, key) => {
+    expect(() => assertKeyInFolder(key, ORG_A, 'quarantine')).toThrow(StorageKeyError);
   });
 });
 
@@ -94,6 +123,17 @@ describe('cloudinary storage', () => {
     ).toThrow(StorageKeyError);
   });
 
+  it('refuses a download link for a file still in quarantine', () => {
+    expect(() =>
+      storage.createDownloadUrl({
+        orgId: ORG_A,
+        storageKey: `org/${ORG_A}/quarantine/x`,
+        kind: 'raw',
+        ttlSeconds: 60,
+      }),
+    ).toThrow(StorageKeyError);
+  });
+
   it('refuses a long-lived download link', () => {
     expect(() =>
       storage.createDownloadUrl({
@@ -108,15 +148,18 @@ describe('cloudinary storage', () => {
 
 describe('releasedKeyFor', () => {
   it('moves a quarantine key to the documents folder, keeping organisation and ID', () => {
-    expect(releasedKeyFor(`org/${ORG_A}/quarantine/file-1`)).toBe(`org/${ORG_A}/documents/file-1`);
+    expect(releasedKeyFor(`org/${ORG_A}/quarantine/file-1`, ORG_A)).toBe(
+      `org/${ORG_A}/documents/file-1`,
+    );
   });
 
   it.each([
     ['a released key', `org/${ORG_A}/documents/file-1`],
     ['a nested key', `org/${ORG_A}/quarantine/file-1/extra`],
     ['a key with no ID', `org/${ORG_A}/quarantine/`],
+    ['another organisation’s key', `org/${ORG_B}/quarantine/file-1`],
   ])('refuses %s', (_label, key) => {
-    expect(() => releasedKeyFor(key)).toThrow(StorageKeyError);
+    expect(() => releasedKeyFor(key, ORG_A)).toThrow(StorageKeyError);
   });
 });
 
@@ -272,6 +315,14 @@ describe('cloudinary storage, checking and releasing uploads', () => {
       storage.release({ orgId: ORG_A, storageKey: `org/${ORG_A}/documents/file-1`, kind: 'image' }),
     ).rejects.toThrow(StorageKeyError);
     expect(rename).not.toHaveBeenCalled();
+  });
+
+  it('refuses to remove a released document', async () => {
+    const destroy = vi.spyOn(cloudinary.uploader, 'destroy');
+    await expect(
+      storage.remove({ orgId: ORG_A, storageKey: `org/${ORG_A}/documents/file-1`, kind: 'image' }),
+    ).rejects.toThrow(StorageKeyError);
+    expect(destroy).not.toHaveBeenCalled();
   });
 
   it.each(['ok', 'not found'])('treats a removal answered "%s" as done', async (result) => {
