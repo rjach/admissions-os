@@ -130,9 +130,12 @@ model Membership {
   /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
   inviteTokenHash String?
   inviteExpiresAt DateTime?
-  /// classification: internal. Wrong secrets, or the wrong signed-in person, tried on this
-  /// membership's invites. Never reset: at the limit no invite to it works or can be sent again.
+  /// classification: internal. Wrong secrets tried on the current invite. Set to 0 when the
+  /// invite is sent again with a new secret: at the limit only that secret stops working.
   inviteFailedAttemptCount Int @default(0)
+  /// classification: internal. When the invite was sent again, within the last resend window
+  /// only. Bounds how often one membership's invite can be renewed.
+  inviteResentAt  DateTime[]
   invitedByUserId String?          @db.ObjectId
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt

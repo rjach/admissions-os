@@ -13,7 +13,11 @@ import {
 } from '../../test/fake-app';
 import { SYNTHETIC } from '../../test/synthetic';
 import { memberRoutes } from './members.routes';
-import { INVITE_LIFETIME_MS } from './members.service';
+import {
+  INVITE_LIFETIME_MS,
+  INVITE_RESEND_WINDOW_MS,
+  MAX_INVITE_RESENDS_PER_DAY,
+} from './members.service';
 
 const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const OWNER = 'bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -201,31 +205,18 @@ describe('POST /members/invite', () => {
     const fake = setUp();
     newPerson(fake);
     fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
-    fake.tenant.membership.findFirst?.mockResolvedValue({ id: MEMBER, status: 'invited' });
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteResentAt: [],
+    });
     fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
     const response = await invite(fake, actorWithRole('owner'));
     expect(response.json()).toMatchObject({ memberId: MEMBER });
     expect(fake.tenant.membership.create).not.toHaveBeenCalled();
   });
 
-  it('renews an invite without forgetting the wrong tries made on earlier ones', async () => {
-    const fake = setUp();
-    newPerson(fake);
-    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
-    fake.tenant.membership.findFirst?.mockResolvedValue({
-      id: MEMBER,
-      status: 'invited',
-      inviteFailedAttemptCount: MAX_INVITE_FAILURES - 1,
-    });
-    fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
-    await invite(fake, actorWithRole('owner'));
-    const renewal = fake.tenant.membership.update?.mock.calls[0]?.[0] as {
-      data: Record<string, unknown>;
-    };
-    expect(Object.keys(renewal.data)).not.toContain('inviteFailedAttemptCount');
-  });
-
-  it('refuses to renew an invite once its wrong tries reach the limit', async () => {
+  it('renews an invite with fresh tries and records when it was sent again', async () => {
     const fake = setUp();
     newPerson(fake);
     fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
@@ -233,16 +224,62 @@ describe('POST /members/invite', () => {
       id: MEMBER,
       status: 'invited',
       inviteFailedAttemptCount: MAX_INVITE_FAILURES,
+      inviteResentAt: [],
+    });
+    fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
+    expect((await invite(fake, actorWithRole('owner'))).json()).toMatchObject({
+      memberId: MEMBER,
+    });
+    expect(fake.tenant.membership.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          inviteFailedAttemptCount: 0,
+          inviteResentAt: [NOW],
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('refuses to send an invite again once it was resent the daily limit within the window', async () => {
+    const fake = setUp();
+    newPerson(fake);
+    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
+    const insideWindow = new Date(NOW.getTime() - INVITE_RESEND_WINDOW_MS + 1);
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteFailedAttemptCount: 0,
+      inviteResentAt: Array<Date>(MAX_INVITE_RESENDS_PER_DAY).fill(insideWindow),
     });
     const response = await invite(fake, actorWithRole('owner'));
     expect(response.json()).toMatchObject({
       error: {
         code: 'conflict',
-        message: 'Too many wrong tries were made on this person’s invites. It cannot be sent again',
+        message: 'This invite was sent again too many times in the last day. Try again later',
       },
     });
     expect(fake.tenant.membership.update).not.toHaveBeenCalled();
     expect(auditedActions(fake.tenant)).toEqual([]);
+  });
+
+  it('forgets resends older than the window', async () => {
+    const fake = setUp();
+    newPerson(fake);
+    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
+    const atWindowEdge = new Date(NOW.getTime() - INVITE_RESEND_WINDOW_MS);
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteFailedAttemptCount: 0,
+      inviteResentAt: Array<Date>(MAX_INVITE_RESENDS_PER_DAY).fill(atWindowEdge),
+    });
+    fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
+    expect((await invite(fake, actorWithRole('owner'))).statusCode).toBe(200);
+    expect(fake.tenant.membership.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ inviteResentAt: [NOW] }) as unknown,
+      }),
+    );
   });
 
   it('answers not_found for a branch outside the organisation', async () => {

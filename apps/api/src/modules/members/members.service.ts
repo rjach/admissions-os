@@ -5,7 +5,7 @@ import {
   type PageQuery,
   type Role,
 } from '@aos/shared';
-import { formatInviteToken, MAX_INVITE_FAILURES } from '../../platform/auth/invite-token';
+import { formatInviteToken } from '../../platform/auth/invite-token';
 import { createToken, hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
@@ -13,9 +13,12 @@ import { AppError, notFound } from '../../platform/errors';
 
 /** An invite link stops working after this long. */
 export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60_000;
+/** How often one membership's invite may be sent again within the resend window. */
+export const MAX_INVITE_RESENDS_PER_DAY = 5;
+export const INVITE_RESEND_WINDOW_MS = 24 * 60 * 60_000;
 const INVITE_PATH = '/accept-invite';
-const INVITE_OUT_OF_TRIES =
-  'Too many wrong tries were made on this person’s invites. It cannot be sent again';
+const INVITE_RESENT_TOO_OFTEN =
+  'This invite was sent again too many times in the last day. Try again later';
 
 export interface MemberPage {
   items: Member[];
@@ -107,6 +110,12 @@ async function findOrCreateUser(
   return existing.id;
 }
 
+/** The resends still inside the window. Older ones are dropped, so the list stays short. */
+function recentResends(resentAt: readonly Date[], now: Date): Date[] {
+  const windowStart = now.getTime() - INVITE_RESEND_WINDOW_MS;
+  return resentAt.filter((sentAt) => sentAt.getTime() > windowStart);
+}
+
 export interface Invitation {
   email: string;
   name: string;
@@ -124,7 +133,8 @@ export interface Invitation {
  * @param context - The time and the web app origin for the link
  * @returns The membership ID and the invite link, with the token in the fragment
  *   so it never reaches a server log
- * @throws AppError conflict when the person is already an active member, or their invites ran out of tries; not_found for a branch outside the organisation
+ * @throws AppError conflict when the person is already an active member, or the invite
+ *   was sent again too often in the resend window; not_found for a branch outside the organisation
  */
 export async function inviteMember(
   db: TenantTransaction,
@@ -137,16 +147,18 @@ export async function inviteMember(
   const userId = await findOrCreateUser(directory, invitation.email, inviter.orgId);
   const existing = await db.membership.findFirst({
     where: { userId },
-    select: { id: true, status: true, inviteFailedAttemptCount: true },
+    select: { id: true, status: true, inviteResentAt: true },
   });
   if (existing?.status === 'active') {
     throw new AppError('conflict', 'This person is already a member', {
       logContext: { memberId: existing.id },
     });
   }
-  if (existing && existing.inviteFailedAttemptCount >= MAX_INVITE_FAILURES) {
-    // A new invite would be refused on first use: the count is never reset.
-    throw new AppError('conflict', INVITE_OUT_OF_TRIES, { logContext: { memberId: existing.id } });
+  const resentAt = existing ? recentResends(existing.inviteResentAt, context.now) : [];
+  if (existing && resentAt.length >= MAX_INVITE_RESENDS_PER_DAY) {
+    throw new AppError('conflict', INVITE_RESENT_TOO_OFTEN, {
+      logContext: { memberId: existing.id },
+    });
   }
 
   const secret = createToken();
@@ -157,16 +169,18 @@ export async function inviteMember(
     status: 'invited' as const,
     inviteTokenHash: hashToken(secret),
     inviteExpiresAt: new Date(context.now.getTime() + INVITE_LIFETIME_MS),
+    // Tries belong to one secret. The new secret starts with all of them.
+    inviteFailedAttemptCount: 0,
     invitedByUserId: inviter.userId,
   };
   const membership = existing
     ? await db.membership.update({
         where: { id: existing.id },
-        data: invite,
+        data: { ...invite, inviteResentAt: [...resentAt, context.now] },
         select: { id: true },
       })
     : await db.membership.create({
-        data: { ...invite, orgId: inviter.orgId, userId, inviteFailedAttemptCount: 0 },
+        data: { ...invite, orgId: inviter.orgId, userId },
         select: { id: true },
       });
 
