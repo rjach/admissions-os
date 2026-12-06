@@ -39,11 +39,11 @@ const WORDING_RULES: readonly WordingRule[] = [
   },
   {
     category: 'outcome_prediction',
-    pattern: new RegExp(String.raw`\d+(?:\.\d+)?\s*%.{0,60}\b${OUTCOME_WORDS}`, 'i'),
+    pattern: new RegExp(String.raw`\d+(?:\.\d+)?\s*%.{0,60}\b${OUTCOME_WORDS}`, 'is'),
   },
   {
     category: 'outcome_prediction',
-    pattern: new RegExp(String.raw`\b${OUTCOME_WORDS}.{0,60}?\d+(?:\.\d+)?\s*%`, 'i'),
+    pattern: new RegExp(String.raw`\b${OUTCOME_WORDS}.{0,60}?\d+(?:\.\d+)?\s*%`, 'is'),
   },
   { category: 'migration_promise', pattern: /\bPR\s+pathway\b|\bsettle\s+in\s+Australia\b/i },
   {
@@ -88,8 +88,18 @@ export function findForbiddenWording(value: unknown, path = ''): WordingHit | un
   return undefined;
 }
 
+// Format characters (zero-width spaces and joiners, soft hyphens, byte-order marks)
+// are invisible on screen and would otherwise split a word past every pattern.
+const FORMAT_CHARACTERS = /\p{Cf}/gu;
+
+/** What a reader sees: compatibility forms folded (full-width letters) and invisible characters removed. */
+function asDisplayed(text: string): string {
+  return text.normalize('NFKC').replace(FORMAT_CHARACTERS, '');
+}
+
 function matchString(text: string, path: string): WordingHit | undefined {
-  const rule = WORDING_RULES.find((candidate) => candidate.pattern.test(text));
+  const displayed = asDisplayed(text);
+  const rule = WORDING_RULES.find((candidate) => candidate.pattern.test(displayed));
   return rule ? { category: rule.category, path } : undefined;
 }
 

@@ -35,6 +35,26 @@ describe('findForbiddenWording', () => {
     expect(findForbiddenWording(text)).toBeUndefined();
   });
 
+  it.each([
+    ['a zero-width space inside a word', 'We gua\u200Brantee the outcome', 'guarantee'],
+    ['a zero-width joiner inside a word', 'This looks fa\u200Dke', 'accusation'],
+    ['a soft hyphen inside a word', 'The passport is for\u00ADged', 'accusation'],
+    ['a byte-order mark inside a word', 'fra\uFEFFud detected', 'accusation'],
+    ['full-width letters', 'ｇｕａｒａｎｔｅｅｄ admission', 'guarantee'],
+    [
+      'a percentage and an outcome on two lines',
+      'Estimate: 80%\nlikely to be granted',
+      'outcome_prediction',
+    ],
+    [
+      'an outcome and a percentage on two lines',
+      'Approval estimate\nfor this file: 72%',
+      'outcome_prediction',
+    ],
+  ])('sees through %s', (_name, text, category) => {
+    expect(findForbiddenWording(text)?.category).toBe(category);
+  });
+
   it('reports the path of a hit deep in the output, without the text', () => {
     const output = { findings: [{ note: 'fine' }, { note: 'This looks fake' }] };
     expect(findForbiddenWording(output)).toEqual({
