@@ -7,6 +7,8 @@ import { defineConfig } from 'vitest/config';
 
 const API_DEV_ORIGIN = 'http://localhost:4000';
 
+const ADMIN_API_PREFIX = '/api/admin';
+
 export default defineConfig({
   plugins: [
     // Must come before the React plugin. `autoCodeSplitting` gives every route its own
@@ -25,7 +27,13 @@ export default defineConfig({
     // The API is served from the same origin as the page, here and in production
     // (nginx does the same). Same-origin requests need no CORS preflight, which
     // saves a round trip on every write.
-    proxy: { '/api': API_DEV_ORIGIN },
+    proxy: {
+      '/api': {
+        target: API_DEV_ORIGIN,
+        // The admin API is served only on the admin origin, as in apps/web/nginx.conf. false answers 404.
+        bypass: (request) => (request.url?.startsWith(ADMIN_API_PREFIX) ? false : undefined),
+      },
+    },
   },
   build: {
     target: 'es2023',
