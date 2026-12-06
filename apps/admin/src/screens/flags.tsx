@@ -20,7 +20,7 @@ import {
   useDebouncedValue,
   type ComboboxOption,
 } from '@aos/ui';
-import type { FeatureFlag } from '@aos/shared';
+import { KNOWN_FEATURE_FLAGS, type FeatureFlag, type KnownFlagState } from '@aos/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Globe, Plus } from 'lucide-react';
@@ -29,7 +29,14 @@ import { FormError, issueFor } from '@/components/form-error';
 import { LoadMore } from '@/components/load-more';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState, NoRecordsState } from '@/components/states';
-import { adminChanges, adminKeys, flagsQuery, tenantQuery, tenantsQuery } from '@/lib/admin-api';
+import {
+  adminChanges,
+  adminKeys,
+  flagsQuery,
+  knownFlagsQuery,
+  tenantQuery,
+  tenantsQuery,
+} from '@/lib/admin-api';
 import { formatDateTime } from '@/lib/format';
 
 const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)*$/;
@@ -42,6 +49,10 @@ interface FlagDraft {
   /** An existing flag is being switched; the key and scope are fixed. */
   existing: boolean;
 }
+
+/** The words for a key: a known feature's name, or the key itself. */
+const flagName = (key: string) =>
+  KNOWN_FEATURE_FLAGS.find((known) => known.key === key)?.labelEn ?? key;
 
 /** A key typed by hand: lower case, spaces become underscores. */
 const normaliseKey = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '_');
@@ -158,7 +169,7 @@ function FlagDialog({
           <DialogHeader>
             <DialogTitle>
               {current.existing
-                ? `Turn ${current.enabled ? 'on' : 'off'} ${current.key}`
+                ? `Turn ${current.enabled ? 'on' : 'off'} ${flagName(current.key)}`
                 : 'Set a feature flag'}
             </DialogTitle>
             <DialogDescription>
@@ -303,6 +314,81 @@ function FlagRow({
   );
 }
 
+/** What a feature's switches add up to, in words. */
+function featureStatus(state: KnownFlagState, forTenant: boolean): { text: string; on: boolean } {
+  if (!forTenant) {
+    return state.global === true
+      ? { text: 'On for everyone. Each tenant also needs its own switch on.', on: true }
+      : { text: 'Off for everyone. No tenant can use it.', on: false };
+  }
+  if (state.effective === true) return { text: 'Runs for this tenant.', on: true };
+  if (state.tenant === true) {
+    return { text: 'On for this tenant, but off for everyone, so it does not run.', on: false };
+  }
+  return { text: 'Off for this tenant.', on: false };
+}
+
+/**
+ * One switch per feature the product knows, for everyone or for one tenant.
+ * Shown even before a flag was ever set, since a missing flag is off.
+ */
+function FeatureSwitches({
+  organisationId,
+  canManage,
+  onToggle,
+}: {
+  organisationId?: string;
+  canManage: boolean;
+  onToggle: (key: string, enabled: boolean) => void;
+}) {
+  const known = useQuery(knownFlagsQuery(organisationId));
+  if (known.isPending) return <ListSkeleton label="Loading features" />;
+  if (known.isError) {
+    return <ErrorState error={known.error} onRetry={() => void known.refetch()} />;
+  }
+  const forTenant = organisationId !== undefined;
+  const rows = known.data.items.flatMap((state) => {
+    const feature = KNOWN_FEATURE_FLAGS.find((candidate) => candidate.key === state.key);
+    return feature ? [{ state, feature }] : [];
+  });
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="feature-switches" className="grid gap-2">
+      <h2 id="feature-switches" className="text-sm font-medium">
+        {forTenant ? 'Features for this tenant' : 'Features for everyone'}
+      </h2>
+      <ul className="bg-card shadow-raised divide-y rounded-lg">
+        {rows.map(({ state, feature }) => {
+          const switchedOn = (forTenant ? state.tenant : state.global) === true;
+          const status = featureStatus(state, forTenant);
+          return (
+            <li key={feature.key} className="flex items-start gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium">{feature.labelEn}</p>
+                <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
+                  {feature.descriptionEn}
+                </p>
+                <p className="mt-2">
+                  <Badge tone={status.on ? 'success' : 'neutral'} dot>
+                    {status.text}
+                  </Badge>
+                </p>
+              </div>
+              {canManage ? (
+                <Switch
+                  checked={switchedOn}
+                  aria-label={`${feature.labelEn} ${forTenant ? 'for this tenant' : 'for everyone'}: ${switchedOn ? 'on' : 'off'}. Change`}
+                  onCheckedChange={() => onToggle(feature.key, !switchedOn)}
+                />
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Feature flags and AI kill switches, for everyone or one tenant. */
 export function FlagsScreen({
   organisationId,
@@ -315,7 +401,12 @@ export function FlagsScreen({
   const tenantName = useTenantName(organisationId ?? null);
   const [draft, setDraft] = useState<FlagDraft | null>(null);
   const items = flags.data?.pages.flatMap((page) => page.items) ?? [];
-  const keySuggestions = [...new Set(items.map((flag) => flag.key))].sort();
+  const keySuggestions = [
+    ...new Set([
+      ...KNOWN_FEATURE_FLAGS.map((known) => known.key),
+      ...items.map((flag) => flag.key),
+    ]),
+  ].sort();
 
   const newFlag = canManage ? (
     <Button
@@ -357,6 +448,14 @@ export function FlagsScreen({
         }
         actions={newFlag}
       />
+      <FeatureSwitches
+        {...(organisationId ? { organisationId } : {})}
+        canManage={canManage}
+        onToggle={(key, enabled) =>
+          setDraft({ key, organisationId: organisationId ?? null, enabled, existing: true })
+        }
+      />
+      <h2 className="text-sm font-medium">All flags</h2>
       {flags.isPending ? (
         <ListSkeleton label="Loading flags" />
       ) : flags.isError ? (

@@ -4,7 +4,82 @@ import { describe, expect, it } from 'vitest';
 import { apiError, NEVER, ownerSession, renderApp } from '@/test/render-app';
 import { flag, ORG_ID, page } from '@/test/synthetic/fixtures';
 
-const signedIn = { 'GET /admin/auth/session': { body: ownerSession } };
+const NO_KNOWN = { 'GET /admin/flags/known': { body: { items: [] } } };
+const signedIn = { 'GET /admin/auth/session': { body: ownerSession }, ...NO_KNOWN };
+
+function knownReading(state: {
+  global: boolean | null;
+  tenant: boolean | null;
+  effective: boolean | null;
+}) {
+  return {
+    'GET /admin/flags/known': { body: { items: [{ key: 'ai.document_reading', ...state }] } },
+  };
+}
+
+describe('feature switches', () => {
+  it('turns AI document reading on for everyone, with a reason', async () => {
+    const { changes } = renderApp('/flags', {
+      ...signedIn,
+      ...knownReading({ global: null, tenant: null, effective: null }),
+      'GET /admin/flags': { body: page([]) },
+      'POST /admin/flags': { body: { flagId: flag.id, organisationId: null } },
+    });
+    expect(await screen.findByText('Off for everyone. No tenant can use it.')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'AI document reading for everyone: off. Change' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      dialog.getByRole('heading', { name: 'Turn on AI document reading' }),
+    ).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'Pilot starts' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+    await waitFor(() => {
+      expect(changes()[0]?.body).toEqual({
+        key: 'ai.document_reading',
+        enabled: true,
+        reason: 'Pilot starts',
+      });
+    });
+  });
+
+  it('turns it on for one tenant only, naming that tenant in the change', async () => {
+    const { changes } = renderApp(`/flags?organisationId=${ORG_ID}`, {
+      ...signedIn,
+      ...knownReading({ global: true, tenant: false, effective: false }),
+      'GET /admin/flags': { body: page([]) },
+      'POST /admin/flags': { body: { flagId: flag.id, organisationId: ORG_ID } },
+    });
+    expect(await screen.findByText('Off for this tenant.')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'AI document reading for this tenant: off. Change' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'Pilot tenant' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+    await waitFor(() => {
+      expect(changes()[0]?.body).toEqual({
+        key: 'ai.document_reading',
+        organisationId: ORG_ID,
+        enabled: true,
+        reason: 'Pilot tenant',
+      });
+    });
+  });
+
+  it('says a tenant switched on does not run while the switch for everyone is off', async () => {
+    renderApp(`/flags?organisationId=${ORG_ID}`, {
+      ...signedIn,
+      ...knownReading({ global: false, tenant: true, effective: false }),
+      'GET /admin/flags': { body: page([]) },
+    });
+    expect(
+      await screen.findByText('On for this tenant, but off for everyone, so it does not run.'),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('flags screen', () => {
   it('shows a skeleton while flags load', async () => {
     renderApp('/flags', { ...signedIn, 'GET /admin/flags': NEVER });

@@ -28,7 +28,7 @@ Reading student data needs a support session: requested by us with a reason, app
 | Plan and price | Change plan per branch, set a custom price or discount with an end date, apply the founding-partner terms, extend a pilot | R0 |
 | Payments (NPR) | Issue a VAT invoice, record a bank transfer against it with the bank reference, mark paid, issue a credit note | R1 |
 | Suspend and restore | Suspend for non-payment or a terms breach; restore | R1 |
-| Feature flags | Turn a feature on or off per tenant; AI kill switch per feature and tenant | R0 |
+| Feature flags | Turn a feature on or off per tenant; AI kill switch per feature and tenant. Each feature in `KNOWN_FEATURE_FLAGS` (`packages/shared/src/feature-flags.ts`) has its own switch, for everyone on the flags page and for one tenant on that tenant's flags page. AI features run only when both are on (founder, 6 December 2026). Every change needs a reason and is audited as `flag.set` | R0 |
 | Support sessions | Request access, see approval state, open the session, end it early | R1 |
 | Country packs | Edit a draft, second-person review, publish a version | R0 |
 | AI evaluations | Results per feature, model and prompt version; cost per tenant | R0 |

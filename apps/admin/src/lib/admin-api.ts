@@ -2,6 +2,7 @@ import {
   AdminAuditPageSchema,
   CreateTenantResultSchema,
   FlagPageSchema,
+  KnownFlagListSchema,
   InviteStaffResultSchema,
   PlanChangeResultSchema,
   PlanListSchema,
@@ -28,6 +29,8 @@ export const adminKeys = {
   plans: ['admin', 'plans'] as const,
   flags: (organisationId: string | undefined) => ['admin', 'flags', organisationId ?? ''] as const,
   allFlags: ['admin', 'flags'] as const,
+  knownFlags: (organisationId: string | undefined) =>
+    ['admin', 'flags', 'known', organisationId ?? ''] as const,
   allStaff: ['admin', 'staff'] as const,
   audit: (filters: AuditFilters) =>
     ['admin', 'audit', filters.staffId ?? '', filters.action ?? ''] as const,
@@ -84,6 +87,16 @@ export const flagsQuery = (organisationId?: string) =>
         FlagPageSchema,
         { signal },
       ),
+  });
+
+/** Every feature the product knows, with its switch for everyone and for one tenant. */
+export const knownFlagsQuery = (organisationId?: string) =>
+  queryOptions({
+    queryKey: adminKeys.knownFlags(organisationId),
+    queryFn: ({ signal }) =>
+      apiRequest(`/admin/flags/known${queryString({ organisationId })}`, KnownFlagListSchema, {
+        signal,
+      }),
   });
 
 export const staffQuery = infiniteQueryOptions({
