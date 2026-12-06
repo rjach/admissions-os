@@ -76,11 +76,25 @@ Filled in as found.
 | 3 | All AI features off by default (founder decision, 6 December 2026) | Flag `ai.document_reading`. AI runs only when the global flag and the organisation's flag are both on; a missing flag is off. Set from the admin portal with the existing `POST /admin/flags`. `aiReading` reports `turned_off` first. Recorded in `docs/07-ai-system.md` | |
 | 3 | Consent stays required (founder decision, 6 December 2026) | AI stays refused for every student until consent is recorded (area 8), even with both flags on | |
 | 3 | BS dates (founder decision, 6 December 2026) | Conversion skipped for now; behaviour unchanged | |
+| 4 | The packs hold no provider register and no sourced `au.provider.registered` rule (it is in `docs/country-packs/au-australia.md` but not in `packs/au/agent-rules.json`, and `research/` has no CRICOS source) | Registration is entered by staff only: status, code as written, the register page (https) and the day read. Nothing is read from a pack | Research the rule with a primary source (`research-update`) and add it to the pack; import the register (R2, `13-tools-hub.md`) |
+| 4 | How old a registration check may be before the gate closes | 30 days (`REGISTRATION_CHECK_MAX_AGE_DAYS`), following the destination pack review cycle | Another period, or a per-organisation setting |
+| 4 | `docs/03-workflows.md` step 5 also asks for an agreement in force | Gate includes it: agreement start and optional end dates on the provider, entered by a manager. For an aggregator channel these are the aggregator agreement's dates. No agreement document upload yet | Registration only; or attach the agreement document |
+| 4 | Who manages providers and records checks | Owner and branch manager (`provider.manage`) | Add the documentation officer |
+| 4 | Board scope needs the student's branch, counsellor and documentation officer on each application | Copied onto the application and kept in step by the students and members modules in the same transaction; detail reads check the student itself | |
+| 4 | Which student stages may take a new application | `applications` and `enrolment`, plus the signed agreement and an active file approval checked again at creation | Any open stage |
+| 4 | CoE gate placement | `enrolment` to `visa`. NOC tracking (area 5) must fit before CoE: if NOC lives on the visa board, this gate will need moving | Gate a different move |
+| 4 | `accepted_deposit_paid` is not gated on the NOC (`np.noc-before-payment`) | Not gated: NOC records arrive in area 5 | Block the move until area 5 |
+| 4 | Manager approval before submission ("if the consultancy requires it", `03-workflows.md` step 5) | Not built: no setting exists | Add the setting and the gate |
+| 4 | Application pack: provider form field order, provider file naming conventions, the zip | Fixed field order in `APPLICATION_PACK_FIELDS`; file names are position and document type only (names in file names are personal data); no zip: it needs a zip writer (a dependency or about 150 lines) and the files would pass through the API | Collect provider forms (open question P8); approve a zip approach |
+| 4 | CoE number, course dates, offers, provider requests and deadlines | Not built in this area | Build with area 5 or as an area 4 follow-up |
+| 4 | Gates compare UTC days; Nepal is UTC+5:45, so between 00:00 and 05:45 Nepal time "today" is the previous day | As stated | Use the organisation's time zone |
 
 Area 1 backend: built 6 December 2026 (API contract in the area 1 report). Screens next.
 
 Area 2 backend: built 6 December 2026 (checklist, uploads, review queue, file approval, templates, agreements, gates). Screens next.
 
 Area 3 backend: built 6 December 2026 (purposes `document.extract` and `document.consistency` with evaluation sets on fakes, consent check and file input in the gateway, code consistency checks, readings and findings views, reveals, decisions, consistency run). The model run route is served since area 2b. Screens next.
+
+Area 4 backend: built 6 December 2026 (providers with registration checks and the provider gate; applications with the stage machine, board, history and audited moves; the CoE gate on the student; the application pack). Screens next.
 
 Area 2b backend: built 6 December 2026 (job runner in `platform/jobs` with a `Job` model, atomic lease claim, lease renewal and expiry, retry with backoff, system actor and audit, graceful shutdown; jobs `document.check`, `document.extract`, `document.compare`; check status and read routes; AI behind the `ai.document_reading` flag). Threat model in `docs/08-security-soc2.md`. Screens: the upload flow polls the check status; the file view shows reading jobs.
