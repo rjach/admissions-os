@@ -117,8 +117,12 @@ export default tseslint.config(
     },
   },
   {
-    // The two entry points that read the environment: the server, and the integration test set-up.
-    files: ['apps/api/src/server.ts', 'apps/api/src/test/integration-setup.ts'],
+    // The entry points that read the environment: the server and the two test set-ups.
+    files: [
+      'apps/api/src/server.ts',
+      'apps/api/src/test/integration-setup.ts',
+      'apps/api/src/test/clamav-setup.ts',
+    ],
     rules: { 'no-restricted-properties': 'off' },
   },
 

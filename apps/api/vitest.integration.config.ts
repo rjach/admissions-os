@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.int.test.ts'],
+    // Needs a running clamd, which CI does not start. Runs with `pnpm --filter @aos/api test:clamav`.
+    exclude: ['src/platform/storage/clamav.int.test.ts'],
     globalSetup: ['src/test/integration-setup.ts'],
     // One database is shared, so test files run one at a time.
     fileParallelism: false,
