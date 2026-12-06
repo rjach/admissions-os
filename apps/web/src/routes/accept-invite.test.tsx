@@ -1,7 +1,14 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { hasHeldInviteToken, holdInviteToken } from '@/lib/held-invite';
-import { apiError, fakeApi, ok, OWNER_SESSION, RAW_SERVER_MESSAGE } from '@/test/fake-api';
+import {
+  apiError,
+  fakeApi,
+  ok,
+  OWNER_SESSION,
+  RAW_SERVER_MESSAGE,
+  EMPTY_TODAY,
+} from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
 const TOKEN = 'synthetic-invite-token';
@@ -138,14 +145,14 @@ describe('accept invite screen, signed in with a waiting invite', () => {
         organisation: { id: 'org-b', name: 'Synthetic Partner Consultancy' },
       }),
       'GET /auth/session': ok(OWNER_SESSION),
+      'GET /today': ok(EMPTY_TODAY),
     });
     const { router } = renderApp('/accept-invite');
     fireEvent.click(await screen.findByRole('button', { name: 'Accept invite' }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Synthetic Consultancy' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    // The home address opens the person's day.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/today');
     expect(api.callsTo('POST /auth/accept-invite/current-user')[0]?.body).toEqual({
       token: TOKEN,
     });

@@ -15,7 +15,27 @@ import { Route as EnrolTwoFactorRouteImport } from './routes/enrol-two-factor'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
+import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
+import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
+import { Route as AuthedLeadsIndexRouteImport } from './routes/_authed/leads/index'
+import { Route as AuthedLeadsLeadIdRouteImport } from './routes/_authed/leads/$leadId'
+import { Route as AuthedLeadsNewRouteImport } from './routes/_authed/leads/new'
+import { Route as AuthedSettingsBranchesRouteImport } from './routes/_authed/settings/branches'
+import { Route as AuthedSettingsOrganisationRouteImport } from './routes/_authed/settings/organisation'
+import { Route as AuthedSettingsTeamRouteImport } from './routes/_authed/settings/team'
+import { Route as AuthedStudentsIndexRouteImport } from './routes/_authed/students/index'
+import { Route as AuthedStudentsStudentIdRouteImport } from './routes/_authed/students/$studentId'
+import { Route as AuthedStudentsNewRouteImport } from './routes/_authed/students/new'
+import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
+import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './routes/_authed/students/$studentId/applications'
+import { Route as AuthedStudentsStudentIdDocumentsRouteImport } from './routes/_authed/students/$studentId/documents'
+import { Route as AuthedStudentsStudentIdMessagesRouteImport } from './routes/_authed/students/$studentId/messages'
+import { Route as AuthedStudentsStudentIdMoneyRouteImport } from './routes/_authed/students/$studentId/money'
+import { Route as AuthedStudentsStudentIdProfileRouteImport } from './routes/_authed/students/$studentId/profile'
+import { Route as AuthedStudentsStudentIdTimelineRouteImport } from './routes/_authed/students/$studentId/timeline'
+import { Route as AuthedStudentsStudentIdVisaRouteImport } from './routes/_authed/students/$studentId/visa'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -46,11 +66,120 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedTasksRoute = AuthedTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedTeamRoute = AuthedTeamRouteImport.update({
   id: '/team',
   path: '/team',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedTodayRoute = AuthedTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedLeadsIndexRoute = AuthedLeadsIndexRouteImport.update({
+  id: '/leads/',
+  path: '/leads/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedLeadsLeadIdRoute = AuthedLeadsLeadIdRouteImport.update({
+  id: '/leads/$leadId',
+  path: '/leads/$leadId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedLeadsNewRoute = AuthedLeadsNewRouteImport.update({
+  id: '/leads/new',
+  path: '/leads/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSettingsBranchesRoute = AuthedSettingsBranchesRouteImport.update({
+  id: '/settings/branches',
+  path: '/settings/branches',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSettingsOrganisationRoute =
+  AuthedSettingsOrganisationRouteImport.update({
+    id: '/settings/organisation',
+    path: '/settings/organisation',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedSettingsTeamRoute = AuthedSettingsTeamRouteImport.update({
+  id: '/settings/team',
+  path: '/settings/team',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStudentsIndexRoute = AuthedStudentsIndexRouteImport.update({
+  id: '/students/',
+  path: '/students/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStudentsStudentIdRoute = AuthedStudentsStudentIdRouteImport.update({
+  id: '/students/$studentId',
+  path: '/students/$studentId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStudentsNewRoute = AuthedStudentsNewRouteImport.update({
+  id: '/students/new',
+  path: '/students/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStudentsStudentIdIndexRoute =
+  AuthedStudentsStudentIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdApplicationsRoute =
+  AuthedStudentsStudentIdApplicationsRouteImport.update({
+    id: '/applications',
+    path: '/applications',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdDocumentsRoute =
+  AuthedStudentsStudentIdDocumentsRouteImport.update({
+    id: '/documents',
+    path: '/documents',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdMessagesRoute =
+  AuthedStudentsStudentIdMessagesRouteImport.update({
+    id: '/messages',
+    path: '/messages',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdMoneyRoute =
+  AuthedStudentsStudentIdMoneyRouteImport.update({
+    id: '/money',
+    path: '/money',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdProfileRoute =
+  AuthedStudentsStudentIdProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdTimelineRoute =
+  AuthedStudentsStudentIdTimelineRouteImport.update({
+    id: '/timeline',
+    path: '/timeline',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
+const AuthedStudentsStudentIdVisaRoute =
+  AuthedStudentsStudentIdVisaRouteImport.update({
+    id: '/visa',
+    path: '/visa',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -58,15 +187,54 @@ export interface FileRoutesByFullPath {
   '/enrol-two-factor': typeof EnrolTwoFactorRoute
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
+  '/dashboard': typeof AuthedDashboardRoute
+  '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
+  '/today': typeof AuthedTodayRoute
+  '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
+  '/leads/new': typeof AuthedLeadsNewRoute
+  '/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/settings/organisation': typeof AuthedSettingsOrganisationRoute
+  '/settings/team': typeof AuthedSettingsTeamRoute
+  '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
+  '/students/new': typeof AuthedStudentsNewRoute
+  '/leads/': typeof AuthedLeadsIndexRoute
+  '/students/': typeof AuthedStudentsIndexRoute
+  '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
+  '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
+  '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
+  '/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
+  '/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
+  '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
+  '/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
   '/enrol-two-factor': typeof EnrolTwoFactorRoute
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
+  '/dashboard': typeof AuthedDashboardRoute
+  '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
+  '/today': typeof AuthedTodayRoute
   '/': typeof AuthedIndexRoute
+  '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
+  '/leads/new': typeof AuthedLeadsNewRoute
+  '/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/settings/organisation': typeof AuthedSettingsOrganisationRoute
+  '/settings/team': typeof AuthedSettingsTeamRoute
+  '/students/new': typeof AuthedStudentsNewRoute
+  '/leads': typeof AuthedLeadsIndexRoute
+  '/students': typeof AuthedStudentsIndexRoute
+  '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
+  '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
+  '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
+  '/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
+  '/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
+  '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
+  '/students/$studentId': typeof AuthedStudentsStudentIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -75,8 +243,28 @@ export interface FileRoutesById {
   '/enrol-two-factor': typeof EnrolTwoFactorRoute
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
+  '/_authed/dashboard': typeof AuthedDashboardRoute
+  '/_authed/tasks': typeof AuthedTasksRoute
   '/_authed/team': typeof AuthedTeamRoute
+  '/_authed/today': typeof AuthedTodayRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/leads/$leadId': typeof AuthedLeadsLeadIdRoute
+  '/_authed/leads/new': typeof AuthedLeadsNewRoute
+  '/_authed/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/_authed/settings/organisation': typeof AuthedSettingsOrganisationRoute
+  '/_authed/settings/team': typeof AuthedSettingsTeamRoute
+  '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
+  '/_authed/students/new': typeof AuthedStudentsNewRoute
+  '/_authed/leads/': typeof AuthedLeadsIndexRoute
+  '/_authed/students/': typeof AuthedStudentsIndexRoute
+  '/_authed/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
+  '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
+  '/_authed/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
+  '/_authed/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/_authed/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
+  '/_authed/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
+  '/_authed/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
+  '/_authed/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -86,15 +274,54 @@ export interface FileRouteTypes {
     | '/enrol-two-factor'
     | '/sign-in'
     | '/two-factor'
+    | '/dashboard'
+    | '/tasks'
     | '/team'
+    | '/today'
+    | '/leads/$leadId'
+    | '/leads/new'
+    | '/settings/branches'
+    | '/settings/organisation'
+    | '/settings/team'
+    | '/students/$studentId'
+    | '/students/new'
+    | '/leads/'
+    | '/students/'
+    | '/students/$studentId/applications'
+    | '/students/$studentId/documents'
+    | '/students/$studentId/messages'
+    | '/students/$studentId/money'
+    | '/students/$studentId/profile'
+    | '/students/$studentId/timeline'
+    | '/students/$studentId/visa'
+    | '/students/$studentId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
     | '/enrol-two-factor'
     | '/sign-in'
     | '/two-factor'
+    | '/dashboard'
+    | '/tasks'
     | '/team'
+    | '/today'
     | '/'
+    | '/leads/$leadId'
+    | '/leads/new'
+    | '/settings/branches'
+    | '/settings/organisation'
+    | '/settings/team'
+    | '/students/new'
+    | '/leads'
+    | '/students'
+    | '/students/$studentId/applications'
+    | '/students/$studentId/documents'
+    | '/students/$studentId/messages'
+    | '/students/$studentId/money'
+    | '/students/$studentId/profile'
+    | '/students/$studentId/timeline'
+    | '/students/$studentId/visa'
+    | '/students/$studentId'
   id:
     | '__root__'
     | '/_authed'
@@ -102,8 +329,28 @@ export interface FileRouteTypes {
     | '/enrol-two-factor'
     | '/sign-in'
     | '/two-factor'
+    | '/_authed/dashboard'
+    | '/_authed/tasks'
     | '/_authed/team'
+    | '/_authed/today'
     | '/_authed/'
+    | '/_authed/leads/$leadId'
+    | '/_authed/leads/new'
+    | '/_authed/settings/branches'
+    | '/_authed/settings/organisation'
+    | '/_authed/settings/team'
+    | '/_authed/students/$studentId'
+    | '/_authed/students/new'
+    | '/_authed/leads/'
+    | '/_authed/students/'
+    | '/_authed/students/$studentId/applications'
+    | '/_authed/students/$studentId/documents'
+    | '/_authed/students/$studentId/messages'
+    | '/_authed/students/$studentId/money'
+    | '/_authed/students/$studentId/profile'
+    | '/_authed/students/$studentId/timeline'
+    | '/_authed/students/$studentId/visa'
+    | '/_authed/students/$studentId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +405,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/dashboard': {
+      id: '/_authed/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthedDashboardRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/tasks': {
+      id: '/_authed/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof AuthedTasksRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/team': {
       id: '/_authed/team'
       path: '/team'
@@ -165,17 +426,197 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTeamRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/today': {
+      id: '/_authed/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AuthedTodayRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/leads/': {
+      id: '/_authed/leads/'
+      path: '/leads'
+      fullPath: '/leads/'
+      preLoaderRoute: typeof AuthedLeadsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/leads/$leadId': {
+      id: '/_authed/leads/$leadId'
+      path: '/leads/$leadId'
+      fullPath: '/leads/$leadId'
+      preLoaderRoute: typeof AuthedLeadsLeadIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/leads/new': {
+      id: '/_authed/leads/new'
+      path: '/leads/new'
+      fullPath: '/leads/new'
+      preLoaderRoute: typeof AuthedLeadsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/branches': {
+      id: '/_authed/settings/branches'
+      path: '/settings/branches'
+      fullPath: '/settings/branches'
+      preLoaderRoute: typeof AuthedSettingsBranchesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/organisation': {
+      id: '/_authed/settings/organisation'
+      path: '/settings/organisation'
+      fullPath: '/settings/organisation'
+      preLoaderRoute: typeof AuthedSettingsOrganisationRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/team': {
+      id: '/_authed/settings/team'
+      path: '/settings/team'
+      fullPath: '/settings/team'
+      preLoaderRoute: typeof AuthedSettingsTeamRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/students/': {
+      id: '/_authed/students/'
+      path: '/students'
+      fullPath: '/students/'
+      preLoaderRoute: typeof AuthedStudentsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/students/$studentId': {
+      id: '/_authed/students/$studentId'
+      path: '/students/$studentId'
+      fullPath: '/students/$studentId'
+      preLoaderRoute: typeof AuthedStudentsStudentIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/students/new': {
+      id: '/_authed/students/new'
+      path: '/students/new'
+      fullPath: '/students/new'
+      preLoaderRoute: typeof AuthedStudentsNewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/students/$studentId/': {
+      id: '/_authed/students/$studentId/'
+      path: '/'
+      fullPath: '/students/$studentId/'
+      preLoaderRoute: typeof AuthedStudentsStudentIdIndexRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/applications': {
+      id: '/_authed/students/$studentId/applications'
+      path: '/applications'
+      fullPath: '/students/$studentId/applications'
+      preLoaderRoute: typeof AuthedStudentsStudentIdApplicationsRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/documents': {
+      id: '/_authed/students/$studentId/documents'
+      path: '/documents'
+      fullPath: '/students/$studentId/documents'
+      preLoaderRoute: typeof AuthedStudentsStudentIdDocumentsRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/messages': {
+      id: '/_authed/students/$studentId/messages'
+      path: '/messages'
+      fullPath: '/students/$studentId/messages'
+      preLoaderRoute: typeof AuthedStudentsStudentIdMessagesRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/money': {
+      id: '/_authed/students/$studentId/money'
+      path: '/money'
+      fullPath: '/students/$studentId/money'
+      preLoaderRoute: typeof AuthedStudentsStudentIdMoneyRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/profile': {
+      id: '/_authed/students/$studentId/profile'
+      path: '/profile'
+      fullPath: '/students/$studentId/profile'
+      preLoaderRoute: typeof AuthedStudentsStudentIdProfileRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/timeline': {
+      id: '/_authed/students/$studentId/timeline'
+      path: '/timeline'
+      fullPath: '/students/$studentId/timeline'
+      preLoaderRoute: typeof AuthedStudentsStudentIdTimelineRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
+    '/_authed/students/$studentId/visa': {
+      id: '/_authed/students/$studentId/visa'
+      path: '/visa'
+      fullPath: '/students/$studentId/visa'
+      preLoaderRoute: typeof AuthedStudentsStudentIdVisaRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
   }
 }
 
+interface AuthedStudentsStudentIdRouteChildren {
+  AuthedStudentsStudentIdApplicationsRoute: typeof AuthedStudentsStudentIdApplicationsRoute
+  AuthedStudentsStudentIdDocumentsRoute: typeof AuthedStudentsStudentIdDocumentsRoute
+  AuthedStudentsStudentIdMessagesRoute: typeof AuthedStudentsStudentIdMessagesRoute
+  AuthedStudentsStudentIdMoneyRoute: typeof AuthedStudentsStudentIdMoneyRoute
+  AuthedStudentsStudentIdProfileRoute: typeof AuthedStudentsStudentIdProfileRoute
+  AuthedStudentsStudentIdTimelineRoute: typeof AuthedStudentsStudentIdTimelineRoute
+  AuthedStudentsStudentIdVisaRoute: typeof AuthedStudentsStudentIdVisaRoute
+  AuthedStudentsStudentIdIndexRoute: typeof AuthedStudentsStudentIdIndexRoute
+}
+
+const AuthedStudentsStudentIdRouteChildren: AuthedStudentsStudentIdRouteChildren =
+  {
+    AuthedStudentsStudentIdApplicationsRoute:
+      AuthedStudentsStudentIdApplicationsRoute,
+    AuthedStudentsStudentIdDocumentsRoute:
+      AuthedStudentsStudentIdDocumentsRoute,
+    AuthedStudentsStudentIdMessagesRoute: AuthedStudentsStudentIdMessagesRoute,
+    AuthedStudentsStudentIdMoneyRoute: AuthedStudentsStudentIdMoneyRoute,
+    AuthedStudentsStudentIdProfileRoute: AuthedStudentsStudentIdProfileRoute,
+    AuthedStudentsStudentIdTimelineRoute: AuthedStudentsStudentIdTimelineRoute,
+    AuthedStudentsStudentIdVisaRoute: AuthedStudentsStudentIdVisaRoute,
+    AuthedStudentsStudentIdIndexRoute: AuthedStudentsStudentIdIndexRoute,
+  }
+
+const AuthedStudentsStudentIdRouteWithChildren =
+  AuthedStudentsStudentIdRoute._addFileChildren(
+    AuthedStudentsStudentIdRouteChildren,
+  )
+
 interface AuthedRouteChildren {
+  AuthedDashboardRoute: typeof AuthedDashboardRoute
+  AuthedTasksRoute: typeof AuthedTasksRoute
   AuthedTeamRoute: typeof AuthedTeamRoute
+  AuthedTodayRoute: typeof AuthedTodayRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedLeadsLeadIdRoute: typeof AuthedLeadsLeadIdRoute
+  AuthedLeadsNewRoute: typeof AuthedLeadsNewRoute
+  AuthedSettingsBranchesRoute: typeof AuthedSettingsBranchesRoute
+  AuthedSettingsOrganisationRoute: typeof AuthedSettingsOrganisationRoute
+  AuthedSettingsTeamRoute: typeof AuthedSettingsTeamRoute
+  AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
+  AuthedStudentsNewRoute: typeof AuthedStudentsNewRoute
+  AuthedLeadsIndexRoute: typeof AuthedLeadsIndexRoute
+  AuthedStudentsIndexRoute: typeof AuthedStudentsIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedDashboardRoute: AuthedDashboardRoute,
+  AuthedTasksRoute: AuthedTasksRoute,
   AuthedTeamRoute: AuthedTeamRoute,
+  AuthedTodayRoute: AuthedTodayRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedLeadsLeadIdRoute: AuthedLeadsLeadIdRoute,
+  AuthedLeadsNewRoute: AuthedLeadsNewRoute,
+  AuthedSettingsBranchesRoute: AuthedSettingsBranchesRoute,
+  AuthedSettingsOrganisationRoute: AuthedSettingsOrganisationRoute,
+  AuthedSettingsTeamRoute: AuthedSettingsTeamRoute,
+  AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
+  AuthedStudentsNewRoute: AuthedStudentsNewRoute,
+  AuthedLeadsIndexRoute: AuthedLeadsIndexRoute,
+  AuthedStudentsIndexRoute: AuthedStudentsIndexRoute,
 }
 
 const AuthedRouteWithChildren =
