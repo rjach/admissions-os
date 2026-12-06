@@ -15,6 +15,7 @@ const RATE_LIMIT_MAX_REQUESTS = 300;
 const RATE_LIMIT_WINDOW = '1 minute';
 const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_INTERNAL_ERROR = 500;
+const HTTP_BAD_REQUEST = 400;
 export const API_PREFIX = '/api';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -28,6 +29,12 @@ export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'
 
 function errorBody(code: ApiErrorBody['error']['code'], message: string, requestId: string) {
   return { error: { code, message, requestId } } satisfies ApiErrorBody;
+}
+
+function isClientError(statusCode: number | undefined): boolean {
+  return (
+    statusCode !== undefined && statusCode >= HTTP_BAD_REQUEST && statusCode < HTTP_INTERNAL_ERROR
+  );
 }
 
 function registerErrorHandling(app: FastifyInstance): void {
@@ -47,6 +54,16 @@ function registerErrorHandling(app: FastifyInstance): void {
       return reply
         .status(HTTP_TOO_MANY_REQUESTS)
         .send(errorBody('rate_limited', 'Too many requests. Try again shortly', request.id));
+    }
+
+    // The framework refused the request itself: an empty or malformed JSON body,
+    // an unsupported content type, a body over the limit. That is the client's
+    // mistake, not ours. Only the framework's code is logged; its message can quote input.
+    if ('statusCode' in error && isClientError(error.statusCode)) {
+      request.log.info({ code: error.code }, 'request refused by the framework');
+      return reply
+        .status(HTTP_BAD_REQUEST)
+        .send(errorBody('invalid_input', 'The request is not valid', request.id));
     }
 
     // Anything else is a bug or an outage. The client gets a code and the request ID

@@ -196,6 +196,23 @@ describe('error handling', () => {
     });
   });
 
+  it.each([
+    ['an empty JSON body', ''],
+    ['a body that is not JSON', '{"name": "Main"'],
+  ])('answers %s with invalid_input, not internal', async (_case, payload) => {
+    const app = await appWith([createRoute], actorWithRole('owner'), fakeDatabase().db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      headers: { ...FROM_WEB_APP, 'content-type': 'application/json' },
+      payload,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', message: 'The request is not valid' },
+    });
+  });
+
   it('answers an unknown path with not_found', async () => {
     const app = await appWith([], null, fakeDatabase().db);
     const response = await app.inject({ method: 'GET', url: '/api/nothing-here' });
