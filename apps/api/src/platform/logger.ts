@@ -35,6 +35,8 @@ const SENSITIVE_FIELDS = [
   'balance',
   'income',
   'documentText',
+  // Free text an admin writes about a tenant; it can name people.
+  'reason',
 ];
 
 const REDACT_PATHS = [

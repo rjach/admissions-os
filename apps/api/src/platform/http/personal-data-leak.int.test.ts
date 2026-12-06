@@ -1,7 +1,22 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
-import { buildAuthApp, get, post, TestClock, tokenFromInviteUrl } from '../../test/auth-harness';
+import {
+  adminCookieFrom,
+  adminPost,
+  buildAdminApp,
+  createActiveStaff,
+  enrolFromPending,
+  tenantBody,
+} from '../../test/admin-harness';
+import {
+  buildAuthApp,
+  get,
+  post,
+  SYNTHETIC_PASSWORD,
+  TestClock,
+  tokenFromInviteUrl,
+} from '../../test/auth-harness';
 import { captureLogs, type CapturedLogger } from '../../test/log-capture';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
 import type { Actor } from '../context';
@@ -180,5 +195,69 @@ describe('sign-in details never reach the logs', () => {
     const members = await get(authApp, '/members');
     expect(members.body).toContain(SYNTHETIC.email);
     expectNothingLogged();
+  });
+});
+
+describe('admin sign-in and create tenant never log personal data', () => {
+  let adminApp: FastifyInstance;
+  let adminLogs: CapturedLogger;
+  const clock = new TestClock();
+
+  beforeAll(async () => {
+    adminLogs = captureLogs('trace');
+    adminApp = await buildAdminApp(db, clock, { logger: adminLogs.logger });
+  });
+
+  afterAll(async () => {
+    await adminApp.close();
+  });
+
+  it('through admin sign-in, right and wrong, two-factor and create tenant', async () => {
+    const staff = await createActiveStaff(db, ['platform_owner'], 'leak');
+    adminLogs.lines.length = 0;
+    const wrong = await adminPost(adminApp, '/admin/auth/sign-in', {
+      email: staff.email,
+      password: SYNTHETIC.passportNumber,
+    });
+    const unknown = await adminPost(adminApp, '/admin/auth/sign-in', {
+      email: SYNTHETIC.email,
+      password: SYNTHETIC.passportNumber,
+    });
+    const right = await adminPost(adminApp, '/admin/auth/sign-in', {
+      email: staff.email,
+      password: SYNTHETIC_PASSWORD,
+    });
+    const signedIn = await enrolFromPending(adminApp, clock, adminCookieFrom(right));
+    const created = await adminPost(
+      adminApp,
+      '/admin/tenants',
+      tenantBody('leak', {
+        organisationName: `Synthetic leak ${Date.now().toString()}`,
+        ownerName: SYNTHETIC.studentName,
+        ownerEmail: SYNTHETIC.email,
+        reason: `Pilot for ${SYNTHETIC.passportNumber}`,
+      }),
+      signedIn.cookie,
+    );
+    const invalid = await adminPost(
+      adminApp,
+      '/admin/tenants',
+      tenantBody('leak-invalid', {
+        ownerEmail: `${SYNTHETIC.email}@`,
+        ownerName: SYNTHETIC.studentName,
+      }),
+      signedIn.cookie,
+    );
+
+    expect(created.statusCode, created.body).toBe(200);
+    expect([wrong.statusCode, unknown.statusCode, invalid.statusCode]).toEqual([401, 401, 400]);
+    for (const response of [wrong, unknown, right, invalid]) {
+      expect(findSyntheticData(response.body)).toBeUndefined();
+    }
+    const logged = adminLogs.lines.join('\n');
+    expect(adminLogs.lines.length).toBeGreaterThan(0);
+    expect(findSyntheticData(logged)).toBeUndefined();
+    expect(logged).not.toContain(staff.email);
+    expect(logged).not.toContain(SYNTHETIC_PASSWORD);
   });
 });
