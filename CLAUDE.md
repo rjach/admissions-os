@@ -2,9 +2,9 @@
 
 Operating system for study-abroad consultancies. First corridor: Nepal (source) to Australia (destination). We hold passports, bank statements and family records of young people. Treat every change as if a regulator and a student's parent will read it.
 
-## Current phase: FOUNDATION SET UP, NO SCREENS YET
+## Current phase: FOUNDATION BUILT, IN REVIEW. NO PRODUCT SCREENS YET
 
-The repository is scaffolded: API, web app, shared package, database schema, Docker, lint, tests. No screens and no business features exist. Do not build a screen or a feature until the founder says so. Until then, work is the foundation, research, documents, country packs and marketing.
+Phase 1 of `docs/10-roadmap.md` is built on stacked pull requests waiting for the founder: CI, staff sign-in with two-factor and its screens, country packs, the AI gateway, upload checks, error reporting and the platform admin portal. The sign-in screens and the admin portal are the only screens. No business features exist. Do not build another screen or a feature until the founder says so. Until then, work is the foundation, research, documents, country packs and marketing.
 
 ## Stack
 
