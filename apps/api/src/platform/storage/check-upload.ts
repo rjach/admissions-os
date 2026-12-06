@@ -1,3 +1,4 @@
+import { createHash, type Hash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import type { Logger } from 'pino';
 import type { Scanner } from './clamav';
@@ -5,6 +6,7 @@ import {
   assertKeyInFolder,
   type ClassifiedFileRef,
   type DocumentStorage,
+  type StoredFileDescription,
   type StoredFileRef,
 } from './storage';
 import {
@@ -21,20 +23,37 @@ export interface UploadCheckDependencies {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
 
-/** A clean file carries its new key, which the caller saves on the document record. */
+/**
+ * What the caller saves on the document record for a clean file: its new key,
+ * what the store knows about it, and the SHA-256 of the bytes the scanner saw,
+ * so a file approved on Monday is provably the file sent on Tuesday.
+ */
+export interface ReleasedFile {
+  storageKey: string;
+  kind: StoredFileDescription['kind'];
+  bytes: number;
+  format: string;
+  pages: number | undefined;
+  sha256: string;
+}
+
 export type UploadCheckOutcome =
-  | (Extract<UploadCheckResult, { status: 'clean' }> & { storageKey: string })
+  | (Extract<UploadCheckResult, { status: 'clean' }> & ReleasedFile)
   | Extract<UploadCheckResult, { status: 'rejected' }>;
 
 const UNREADABLE: UploadCheckOutcome = { status: 'rejected', reason: 'unreadable' };
 
+const HASH_ALGORITHM = 'sha256';
+
 /**
  * Passes a stream through unchanged, keeping its first bytes for the type
- * check and counting every byte, so the scan can be tied to the stored size.
+ * check, counting every byte, so the scan can be tied to the stored size, and
+ * hashing them, so the record names exactly the bytes that were scanned.
  */
 class StreamWitness {
   private recorded = Buffer.alloc(0);
   private counted = 0;
+  private readonly hash: Hash = createHash(HASH_ALGORITHM);
 
   constructor(private readonly prefixLength: number) {}
 
@@ -46,11 +65,17 @@ class StreamWitness {
     return this.counted;
   }
 
+  /** The hex digest of every byte passed. Read once, after the stream ends. */
+  digest(): string {
+    return this.hash.digest('hex');
+  }
+
   async *pass(source: Readable): AsyncIterable<Uint8Array> {
     for await (const chunk of source) {
       if (!(chunk instanceof Uint8Array))
         throw new TypeError('The stored file is not a byte stream');
       this.counted += chunk.length;
+      this.hash.update(chunk);
       if (this.recorded.length < this.prefixLength) {
         const needed = this.prefixLength - this.recorded.length;
         this.recorded = Buffer.concat([this.recorded, chunk.subarray(0, needed)]);
@@ -120,9 +145,18 @@ async function runCheck(
   const contentProblem = judgeContent(witness.prefix, description.format);
   if (contentProblem) return reject(classified, contentProblem, deps);
 
+  const sha256 = witness.digest();
   const releasedKey = await deps.storage.release(classified);
   deps.logger.info({ storageKey: file.storageKey, releasedKey }, 'upload clean and released');
-  return { status: 'clean', storageKey: releasedKey };
+  return {
+    status: 'clean',
+    storageKey: releasedKey,
+    kind: description.kind,
+    bytes: description.bytes,
+    format: description.format,
+    pages: description.pages,
+    sha256,
+  };
 }
 
 /**
@@ -134,7 +168,7 @@ async function runCheck(
  *
  * @param file - The organisation (from the session or job actor) and the quarantine key
  * @param deps - Storage, scanner and logger
- * @returns `clean` with the new key, or `rejected` with the reason. Never throws
+ * @returns `clean` with the new key, the file's facts and its SHA-256, or `rejected` with the reason. Never throws
  */
 export async function checkUpload(
   file: StoredFileRef,
