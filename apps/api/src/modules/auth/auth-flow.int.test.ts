@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   formatInviteToken,
-  MAX_INVITE_FAILURES,
+  MAX_AUDITED_INVITE_FAILURES,
   parseInviteToken,
 } from '../../platform/auth/invite-token';
 import { createToken, hashToken } from '../../platform/auth/tokens';
@@ -353,7 +353,7 @@ describe('accepting an invite with an existing account', () => {
       expect.objectContaining({ email: a.email, name: 'Synthetic Name In B', status: 'active' }),
     );
   });
-  it('uses none of the invite’s tries when the wrong signed-in person brings the right link', async () => {
+  it('audits the wrong signed-in person bringing the right link up to the cap, and the right person still joins', async () => {
     const a = await ownerOfNewOrganisation('wrong-person-a');
     const b = await ownerOfNewOrganisation('wrong-person-b');
     const invited = await post(
@@ -363,7 +363,7 @@ describe('accepting an invite with an existing account', () => {
       b.owner.cookie,
     );
     const token = tokenFromInviteUrl(invited.json<{ inviteUrl: string }>().inviteUrl);
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES; attempt++) {
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES + 2; attempt++) {
       const wrongPerson = await post(
         b.app,
         '/auth/accept-invite/current-user',
@@ -372,7 +372,10 @@ describe('accepting an invite with an existing account', () => {
       );
       expect(wrongPerson.json()).toMatchObject({ error: { code: 'not_found' } });
     }
-    const expected = Array<string>(MAX_INVITE_FAILURES).fill('member.invite_failed');
+    const expected = [
+      'member.invite',
+      ...Array<string>(MAX_AUDITED_INVITE_FAILURES).fill('member.invite_failed'),
+    ];
     expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
 
     const joined = await post(a.app, '/auth/accept-invite/current-user', { token }, a.owner.cookie);
@@ -429,7 +432,7 @@ describe('refusing an invite', () => {
 });
 
 describe('guessing an invite', () => {
-  it('stops the invite working after its limit of wrong secrets', async () => {
+  it('keeps the real link working after more wrong secrets than are audited', async () => {
     const owner = await ownerOfNewOrganisation('guess');
     const invited = await post(
       owner.app,
@@ -447,11 +450,11 @@ describe('guessing an invite', () => {
         password: SYNTHETIC_PASSWORD,
       });
 
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES; attempt++) {
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES + 1; attempt++) {
       const wrong = await accept(formatInviteToken({ ...parsed, secret: createToken() }));
       expect(wrong.json()).toMatchObject({ error: { code: 'not_found' } });
     }
-    expect((await accept(token)).json()).toMatchObject({ error: { code: 'not_found' } });
+    expect((await accept(token)).json()).toEqual({ next: 'enrol_two_factor' });
   });
 });
 
@@ -482,7 +485,7 @@ describe('guessing another consultancy’s staff invite', () => {
   it('does not lock the invited person’s account, and audits each counted try in the inviting organisation', async () => {
     const { a, b, guess } = await bInvitesAsOwner();
     const auditedInABefore = await auditedActionsIn(a.orgId);
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES + 1; attempt++) {
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES + 1; attempt++) {
       expect((await guess()).json()).toMatchObject({ error: { code: 'not_found' } });
     }
     const signIn = await post(a.app, '/auth/sign-in', {
@@ -494,7 +497,7 @@ describe('guessing another consultancy’s staff invite', () => {
     // One event per counted try. The try refused for having none left writes nothing.
     const expected = [
       'member.invite',
-      ...Array<string>(MAX_INVITE_FAILURES).fill('member.invite_failed'),
+      ...Array<string>(MAX_AUDITED_INVITE_FAILURES).fill('member.invite_failed'),
     ];
     expect((await auditedActionsIn(b.orgId)).slice(-expected.length)).toEqual(expected);
   });
@@ -527,14 +530,15 @@ describe('sending an invite again', () => {
     return { ...owner, sendInvite, accept, tokenOf, guess };
   }
 
-  it('gives the new invite its own tries, so it works after the earlier one ran out', async () => {
+  it('replaces the secret: the earlier link stops working and the new one works', async () => {
     const invite = await invitedPerson('resend-fresh');
     const first = invite.tokenOf(await invite.sendInvite());
-    for (let attempt = 0; attempt < MAX_INVITE_FAILURES; attempt++) await invite.guess(first);
-    expect((await invite.accept(first)).json()).toMatchObject({ error: { code: 'not_found' } });
+    for (let attempt = 0; attempt < MAX_AUDITED_INVITE_FAILURES; attempt++)
+      await invite.guess(first);
 
     const resent = await invite.sendInvite();
     expect(resent.statusCode).toBe(200);
+    expect((await invite.accept(first)).json()).toMatchObject({ error: { code: 'not_found' } });
     expect((await invite.accept(invite.tokenOf(resent))).json()).toEqual({
       next: 'enrol_two_factor',
     });

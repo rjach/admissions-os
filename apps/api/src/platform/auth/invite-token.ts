@@ -11,12 +11,12 @@ const PARTS = 3;
 const MIN_SECRET_LENGTH = 32;
 
 /**
- * Wrong secrets allowed on one invite. Sending the invite again issues a new
- * secret with a fresh count; how often that can happen is limited in the
- * members service. The secret is 32 random bytes, so the limit stops noise,
- * not a real chance of guessing.
+ * Failed tries audited on one invite's secret. Later failures are refused
+ * without an audit event, so nobody can fill the organisation's log. This is
+ * not a try limit: the secret is 32 random bytes, so a limit would protect
+ * nothing and would let anyone holding the two IDs block the invite.
  */
-export const MAX_INVITE_FAILURES = 5;
+export const MAX_AUDITED_INVITE_FAILURES = 5;
 
 export interface InviteToken {
   orgId: string;
