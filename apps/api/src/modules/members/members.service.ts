@@ -1,0 +1,235 @@
+import {
+  ObjectIdSchema,
+  type InviteMemberBody,
+  type Member,
+  type PageQuery,
+  type Role,
+} from '@aos/shared';
+import { formatInviteToken } from '../../platform/auth/invite-token';
+import { revokeSessionsInOrganisation } from '../../platform/auth/session';
+import { createToken, hashToken } from '../../platform/auth/tokens';
+import type { Actor } from '../../platform/context';
+import type { GlobalDb, TenantTransaction } from '../../platform/db/database';
+import { AppError, notFound } from '../../platform/errors';
+
+/** An invite link stops working after this long. */
+export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60_000;
+const INVITE_PATH = '/accept-invite';
+
+export interface MemberPage {
+  items: Member[];
+  nextCursor: string | null;
+}
+
+/**
+ * One page of the organisation's members, oldest first.
+ *
+ * @param db - The tenant client
+ * @param globalDb - For names and emails, which live on the global user
+ * @param page - Cursor and limit from PageQuerySchema
+ * @throws AppError invalid_input for a cursor that is not a member ID
+ */
+export async function listMembers(
+  db: TenantTransaction,
+  globalDb: GlobalDb,
+  page: PageQuery,
+): Promise<MemberPage> {
+  if (page.cursor !== undefined && !ObjectIdSchema.safeParse(page.cursor).success) {
+    throw new AppError('invalid_input', 'The request is not valid', {
+      issues: [{ path: 'query.cursor', message: 'Expected a cursor from a previous page' }],
+    });
+  }
+  const rows = await db.membership.findMany({
+    where: page.cursor ? { id: { gt: page.cursor } } : {},
+    orderBy: { id: 'asc' },
+    take: page.limit + 1,
+    select: { id: true, userId: true, role: true, status: true, branchIds: true },
+  });
+  const pageRows = rows.slice(0, page.limit);
+  const users = await globalDb.user.findMany({
+    where: { id: { in: pageRows.map((row) => row.userId) } },
+    select: { id: true, name: true, email: true },
+  });
+  const userById = new Map(users.map((user) => [user.id, user]));
+  const items = pageRows.map((row) => ({
+    id: row.id,
+    name: userById.get(row.userId)?.name ?? '',
+    email: userById.get(row.userId)?.email ?? '',
+    role: row.role,
+    status: row.status,
+    branchIds: row.branchIds,
+  }));
+  const hasMore = rows.length > page.limit;
+  return { items, nextCursor: hasMore ? (pageRows.at(-1)?.id ?? null) : null };
+}
+
+async function assertBranchesInOrganisation(
+  db: TenantTransaction,
+  branchIds: readonly string[],
+): Promise<void> {
+  const unique = [...new Set(branchIds)];
+  if (unique.length === 0) return;
+  const found = await db.branch.count({ where: { id: { in: unique } } });
+  if (found !== unique.length) throw notFound('Branch');
+}
+
+async function findOrCreateUser(
+  globalDb: GlobalDb,
+  invitee: { email: string; name: string },
+  orgId: string,
+): Promise<string> {
+  const existing = await globalDb.user.findUnique({
+    where: { email: invitee.email },
+    select: { id: true, membershipOrgIds: true },
+  });
+  if (!existing) {
+    const created = await globalDb.user.create({
+      data: { email: invitee.email, name: invitee.name, membershipOrgIds: [orgId] },
+      select: { id: true },
+    });
+    return created.id;
+  }
+  if (!existing.membershipOrgIds.includes(orgId)) {
+    await globalDb.user.update({
+      where: { id: existing.id },
+      data: { membershipOrgIds: { push: orgId } },
+      select: { id: true },
+    });
+  }
+  return existing.id;
+}
+
+export interface Invitation {
+  email: string;
+  name: string;
+  role: Role;
+  branchIds: string[];
+}
+
+/**
+ * Invites a person to the organisation, or renews the invite of someone
+ * invited or deactivated before. The secret is returned once, inside the
+ * link, and only its hash is stored.
+ *
+ * @param inviter - The organisation, and the member inviting (null for the dev seed)
+ * @param invitation - Who, with which role and branches
+ * @param context - The time and the web app origin for the link
+ * @returns The membership ID and the invite link, with the token in the fragment
+ *   so it never reaches a server log
+ * @throws AppError conflict when the person is already an active member; not_found for a branch outside the organisation
+ */
+export async function inviteMember(
+  db: TenantTransaction,
+  globalDb: GlobalDb,
+  inviter: { orgId: string; userId: string | null },
+  invitation: Invitation,
+  context: { now: Date; webOrigin: string },
+): Promise<{ memberId: string; inviteUrl: string }> {
+  await assertBranchesInOrganisation(db, invitation.branchIds);
+  const userId = await findOrCreateUser(globalDb, invitation, inviter.orgId);
+  const existing = await db.membership.findFirst({
+    where: { userId },
+    select: { id: true, status: true },
+  });
+  if (existing?.status === 'active') {
+    throw new AppError('conflict', 'This person is already a member', {
+      logContext: { memberId: existing.id },
+    });
+  }
+
+  const secret = createToken();
+  const invite = {
+    role: invitation.role,
+    branchIds: invitation.branchIds,
+    status: 'invited' as const,
+    inviteTokenHash: hashToken(secret),
+    inviteExpiresAt: new Date(context.now.getTime() + INVITE_LIFETIME_MS),
+    invitedByUserId: inviter.userId,
+  };
+  const membership = existing
+    ? await db.membership.update({
+        where: { id: existing.id },
+        data: invite,
+        select: { id: true },
+      })
+    : await db.membership.create({
+        data: { ...invite, orgId: inviter.orgId, userId },
+        select: { id: true },
+      });
+
+  const token = formatInviteToken({ orgId: inviter.orgId, membershipId: membership.id, secret });
+  return {
+    memberId: membership.id,
+    inviteUrl: `${context.webOrigin}${INVITE_PATH}#token=${token}`,
+  };
+}
+
+/** @param body - The validated request body, whose role is never owner */
+export function invitationFrom(body: InviteMemberBody): Invitation {
+  return { email: body.email, name: body.name, role: body.role, branchIds: body.branchIds };
+}
+
+async function loadMemberToManage(
+  db: TenantTransaction,
+  actor: Actor,
+  memberId: string,
+): Promise<{ id: string; userId: string; status: string }> {
+  const member = await db.membership.findUnique({
+    where: { id: memberId },
+    select: { id: true, userId: true, status: true },
+  });
+  if (!member) throw notFound('Member', { memberId });
+  if (member.userId === actor.userId) {
+    // An owner who demotes or deactivates themself can leave nobody able to manage the team.
+    throw new AppError('conflict', 'You cannot change your own role or deactivate yourself');
+  }
+  if (member.status === 'deactivated') {
+    throw new AppError('conflict', 'This member is deactivated', { logContext: { memberId } });
+  }
+  return member;
+}
+
+/**
+ * Changes a member's role and signs them out of this organisation everywhere.
+ *
+ * @throws AppError not_found for a member outside the organisation; conflict for
+ *   oneself or a deactivated member
+ */
+export async function changeMemberRole(
+  db: TenantTransaction,
+  globalDb: GlobalDb,
+  actor: Actor,
+  change: { memberId: string; role: Role; now: Date },
+): Promise<{ memberId: string }> {
+  const member = await loadMemberToManage(db, actor, change.memberId);
+  await db.membership.update({
+    where: { id: member.id },
+    data: { role: change.role },
+    select: { id: true },
+  });
+  await revokeSessionsInOrganisation(globalDb, member.userId, actor.orgId, change.now);
+  return { memberId: member.id };
+}
+
+/**
+ * Deactivates a member, cancels any open invite, and signs them out of this
+ * organisation everywhere.
+ *
+ * @throws AppError not_found for a member outside the organisation; conflict for
+ *   oneself or a member already deactivated
+ */
+export async function deactivateMember(
+  db: TenantTransaction,
+  globalDb: GlobalDb,
+  actor: Actor,
+  change: { memberId: string; now: Date },
+): Promise<{ memberId: string }> {
+  const member = await loadMemberToManage(db, actor, change.memberId);
+  await db.membership.update({
+    where: { id: member.id },
+    data: { status: 'deactivated', inviteTokenHash: null, inviteExpiresAt: null },
+    select: { id: true },
+  });
+  await revokeSessionsInOrganisation(globalDb, member.userId, actor.orgId, change.now);
+  return { memberId: member.id };
+}

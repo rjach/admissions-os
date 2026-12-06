@@ -1,9 +1,10 @@
 import { loadEnv } from './config/env';
+import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
 import { createDatabase } from './platform/db/database';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
-import { routes } from './routes';
+import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 
@@ -13,6 +14,17 @@ async function main(): Promise<void> {
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
   const resolveSession = createSessionResolver(db, clock);
+  const routes = createRoutes({
+    db,
+    clock,
+    encryptionKey: env.AUTH_ENCRYPTION_KEY,
+    checkPasswordBreached: createBreachCheck({
+      enabled: env.PASSWORD_BREACH_CHECK === 'on',
+      fetch,
+      logger,
+    }),
+    webOrigin: env.WEB_ORIGIN,
+  });
   const app = await buildApp({ env, logger, db, resolveSession, routes });
 
   for (const signal of SHUTDOWN_SIGNALS) {
