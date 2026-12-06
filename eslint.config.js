@@ -43,6 +43,18 @@ const moduleBoundaries = [
   },
 ];
 
+const processEnvBan = {
+  object: 'process',
+  property: 'env',
+  message: 'Read configuration through loadEnv() in config/env.ts, once, at start-up.',
+};
+
+const mathRandomBan = {
+  object: 'Math',
+  property: 'random',
+  message: 'Not for IDs or tokens. Use node:crypto.',
+};
+
 const webBanned = [
   {
     name: 'zod',
@@ -97,19 +109,7 @@ export default tseslint.config(
         'error',
         { paths: apiBoundaries, patterns: moduleBoundaries },
       ],
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'process',
-          property: 'env',
-          message: 'Read configuration through loadEnv() in config/env.ts, once, at start-up.',
-        },
-        {
-          object: 'Math',
-          property: 'random',
-          message: 'Not for IDs or tokens. Use node:crypto.',
-        },
-      ],
+      'no-restricted-properties': ['error', processEnvBan, mathRandomBan],
     },
   },
   {
@@ -147,7 +147,8 @@ export default tseslint.config(
       'apps/api/src/test/integration-setup.ts',
       'apps/api/src/modules/ai/evals/cli.ts',
     ],
-    rules: { 'no-restricted-properties': 'off' },
+    // Only the environment is allowed here; Math.random stays banned.
+    rules: { 'no-restricted-properties': ['error', mathRandomBan] },
   },
 
   // ---------- Web and shared ----------
