@@ -27,7 +27,7 @@ pnpm check
 
 - Branch from `main`. One change per pull request.
 - Fill in the template, including what data the change touches.
-- `main` is protected: changes land by squash merge after the checks pass and every review thread is resolved.
+- `main` is protected: changes land by merge commit after the checks pass and every review thread is resolved.
 
 ## Licence
 

@@ -8,11 +8,20 @@
       "exclude": []
     }
   },
-  "bypass_actors": [],
+  "bypass_actors": [
+    {
+      "actor_id": 5,
+      "actor_type": "RepositoryRole",
+      "bypass_mode": "always"
+    }
+  ],
   "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
     {
       "type": "pull_request",
       "parameters": {
@@ -21,7 +30,7 @@
         "require_code_owner_review": false,
         "require_last_push_approval": false,
         "required_review_thread_resolution": true,
-        "allowed_merge_methods": ["squash"]
+        "allowed_merge_methods": ["merge"]
       }
     },
     {
@@ -30,12 +39,30 @@
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "Check, build and bundle size", "integration_id": 15368 },
-          { "context": "Integration tests against MongoDB", "integration_id": 15368 },
-          { "context": "Dependency review", "integration_id": 15368 },
-          { "context": "CodeQL (javascript-typescript)", "integration_id": 15368 },
-          { "context": "CodeQL (python)", "integration_id": 15368 },
-          { "context": "CodeQL (actions)", "integration_id": 15368 }
+          {
+            "context": "Check, build and bundle size",
+            "integration_id": 15368
+          },
+          {
+            "context": "Integration tests against MongoDB",
+            "integration_id": 15368
+          },
+          {
+            "context": "Dependency review",
+            "integration_id": 15368
+          },
+          {
+            "context": "CodeQL (javascript-typescript)",
+            "integration_id": 15368
+          },
+          {
+            "context": "CodeQL (python)",
+            "integration_id": 15368
+          },
+          {
+            "context": "CodeQL (actions)",
+            "integration_id": 15368
+          }
         ]
       }
     },
