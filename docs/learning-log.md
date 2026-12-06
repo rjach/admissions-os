@@ -34,6 +34,13 @@ Use the `log-learning` skill to add entries.
 - **Changed:** `CLAUDE.md` (How to work), `.claude/rules/multi-tenancy.md` (Review).
 - **Rule going forward:** finish work with tests, `pnpm check` and a check on the real surface. Name the changes that touch data, access, auth or `platform/` in the report. Run `security-reviewer` only on request.
 
+### 2026-12-06: A try limit on a high-entropy secret only creates a denial of service
+- **We believed:** five wrong tries should stop an invite working, even for the correct secret, and a resend should issue five new tries (commit 064e24f, `docs/08-security-soc2.md`, T9 in `docs/11-open-questions.md`).
+- **We learned:** the invite secret is 32 random bytes, and tries are already rate limited per address. The limit stopped no guessing. It let anyone who knows the two IDs in an invite link block the invite for as long as they kept trying. Giving back the try of the wrong signed-in person also left their audit events uncapped.
+- **Source of correction:** review (security review of `064e24f..be7a17e`, findings L-A and L-B).
+- **Changed:** `apps/api/src/platform/auth/staff-auth.ts`, `apps/api/src/platform/auth/invite-token.ts`, `apps/api/src/modules/members/members.service.ts`, `apps/api/prisma/schema.prisma`, `docs/08-security-soc2.md`, `docs/11-open-questions.md`.
+- **Rule going forward:** never let failed tries block a secret of 128 bits or more. Count failures only to cap auditing, and condition the count on the stored secret. A limit that refuses the correct secret hands the attacker a way to block the real person.
+
 ### 2026-12-06: A counter that never resets turns a guess limit into a denial of service
 - **We believed:** counting wrong invite tries across every invite sent to a membership, and never resetting the count, was the safe choice (commit 4ed7ef8, `docs/08-security-soc2.md`, T9 in `docs/11-open-questions.md`).
 - **We learned:** the invite secret is 32 random bytes, so the count buys almost no protection against guessing. A count that never resets lets anyone who knows the two IDs in an invite link stop an organisation inviting that person, for good, with no way back. The wrong signed-in person bringing the right link was counted too.

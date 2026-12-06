@@ -169,7 +169,7 @@ export async function inviteMember(
     status: 'invited' as const,
     inviteTokenHash: hashToken(secret),
     inviteExpiresAt: new Date(context.now.getTime() + INVITE_LIFETIME_MS),
-    // Tries belong to one secret. The new secret starts with all of them.
+    // Audited failures belong to one secret. The new secret starts at zero.
     inviteFailedAttemptCount: 0,
     invitedByUserId: inviter.userId,
   };

@@ -130,8 +130,8 @@ model Membership {
   /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
   inviteTokenHash String?
   inviteExpiresAt DateTime?
-  /// classification: internal. Wrong secrets tried on the current invite. Set to 0 when the
-  /// invite is sent again with a new secret: at the limit only that secret stops working.
+  /// classification: internal. Failed tries on the current invite's secret, counted up to the
+  /// audit cap only. Never blocks the right secret. Set to 0 when a new secret is issued.
   inviteFailedAttemptCount Int @default(0)
   /// classification: internal. When the invite was sent again, within the last resend window
   /// only. Bounds how often one membership's invite can be renewed.

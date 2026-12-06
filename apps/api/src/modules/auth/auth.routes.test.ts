@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { formatInviteToken, MAX_INVITE_FAILURES } from '../../platform/auth/invite-token';
+import { formatInviteToken, MAX_AUDITED_INVITE_FAILURES } from '../../platform/auth/invite-token';
 import { hashPassword } from '../../platform/auth/password';
 import { encryptSecret } from '../../platform/auth/secret-box';
 import { SESSION_COOKIE_NAME } from '../../platform/auth/session-cookie';
@@ -89,30 +89,29 @@ const lockAtLimit = expect.objectContaining({
   data: { lockedUntil: new Date(NOW.getTime() + LOCKOUT_MS), failedSignInCount: 0 },
 }) as unknown;
 
-/** The claim of one try on the invite whose secret hashes to `storedHash`. */
-const inviteClaim = (storedHash: string) => ({
+/** The count of one failed try on the invite whose secret hashes to `storedHash`. */
+const inviteFailure = (storedHash: string) => ({
   where: {
     id: MEMBER,
     status: 'invited',
     inviteTokenHash: storedHash,
-    inviteFailedAttemptCount: { lt: MAX_INVITE_FAILURES },
+    inviteFailedAttemptCount: { lt: MAX_AUDITED_INVITE_FAILURES },
   },
   data: { inviteFailedAttemptCount: { increment: 1 } },
 });
 
-const inviteRelease = (storedHash: string) => ({
-  where: { id: MEMBER, inviteTokenHash: storedHash, inviteFailedAttemptCount: { gt: 0 } },
-  data: { inviteFailedAttemptCount: { decrement: 1 } },
-});
+const isInviteFailureCount = (data: Record<string, unknown>) => {
+  const count = data.inviteFailedAttemptCount;
+  return typeof count === 'object' && count !== null && 'increment' in count;
+};
 
-/** The invite has no tries left: its claim is refused, anything else succeeds. */
-function inviteOutOfTries(fake: ReturnType<typeof fakeDatabase>) {
-  fake.tenant.membership.updateMany?.mockImplementation(
-    (args: { data: Record<string, unknown> }) => {
-      const count = args.data.inviteFailedAttemptCount;
-      const isInviteClaim = typeof count === 'object' && count !== null && 'increment' in count;
-      return Promise.resolve({ count: isInviteClaim ? 0 : 1 });
-    },
+/**
+ * Every audited failure on the invite is used: counting another is refused,
+ * anything else succeeds.
+ */
+function inviteFailuresAllAudited(fake: ReturnType<typeof fakeDatabase>) {
+  fake.tenant.membership.updateMany?.mockImplementation((args: { data: Record<string, unknown> }) =>
+    Promise.resolve({ count: isInviteFailureCount(args.data) ? 0 : 1 }),
   );
 }
 
@@ -794,10 +793,7 @@ describe('POST /auth/accept-invite', () => {
     fake.tenant.membership.findUnique?.mockResolvedValue(invite());
     const wrong = formatInviteToken({ orgId: ORG, membershipId: MEMBER, secret: createToken() });
     expect((await accept(fake, { token: wrong })).statusCode).toBe(404);
-    expect(fake.tenant.membership.updateMany).toHaveBeenCalledWith(inviteClaim(hashToken(secret)));
-    expect(fake.tenant.membership.updateMany).not.toHaveBeenCalledWith(
-      inviteRelease(hashToken(secret)),
-    );
+    expect(membershipUpdates(fake)).toEqual([inviteFailure(hashToken(secret))]);
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
 
@@ -817,29 +813,59 @@ describe('POST /auth/accept-invite', () => {
     });
   });
 
-  it('refuses a correct secret once the invite has no tries left, and writes no audit event', async () => {
+  it('accepts the correct secret after every audited failure is used', async () => {
     const fake = setUp();
-    inviteOutOfTries(fake);
+    inviteFailuresAllAudited(fake);
     fake.tenant.membership.findUnique?.mockResolvedValue(invite());
     fake.global.user.findUnique?.mockResolvedValue({ passwordHash: null, createdByOrgId: ORG });
-    expect((await accept(fake)).statusCode).toBe(404);
-    expect(activations(fake)).toEqual([]);
-    expect(fake.global.user.update).not.toHaveBeenCalled();
-    expect(fake.global.user.updateMany).not.toHaveBeenCalled();
+    expect((await accept(fake)).json()).toEqual({ next: 'enrol_two_factor' });
+    expect(auditedActions(fake.tenant)).toEqual(['member.join']);
+  });
+
+  it('refuses a wrong secret after every audited failure is used, and writes no audit event', async () => {
+    const fake = setUp();
+    inviteFailuresAllAudited(fake);
+    fake.tenant.membership.findUnique?.mockResolvedValue(invite());
+    const wrong = formatInviteToken({ orgId: ORG, membershipId: MEMBER, secret: createToken() });
+    expect((await accept(fake, { token: wrong })).statusCode).toBe(404);
+    expect(membershipUpdates(fake)).toEqual([inviteFailure(hashToken(secret))]);
     expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
-  it('gives back the claim once the secret matches', async () => {
+  it('counts nothing when the secret matches', async () => {
     const fake = setUp();
     fake.tenant.membership.findUnique?.mockResolvedValue(invite());
     fake.global.user.findUnique?.mockResolvedValue({ passwordHash: null, createdByOrgId: ORG });
     fake.tenant.membership.updateMany?.mockResolvedValue({ count: 1 });
     await accept(fake);
-    expect(fake.tenant.membership.updateMany).toHaveBeenCalledWith(inviteClaim(hashToken(secret)));
-    expect(fake.tenant.membership.updateMany).toHaveBeenCalledWith(
-      inviteRelease(hashToken(secret)),
-    );
+    // The only write to the invite is the one that makes it active.
+    expect(membershipUpdates(fake)).toHaveLength(1);
+    expect(activations(fake)).toHaveLength(1);
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('counts a wrong secret read before a resend against nothing, and audits nothing', async () => {
+    const fake = setUp();
+    const resentHash = hashToken(createToken());
+    const stored = { inviteTokenHash: resentHash, inviteFailedAttemptCount: 0 };
+    // The request read the invite before the resend; the database now holds the new secret.
+    fake.tenant.membership.findUnique?.mockResolvedValue(invite());
+    fake.tenant.membership.updateMany?.mockImplementation(
+      (args: { where: { inviteTokenHash?: string }; data: Record<string, unknown> }) => {
+        if (!isInviteFailureCount(args.data)) return Promise.resolve({ count: 1 });
+        // Like the database: a filter without a hash condition matches the stored invite.
+        const hash = args.where.inviteTokenHash;
+        if (hash !== undefined && hash !== stored.inviteTokenHash) {
+          return Promise.resolve({ count: 0 });
+        }
+        stored.inviteFailedAttemptCount += 1;
+        return Promise.resolve({ count: 1 });
+      },
+    );
+    const wrong = formatInviteToken({ orgId: ORG, membershipId: MEMBER, secret: createToken() });
+    expect((await accept(fake, { token: wrong })).statusCode).toBe(404);
+    expect(stored.inviteFailedAttemptCount).toBe(0);
+    expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
   it('will not set the first password through another organisation’s invite while the first is pending', async () => {
@@ -856,11 +882,8 @@ describe('POST /auth/accept-invite', () => {
     expect(response.json()).toMatchObject({
       error: { code: 'not_found', message: 'This invite is not valid or has expired' },
     });
-    // The right secret uses a try and gives it back. Nothing else is written.
-    expect(membershipUpdates(fake)).toEqual([
-      inviteClaim(hashToken(secret)),
-      inviteRelease(hashToken(secret)),
-    ]);
+    // The right secret is not a failure, so nothing is written to the invite.
+    expect(membershipUpdates(fake)).toEqual([]);
     expect(fake.global.user.update).not.toHaveBeenCalled();
   });
 
@@ -912,11 +935,8 @@ describe('POST /auth/accept-invite', () => {
     expect(response.statusCode).toBe(400);
     expect(response.body).toContain('body.password');
     expect(response.body).not.toContain(PASSWORD);
-    // The right secret uses a try and gives it back. Nothing else is written.
-    expect(membershipUpdates(fake)).toEqual([
-      inviteClaim(hashToken(secret)),
-      inviteRelease(hashToken(secret)),
-    ]);
+    // The right secret is not a failure, so nothing is written to the invite.
+    expect(membershipUpdates(fake)).toEqual([]);
   });
 
   it('takes no password from a person who already has one, and asks them to sign in and accept', async () => {
@@ -1011,16 +1031,31 @@ describe('POST /auth/accept-invite/current-user', () => {
     expect(activations(fake)).toEqual([]);
   });
 
-  it('refuses another signed-in person with not_found and gives the invite its try back', async () => {
+  it('refuses another signed-in person with not_found and counts the failure', async () => {
     const fake = setUp();
     signedIn(fake, { userId: 'ffffffffffffffffffffffff' });
     const response = await acceptSignedIn(fake);
     expect(response.statusCode).toBe(404);
-    expect(membershipUpdates(fake)).toEqual([
-      inviteClaim(hashToken(secret)),
-      inviteRelease(hashToken(secret)),
-    ]);
+    expect(membershipUpdates(fake)).toEqual([inviteFailure(hashToken(secret))]);
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses another signed-in person after every audited failure is used, and writes no audit event', async () => {
+    const fake = setUp();
+    signedIn(fake, { userId: 'ffffffffffffffffffffffff' });
+    inviteFailuresAllAudited(fake);
+    expect((await acceptSignedIn(fake)).statusCode).toBe(404);
+    expect(activations(fake)).toEqual([]);
+    expect(auditedActions(fake.tenant)).toEqual([]);
+  });
+
+  it('joins the right signed-in person after every audited failure is used', async () => {
+    const fake = setUp();
+    signedIn(fake);
+    inviteFailuresAllAudited(fake);
+    expect((await acceptSignedIn(fake)).json()).toEqual({
+      organisation: { id: OTHER_ORG, name: 'Other' },
+    });
   });
 
   it('audits another signed-in person’s try with their own user ID, in the inviting organisation', async () => {
@@ -1049,7 +1084,9 @@ describe('POST /auth/accept-invite/current-user', () => {
     });
     expect((await acceptSignedIn(fake, { token: wrong })).statusCode).toBe(404);
     expect(activations(fake)).toEqual([]);
-    expect(fake.tenant.membership.updateMany).toHaveBeenCalledWith(inviteClaim(hashToken(secret)));
+    expect(fake.tenant.membership.updateMany).toHaveBeenCalledWith(
+      inviteFailure(hashToken(secret)),
+    );
     expect(fake.global.user.updateMany).not.toHaveBeenCalled();
   });
 
