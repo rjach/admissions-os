@@ -7,6 +7,7 @@ The mode reads this file at the start of every task and cites a lesson by id whe
 | L-001 | 2026-12-06 | eng | "Root cause: the query ran with no organisation because Prisma queries are lazy and the helper returned the query unawaited from runWithContext" | Tenant work awaits inside the context; `runWithContext` takes async work and awaits it itself | `apps/api/src/platform/context.ts` (signature), `platform/db/tenant-isolation.int.test.ts` | active |
 | L-002 | 2026-12-06 | eng | "Root cause: a passport number reached the log because the request serializer logged the raw path the client sent" | Log the matched route pattern, never the raw path or query | `apps/api/src/platform/logger.ts`, `platform/http/personal-data-leak.int.test.ts` | active |
 | L-003 | 2026-12-06 | eng | "Root cause: the upload check returned unreadable for an EICAR file because the test string followed a PDF header, and clamd only matches EICAR at the start of a file" | A malware test file is the bare EICAR string, never wrapped in another format | `apps/api/src/platform/storage/clamav.int.test.ts` | active |
+| L-004 | 2026-12-06 | eng | "Root cause: clamd answered OK to a synthetic encrypted PDF because the file had no startxref line, and clamd reads the trailer, and so /Encrypt, only after startxref" | A synthetic PDF built to test clamd carries a `startxref` line; prove each heuristic sample against a stock clamd first | `apps/api/src/platform/storage/clamav.int.test.ts` | active |
 
 Columns:
 
