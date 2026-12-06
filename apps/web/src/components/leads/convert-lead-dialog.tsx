@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { MemberPicker } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { homeKeys } from '@/lib/home-api';
-import { convertLead } from '@/lib/leads-api';
+import { convertLead } from '@/lib/leads-actions';
 import { studentKeys } from '@/lib/students-api';
 import { useLeadRefresh } from './use-lead-refresh';
 

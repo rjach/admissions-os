@@ -14,7 +14,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { MemberPicker } from '@/components/pickers';
-import { assignLead } from '@/lib/leads-api';
+import { assignLead } from '@/lib/leads-actions';
 import { useLeadRefresh } from './use-lead-refresh';
 
 const LEAD_OWNER_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];

@@ -5,7 +5,7 @@ import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
 import { Button, FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
-import { verifyTwoFactorCode } from '@/lib/auth-api';
+import { verifyTwoFactorCode } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
 
 export const Route = createFileRoute('/two-factor')({

@@ -1,16 +1,7 @@
-import {
-  BranchChangeResultSchema,
-  BranchSchema,
-  OrganisationChangeResultSchema,
-  OrganisationSettingsSchema,
-  pageOf,
-  type CreateBranchBody,
-  type UpdateBranchBody,
-  type UpdateOrganisationBody,
-} from '@aos/shared';
+import { BranchSchema, OrganisationSettingsSchema, pageOf } from '@aos/shared';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
-import { segment, withQuery } from './query-string';
+import { withQuery } from './query-string';
 
 const BranchPageSchema = pageOf(BranchSchema);
 /** The most an API page holds. Pickers take one page: a consultancy has a handful of offices. */
@@ -46,26 +37,3 @@ export const branchListQueryOptions = infiniteQueryOptions({
   initialPageParam: null as string | null,
   getNextPageParam: (lastPage) => lastPage.nextCursor,
 });
-
-export function updateOrganisation(body: UpdateOrganisationBody) {
-  return apiRequest('/organisation', OrganisationChangeResultSchema, { method: 'PUT', body });
-}
-
-export function createBranch(body: CreateBranchBody) {
-  return apiRequest('/branches', BranchChangeResultSchema, { method: 'POST', body });
-}
-
-export function updateBranch(branchId: string, body: UpdateBranchBody) {
-  return apiRequest(`/branches/${segment(branchId)}`, BranchChangeResultSchema, {
-    method: 'PATCH',
-    body,
-  });
-}
-
-/** Closes a branch. The API refuses while students, open leads or staff remain in it. */
-export function closeBranch(branchId: string) {
-  return apiRequest(`/branches/${segment(branchId)}/close`, BranchChangeResultSchema, {
-    method: 'POST',
-    body: {},
-  });
-}

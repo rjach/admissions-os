@@ -27,7 +27,7 @@ import { useState, type SubmitEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { endOfLocalDay } from '@/lib/format';
 import { CONTACT_CHANNEL_LABELS, optionsOf } from '@/lib/labels';
-import { recordLeadContact } from '@/lib/leads-api';
+import { recordLeadContact } from '@/lib/leads-actions';
 import { useLeadRefresh } from './use-lead-refresh';
 
 type Channel = (typeof CONTACT_CHANNELS)[number];

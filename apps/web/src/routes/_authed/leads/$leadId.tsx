@@ -39,7 +39,8 @@ import {
   LEAD_STAGE_TONES,
   STUDY_LEVEL_LABELS,
 } from '@/lib/labels';
-import { changeLeadStage, leadNotesQueryOptions, leadQueryOptions } from '@/lib/leads-api';
+import { leadNotesQueryOptions, leadQueryOptions } from '@/lib/leads-api';
+import { changeLeadStage } from '@/lib/leads-actions';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 

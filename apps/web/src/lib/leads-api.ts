@@ -1,16 +1,11 @@
 import {
-  ConvertLeadResultSchema,
-  CreateLeadResultSchema,
   LeadBoardSchema,
-  LeadChangeResultSchema,
   LeadListItemSchema,
   LeadSchema,
   NoteSchema,
   pageOf,
   type CreateLeadBody,
   type LeadStage,
-  type RecordLeadContactBody,
-  type UpdateLeadBody,
 } from '@aos/shared';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
@@ -78,43 +73,5 @@ export function leadNotesQueryOptions(leadId: string) {
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
-  });
-}
-
-export function createLead(body: CreateLeadBody) {
-  return apiRequest('/leads', CreateLeadResultSchema, { method: 'POST', body });
-}
-
-export function updateLead(leadId: string, body: UpdateLeadBody) {
-  return apiRequest(`/leads/${segment(leadId)}`, LeadChangeResultSchema, { method: 'PATCH', body });
-}
-
-export function changeLeadStage(leadId: string, stage: LeadStage) {
-  return apiRequest(`/leads/${segment(leadId)}/stage`, LeadChangeResultSchema, {
-    method: 'POST',
-    body: { stage },
-  });
-}
-
-/** `null` leaves the lead unassigned. */
-export function assignLead(leadId: string, ownerMemberId: string | null) {
-  return apiRequest(`/leads/${segment(leadId)}/assign`, LeadChangeResultSchema, {
-    method: 'POST',
-    body: { ownerMemberId },
-  });
-}
-
-export function recordLeadContact(leadId: string, body: RecordLeadContactBody) {
-  return apiRequest(`/leads/${segment(leadId)}/contacts`, LeadChangeResultSchema, {
-    method: 'POST',
-    body,
-  });
-}
-
-/** Omitting the counsellor lets the API choose: the lead's owner, or the person converting. */
-export function convertLead(leadId: string, counsellorMemberId: string | null) {
-  return apiRequest(`/leads/${segment(leadId)}/convert`, ConvertLeadResultSchema, {
-    method: 'POST',
-    body: counsellorMemberId ? { counsellorMemberId } : {},
   });
 }

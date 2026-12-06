@@ -6,7 +6,7 @@ import { AuthCard } from '@/components/auth-card';
 import { Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
 import { NotFoundIllustration } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
-import { acceptInviteAsCurrentUser, acceptInviteAsNewUser } from '@/lib/auth-api';
+import { acceptInviteAsCurrentUser, acceptInviteAsNewUser } from '@/lib/auth-actions';
 import { forgetHeldInviteToken, holdInviteToken, peekHeldInviteToken } from '@/lib/held-invite';
 
 export const Route = createFileRoute('/accept-invite')({

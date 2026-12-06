@@ -5,7 +5,8 @@ import { Link } from '@tanstack/react-router';
 import { RecordRow } from '@/components/record-list';
 import { describeDue, formatDate } from '@/lib/format';
 import { homeKeys } from '@/lib/home-api';
-import { setTaskDone, taskKeys } from '@/lib/tasks-api';
+import { taskKeys } from '@/lib/tasks-api';
+import { setTaskDone } from '@/lib/tasks-actions';
 
 const DUE_TONES = { overdue: 'danger', today: 'warning', later: 'neutral' } as const;
 

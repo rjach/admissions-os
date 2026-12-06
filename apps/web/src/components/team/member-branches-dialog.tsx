@@ -12,7 +12,8 @@ import {
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
-import { memberKeys, setMemberBranches } from '@/lib/members-api';
+import { memberKeys } from '@/lib/members-api';
+import { setMemberBranches } from '@/lib/members-actions';
 import { BranchCheckboxes } from './branch-checkboxes';
 
 const sameSet = (left: readonly string[], right: readonly string[]) =>

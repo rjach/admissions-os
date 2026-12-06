@@ -6,7 +6,7 @@ import { CodeField, isCompleteCode } from '@/components/code-field';
 import { CopyButton } from '@/components/copy-button';
 import { Button, FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
-import { confirmTwoFactorEnrolment, startTwoFactorEnrolment } from '@/lib/auth-api';
+import { confirmTwoFactorEnrolment, startTwoFactorEnrolment } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
 
 export const Route = createFileRoute('/enrol-two-factor')({

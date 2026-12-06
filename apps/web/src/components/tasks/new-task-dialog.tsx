@@ -20,7 +20,7 @@ import { useState, type SubmitEvent } from 'react';
 import { MemberPicker } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { endOfLocalDay } from '@/lib/format';
-import { createTask } from '@/lib/tasks-api';
+import { createTask } from '@/lib/tasks-actions';
 import { useTaskRefresh } from './task-row';
 
 const DUE_PRESETS: readonly DatePreset[] = [

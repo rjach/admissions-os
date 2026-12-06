@@ -16,7 +16,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { RoleSelect, type AssignableRole } from '@/components/role-select';
 import { ApiError } from '@/lib/api-client';
-import { inviteMember, memberKeys } from '@/lib/members-api';
+import { memberKeys } from '@/lib/members-api';
+import { inviteMember } from '@/lib/members-actions';
 import { BranchCheckboxes } from './branch-checkboxes';
 
 const DEFAULT_ROLE: AssignableRole = 'counsellor';

@@ -14,7 +14,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { MemberPicker } from '@/components/pickers';
-import { assignStudent } from '@/lib/students-api';
+import { assignStudent } from '@/lib/students-actions';
 import { useStudentRefresh } from './use-student-refresh';
 
 const COUNSELLOR_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];

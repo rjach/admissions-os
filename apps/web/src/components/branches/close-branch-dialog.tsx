@@ -2,7 +2,8 @@ import { type Branch } from '@aos/shared';
 import { ConfirmDialog, FormMessage, toast } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-client';
-import { branchKeys, closeBranch } from '@/lib/organisation-api';
+import { branchKeys } from '@/lib/organisation-api';
+import { closeBranch } from '@/lib/organisation-actions';
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict') {
