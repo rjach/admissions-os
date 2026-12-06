@@ -17,6 +17,9 @@ const crumbs = <Crumb current>Today</Crumb>;
 const DUE_TONES = { overdue: 'danger', today: 'warning', later: 'neutral' } as const;
 
 export const Route = createFileRoute('/_authed/today')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'today.read')) return;
     await context.queryClient.query(todayQueryOptions);

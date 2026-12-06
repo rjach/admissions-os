@@ -55,6 +55,9 @@ const STUDENT_SEARCH = {
 const COUNSELLOR_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
 export const Route = createFileRoute('/_authed/students/')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>): StudentFilters =>
     pickValidSearch(STUDENT_SEARCH, raw),
   loaderDeps: ({ search }) => search,

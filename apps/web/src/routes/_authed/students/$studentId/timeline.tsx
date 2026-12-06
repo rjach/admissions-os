@@ -17,6 +17,9 @@ import { ignorePrefetchFailure } from '@/lib/prefetch';
  * the API from the audit log, stage changes and notes. Nothing in it is edited.
  */
 export const Route = createFileRoute('/_authed/students/$studentId/timeline')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: ({ context, params }) => {
     void context.queryClient
       .infiniteQuery(studentTimelineQueryOptions(params.studentId))

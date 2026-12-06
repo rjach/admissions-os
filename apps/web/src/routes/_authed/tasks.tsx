@@ -32,6 +32,9 @@ function filtersOf(search: {
 }
 
 export const Route = createFileRoute('/_authed/tasks')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>) => pickValidSearch(TASK_SEARCH, raw),
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => {
