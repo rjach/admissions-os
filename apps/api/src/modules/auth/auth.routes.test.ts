@@ -1,0 +1,574 @@
+import { randomBytes } from 'node:crypto';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { formatInviteToken } from '../../platform/auth/invite-token';
+import { hashPassword } from '../../platform/auth/password';
+import { encryptSecret } from '../../platform/auth/secret-box';
+import { SESSION_COOKIE_NAME } from '../../platform/auth/session-cookie';
+import { createToken, hashToken } from '../../platform/auth/tokens';
+import { createTotpSecret, totpAt, totpStepAt } from '../../platform/auth/totp';
+import type { Actor } from '../../platform/context';
+import { appWith, auditedActions, fakeDatabase, FROM_WEB_APP } from '../../test/fake-app';
+import { SYNTHETIC } from '../../test/synthetic';
+import { authRoutes } from './auth.routes';
+import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './lockout';
+
+const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+const OTHER_ORG = 'eeeeeeeeeeeeeeeeeeeeeeee';
+const USER = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+const SESSION = 'cccccccccccccccccccccccc';
+const MEMBER = 'dddddddddddddddddddddddd';
+const NOW = new Date('2026-12-06T10:00:00Z');
+const PASSWORD = 'synthetic-password-000';
+const SESSION_TOKEN = 'synthetic-session-token';
+const encryptionKey = randomBytes(32);
+const totpSecret = createTotpSecret();
+
+let passwordHash: string;
+beforeAll(async () => {
+  passwordHash = await hashPassword(PASSWORD);
+});
+
+function setUp(options: { breached?: boolean } = {}) {
+  const fake = fakeDatabase();
+  const checkPasswordBreached = vi.fn().mockResolvedValue(options.breached ?? false);
+  const routes = authRoutes({
+    db: fake.db,
+    clock: () => NOW,
+    encryptionKey,
+    checkPasswordBreached,
+  });
+  return { ...fake, routes, checkPasswordBreached };
+}
+
+function user(overrides: Record<string, unknown> = {}) {
+  return {
+    id: USER,
+    passwordHash,
+    lockedUntil: null,
+    totpEnabledAt: null,
+    membershipOrgIds: [ORG],
+    ...overrides,
+  };
+}
+
+function storedSession(overrides: Record<string, unknown> = {}) {
+  return {
+    id: SESSION,
+    userId: USER,
+    activeOrgId: ORG,
+    twoFactorVerifiedAt: null,
+    lastSeenAt: NOW,
+    expiresAt: new Date(NOW.getTime() + 60_000),
+    revokedAt: null,
+    ...overrides,
+  };
+}
+
+const activeMembership = {
+  orgId: ORG,
+  role: 'owner',
+  branchIds: [],
+  createdAt: new Date('2026-01-01'),
+};
+
+const withSession = { ...FROM_WEB_APP, cookie: `${SESSION_COOKIE_NAME}=${SESSION_TOKEN}` };
+
+describe('POST /auth/sign-in', () => {
+  const signIn = async (
+    fake: ReturnType<typeof setUp>,
+    body: unknown = { email: SYNTHETIC.email, password: PASSWORD },
+  ) =>
+    (await appWith(fake.routes, null, fake.db)).inject({
+      method: 'POST',
+      url: '/api/auth/sign-in',
+      headers: FROM_WEB_APP,
+      payload: body as Record<string, unknown>,
+    });
+
+  it('starts a session waiting for two-factor enrolment and sets only the cookie', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    fake.global.session.create?.mockResolvedValue({ id: SESSION });
+
+    const response = await signIn(fake);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ next: 'enrol_two_factor' });
+    const cookie = response.cookies.find((candidate) => candidate.name === SESSION_COOKIE_NAME);
+    expect(cookie?.httpOnly).toBe(true);
+    expect(response.body).not.toContain(cookie?.value ?? 'no-cookie');
+    expect(fake.global.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: USER,
+          activeOrgId: ORG,
+          tokenHash: hashToken(cookie?.value ?? ''),
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('asks for a code when two-factor is already set up', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user({ totpEnabledAt: NOW }));
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    expect((await signIn(fake)).json()).toEqual({ next: 'two_factor' });
+  });
+
+  it('chooses the most recently created active membership', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user({ membershipOrgIds: [ORG, OTHER_ORG] }));
+    fake.tenant.membership.findFirst
+      ?.mockResolvedValueOnce(activeMembership)
+      .mockResolvedValueOnce({ ...activeMembership, orgId: OTHER_ORG, createdAt: NOW });
+    await signIn(fake);
+    expect(fake.global.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ activeOrgId: OTHER_ORG }) as unknown,
+      }),
+    );
+  });
+
+  it.each([
+    ['an unknown email', () => null],
+    ['a person who never set a password', () => user({ passwordHash: null })],
+    ['a locked account', () => user({ lockedUntil: new Date(NOW.getTime() + 1000) })],
+  ])('gives the same refusal for %s', async (_case, found) => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(found());
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    const response = await signIn(fake);
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({
+      error: { code: 'unauthenticated', message: 'Email or password is wrong' },
+    });
+    expect(response.cookies).toEqual([]);
+    expect(fake.global.session.create).not.toHaveBeenCalled();
+  });
+
+  it('gives the same refusal for a wrong password and counts it', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    fake.global.user.update?.mockResolvedValue({ failedSignInCount: 1 });
+    const response = await signIn(fake, { email: SYNTHETIC.email, password: 'wrong-password-000' });
+    expect(response.json()).toMatchObject({ error: { message: 'Email or password is wrong' } });
+    expect(fake.global.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { failedSignInCount: { increment: 1 } } }),
+    );
+  });
+
+  it('locks the account for 15 minutes on the fifth failure in a row', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    fake.global.user.update?.mockResolvedValue({ failedSignInCount: MAX_FAILED_ATTEMPTS });
+    await signIn(fake, { email: SYNTHETIC.email, password: 'wrong-password-000' });
+    expect(fake.global.user.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { lockedUntil: new Date(NOW.getTime() + LOCKOUT_MS), failedSignInCount: 0 },
+      }),
+    );
+  });
+
+  it('refuses a correct password with no active membership', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue(user());
+    expect((await signIn(fake)).statusCode).toBe(401);
+  });
+
+  it('rejects a malformed email without echoing it', async () => {
+    const fake = setUp();
+    const response = await signIn(fake, { email: 'SYNTHETIC-not-an-email', password: PASSWORD });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).not.toContain('SYNTHETIC-not-an-email');
+    expect(response.body).not.toContain(PASSWORD);
+  });
+});
+
+describe('POST /auth/two-factor', () => {
+  function withTwoFactor(fake: ReturnType<typeof setUp>, overrides: Record<string, unknown> = {}) {
+    fake.global.session.findUnique?.mockResolvedValue(storedSession());
+    fake.global.user.findUnique?.mockResolvedValue({
+      totpSecretEncrypted: encryptSecret(encryptionKey, totpSecret, USER),
+      totpEnabledAt: new Date('2026-01-01'),
+      lastTotpStep: null,
+      lockedUntil: null,
+      ...overrides,
+    });
+    fake.global.user.updateMany?.mockResolvedValue({ count: 1 });
+    fake.global.user.update?.mockResolvedValue({ failedSignInCount: 1 });
+  }
+
+  const verify = async (
+    fake: ReturnType<typeof setUp>,
+    code: string,
+    headers: Record<string, string> = withSession,
+  ) =>
+    (await appWith(fake.routes, null, fake.db)).inject({
+      method: 'POST',
+      url: '/api/auth/two-factor',
+      headers,
+      payload: { code },
+    });
+
+  it('completes sign-in, replaces the token and audits the sign-in', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    const response = await verify(fake, totpAt(totpSecret, NOW));
+
+    expect(response.json()).toEqual({ next: 'app' });
+    const cookie = response.cookies.find((candidate) => candidate.name === SESSION_COOKIE_NAME);
+    expect(cookie?.value).toBeTruthy();
+    expect(cookie?.value).not.toBe(SESSION_TOKEN);
+    expect(fake.global.session.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: SESSION },
+        data: expect.objectContaining({
+          tokenHash: hashToken(cookie?.value ?? ''),
+          twoFactorVerifiedAt: NOW,
+        }) as unknown,
+      }),
+    );
+    expect(auditedActions(fake.tenant)).toEqual(['auth.sign_in']);
+    expect(fake.tenant.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ orgId: ORG, actorUserId: USER }) as unknown,
+    });
+  });
+
+  it('stores the step it accepted, so the same code cannot be used again', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    await verify(fake, totpAt(totpSecret, NOW));
+    expect(fake.global.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          lastTotpStep: totpStepAt(NOW),
+          failedSignInCount: 0,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('refuses a code another request used a moment earlier', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    fake.global.user.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await verify(fake, totpAt(totpSecret, NOW));
+    expect(response.statusCode).toBe(401);
+    expect(fake.global.session.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a wrong code and counts it towards the lockout', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    const wrong = totpAt(totpSecret, NOW) === '000000' ? '111111' : '000000';
+    const response = await verify(fake, wrong);
+    expect(response.json()).toMatchObject({
+      error: { code: 'unauthenticated', message: 'That code is not valid' },
+    });
+    expect(fake.global.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { failedSignInCount: { increment: 1 } } }),
+    );
+    expect(auditedActions(fake.tenant)).toEqual([]);
+  });
+
+  it('refuses a correct code while the account is locked', async () => {
+    const fake = setUp();
+    withTwoFactor(fake, { lockedUntil: new Date(NOW.getTime() + 1000) });
+    expect((await verify(fake, totpAt(totpSecret, NOW))).statusCode).toBe(401);
+  });
+
+  it('refuses without a session cookie', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    const response = await verify(fake, totpAt(totpSecret, NOW), FROM_WEB_APP);
+    expect(response.json()).toMatchObject({ error: { code: 'unauthenticated' } });
+  });
+
+  it('refuses a session that already finished two-factor', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    fake.global.session.findUnique?.mockResolvedValue(storedSession({ twoFactorVerifiedAt: NOW }));
+    expect((await verify(fake, totpAt(totpSecret, NOW))).statusCode).toBe(401);
+  });
+
+  it('asks a person without two-factor to set it up first', async () => {
+    const fake = setUp();
+    withTwoFactor(fake, { totpEnabledAt: null });
+    expect((await verify(fake, totpAt(totpSecret, NOW))).json()).toMatchObject({
+      error: { code: 'conflict' },
+    });
+  });
+
+  it('rejects a code that is not six digits', async () => {
+    const fake = setUp();
+    withTwoFactor(fake);
+    const response = await verify(fake, 'SYNTHETIC');
+    expect(response.statusCode).toBe(400);
+    expect(response.body).not.toContain('SYNTHETIC');
+  });
+});
+
+describe('two-factor enrolment', () => {
+  it('returns the new secret once and stores it only encrypted', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(storedSession());
+    fake.global.user.updateMany?.mockResolvedValue({ count: 1 });
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'POST', url: '/api/auth/two-factor/enrol', headers: withSession });
+
+    const body = response.json<{ secret: string; otpauthUri: string }>();
+    expect(Object.keys(body).sort()).toEqual(['otpauthUri', 'secret']);
+    expect(body.otpauthUri).toContain(`secret=${body.secret}`);
+    const stored = fake.global.user.updateMany?.mock.calls[0]?.[0] as {
+      data: { totpSecretEncrypted: string };
+    };
+    expect(stored.data.totpSecretEncrypted.startsWith('v1.')).toBe(true);
+    expect(stored.data.totpSecretEncrypted).not.toContain(body.secret);
+  });
+
+  it('refuses when two-factor is already set up', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(storedSession());
+    fake.global.user.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'POST', url: '/api/auth/two-factor/enrol', headers: withSession });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('turns two-factor on with a correct code and audits enrolment and sign-in', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(storedSession());
+    fake.global.user.findUnique?.mockResolvedValue({
+      totpSecretEncrypted: encryptSecret(encryptionKey, totpSecret, USER),
+      totpEnabledAt: null,
+      lastTotpStep: null,
+      lockedUntil: null,
+    });
+    fake.global.user.updateMany?.mockResolvedValue({ count: 1 });
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({
+      method: 'POST',
+      url: '/api/auth/two-factor/enrol/confirm',
+      headers: withSession,
+      payload: { code: totpAt(totpSecret, NOW) },
+    });
+    expect(response.json()).toEqual({ next: 'app' });
+    expect(fake.global.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ totpEnabledAt: NOW }) as unknown }),
+    );
+    expect(auditedActions(fake.tenant)).toEqual(['auth.two_factor_enrol', 'auth.sign_in']);
+  });
+});
+
+describe('POST /auth/sign-out', () => {
+  it('revokes the session, clears the cookie and audits it', async () => {
+    const fake = setUp();
+    fake.global.session.findUnique?.mockResolvedValue(storedSession({ twoFactorVerifiedAt: NOW }));
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'POST', url: '/api/auth/sign-out', headers: withSession });
+    expect(response.json()).toEqual({ next: 'sign_in' });
+    expect(response.cookies[0]).toMatchObject({ name: SESSION_COOKIE_NAME, value: '' });
+    expect(fake.global.session.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: SESSION }, data: { revokedAt: NOW } }),
+    );
+    expect(auditedActions(fake.tenant)).toEqual(['auth.sign_out']);
+  });
+
+  it('answers the same with no session', async () => {
+    const fake = setUp();
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'POST', url: '/api/auth/sign-out', headers: FROM_WEB_APP });
+    expect(response.json()).toEqual({ next: 'sign_in' });
+  });
+});
+
+describe('POST /auth/accept-invite', () => {
+  const secret = createToken();
+  const token = formatInviteToken({ orgId: ORG, membershipId: MEMBER, secret });
+
+  function invite(overrides: Record<string, unknown> = {}) {
+    return {
+      id: MEMBER,
+      userId: USER,
+      status: 'invited',
+      inviteTokenHash: hashToken(secret),
+      inviteExpiresAt: new Date(NOW.getTime() + 1000),
+      ...overrides,
+    };
+  }
+
+  const accept = async (fake: ReturnType<typeof setUp>, body: Record<string, unknown> = {}) =>
+    (await appWith(fake.routes, null, fake.db)).inject({
+      method: 'POST',
+      url: '/api/auth/accept-invite',
+      headers: FROM_WEB_APP,
+      payload: { token, name: SYNTHETIC.studentName, password: PASSWORD, ...body },
+    });
+
+  it('activates the membership, sets the name and password, and audits the join', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findUnique?.mockResolvedValue(invite());
+    fake.global.user.findUnique?.mockResolvedValue({ passwordHash: null });
+    fake.tenant.membership.updateMany?.mockResolvedValue({ count: 1 });
+
+    const response = await accept(fake);
+
+    expect(response.json()).toEqual({ next: 'sign_in' });
+    expect(fake.tenant.membership.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { status: 'active', inviteTokenHash: null, inviteExpiresAt: null },
+      }),
+    );
+    const userUpdate = fake.global.user.update?.mock.calls[0]?.[0] as {
+      data: { name: string; passwordHash: string };
+    };
+    expect(userUpdate.data.name).toBe(SYNTHETIC.studentName);
+    expect(userUpdate.data.passwordHash.startsWith('scrypt$')).toBe(true);
+    expect(auditedActions(fake.tenant)).toEqual(['member.join']);
+    expect(fake.tenant.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: ORG,
+        actorUserId: USER,
+        resourceId: MEMBER,
+      }) as unknown,
+    });
+  });
+
+  it.each([
+    ['a malformed token', { token: 'not-a-token' }, invite()],
+    [
+      'a wrong secret',
+      { token: formatInviteToken({ orgId: ORG, membershipId: MEMBER, secret: createToken() }) },
+      invite(),
+    ],
+    ['an expired invite', {}, invite({ inviteExpiresAt: NOW })],
+    ['an invite already accepted', {}, invite({ status: 'active', inviteTokenHash: null })],
+    ['a membership in another organisation', {}, null],
+  ])('gives one refusal for %s', async (_case, body, found) => {
+    const fake = setUp();
+    fake.tenant.membership.findUnique?.mockResolvedValue(found);
+    fake.global.user.findUnique?.mockResolvedValue({ passwordHash: null });
+    const response = await accept(fake, body);
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      error: { code: 'not_found', message: 'This invite is not valid or has expired' },
+    });
+    expect(fake.tenant.membership.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a password found in a breach, naming the field and not the value', async () => {
+    const fake = setUp({ breached: true });
+    fake.tenant.membership.findUnique?.mockResolvedValue(invite());
+    fake.global.user.findUnique?.mockResolvedValue({ passwordHash: null });
+    const response = await accept(fake);
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toContain('body.password');
+    expect(response.body).not.toContain(PASSWORD);
+    expect(fake.tenant.membership.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('asks a person who already has a password for that password', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findUnique?.mockResolvedValue(invite());
+    fake.global.user.findUnique?.mockResolvedValue({ passwordHash });
+    fake.tenant.membership.updateMany?.mockResolvedValue({ count: 1 });
+    const refused = await accept(fake, { password: 'another-password-000' });
+    expect(refused.statusCode).toBe(404);
+    const accepted = await accept(fake);
+    expect(accepted.json()).toEqual({ next: 'sign_in' });
+    expect(fake.global.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a short password without echoing it', async () => {
+    const fake = setUp();
+    const response = await accept(fake, { password: 'short-pw' });
+    expect(response.statusCode).toBe(400);
+    expect(response.body).not.toContain('short-pw');
+  });
+});
+
+describe('GET /auth/session', () => {
+  const actor: Actor = { userId: USER, orgId: ORG, role: 'counsellor', branchIds: [] };
+
+  it('refuses a request with no session', async () => {
+    const fake = setUp();
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('returns the person, the active organisation, the role and the other organisations', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue({
+      id: USER,
+      name: SYNTHETIC.studentName,
+      email: SYNTHETIC.email,
+      membershipOrgIds: [ORG, OTHER_ORG],
+      passwordHash: 'must not be sent',
+    });
+    fake.tenant.membership.findFirst
+      ?.mockResolvedValueOnce(activeMembership)
+      .mockResolvedValueOnce({ ...activeMembership, orgId: OTHER_ORG });
+    fake.global.organisation.findMany?.mockResolvedValue([
+      { id: ORG, name: 'Synthetic A' },
+      { id: OTHER_ORG, name: 'Synthetic B' },
+    ]);
+    const response = await (
+      await appWith(fake.routes, actor, fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.json()).toEqual({
+      user: { id: USER, name: SYNTHETIC.studentName, email: SYNTHETIC.email },
+      organisation: { id: ORG, name: 'Synthetic A' },
+      role: 'counsellor',
+      organisations: [
+        { id: ORG, name: 'Synthetic A' },
+        { id: OTHER_ORG, name: 'Synthetic B' },
+      ],
+    });
+  });
+});
+
+describe('POST /auth/switch-organisation', () => {
+  const actor: Actor = { userId: USER, orgId: ORG, role: 'owner', branchIds: [] };
+  const switchTo = async (fake: ReturnType<typeof setUp>, payload: Record<string, unknown>) =>
+    (await appWith(fake.routes, actor, fake.db)).inject({
+      method: 'POST',
+      url: '/api/auth/switch-organisation',
+      headers: withSession,
+      payload,
+    });
+
+  it('moves the session to an organisation where the person is an active member', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findFirst?.mockResolvedValue({ ...activeMembership, orgId: OTHER_ORG });
+    fake.global.organisation.findUnique?.mockResolvedValue({ id: OTHER_ORG, name: 'Synthetic B' });
+    fake.global.session.findUnique?.mockResolvedValue(storedSession({ twoFactorVerifiedAt: NOW }));
+    const response = await switchTo(fake, { organisationId: OTHER_ORG });
+    expect(response.json()).toEqual({ organisation: { id: OTHER_ORG, name: 'Synthetic B' } });
+    expect(fake.global.session.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: SESSION }, data: { activeOrgId: OTHER_ORG } }),
+    );
+    expect(auditedActions(fake.tenant)).toEqual(['auth.switch_organisation']);
+  });
+
+  it('answers not_found for an organisation without an active membership', async () => {
+    const fake = setUp();
+    const response = await switchTo(fake, { organisationId: OTHER_ORG });
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    expect(fake.global.session.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an orgId field: the organisation is never taken from input', async () => {
+    const fake = setUp();
+    const response = await switchTo(fake, { orgId: OTHER_ORG });
+    expect(response.statusCode).toBe(400);
+  });
+});

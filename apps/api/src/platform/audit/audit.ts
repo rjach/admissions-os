@@ -13,12 +13,15 @@ export interface AuditedChange {
  * itself, so the two commit or fail together: there is never a change without
  * its record, or a record of a change that did not happen.
  *
+ * The actor needs only a user and an organisation, so sign-in steps, which
+ * run before a role is known, can record what they did.
+ *
  * Only IDs are stored. Never put names, document numbers or other personal
  * data in an audit event.
  */
 export async function recordAudit(
   transaction: TenantTransaction,
-  actor: Actor,
+  actor: Pick<Actor, 'userId' | 'orgId'>,
   requestId: string,
   change: AuditedChange,
 ): Promise<void> {

@@ -1,0 +1,492 @@
+import type { AcceptInviteBody, Session, SignInBody, SignInResult } from '@aos/shared';
+import { recordAudit, type AuditedChange } from '../../platform/audit/audit';
+import type { BreachCheck } from '../../platform/auth/breach-check';
+import { parseInviteToken } from '../../platform/auth/invite-token';
+import {
+  findActiveMembership,
+  findActiveMemberships,
+  runInOrganisation,
+} from '../../platform/auth/organisation-scope';
+import { hashPassword, spendPasswordCheckTime, verifyPassword } from '../../platform/auth/password';
+import { decryptSecret, encryptSecret } from '../../platform/auth/secret-box';
+import {
+  completeTwoFactor,
+  findUsableSession,
+  startPendingSession,
+  type StoredSession,
+} from '../../platform/auth/session';
+import { hashToken, tokenHashesMatch } from '../../platform/auth/tokens';
+import {
+  base32Encode,
+  buildOtpauthUri,
+  createTotpSecret,
+  verifyTotp,
+} from '../../platform/auth/totp';
+import type { Actor } from '../../platform/context';
+import type { Database, GlobalDb } from '../../platform/db/database';
+import { AppError, notFound } from '../../platform/errors';
+import { isLocked, recordFailedAttempt } from './lockout';
+
+/**
+ * Staff sign-in: password, then a TOTP code, then a session. Every refusal a
+ * stranger could see says as little as possible: an unknown email, a wrong
+ * password and a locked account all get the same answer.
+ */
+
+export interface AuthContext {
+  now: Date;
+  requestId: string;
+}
+
+export interface TwoFactorContext extends AuthContext {
+  encryptionKey: Buffer;
+}
+
+/** A new cookie value for the route to set. Never returned in a response body. */
+export interface IssuedSessionToken {
+  token: string;
+  expiresAt: Date;
+}
+
+const WRONG_CREDENTIALS = 'Email or password is wrong';
+const WRONG_CODE = 'That code is not valid';
+const SIGN_IN_FIRST = 'Sign in to continue';
+const INVALID_INVITE = 'This invite is not valid or has expired';
+const BREACHED_PASSWORD =
+  'This password appears in a known data breach. Choose a different password';
+// Invite acceptance runs before the person is known. The context needs a user
+// ID to be complete; nothing is written under it.
+const NOBODY_YET = '000000000000000000000000';
+
+const wrongCredentials = () => new AppError('unauthenticated', WRONG_CREDENTIALS);
+const wrongCode = () => new AppError('unauthenticated', WRONG_CODE);
+const signInFirst = () => new AppError('unauthenticated', SIGN_IN_FIRST);
+const invalidInvite = () => new AppError('not_found', INVALID_INVITE);
+
+async function auditInOrganisation(
+  db: Database,
+  actor: Pick<Actor, 'userId' | 'orgId'>,
+  requestId: string,
+  changes: readonly AuditedChange[],
+): Promise<void> {
+  await runInOrganisation(actor.orgId, actor.userId, requestId, () =>
+    db.tenant.$transaction(async (transaction) => {
+      for (const change of changes) await recordAudit(transaction, actor, requestId, change);
+    }),
+  );
+}
+
+/**
+ * Checks the password and starts a session that still needs two-factor.
+ *
+ * @param db - Both database clients
+ * @param body - Email and password, already validated
+ * @param context - The time and the request ID
+ * @returns What the person does next, and the token for the cookie
+ * @throws AppError unauthenticated with one message for an unknown email,
+ *   a wrong password, a locked account, or no active membership
+ */
+export async function signIn(
+  db: Database,
+  body: SignInBody,
+  context: AuthContext,
+): Promise<SignInResult & IssuedSessionToken> {
+  const user = await db.global.user.findUnique({
+    where: { email: body.email },
+    select: {
+      id: true,
+      passwordHash: true,
+      lockedUntil: true,
+      totpEnabledAt: true,
+      membershipOrgIds: true,
+    },
+  });
+  if (!user?.passwordHash || isLocked(user, context.now)) {
+    // The same work as a real check, so the response time does not say which case this was.
+    await spendPasswordCheckTime(body.password);
+    throw wrongCredentials();
+  }
+  if (!(await verifyPassword(body.password, user.passwordHash))) {
+    await recordFailedAttempt(db.global, user.id, context.now);
+    throw wrongCredentials();
+  }
+
+  const memberships = await findActiveMemberships(
+    db,
+    user.id,
+    user.membershipOrgIds,
+    context.requestId,
+  );
+  const newest = memberships[0];
+  if (!newest) throw wrongCredentials();
+
+  // The failure count is not reset here. Only a correct code resets it, so a
+  // stolen password does not buy unlimited guesses at the code.
+  const session = await startPendingSession(
+    db.global,
+    { userId: user.id, activeOrgId: newest.orgId },
+    context.now,
+  );
+  return { ...session, next: user.totpEnabledAt ? 'two_factor' : 'enrol_two_factor' };
+}
+
+async function requirePendingSession(
+  globalDb: GlobalDb,
+  token: string | undefined,
+  now: Date,
+): Promise<StoredSession> {
+  const session = await findUsableSession(globalDb, token, now);
+  if (!session || session.twoFactorVerifiedAt) throw signInFirst();
+  return session;
+}
+
+/**
+ * Stores the step of an accepted code and clears the failure count, but only
+ * if no other request has used this step or a later one in the meantime.
+ *
+ * @returns false when the step was already used, which means a replayed code
+ */
+async function claimTotpStep(
+  globalDb: GlobalDb,
+  userId: string,
+  step: number,
+  enableAt: Date | null,
+): Promise<boolean> {
+  const claimed = await globalDb.user.updateMany({
+    where: {
+      id: userId,
+      OR: [
+        { lastTotpStep: { isSet: false } },
+        { lastTotpStep: null },
+        { lastTotpStep: { lt: step } },
+      ],
+      ...(enableAt ? { totpEnabledAt: { isSet: false } } : {}),
+    },
+    data: {
+      lastTotpStep: step,
+      failedSignInCount: 0,
+      lockedUntil: null,
+      ...(enableAt ? { totpEnabledAt: enableAt } : {}),
+    },
+  });
+  return claimed.count === 1;
+}
+
+interface TotpCheck {
+  session: StoredSession;
+  code: string;
+  enrolling: boolean;
+}
+
+async function checkCode(db: Database, check: TotpCheck, context: TwoFactorContext): Promise<void> {
+  const { session, code, enrolling } = check;
+  const user = await db.global.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      totpSecretEncrypted: true,
+      totpEnabledAt: true,
+      lastTotpStep: true,
+      lockedUntil: true,
+    },
+  });
+  if (!user) throw signInFirst();
+  if (isLocked(user, context.now)) throw wrongCode();
+  if (!user.totpSecretEncrypted || (user.totpEnabledAt !== null) === enrolling) {
+    throw new AppError(
+      'conflict',
+      enrolling ? 'Two-factor is already set up' : 'Set up two-factor first',
+    );
+  }
+
+  const secret = decryptSecret(context.encryptionKey, user.totpSecretEncrypted, session.userId);
+  const step = verifyTotp(secret, code, context.now, user.lastTotpStep);
+  const claimed =
+    step !== null &&
+    (await claimTotpStep(db.global, session.userId, step, enrolling ? context.now : null));
+  if (!claimed) {
+    await recordFailedAttempt(db.global, session.userId, context.now);
+    throw wrongCode();
+  }
+}
+
+async function finishSignIn(
+  db: Database,
+  session: StoredSession,
+  context: AuthContext,
+  changes: readonly AuditedChange[],
+): Promise<IssuedSessionToken> {
+  // The token is replaced before the audit write. If that write fails, the
+  // browser never receives the new token, so the verified session is unusable.
+  const issued = await completeTwoFactor(db.global, session.id, context.now);
+  await auditInOrganisation(
+    db,
+    { userId: session.userId, orgId: session.activeOrgId },
+    context.requestId,
+    changes,
+  );
+  return issued;
+}
+
+const signInAudit = (userId: string): AuditedChange => ({
+  action: 'auth.sign_in',
+  resourceType: 'user',
+  resourceId: userId,
+});
+
+/**
+ * Checks the code from the person's authenticator app and completes sign-in.
+ *
+ * @param token - The pending session token from the cookie
+ * @param code - Six digits
+ * @returns A new token for the cookie; the old one stops working
+ * @throws AppError unauthenticated for a missing or finished session, a wrong
+ *   or replayed code, or a locked account; conflict when two-factor is not set up
+ */
+export async function verifyTwoFactor(
+  db: Database,
+  token: string | undefined,
+  code: string,
+  context: TwoFactorContext,
+): Promise<IssuedSessionToken> {
+  const session = await requirePendingSession(db.global, token, context.now);
+  await checkCode(db, { session, code, enrolling: false }, context);
+  return finishSignIn(db, session, context, [signInAudit(session.userId)]);
+}
+
+/**
+ * Creates a new TOTP secret for a person who has none yet. Calling it again
+ * before confirming replaces the secret.
+ *
+ * @returns The secret in base32 and the otpauth link, shown once for the QR code
+ * @throws AppError unauthenticated without a pending session; conflict when two-factor is already set up
+ */
+export async function startTwoFactorEnrolment(
+  db: Database,
+  token: string | undefined,
+  context: TwoFactorContext,
+): Promise<{ secret: string; otpauthUri: string }> {
+  const session = await requirePendingSession(db.global, token, context.now);
+  const secret = createTotpSecret();
+  const stored = await db.global.user.updateMany({
+    where: { id: session.userId, totpEnabledAt: { isSet: false } },
+    data: { totpSecretEncrypted: encryptSecret(context.encryptionKey, secret, session.userId) },
+  });
+  if (stored.count !== 1) throw new AppError('conflict', 'Two-factor is already set up');
+  return { secret: base32Encode(secret), otpauthUri: buildOtpauthUri(secret) };
+}
+
+/**
+ * Confirms the authenticator app works by checking one code, turns two-factor
+ * on, and completes sign-in.
+ *
+ * @returns A new token for the cookie
+ * @throws AppError as verifyTwoFactor; conflict when enrolment was not started
+ */
+export async function confirmTwoFactorEnrolment(
+  db: Database,
+  token: string | undefined,
+  code: string,
+  context: TwoFactorContext,
+): Promise<IssuedSessionToken> {
+  const session = await requirePendingSession(db.global, token, context.now);
+  await checkCode(db, { session, code, enrolling: true }, context);
+  return finishSignIn(db, session, context, [
+    { action: 'auth.two_factor_enrol', resourceType: 'user', resourceId: session.userId },
+    signInAudit(session.userId),
+  ]);
+}
+
+/**
+ * Ends the session on this browser. Safe to call with no session.
+ *
+ * @param token - The token from the cookie, if any
+ */
+export async function signOut(
+  db: Database,
+  token: string | undefined,
+  context: AuthContext,
+): Promise<void> {
+  const session = await findUsableSession(db.global, token, context.now);
+  if (!session) return;
+  await db.global.session.update({
+    where: { id: session.id },
+    data: { revokedAt: context.now },
+    select: { id: true },
+  });
+  if (!session.twoFactorVerifiedAt) return;
+  await auditInOrganisation(
+    db,
+    { userId: session.userId, orgId: session.activeOrgId },
+    context.requestId,
+    [{ action: 'auth.sign_out', resourceType: 'user', resourceId: session.userId }],
+  );
+}
+
+/**
+ * Who is signed in, where, and where else they can work.
+ *
+ * @param actor - From the session resolver
+ * @returns The session as the web app shows it
+ */
+export async function describeSession(
+  db: Database,
+  actor: Actor,
+  requestId: string,
+): Promise<Session> {
+  const user = await db.global.user.findUnique({
+    where: { id: actor.userId },
+    select: { id: true, name: true, email: true, membershipOrgIds: true },
+  });
+  if (!user) throw signInFirst();
+  const memberships = await findActiveMemberships(db, user.id, user.membershipOrgIds, requestId);
+  const organisations = await db.global.organisation.findMany({
+    where: { id: { in: memberships.map((membership) => membership.orgId) } },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  });
+  const current = organisations.find((organisation) => organisation.id === actor.orgId);
+  if (!current) throw signInFirst();
+  return {
+    user: { id: user.id, name: user.name, email: user.email },
+    organisation: current,
+    role: actor.role,
+    organisations,
+  };
+}
+
+/**
+ * Moves the current session to another organisation the person is an active member of.
+ *
+ * @param token - The current session token, from the cookie
+ * @param organisationId - The organisation to switch to
+ * @returns The organisation now active
+ * @throws AppError not_found when the person has no active membership there
+ */
+export async function switchOrganisation(
+  db: Database,
+  actor: Actor,
+  token: string | undefined,
+  organisationId: string,
+  context: AuthContext,
+): Promise<{ organisation: { id: string; name: string } }> {
+  const membership = await findActiveMembership(
+    db,
+    organisationId,
+    actor.userId,
+    context.requestId,
+  );
+  const organisation = membership
+    ? await db.global.organisation.findUnique({
+        where: { id: organisationId },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (!organisation) throw notFound('Organisation');
+
+  const session = await findUsableSession(db.global, token, context.now);
+  if (!session) throw signInFirst();
+  await db.global.session.update({
+    where: { id: session.id },
+    data: { activeOrgId: organisation.id },
+    select: { id: true },
+  });
+  return { organisation };
+}
+
+interface InviteAcceptance {
+  membershipId: string;
+  userId: string;
+  storedHash: string;
+}
+
+async function loadAcceptableInvite(
+  db: Database,
+  token: string,
+  now: Date,
+): Promise<InviteAcceptance> {
+  const invite = parseInviteToken(token);
+  if (!invite) throw invalidInvite();
+  const membership = await db.tenant.membership.findUnique({
+    where: { id: invite.membershipId },
+    select: { id: true, userId: true, status: true, inviteTokenHash: true, inviteExpiresAt: true },
+  });
+  const acceptable =
+    membership?.status === 'invited' &&
+    membership.inviteTokenHash !== null &&
+    membership.inviteExpiresAt !== null &&
+    membership.inviteExpiresAt.getTime() > now.getTime() &&
+    tokenHashesMatch(membership.inviteTokenHash, hashToken(invite.secret));
+  if (!acceptable) throw invalidInvite();
+  return {
+    membershipId: membership.id,
+    userId: membership.userId,
+    storedHash: membership.inviteTokenHash ?? '',
+  };
+}
+
+async function newPasswordHash(password: string, checkBreached: BreachCheck): Promise<string> {
+  if (await checkBreached(password)) {
+    throw new AppError('invalid_input', BREACHED_PASSWORD, {
+      issues: [{ path: 'body.password', message: BREACHED_PASSWORD }],
+    });
+  }
+  return hashPassword(password);
+}
+
+/**
+ * Accepts an invite: activates the membership and, for a person new to
+ * Admissions OS, sets their name and password. A person who already has a
+ * password must enter it, so a forwarded link cannot attach someone else.
+ *
+ * @param body - Token, name and password, already validated
+ * @param context - The time, request ID and breach check
+ * @throws AppError not_found with one message for any invalid, used or expired
+ *   invite or a wrong existing password; invalid_input for a breached password
+ */
+export async function acceptInvite(
+  db: Database,
+  body: AcceptInviteBody,
+  context: AuthContext & { checkPasswordBreached: BreachCheck },
+): Promise<void> {
+  const orgId = parseInviteToken(body.token)?.orgId;
+  if (!orgId) throw invalidInvite();
+
+  await runInOrganisation(orgId, NOBODY_YET, context.requestId, async () => {
+    const invite = await loadAcceptableInvite(db, body.token, context.now);
+    const user = await db.global.user.findUnique({
+      where: { id: invite.userId },
+      select: { passwordHash: true },
+    });
+    if (!user) throw invalidInvite();
+
+    let newHash: string | null = null;
+    if (user.passwordHash) {
+      if (!(await verifyPassword(body.password, user.passwordHash))) throw invalidInvite();
+    } else {
+      newHash = await newPasswordHash(body.password, context.checkPasswordBreached);
+    }
+
+    await db.tenant.$transaction(async (transaction) => {
+      const activated = await transaction.membership.updateMany({
+        where: { id: invite.membershipId, status: 'invited', inviteTokenHash: invite.storedHash },
+        data: { status: 'active', inviteTokenHash: null, inviteExpiresAt: null },
+      });
+      // Someone accepted the same invite a moment earlier.
+      if (activated.count !== 1) throw invalidInvite();
+      if (newHash) {
+        // Users are global, so this write is not in the transaction. It runs
+        // before the commit: if it fails, the membership stays invited.
+        await db.global.user.update({
+          where: { id: invite.userId },
+          data: { name: body.name, passwordHash: newHash },
+          select: { id: true },
+        });
+      }
+      await recordAudit(transaction, { userId: invite.userId, orgId }, context.requestId, {
+        action: 'member.join',
+        resourceType: 'member',
+        resourceId: invite.membershipId,
+      });
+    });
+  });
+}
