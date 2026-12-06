@@ -70,6 +70,7 @@ export {
   SidebarButton,
   SidebarContent,
   SidebarFooter,
+  SidebarBrand,
   SidebarHeader,
   SidebarItem,
   SidebarSearch,

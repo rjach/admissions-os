@@ -2,9 +2,9 @@ import {
   AppearanceDialog,
   AppFrame,
   CommandMenu,
-  Logo,
   ShortcutsDialog,
   Sidebar,
+  SidebarBrand,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
@@ -102,9 +102,7 @@ export function AdminShell({ session, children }: { session: AdminSession; child
       sidebar={
         <Sidebar label="Admin">
           <SidebarHeader>
-            <div className="flex h-11 items-center px-1.5">
-              <Logo product="Admin" />
-            </div>
+            <SidebarBrand product="Admin" />
             <SidebarSearch />
           </SidebarHeader>
           <SidebarContent>
