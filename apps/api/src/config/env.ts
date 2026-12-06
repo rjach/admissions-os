@@ -14,6 +14,8 @@ const EnvSchema = z
     DATABASE_URL: z.string().min(1),
     WEB_ORIGIN: z.url(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
+    // Relative paths resolve from the working directory: apps/api in development, /app in Docker.
+    PACKS_DIR: z.string().min(1).default('../../packs'),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),

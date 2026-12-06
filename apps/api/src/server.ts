@@ -1,8 +1,10 @@
+import { resolve } from 'node:path';
 import { loadEnv } from './config/env';
 import { noSessionsYet } from './platform/auth/session';
 import { createDatabase } from './platform/db/database';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
+import { loadPackLibrary } from './platform/packs/load-packs';
 import { routes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -10,6 +12,12 @@ const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 async function main(): Promise<void> {
   const env = loadEnv(process.env);
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
+  // A pack that fails validation stops start-up: the product must never serve rules it cannot cite.
+  const packs = await loadPackLibrary(resolve(env.PACKS_DIR));
+  logger.info(
+    { countryPacks: [...packs.countries.keys()], corridors: [...packs.corridors.keys()] },
+    'country packs loaded',
+  );
   const db = createDatabase(env.DATABASE_URL);
   const app = await buildApp({ env, logger, db, resolveSession: noSessionsYet, routes });
 
