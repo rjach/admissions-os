@@ -12,7 +12,18 @@
 export const TENANT_FIELD = 'orgId';
 
 /** Models that hold no tenant data. Everything else must carry `orgId`. */
-export const GLOBAL_MODELS: ReadonlySet<string> = new Set(['Organisation', 'User', 'Session']);
+export const GLOBAL_MODELS: ReadonlySet<string> = new Set([
+  'Organisation',
+  'User',
+  'Session',
+  // The admin portal's own records. Platform data about tenants, never tenant data,
+  // and reachable only through the admin client (admin-client.ts). Founder approval: see unit 8 report.
+  'PlatformStaff',
+  'PlatformSession',
+  'PlatformAuditEvent',
+  'Plan',
+  'FeatureFlag',
+]);
 
 export class TenantScopeError extends Error {
   constructor(message: string) {

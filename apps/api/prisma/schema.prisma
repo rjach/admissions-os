@@ -37,6 +37,60 @@ enum Role {
   front_desk
 }
 
+enum PlatformRole {
+  platform_owner
+  support
+  finance
+  pack_editor
+}
+
+enum PlatformStaffStatus {
+  invited
+  active
+  deactivated
+}
+
+enum PlanInterval {
+  month
+  year
+}
+
+enum FeatureFlagScope {
+  global
+  tenant
+}
+
+enum SubscriptionStatus {
+  trial
+  pilot
+  active
+}
+
+enum BillingRail {
+  npr
+  dodo
+}
+
+enum PlanChangeKind {
+  initial
+  plan
+  custom_price
+  pilot_extension
+}
+
+enum PlanChangeEffect {
+  now
+  next_billing_date
+}
+
+/// Who wrote a tenant audit event: one of the organisation's own members, or
+/// Admissions OS support acting from the admin portal (shown to the tenant as
+/// "changed by Admissions OS support", never as a named person).
+enum AuditActorKind {
+  member
+  platform_support
+}
+
 // ---------- Global models: no orgId, reachable only through globalDb ----------
 
 /// A consultancy. The tenant.
@@ -97,6 +151,114 @@ model Session {
   @@map("sessions")
 }
 
+// ---------- Platform models: global, reachable only through the admin client ----------
+// The admin portal (docs/12-platform-admin.md). None of these hold student data.
+
+/// One of our own staff. Never a customer: customer accounts are `User`, with
+/// their own sessions and cookie, so one can never become the other.
+model PlatformStaff {
+  id                  String              @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: personal
+  email               String              @unique
+  /// classification: personal
+  name                String
+  /// classification: secret. Self-describing scrypt hash; null until the invite is accepted.
+  passwordHash        String?
+  /// classification: secret. TOTP secret, encrypted with AES-256-GCM under AUTH_ENCRYPTION_KEY.
+  totpSecretEncrypted String?
+  totpEnabledAt       DateTime?
+  /// The last accepted TOTP time step. A code for this step or an earlier one is refused.
+  lastTotpStep        Int?
+  failedSignInCount   Int                 @default(0)
+  lockedUntil         DateTime?
+  roles               PlatformRole[]
+  status              PlatformStaffStatus @default(invited)
+  /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
+  inviteTokenHash     String?
+  inviteExpiresAt     DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@map("platform_staff")
+}
+
+/// A signed-in admin browser. Separate from `Session`: a customer session
+/// token is never looked up here, and an admin token never there.
+model PlatformSession {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: secret. SHA-256 of the cookie token.
+  tokenHash           String    @unique
+  staffId             String    @db.ObjectId
+  twoFactorVerifiedAt DateTime?
+  createdAt           DateTime  @default(now())
+  lastSeenAt          DateTime
+  expiresAt           DateTime
+  revokedAt           DateTime?
+
+  @@index([staffId])
+  @@map("platform_sessions")
+}
+
+/// Append-only record of every action taken in the admin portal. The admin
+/// client allows only create and read on it: there is no update or delete path.
+model PlatformAuditEvent {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  staffId    String   @db.ObjectId
+  action     String
+  targetType String
+  targetId   String
+  /// classification: internal. Why the action was taken, written by our staff.
+  reason     String?
+  requestId  String
+  occurredAt DateTime @default(now())
+
+  @@index([occurredAt])
+  @@index([staffId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([targetType, targetId, occurredAt])
+  @@map("platform_audit_events")
+}
+
+/// A price list entry. Prices are data, seeded from marketing/02-pricing.md
+/// (a proposal) and changed here, never in code.
+model Plan {
+  id                    String       @id @default(auto()) @map("_id") @db.ObjectId
+  code                  String       @unique
+  name                  String
+  /// Per branch, before tax, in the currency's minor unit (paisa, cents).
+  priceMinorUnits       Int
+  currency              String
+  interval              PlanInterval
+  /// Null means unlimited.
+  includedSeats         Int?
+  includedFilesPerMonth Int?
+  /// Where the figures came from and how firm they are.
+  sourceNote            String
+  active                Boolean      @default(true)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  @@map("plans")
+}
+
+/// A switch for a feature, for everyone (`global`) or for one organisation
+/// (`tenant`). The organisation field is deliberately not named orgId: flags
+/// are platform data about a tenant, not tenant data.
+model FeatureFlag {
+  id                   String           @id @default(auto()) @map("_id") @db.ObjectId
+  key                  String
+  scope                FeatureFlagScope
+  /// Set only for tenant flags. Empty string for global flags, so one unique index covers both.
+  targetOrganisationId String
+  enabled              Boolean
+  changedByStaffId     String           @db.ObjectId
+  updatedAt            DateTime         @updatedAt
+
+  @@unique([key, targetOrganisationId])
+  @@index([targetOrganisationId])
+  @@map("feature_flags")
+}
+
 // ---------- Tenant models: every one carries orgId ----------
 
 model Branch {
@@ -130,16 +292,67 @@ model Membership {
 
 /// Append-only record of every regulated change. Never updated or deleted by application code.
 model AuditEvent {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  orgId        String   @db.ObjectId
-  actorUserId  String   @db.ObjectId
+  id           String          @id @default(auto()) @map("_id") @db.ObjectId
+  orgId        String          @db.ObjectId
+  actorUserId  String          @db.ObjectId
+  /// Unset on events written before this field existed: those are all `member`.
+  actorKind    AuditActorKind?
   action       String
   resourceType String
   resourceId   String
   requestId    String
-  occurredAt   DateTime @default(now())
+  occurredAt   DateTime        @default(now())
 
   @@index([orgId, occurredAt])
   @@index([orgId, resourceType, resourceId])
   @@map("audit_events")
+}
+
+/// The plan an organisation is on, and the source of its entitlements whichever
+/// rail it pays through. Changed only from the admin portal. Readable by the tenant.
+model Subscription {
+  id                    String             @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                 String             @db.ObjectId
+  planCode              String
+  status                SubscriptionStatus
+  billingRail           BillingRail
+  effectiveFrom         DateTime
+  nextBillingDate       DateTime
+  /// A plan chosen to start on the next billing date.
+  pendingPlanCode       String?
+  /// Overrides the plan price until `customPriceEndsAt`.
+  customPriceMinorUnits Int?
+  /// classification: internal
+  customPriceReason     String?
+  customPriceEndsAt     DateTime?
+  trialEndsAt           DateTime?
+  pilotEndsAt           DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  // One per organisation, created with it by the admin portal. Not a unique index:
+  // the tenancy rules refuse a single-field unique on a tenant model.
+  @@index([orgId])
+  @@map("subscriptions")
+}
+
+/// One change to an organisation's plan or price. Append-only. Readable by the tenant.
+model PlanChange {
+  id                    String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                 String           @db.ObjectId
+  kind                  PlanChangeKind
+  fromPlanCode          String?
+  toPlanCode            String
+  effect                PlanChangeEffect
+  effectiveFrom         DateTime
+  customPriceMinorUnits Int?
+  customPriceEndsAt     DateTime?
+  pilotEndsAt           DateTime?
+  /// classification: internal
+  reason                String
+  changedByStaffId      String           @db.ObjectId
+  at                    DateTime         @default(now())
+
+  @@index([orgId, at])
+  @@map("plan_changes")
 }

@@ -1,6 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import { requireOrgId } from '../context';
 import {
+  createAdminAuthClient,
+  createAdminClient,
+  type AdminAuthDb,
+  type AdminDb,
+} from './admin-client';
+import {
   assertGlobalModel,
   assertResultInTenant,
   scopeToTenant,
@@ -60,6 +66,10 @@ export type TenantTransaction = Parameters<Parameters<TenantDb['$transaction']>[
 export interface Database {
   tenant: TenantDb;
   global: GlobalDb;
+  /** The admin portal's client: account models across tenants, never student data. See admin-client.ts. */
+  admin: AdminDb;
+  /** Admin credentials and sessions, for platform/admin-auth only. */
+  adminAuth: AdminAuthDb;
   /** Resolves when the database answers. Used by the readiness check. */
   ping(): Promise<void>;
   disconnect(): Promise<void>;
@@ -75,6 +85,8 @@ export function createDatabase(databaseUrl: string): Database {
   return {
     tenant: createTenantClient(base),
     global: createGlobalClient(base),
+    admin: createAdminClient(base),
+    adminAuth: createAdminAuthClient(base),
     ping: async () => {
       await base.$runCommandRaw({ ping: 1 });
     },
