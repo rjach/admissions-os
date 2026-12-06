@@ -33,6 +33,7 @@ src/routes.ts   the list of every route served
 - There are no migration files. Change `prisma/schema.prisma` with the `db-schema-change` skill, then `pnpm db:push`.
 - Every query selects only the fields it returns (`select`). Never return whole documents to trim them later.
 - Every list query: `where` on indexed fields starting with `orgId`, a stable `orderBy`, `take: limit + 1` to detect the next page, cursor pagination. Never `skip` on a large collection.
+- To match an optional field that is not set, filter on `OR: [{ field: { isSet: false } }, { field: null }]`. On MongoDB, `{ field: null }` alone misses a field that was never written.
 - No query inside a loop. Load related records in one query with `in`.
 - More than one write: use the transaction your handler was given. Routes that change data already run in one.
 - A field holding personal data gets a `/// classification:` comment in the schema and its name added to the logger's redaction list.
@@ -56,6 +57,10 @@ src/routes.ts   the list of every route served
 - Add an index with the query that needs it, in the same change.
 - Nothing blocks start-up or shutdown: connections open lazily, shutdown finishes requests in flight.
 
+## AI
+
+Every model call goes through `runAi` from `modules/ai` (its `index.ts` only; ESLint blocks the rest), with dependencies from `createAiGatewayDeps`, a purpose registered in `modules/ai/purposes.ts` and a prompt in `modules/ai/prompts/<id>.v<n>.ts`. A new purpose comes with an evaluation set in `modules/ai/evals/sets/` and its price checked in `modules/ai/pricing.ts`. Run it with `pnpm --filter @aos/api eval <purpose>`. Rules: `ai-guardrails.md`.
+
 ## Not here yet
 
-Sign-in, background jobs, WhatsApp, the AI gateway and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.
+Background jobs, WhatsApp and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.

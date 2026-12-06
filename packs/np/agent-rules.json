@@ -1,0 +1,110 @@
+[
+  {
+    "code": "np.licence",
+    "rule_en": "Each office holds a federal Ministry of Education licence, valid one year and renewed annually. Provinces cannot license consultancies.",
+    "behaviour_en": "Licence register with expiry and renewal reminders per office.",
+    "cycle_en": "Annual",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "np.deposit",
+    "rule_en": "A security deposit is held per main office and per branch (amount in figure np.deposit.amount).",
+    "cycle_en": "At licence and renewal",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "np.counsellor",
+    "rule_en": "Counsellors hold at least a bachelor's degree and recognised counselling training.",
+    "behaviour_en": "Counsellor register storing degree and training certificates.",
+    "cycle_en": "Ongoing",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "One source says degree or training."
+  },
+  {
+    "code": "np.agreement",
+    "rule_en": "A written agreement is signed before any service. It states the fee, the consultancy's registration details, admission conditions, institution details, scholarships, all costs and the refund policy.",
+    "behaviour_en": "Agreement template and a gate: no service steps until it is signed.",
+    "cycle_en": "Per student",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Whether an electronic signature satisfies this duty is not confirmed."
+  },
+  {
+    "code": "np.fee-channel",
+    "rule_en": "Fees are paid by bank or digital channel only. Cash is prohibited. Every payment gets a receipt and a VAT invoice.",
+    "behaviour_en": "Payment channel recorded; no cash option.",
+    "cycle_en": "Per payment",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "np.fee-publication",
+    "rule_en": "The fee schedule is published on the consultancy's website. The same service has the same fee.",
+    "cycle_en": "Ongoing",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "np.provider-check",
+    "rule_en": "Foreign institutions are accredited and authorised to enrol international students. Agreements with them are shown to the ministry on request.",
+    "behaviour_en": "Partner register with accreditation evidence.",
+    "cycle_en": "Per provider",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "np.noc-before-payment",
+    "rule_en": "Payments to foreign institutions go by bank only, and only after the No Objection Certificate is issued.",
+    "behaviour_en": "The tuition payment task stays locked until the NOC is recorded.",
+    "cycle_en": "Per student",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M"
+  },
+  {
+    "code": "np.quarterly-report",
+    "rule_en": "A quarterly report covers students sent abroad, fees paid to foreign institutions, and income received or outstanding.",
+    "cycle_en": "Quarterly",
+    "source_ids": ["N2", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "From one law-firm guide; the research does not say whether it is N2 or N4. The ministry's report form has not been obtained."
+  },
+  {
+    "code": "np.annual-report",
+    "rule_en": "An annual work report is filed within the period in figure np.annual_report.deadline after fiscal year end, with audited accounts.",
+    "cycle_en": "Annual",
+    "source_ids": ["N2", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "From one law-firm guide; the research does not say whether it is N2 or N4."
+  },
+  {
+    "code": "np.grievance",
+    "rule_en": "The consultancy maintains a grievance mechanism for students abroad.",
+    "behaviour_en": "Grievance register with status and resolution.",
+    "cycle_en": "Ongoing",
+    "source_ids": ["N1", "N2", "N3", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "code": "np.retention",
+    "rule_en": "Fee receipts are kept for at least the period in figure np.retention.fee_receipts. Student records are kept for the period the student is abroad.",
+    "cycle_en": "Ongoing",
+    "source_ids": ["N2", "N4"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "From one law-firm guide; the research does not say whether it is N2 or N4."
+  }
+]

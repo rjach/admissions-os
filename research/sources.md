@@ -26,6 +26,7 @@ Collected 5 December 2026. `[P]` marks a primary source (regulator, legislature,
 - N16. Nepal SaaS, IT export tax and gateways: https://www.nepalsaas.com/news/it-export-tax-nepal-budget-2083-84/
 - N17. Global IME Bank, education loan documents: https://www.globalimebank.com/blog/required-documents-for-education-loans/
 - N18. KIEC document checklist for Australia: https://kiec.edu.np/wp-content/uploads/2024/06/document-checklist-for-australia.pdf
+- np-practice-001. Not an external source: `research/nepal-regulation.md` section 4 (financial evidence in practice), unconfirmed industry practice `[L]`. Cited by the `np-au` corridor rules.
 
 ## Australia
 

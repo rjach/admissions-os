@@ -1,0 +1,244 @@
+[
+  {
+    "id": "np-au-passport",
+    "require": {
+      "document_type": "np.passport"
+    },
+    "reason_en": "The passport is identity evidence for the visa application.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-citizenship",
+    "require": {
+      "document_type": "np.citizenship"
+    },
+    "reason_en": "The citizenship certificate is identity evidence for the visa application.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-english-test",
+    "require": {
+      "document_type": "np.english_test"
+    },
+    "reason_en": "Nepal is at Evidence Level 3, so English evidence is lodged with the application.",
+    "source_ids": ["A8", "A9"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "M",
+    "note_en": "Minimum scores and accepted tests are not confirmed in our research."
+  },
+  {
+    "id": "np-au-loan-sanction",
+    "when": {
+      "fact": "funding.route",
+      "op": "in",
+      "value": ["loan", "mixed"]
+    },
+    "require": {
+      "document_type": "np.loan_sanction"
+    },
+    "reason_en": "Nepal is at Evidence Level 3, so financial evidence is lodged with the application. A loan-funded file includes the loan sanction letter.",
+    "source_ids": ["np-practice-001", "A8", "A9"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-loan-deed",
+    "when": {
+      "fact": "funding.route",
+      "op": "in",
+      "value": ["loan", "mixed"]
+    },
+    "require": {
+      "document_type": "np.loan_deed"
+    },
+    "reason_en": "A loan-funded file includes the loan deed with an English translation.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-loan-mortgage-deed",
+    "when": {
+      "fact": "funding.route",
+      "op": "in",
+      "value": ["loan", "mixed"]
+    },
+    "require": {
+      "document_type": "np.mortgage_deed"
+    },
+    "reason_en": "A loan-funded file includes the mortgage deed with an English translation.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-loan-property-valuation",
+    "when": {
+      "fact": "funding.route",
+      "op": "in",
+      "value": ["loan", "mixed"]
+    },
+    "require": {
+      "document_type": "np.property_valuation"
+    },
+    "reason_en": "A loan-funded file includes the valuation of the mortgaged property.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-savings-balance",
+    "when": {
+      "fact": "funding.route",
+      "op": "in",
+      "value": ["savings", "mixed"]
+    },
+    "require": {
+      "document_type": "np.bank_balance_cert"
+    },
+    "reason_en": "Nepal is at Evidence Level 3, so financial evidence is lodged with the application. A savings-funded file includes the bank balance certificate.",
+    "source_ids": ["np-practice-001", "A8", "A9"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-savings-statement",
+    "when": {
+      "fact": "funding.route",
+      "op": "in",
+      "value": ["savings", "mixed"]
+    },
+    "require": {
+      "document_type": "np.bank_statement"
+    },
+    "reason_en": "A savings-funded file includes bank statements showing how long the funds have been held.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L",
+    "note_en": "The statement period is not set: research records three months as commonly cited practice only."
+  },
+  {
+    "id": "np-au-sponsor-relationship",
+    "when": {
+      "fact": "sponsors.count",
+      "op": ">",
+      "value": 0
+    },
+    "require": {
+      "document_type": "np.relationship_cert"
+    },
+    "reason_en": "A sponsored file includes a relationship verification between the student and each sponsor.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-sponsor-income-verification",
+    "when": {
+      "fact": "sponsors.count",
+      "op": ">",
+      "value": 0
+    },
+    "require": {
+      "document_type": "np.income_verification"
+    },
+    "reason_en": "A sponsored file includes the annual income verification for the sponsors.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-income-salary",
+    "when": {
+      "fact": "sponsors.income_sources",
+      "op": "contains",
+      "value": "salary"
+    },
+    "require": {
+      "document_type": "np.salary_cert"
+    },
+    "reason_en": "A sponsor with salary income shows a salary certificate.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-income-business-registration",
+    "when": {
+      "fact": "sponsors.income_sources",
+      "op": "contains",
+      "value": "business"
+    },
+    "require": {
+      "document_type": "np.business_reg"
+    },
+    "reason_en": "A sponsor with business income shows the business registration.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-income-business-tax",
+    "when": {
+      "fact": "sponsors.income_sources",
+      "op": "contains",
+      "value": "business"
+    },
+    "require": {
+      "document_type": "np.tax_clearance"
+    },
+    "reason_en": "A sponsor with business income shows a tax clearance.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-income-rental",
+    "when": {
+      "fact": "sponsors.income_sources",
+      "op": "contains",
+      "value": "rental"
+    },
+    "require": {
+      "document_type": "np.rental_agreement"
+    },
+    "reason_en": "A sponsor with rental income shows the rental agreement.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-income-pension",
+    "when": {
+      "fact": "sponsors.income_sources",
+      "op": "contains",
+      "value": "pension"
+    },
+    "require": {
+      "document_type": "np.pension"
+    },
+    "reason_en": "A sponsor with pension income shows a pension income letter.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  },
+  {
+    "id": "np-au-income-agriculture",
+    "when": {
+      "fact": "sponsors.income_sources",
+      "op": "contains",
+      "value": "agriculture"
+    },
+    "require": {
+      "document_type": "np.agri_income"
+    },
+    "reason_en": "A sponsor with agricultural income shows an agricultural income letter.",
+    "source_ids": ["np-practice-001"],
+    "retrieved_on": "2026-12-05",
+    "confidence": "L"
+  }
+]

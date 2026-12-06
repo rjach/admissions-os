@@ -25,6 +25,9 @@ export const PERMISSIONS = {
   'member.read': ['owner', 'branch_manager'],
   'member.manage': ['owner'],
   'audit.read': ['owner'],
+  // Every signed-in person can see and switch their own session.
+  'session.read': ROLES,
+  'session.switch': ROLES,
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof PERMISSIONS;

@@ -43,6 +43,8 @@ Things we do not know yet. Each has an owner and a way to close it. When one clo
 | T6 | Vercel limits for upload and long jobs on the chosen plan | Check current limits |
 | T7 | Per-tenant data region for Australian customers | Decide when the first Australian customer asks |
 | T8 | Auth library fit for portal one-time codes at scale | Spike |
+| T9 | Staff invites are not bound to a verified email. Whoever holds the invite link can accept it; the email on the invite is not proven to belong to that person. Known gap since 6 December 2026. Consequences until it closes: (1) a consultancy can invite any email that has no account yet, accept its own link and set that person's password; the person's real employer then gets "sign in to accept" for an account the person cannot open. (2) A consultancy can learn whether an email has an account elsewhere: it invites the email and opens its own link with the right secret; `sign_in_to_accept` means an account exists, `not_found` means another consultancy has an invite open for that person. (3) Anyone who knows an organisation ID and a pending membership ID can make wrong tries on that invite. They never stop the real link working: the secret is 32 random bytes, tries are rate limited per address, and there is no try limit to use up. Each secret audits at most five failures (wrong secrets and the right link from the wrong signed-in person together); later failures are refused without an event, so the log cannot be flooded. The resend limit (five in 24 hours per person) only limits invite spam and blocks no one | Choose an email vendor, then send the invite by email and confirm the address before the first password is set. Then give the same answer to every invite outcome a link holder can see |
+| T10 | Admin sign-in alerts are not built. `12-platform-admin.md` control 2 calls for an alert to the platform owner on every admin sign-in. Blocked on the email vendor (Resend, chosen 6 December 2026, not yet integrated). Until then, admin sign-ins are only in the admin audit log | Integrate Resend, then send the alert on each completed admin sign-in, with time, address and device, never the code or password |
 
 ## Legal (for counsel)
 
@@ -59,6 +61,7 @@ Things we do not know yet. Each has an owner and a way to close it. When one clo
 | L9 | Retention periods we should default to |
 | L10 | Breach notification duties in Nepal |
 | L11 | Does a software company serving consultancies need any licence, registration or approval of its own under the 2083 regulations or other Nepali law, beyond company and tax registration? |
+| L12 | Does matching a student to the 2 October 2026 exemptions count as immigration assistance for Australian tenants? Ask an Australian migration lawyer before building the checker. |
 
 ## Commercial
 

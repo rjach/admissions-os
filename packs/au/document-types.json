@@ -1,0 +1,10 @@
+[
+  {
+    "code": "au.oshc_policy",
+    "name_en": "Overseas Student Health Cover (OSHC) policy",
+    "issued_by_en": "OSHC insurer",
+    "languages": ["en"],
+    "translation_required": false,
+    "notes_en": "Covers the visa period."
+  }
+]

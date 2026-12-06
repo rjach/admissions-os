@@ -33,7 +33,7 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 - **organisation**: legal name, country, licence number, plan, data region, settings.
 - **branch**: office, address, licence and deposit references.
 - **user**: staff identity; two-factor state.
-- **membership**: user in organisation with role and branch scope.
+- **membership**: user in organisation with role, branch scope and the display name that organisation uses (a name is per organisation, so one tenant cannot change what another sees).
 - **role**, **permission**: fixed roles first.
 - **session**, **api_key**: hashed tokens only.
 - **audit_event**: append-only. Actor, action, target type and ID, before and after hashes (not values for sensitive fields), IP, user agent, request ID, time.

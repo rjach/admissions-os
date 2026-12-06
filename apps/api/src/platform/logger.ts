@@ -1,7 +1,7 @@
 import { pino, type DestinationStream, type Logger } from 'pino';
 
 export const REDACTED = '[redacted]';
-const UNMATCHED_ROUTE = 'unmatched';
+export const UNMATCHED_ROUTE = 'unmatched';
 
 /**
  * Field names that hold secrets or personal data. They are removed wherever
@@ -13,13 +13,20 @@ const UNMATCHED_ROUTE = 'unmatched';
  */
 const SENSITIVE_FIELDS = [
   'password',
+  'passwordHash',
   'token',
+  'tokenHash',
+  'inviteTokenHash',
+  'inviteUrl',
+  'totpSecretEncrypted',
+  'otpauthUri',
   'secret',
   'authorization',
   'cookie',
   'email',
   'phone',
   'name',
+  'displayName',
   'fullName',
   'address',
   'dateOfBirth',
@@ -29,6 +36,8 @@ const SENSITIVE_FIELDS = [
   'balance',
   'income',
   'documentText',
+  // Free text an admin writes about a tenant; it can name people.
+  'reason',
 ];
 
 const REDACT_PATHS = [

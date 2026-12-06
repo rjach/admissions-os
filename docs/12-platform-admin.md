@@ -62,12 +62,19 @@ While the team is one person, the founder holds all roles. Add a second approver
 ## Security controls
 
 1. Separate subdomain, separate session cookie, separate login. A customer account can never become an admin account.
-2. Two-factor is mandatory with a passkey or authenticator app; short idle timeout; sign-in alerts to the platform owner.
+2. Two-factor is mandatory with a passkey or authenticator app; short idle timeout; sign-in alerts to the platform owner. Admin sign-in carries the same hardening as staff sign-in: each password or code attempt is claimed in the database before it is checked (five, then a 15-minute lock); a used code step is refused; a setup code is confirmed only from the pending session that created the secret, and each pending session creates a secret once; the cookie is named `__Host-aos_admin_session` in production and whenever the portal is served over https; changes are refused unless they come from the admin origin (`Origin: null` included); the client address for rate limits is read `TRUST_PROXY_HOPS` hops from the right.
 3. Admin queries use their own database role and an audited path (`multi-tenancy.md`, rule 4). That role can read account, billing and usage tables across tenants. It cannot read student tables at all; a support session uses the tenant-scoped client with the approved organisation set.
 4. Every action needs a reason and writes an admin audit event in the same transaction. Plan and suspension events are also copied to the tenant's audit log.
 5. No bulk export of tenant data from this portal. No "log in as customer" button outside a support session.
 6. Usage and health screens show IDs and counts, never names, document numbers or message text.
 7. Admin access is reviewed quarterly and removed the day someone leaves.
+
+### Accepted trade-offs (6 December 2026)
+
+- **The tenant's copy can over-report.** An admin change and its copy in the tenant's audit log are written in two transactions. The copy is written first, inside the admin transaction. If the admin commit then fails, the tenant sees an event for a change that did not happen. It never under-reports. Both records carry the same `requestId`, so the two logs can be reconciled.
+- **The admin sees the new owner's invite link.** Create tenant shows the owner's invite link once, because there is no email vendor yet to send it. The admin who creates the tenant could open it. This is the same gap as T9 in `11-open-questions.md` and closes with it.
+- **No sign-in alerts yet.** Control 2 calls for an alert to the platform owner on every admin sign-in. It is not built: it needs the email vendor. Tracked as T10 in `11-open-questions.md`.
+- **The admin portal's only tenant write is provisioning.** Admin modules never hold the tenant client. The first branch and the owner invite are written by `platform/provisioning`, which refuses an organisation that already has members.
 
 ## Data
 

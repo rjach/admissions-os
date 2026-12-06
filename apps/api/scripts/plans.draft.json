@@ -1,0 +1,59 @@
+{
+  "_source": "marketing/02-pricing.md, status: proposal (6 December 2026). No customer has seen these prices. They are drafts for local development, changed through the admin portal or this file, never in code.",
+  "plans": [
+    {
+      "code": "np-office-monthly",
+      "name": "Office (Nepal)",
+      "priceMinorUnits": 1200000,
+      "currency": "NPR",
+      "interval": "month",
+      "includedSeats": 6,
+      "includedFilesPerMonth": 40
+    },
+    {
+      "code": "np-growth-monthly",
+      "name": "Growth (Nepal)",
+      "priceMinorUnits": 2400000,
+      "currency": "NPR",
+      "interval": "month",
+      "includedSeats": 15,
+      "includedFilesPerMonth": 120
+    },
+    {
+      "code": "np-network-monthly",
+      "name": "Network (Nepal)",
+      "priceMinorUnits": 4500000,
+      "currency": "NPR",
+      "interval": "month",
+      "includedSeats": null,
+      "includedFilesPerMonth": 300
+    },
+    {
+      "code": "intl-office-monthly",
+      "name": "Office (international)",
+      "priceMinorUnits": 19900,
+      "currency": "USD",
+      "interval": "month",
+      "includedSeats": 6,
+      "includedFilesPerMonth": 40
+    },
+    {
+      "code": "intl-growth-monthly",
+      "name": "Growth (international)",
+      "priceMinorUnits": 34900,
+      "currency": "USD",
+      "interval": "month",
+      "includedSeats": 15,
+      "includedFilesPerMonth": 120
+    },
+    {
+      "code": "intl-network-monthly",
+      "name": "Network (international)",
+      "priceMinorUnits": 49900,
+      "currency": "USD",
+      "interval": "month",
+      "includedSeats": null,
+      "includedFilesPerMonth": 300
+    }
+  ]
+}

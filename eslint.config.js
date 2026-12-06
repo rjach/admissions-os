@@ -28,6 +28,33 @@ const apiBoundaries = [
   onlyIn('pino', 'platform/logger', 'Use the application logger, which redacts personal data.'),
 ];
 
+/**
+ * A module is imported only through its index.ts (.claude/rules/backend.md). Enforced
+ * for modules/ai, whose internals (provider, prices, stores) must not be reached around runAi.
+ */
+const moduleBoundaries = [
+  {
+    regex: String.raw`(^|/)modules/ai/(?!index(\.ts)?$)`,
+    message: 'Import the AI gateway from modules/ai (its index.ts) only.',
+  },
+  {
+    regex: String.raw`^\.\./(\.\./)*ai/(?!index(\.ts)?$)`,
+    message: 'Import the AI gateway from modules/ai (its index.ts) only.',
+  },
+];
+
+const processEnvBan = {
+  object: 'process',
+  property: 'env',
+  message: 'Read configuration through loadEnv() in config/env.ts, once, at start-up.',
+};
+
+const mathRandomBan = {
+  object: 'Math',
+  property: 'random',
+  message: 'Not for IDs or tokens. Use node:crypto.',
+};
+
 const webBanned = [
   {
     name: 'zod',
@@ -37,6 +64,52 @@ const webBanned = [
     name: 'lucide-react',
     importNames: ['icons', 'default'],
     message: 'Import icons one by one so only the ones used are shipped.',
+  },
+];
+
+/** What every module is refused: the database clients, sign-in internals and choosing an organisation. */
+const modulePatterns = [
+  {
+    group: ['**/platform/db/database'],
+    allowTypeImports: true,
+    message:
+      'Modules never create or hold a database client. Use the tenant client and directory a handler receives.',
+  },
+  {
+    group: ['**/platform/auth/staff-auth'],
+    allowTypeImports: true,
+    message: 'Modules never call sign-in code directly. Use the operations routes.ts passes in.',
+  },
+  {
+    group: ['**/platform/auth/organisation-scope'],
+    allowTypeImports: true,
+    message:
+      'Modules never choose which organisation to work in. The route pipeline sets it from the session.',
+  },
+  {
+    group: ['**/platform/context'],
+    importNames: ['runWithContext'],
+    message:
+      'Modules never set the request context, which holds the organisation. Read it with currentContext().',
+  },
+];
+
+/**
+ * Admin modules also never act inside a tenant. The only tenant write the
+ * portal makes goes through platform/provisioning, which checks the tenant has
+ * no members yet.
+ */
+const adminModulePatterns = [
+  ...modulePatterns,
+  {
+    group: ['**/platform/context'],
+    allowTypeImports: true,
+    message: 'Admin modules never set or read a tenant context. Use platform/provisioning.',
+  },
+  {
+    group: ['**/platform/audit/audit'],
+    importNames: ['supportActor', 'recordSupportAuditIn', 'recordSupportAudit'],
+    message: 'Admin modules never write as Admissions OS support inside a tenant.',
   },
 ];
 
@@ -78,21 +151,17 @@ export default tseslint.config(
     files: ['apps/api/**/*.ts'],
     languageOptions: { globals: globals.node },
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: apiBoundaries }],
-      'no-restricted-properties': [
+      '@typescript-eslint/no-restricted-imports': [
         'error',
-        {
-          object: 'process',
-          property: 'env',
-          message: 'Read configuration through loadEnv() in config/env.ts, once, at start-up.',
-        },
-        {
-          object: 'Math',
-          property: 'random',
-          message: 'Not for IDs or tokens. Use node:crypto.',
-        },
+        { paths: apiBoundaries, patterns: moduleBoundaries },
       ],
+      'no-restricted-properties': ['error', processEnvBan, mathRandomBan],
     },
+  },
+  {
+    // Inside the AI module its own files import each other directly.
+    files: ['apps/api/src/modules/ai/**'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: apiBoundaries }] },
   },
   {
     files: ['apps/api/src/platform/db/**'],
@@ -117,24 +186,82 @@ export default tseslint.config(
     },
   },
   {
-    // The entry points that read the environment: the server and the two test set-ups.
+    // The entry points that read the environment: the server, the integration test set-up,
+    // the dev seed, the admin bootstrap, and the evaluation command line.
     files: [
       'apps/api/src/server.ts',
       'apps/api/src/test/integration-setup.ts',
       'apps/api/src/test/clamav-setup.ts',
+      'apps/api/scripts/seed-dev.ts',
+      'apps/api/scripts/admin-create-owner.ts',
+      'apps/api/src/modules/ai/evals/cli.ts',
     ],
-    rules: { 'no-restricted-properties': 'off' },
+    // Only the environment is allowed here; Math.random stays banned.
+    rules: { 'no-restricted-properties': ['error', mathRandomBan] },
+  },
+
+  {
+    // Modules reach global models only through the directory a handler receives.
+    // Sessions and credentials stay inside platform/auth.
+    files: ['apps/api/src/modules/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: apiBoundaries,
+          patterns: modulePatterns,
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='global']",
+          message:
+            'Modules never use the global client. Use the directory, or an operation from platform/auth.',
+        },
+      ],
+    },
+  },
+
+  {
+    // The offline evaluation runner sets its own synthetic organisation, as a script does
+    // (multi-tenancy rule 10). Every other module boundary still applies.
+    files: ['apps/api/src/modules/ai/evals/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: apiBoundaries,
+          patterns: modulePatterns.filter(
+            (pattern) => !pattern.importNames?.includes('runWithContext'),
+          ),
+        },
+      ],
+    },
+  },
+
+  {
+    files: ['apps/api/src/modules/admin-*/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: apiBoundaries, patterns: adminModulePatterns },
+      ],
+    },
   },
 
   // ---------- Web and shared ----------
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/shared/**/*.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: webBanned }],
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -157,12 +284,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/lib/api-client.ts'],
+    files: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: ['apps/web/src/lib/api-client.ts', ...TEST_FILES],
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/admin/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts', ...TEST_FILES],
     rules: {
       'no-restricted-globals': [
         'error',

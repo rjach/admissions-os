@@ -195,3 +195,126 @@ describe('work with no organisation', () => {
     expect(names.every((branch) => branch.orgId === orgA)).toBe(true);
   });
 });
+
+describe('sessions and credentials are reachable only through the global client', () => {
+  it('the tenant client refuses sessions', async () => {
+    const tenantClient = db.tenant as unknown as {
+      session: { findMany: () => Promise<unknown> };
+    };
+    await expect(asOrg(orgA, () => tenantClient.session.findMany())).rejects.toBeInstanceOf(
+      TenantScopeError,
+    );
+  });
+
+  it('the directory refuses sessions', async () => {
+    const directory = db.directory as unknown as {
+      session: { findMany: (args: unknown) => Promise<unknown> };
+    };
+    await expect(directory.session.findMany({ select: { id: true } })).rejects.toBeInstanceOf(
+      TenantScopeError,
+    );
+  });
+
+  it('the directory refuses a password hash', async () => {
+    const directory = db.directory as unknown as {
+      user: { findMany: (args: unknown) => Promise<unknown> };
+    };
+    await expect(
+      directory.user.findMany({ select: { passwordHash: true }, take: 1 }),
+    ).rejects.toBeInstanceOf(TenantScopeError);
+  });
+
+  it('the directory reads organisation names', async () => {
+    const organisation = await db.directory.organisation.findUnique({
+      where: { id: orgA },
+      select: { id: true, name: true },
+    });
+    expect(organisation?.id).toBe(orgA);
+  });
+
+  it('the global client, held only by platform/auth, reaches sessions', async () => {
+    await expect(db.global.session.count()).resolves.toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('the directory writes only the organisation in the request context', () => {
+  let personOfB: string;
+  const email = `directory-${Date.now().toString()}@synthetic.invalid`;
+
+  beforeAll(async () => {
+    const created = await asOrg(orgB, () =>
+      db.directory.user.create({
+        data: { email, membershipOrgIds: [orgB], createdByOrgId: orgB },
+        select: { id: true },
+      }),
+    );
+    personOfB = created.id;
+  });
+
+  async function personOfBAsStored() {
+    return db.global.user.findUnique({
+      where: { id: personOfB },
+      select: { email: true, membershipOrgIds: true, createdByOrgId: true },
+    });
+  }
+
+  it('refuses to change a person’s email, and the email stays', async () => {
+    await expect(
+      asOrg(orgA, () =>
+        db.directory.user.update({
+          where: { id: personOfB },
+          data: { email: 'taken-over@synthetic.invalid' },
+          select: { id: true },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(TenantScopeError);
+    expect((await personOfBAsStored())?.email).toBe(email);
+  });
+
+  it('refuses to add another organisation, or to replace the list', async () => {
+    await expect(
+      asOrg(orgA, () =>
+        db.directory.user.update({
+          where: { id: personOfB },
+          data: { membershipOrgIds: { push: orgB } },
+          select: { id: true },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(TenantScopeError);
+    await expect(
+      asOrg(orgA, () =>
+        db.directory.user.update({
+          where: { id: personOfB },
+          data: { membershipOrgIds: { set: [orgA] } },
+          select: { id: true },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(TenantScopeError);
+    expect((await personOfBAsStored())?.membershipOrgIds).toEqual([orgB]);
+  });
+
+  it('refuses a write outside a tenant context', async () => {
+    await expect(
+      db.directory.user.update({
+        where: { id: personOfB },
+        data: { membershipOrgIds: { push: orgA } },
+        select: { id: true },
+      }),
+    ).rejects.toBeInstanceOf(TenantScopeError);
+  });
+
+  it('adds the actor’s own organisation and changes nothing else', async () => {
+    await asOrg(orgA, () =>
+      db.directory.user.update({
+        where: { id: personOfB },
+        data: { membershipOrgIds: { push: orgA } },
+        select: { id: true },
+      }),
+    );
+    expect(await personOfBAsStored()).toEqual({
+      email,
+      membershipOrgIds: [orgB, orgA],
+      createdByOrgId: orgB,
+    });
+  });
+});

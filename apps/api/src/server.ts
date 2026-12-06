@@ -1,17 +1,93 @@
-import { loadEnv } from './config/env';
-import { noSessionsYet } from './platform/auth/session';
+import { resolve } from 'node:path';
+import { ConfigurationError, loadEnv } from './config/env';
+import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
+import {
+  createAdminSessionResolver,
+  usesSecureAdminCookies,
+} from './platform/admin-auth/admin-session';
+import { createBreachCheck } from './platform/auth/breach-check';
+import { createSessionResolver } from './platform/auth/session';
+import { usesSecureCookies } from './platform/auth/session-cookie';
 import { createDatabase } from './platform/db/database';
+import { createErrorReporter, scrubError, type ErrorSink } from './platform/error-report';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
-import { routes } from './routes';
+import { loadPackLibrary } from './platform/packs/load-packs';
+import { createPostHogErrorSink } from './platform/posthog-errors';
+import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 
 async function main(): Promise<void> {
   const env = loadEnv(process.env);
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
+  const errorSinks: ErrorSink[] = env.POSTHOG_API_KEY
+    ? [
+        createPostHogErrorSink({
+          apiKey: env.POSTHOG_API_KEY,
+          host: env.POSTHOG_HOST,
+          fetch,
+          logger,
+        }),
+      ]
+    : [];
+  const reportError = createErrorReporter(errorSinks);
+  // Node's default handler prints the message and stack, which can hold personal data.
+  for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
+    process.on(event, (error: unknown) => {
+      void reportError(logger, error, { route: `process:${event}` }).finally(() => process.exit(1));
+    });
+  }
+
+  // A pack that fails validation stops start-up: the product must never serve rules it cannot cite.
+  const packs = await loadPackLibrary(resolve(env.PACKS_DIR));
+  logger.info(
+    { countryPacks: [...packs.countries.keys()], corridors: [...packs.corridors.keys()] },
+    'country packs loaded',
+  );
   const db = createDatabase(env.DATABASE_URL);
-  const app = await buildApp({ env, logger, db, resolveSession: noSessionsYet, routes });
+  const clock = () => new Date();
+  const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
+  const checkPasswordBreached = createBreachCheck({
+    enabled: env.PASSWORD_BREACH_CHECK === 'on',
+    fetch,
+    logger,
+  });
+  const adminOrigin = env.ADMIN_ORIGIN;
+  const adminAccounts = adminOrigin
+    ? createAdminAccounts({
+        adminAuth: db.adminAuth,
+        clock,
+        encryptionKey: env.AUTH_ENCRYPTION_KEY,
+        checkPasswordBreached,
+        adminOrigin,
+      })
+    : undefined;
+  const routes = createRoutes({
+    db,
+    clock,
+    encryptionKey: env.AUTH_ENCRYPTION_KEY,
+    checkPasswordBreached,
+    webOrigin: env.WEB_ORIGIN,
+    ...(adminAccounts ? { adminAccounts } : {}),
+  });
+  const app = await buildApp({
+    env,
+    logger,
+    db,
+    resolveSession,
+    ...(adminOrigin
+      ? {
+          resolveAdminSession: createAdminSessionResolver(
+            db.adminAuth,
+            clock,
+            usesSecureAdminCookies({ NODE_ENV: env.NODE_ENV, ADMIN_ORIGIN: adminOrigin }),
+          ),
+        }
+      : {}),
+    routes,
+    reportError,
+  });
 
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight before exiting, so a deploy never cuts a write in half.
@@ -29,7 +105,10 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   // The logger may not exist yet (configuration can be what failed), so this
-  // is the one place that writes to stderr directly.
-  process.stderr.write(`Failed to start: ${error instanceof Error ? error.message : 'unknown'}\n`);
+  // is the one place that writes to stderr directly. Only a configuration error's
+  // message is printed: a driver error can quote the database URL and its password.
+  const detail =
+    error instanceof ConfigurationError ? error.message : JSON.stringify(scrubError(error));
+  process.stderr.write(`Failed to start: ${detail}\n`);
   process.exit(1);
 });
