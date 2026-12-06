@@ -1,0 +1,150 @@
+import { can, type OrganisationSettings } from '@aos/shared';
+import {
+  Button,
+  Crumb,
+  DescriptionList,
+  Field,
+  FormMessage,
+  Input,
+  Page,
+  PageHeader,
+  Section,
+  toast,
+} from '@aos/ui';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+import { useState, type SubmitEvent } from 'react';
+import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import {
+  organisationKeys,
+  organisationQueryOptions,
+  updateOrganisation,
+} from '@/lib/organisation-api';
+
+const crumbs = (
+  <>
+    <Crumb>Settings</Crumb>
+    <Crumb current>Organisation</Crumb>
+  </>
+);
+
+export const Route = createFileRoute('/_authed/settings/organisation')({
+  loader: async ({ context }) => {
+    if (!can(context.session.role, 'organisation.read')) return;
+    await context.queryClient.query(organisationQueryOptions);
+  },
+  pendingComponent: () => <FormPageSkeleton crumbs={crumbs} label="Loading the organisation" />,
+  errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="narrow" />,
+  component: OrganisationScreen,
+});
+
+function OrganisationScreen() {
+  const role = Route.useRouteContext({ select: (context) => context.session.role });
+  if (!can(role, 'organisation.read')) return <PageNoAccess crumbs={crumbs} />;
+  return <OrganisationBody canUpdate={can(role, 'organisation.update')} />;
+}
+
+function OrganisationBody({ canUpdate }: { canUpdate: boolean }) {
+  const { data: organisation } = useSuspenseQuery(organisationQueryOptions);
+  return (
+    <Page crumbs={crumbs} width="narrow">
+      <PageHeader
+        title="Organisation"
+        description="How your consultancy is registered with its regulator. Only the owner can change it."
+      />
+      {canUpdate ? (
+        <OrganisationForm organisation={organisation} />
+      ) : (
+        <Section title="Registration">
+          <DescriptionList items={factsOf(organisation)} />
+        </Section>
+      )}
+    </Page>
+  );
+}
+
+const NOT_SET = 'Not set yet';
+
+function factsOf(organisation: OrganisationSettings) {
+  return [
+    { label: 'Trading name', value: organisation.name },
+    { label: 'Legal name', value: organisation.legalName ?? NOT_SET },
+    { label: 'Licence number', value: organisation.licenceNumber ?? NOT_SET },
+  ];
+}
+
+interface RegistrationErrors {
+  legalName?: string;
+  licenceNumber?: string;
+}
+
+function OrganisationForm({ organisation }: { organisation: OrganisationSettings }) {
+  const queryClient = useQueryClient();
+  const [legalName, setLegalName] = useState(organisation.legalName ?? '');
+  const [licenceNumber, setLicenceNumber] = useState(organisation.licenceNumber ?? '');
+  const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
+  const unchanged =
+    legalName.trim() === (organisation.legalName ?? '') &&
+    licenceNumber.trim() === (organisation.licenceNumber ?? '');
+  const save = useMutation({
+    mutationFn: () =>
+      updateOrganisation({ legalName: legalName.trim(), licenceNumber: licenceNumber.trim() }),
+    onSuccess: async () => {
+      toast.success('Registration saved');
+      await queryClient.invalidateQueries({ queryKey: organisationKeys.settings() });
+    },
+  });
+
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const errors: RegistrationErrors = {};
+    if (!legalName.trim()) errors.legalName = 'Enter the name as registered.';
+    if (!licenceNumber.trim())
+      errors.licenceNumber = 'Enter the licence number from your regulator.';
+    setFieldErrors(errors);
+    if (errors.legalName || errors.licenceNumber) return;
+    save.mutate();
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="bg-card shadow-raised grid gap-5 rounded-lg p-4 sm:p-6"
+    >
+      <Field
+        label="Trading name"
+        hint="Set when the organisation was created. Ask support to change it."
+      >
+        <Input value={organisation.name} readOnly disabled />
+      </Field>
+      <Field label="Legal name" hint="Exactly as registered." error={fieldErrors.legalName}>
+        <Input
+          autoComplete="organization"
+          value={legalName}
+          onChange={(event) => setLegalName(event.target.value)}
+        />
+      </Field>
+      <Field
+        label="Licence number"
+        hint="As printed on your licence."
+        error={fieldErrors.licenceNumber}
+      >
+        <Input
+          autoComplete="off"
+          spellCheck={false}
+          value={licenceNumber}
+          onChange={(event) => setLicenceNumber(event.target.value)}
+        />
+      </Field>
+      {save.isError ? (
+        <FormMessage>Could not save. Check your connection and try again.</FormMessage>
+      ) : null}
+      <div className="flex justify-end">
+        <Button type="submit" pending={save.isPending} disabled={unchanged}>
+          {save.isPending ? 'Saving' : 'Save'}
+        </Button>
+      </div>
+    </form>
+  );
+}
