@@ -35,6 +35,11 @@ const EnvSchema = z
     // many hops from the right of X-Forwarded-For; anything further left is
     // written by the client and ignored. Required in production.
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
+    // PostHog error tracking. Unset: errors go to the log only. The project key is
+    // public by PostHog's design; only scrubbed reports are sent (platform/error-report.ts).
+    POSTHOG_API_KEY: z.string().min(1).optional(),
+    // EU cloud by default, so reports stay in the EU.
+    POSTHOG_HOST: z.url().default('https://eu.i.posthog.com'),
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),

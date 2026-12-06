@@ -6,6 +6,7 @@ import { captureLogs, type CapturedLogger } from '../../test/log-capture';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
 import type { Actor } from '../context';
 import { createDatabase, type Database } from '../db/database';
+import { createErrorReporter, type ScrubbedError } from '../error-report';
 import { buildApp } from './app';
 import { healthRoute } from './health';
 import { tenantRoute } from './route';
@@ -19,6 +20,8 @@ import { tenantRoute } from './route';
 let app: FastifyInstance;
 let db: Database;
 let logs: CapturedLogger;
+/** What an error-tracking service such as PostHog would receive. */
+const trackedErrors: ScrubbedError[] = [];
 
 const WEB_ORIGIN = 'http://localhost:5173';
 
@@ -88,6 +91,12 @@ beforeAll(async () => {
     db,
     resolveSession: () => Promise.resolve(actor),
     routes: [healthRoute, echoRoute, ...failingRoutes],
+    reportError: createErrorReporter([
+      (fault) => {
+        trackedErrors.push(fault);
+        return Promise.resolve();
+      },
+    ]),
   });
 });
 
@@ -140,19 +149,22 @@ describe('a passport number never reaches the logs', () => {
   });
 });
 
-describe('an unexpected error never carries a passport number into the logs', () => {
+describe('an unexpected error never carries a passport number into the logs or error tracking', () => {
   it.each([
     ['in its message', '/api/students/fail-with-message'],
     ['in driver metadata', '/api/students/fail-with-driver-error'],
     ['in its cause', '/api/students/fail-with-cause'],
   ])('when the passport number is %s', async (_where, url) => {
     logs.lines.length = 0;
+    trackedErrors.length = 0;
     const response = await app.inject({ method: 'GET', url });
     expect(response.statusCode).toBe(500);
     expect(findSyntheticData(response.body)).toBeUndefined();
     const logged = logs.lines.join('\n');
     expect(logged).toContain('unhandled error');
     expect(findSyntheticData(logged)).toBeUndefined();
+    expect(trackedErrors).toHaveLength(1);
+    expect(findSyntheticData(JSON.stringify(trackedErrors))).toBeUndefined();
   });
 });
 

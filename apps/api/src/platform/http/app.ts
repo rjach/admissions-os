@@ -8,7 +8,7 @@ import type { ApiErrorBody } from '@aos/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import type { Env } from '../../config/env';
 import { usesSecureCookies } from '../auth/session-cookie';
-import { reportUnexpectedError } from '../error-report';
+import { reportUnexpectedError, type ReportError } from '../error-report';
 import { AppError } from '../errors';
 import { UNMATCHED_ROUTE } from '../logger';
 import type { RegisteredRoute, RouteDependencies } from './route';
@@ -29,6 +29,8 @@ export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'
     Partial<Pick<Env, 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
+  /** Records unexpected errors. Defaults to the redacting logger alone. */
+  reportError?: ReportError;
 }
 
 function errorBody(code: ApiErrorBody['error']['code'], message: string, requestId: string) {
@@ -41,7 +43,7 @@ function isClientError(statusCode: number | undefined): boolean {
   );
 }
 
-function registerErrorHandling(app: FastifyInstance): void {
+function registerErrorHandling(app: FastifyInstance, reportError: ReportError): void {
   app.setNotFoundHandler((request, reply) => {
     return reply.status(404).send(errorBody('not_found', 'Not found', request.id));
   });
@@ -72,7 +74,7 @@ function registerErrorHandling(app: FastifyInstance): void {
 
     // Anything else is a bug or an outage. The client gets a code and the request ID
     // to quote to support, and never a stack trace, a query or an internal name.
-    reportUnexpectedError(request.log, error, {
+    void reportError(request.log, error, {
       route: request.routeOptions.url ?? UNMATCHED_ROUTE,
     });
     return reply
@@ -126,6 +128,7 @@ function refuseCrossSiteChanges(app: FastifyInstance, webOrigin: string): void {
  */
 export async function buildApp(dependencies: AppDependencies): Promise<FastifyInstance> {
   const { env, logger, routes, db, resolveSession } = dependencies;
+  const reportError = dependencies.reportError ?? reportUnexpectedError;
 
   const app: FastifyInstance = Fastify({
     loggerInstance: logger,
@@ -142,7 +145,7 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(compress);
   await app.register(rateLimit, { max: RATE_LIMIT_MAX_REQUESTS, timeWindow: RATE_LIMIT_WINDOW });
 
-  registerErrorHandling(app);
+  registerErrorHandling(app, reportError);
   refuseCrossSiteChanges(app, env.WEB_ORIGIN);
 
   const secureCookies = usesSecureCookies(env);

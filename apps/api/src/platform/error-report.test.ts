@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { findSyntheticData, SYNTHETIC } from '../test/synthetic';
 import { captureLogs } from '../test/log-capture';
-import { reportUnexpectedError, scrubError } from './error-report';
+import {
+  createErrorReporter,
+  reportUnexpectedError,
+  scrubError,
+  type ScrubbedError,
+} from './error-report';
 
 const passport = SYNTHETIC.passportNumber;
 
@@ -80,9 +85,11 @@ describe('scrubError', () => {
 });
 
 describe('reportUnexpectedError', () => {
-  it('logs the scrubbed error with the route pattern at error level', () => {
+  it('logs the scrubbed error with the route pattern at error level', async () => {
     const logs = captureLogs('trace');
-    reportUnexpectedError(logs.logger, new Error(passport), { route: '/students/:studentId' });
+    await reportUnexpectedError(logs.logger, new Error(passport), {
+      route: '/students/:studentId',
+    });
     const [line] = logs.lines;
     expect(line).toBeDefined();
     const entry = JSON.parse(line ?? '{}') as { level: number; msg: string; route: string };
@@ -92,5 +99,25 @@ describe('reportUnexpectedError', () => {
       route: '/students/:studentId',
     });
     expect(findSyntheticData(line ?? '')).toBeUndefined();
+  });
+});
+
+describe('createErrorReporter', () => {
+  it('logs the report and gives every sink the same scrubbed report', async () => {
+    const logs = captureLogs('trace');
+    const received: ScrubbedError[][] = [[], []];
+    const report = createErrorReporter(
+      received.map((bucket) => (fault: ScrubbedError) => {
+        bucket.push(fault);
+        return Promise.resolve();
+      }),
+    );
+
+    await report(logs.logger, new Error(passport), { route: '/students' });
+
+    expect(logs.lines).toHaveLength(1);
+    expect(received[0]).toHaveLength(1);
+    expect(received[1]).toEqual(received[0]);
+    expect(findSyntheticData(JSON.stringify(received))).toBeUndefined();
   });
 });

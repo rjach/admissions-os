@@ -8,8 +8,9 @@ import type { FastifyBaseLogger } from 'fastify';
   identifies the bug (its class, a known error code and its stack frames) and
   every message and property is dropped.
 
-  The redacting logger is the only sink until an error-tracking vendor is chosen
-  (docs/10-roadmap.md). A vendor gets the same scrubbed report, never the error.
+  The redacting logger always receives the report. PostHog error tracking
+  receives the same scrubbed report when it is configured (posthog-errors.ts),
+  never the error itself.
 */
 
 const MAX_FRAMES = 12;
@@ -92,18 +93,33 @@ export function scrubError(error: unknown, depth = 0): ScrubbedError {
   return scrubbed;
 }
 
+/** Somewhere a scrubbed report is sent besides the log, such as an error-tracking service. */
+export type ErrorSink = (fault: ScrubbedError, context: ErrorContext) => Promise<void>;
+
 /**
- * Reports an error nobody expected: a bug or an outage. The only way server
- * code should record one.
- *
- * @param logger - The redacting logger, which is the sink until a vendor is chosen
- * @param error - Anything that was thrown
- * @param context - Where it happened, as a route pattern
+ * Records an error nobody expected: a bug or an outage. Resolves once every
+ * sink has finished; a sink never makes it reject.
  */
-export function reportUnexpectedError(
+export type ReportError = (
   logger: FastifyBaseLogger,
   error: unknown,
   context: ErrorContext,
-): void {
-  logger.error({ fault: scrubError(error), route: context.route }, 'unhandled error');
+) => Promise<void>;
+
+/**
+ * Creates the one function server code uses to record an unexpected error. The
+ * error is scrubbed once; the redacting logger always gets it, and so does each sink.
+ *
+ * @param sinks - Where else to send the scrubbed report
+ * @returns The reporter
+ */
+export function createErrorReporter(sinks: readonly ErrorSink[] = []): ReportError {
+  return async (logger, error, context) => {
+    const fault = scrubError(error);
+    logger.error({ fault, route: context.route }, 'unhandled error');
+    await Promise.all(sinks.map((sink) => sink(fault, context)));
+  };
 }
+
+/** Reports to the redacting logger only. Used where no sink is configured, and in tests. */
+export const reportUnexpectedError: ReportError = createErrorReporter();

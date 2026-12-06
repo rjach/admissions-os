@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-06: Security reviews run only when the founder asks
+- **We believed:** every change touching data, access or `platform/` should get a `security-reviewer` pass before it is called done (`CLAUDE.md`, `.claude/rules/multi-tenancy.md`).
+- **We learned:** on the foundation branches each review found new, smaller issues, each fix led to another review, and the work stalled. The founder decided to ask for reviews by hand.
+- **Source of correction:** founder.
+- **Changed:** `CLAUDE.md` (How to work), `.claude/rules/multi-tenancy.md` (Review).
+- **Rule going forward:** finish work with tests, `pnpm check` and a check on the real surface. Name the changes that touch data, access, auth or `platform/` in the report. Run `security-reviewer` only on request.
+
 ### 2026-12-06: A counter that never resets turns a guess limit into a denial of service
 - **We believed:** counting wrong invite tries across every invite sent to a membership, and never resetting the count, was the safe choice (commit 4ed7ef8, `docs/08-security-soc2.md`, T9 in `docs/11-open-questions.md`).
 - **We learned:** the invite secret is 32 random bytes, so the count buys almost no protection against guessing. A count that never resets lets anyone who knows the two IDs in an invite link stop an organisation inviting that person, for good, with no way back. The wrong signed-in person bringing the right link was counted too.

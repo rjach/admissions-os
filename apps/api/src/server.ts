@@ -3,9 +3,10 @@ import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
 import { usesSecureCookies } from './platform/auth/session-cookie';
 import { createDatabase } from './platform/db/database';
-import { reportUnexpectedError, scrubError } from './platform/error-report';
+import { createErrorReporter, scrubError, type ErrorSink } from './platform/error-report';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
+import { createPostHogErrorSink } from './platform/posthog-errors';
 import { createRoutes } from './routes';
 
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -13,11 +14,21 @@ const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 async function main(): Promise<void> {
   const env = loadEnv(process.env);
   const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_FORMAT === 'pretty' });
+  const errorSinks: ErrorSink[] = env.POSTHOG_API_KEY
+    ? [
+        createPostHogErrorSink({
+          apiKey: env.POSTHOG_API_KEY,
+          host: env.POSTHOG_HOST,
+          fetch,
+          logger,
+        }),
+      ]
+    : [];
+  const reportError = createErrorReporter(errorSinks);
   // Node's default handler prints the message and stack, which can hold personal data.
   for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
     process.on(event, (error: unknown) => {
-      reportUnexpectedError(logger, error, { route: `process:${event}` });
-      process.exit(1);
+      void reportError(logger, error, { route: `process:${event}` }).finally(() => process.exit(1));
     });
   }
   const db = createDatabase(env.DATABASE_URL);
@@ -34,7 +45,7 @@ async function main(): Promise<void> {
     }),
     webOrigin: env.WEB_ORIGIN,
   });
-  const app = await buildApp({ env, logger, db, resolveSession, routes });
+  const app = await buildApp({ env, logger, db, resolveSession, routes, reportError });
 
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight before exiting, so a deploy never cuts a write in half.
