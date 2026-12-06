@@ -3,6 +3,7 @@ import { Button, formatIsoDate } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect } from 'react';
+import { CopyButton } from '@/components/copy-button';
 import { studentKeys } from '@/lib/students-api';
 import { revealStudentField } from '@/lib/students-actions';
 
@@ -21,6 +22,7 @@ export function SensitiveValue({
   label,
   isSet,
   canReveal,
+  copyable = false,
 }: {
   studentId: string;
   field: SensitiveStudentField;
@@ -28,6 +30,11 @@ export function SensitiveValue({
   label: string;
   isSet: boolean;
   canReveal: boolean;
+  /**
+   * Offers a copy button while the value is shown, for the application pack.
+   * The value is copied as stored (a date as `YYYY-MM-DD`) and shown that way.
+   */
+  copyable?: boolean;
 }) {
   const queryClient = useQueryClient();
   const reveal = useMutation({
@@ -47,13 +54,17 @@ export function SensitiveValue({
   if (!isSet) return <span className="text-muted-foreground font-normal">Not recorded</span>;
 
   const value = shown?.value ?? null;
-  const display = value === null ? MASK : field === 'dateOfBirth' ? formatIsoDate(value) : value;
+  const display =
+    value === null ? MASK : field === 'dateOfBirth' && !copyable ? formatIsoDate(value) : value;
 
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className={shown ? 'font-mono' : 'text-muted-foreground tracking-widest'}>
         {display}
       </span>
+      {copyable && value !== null ? (
+        <CopyButton value={value} label="Copy" size="sm" accessibleLabel={`Copy the ${label}`} />
+      ) : null}
       {canReveal ? (
         shown ? (
           <Button

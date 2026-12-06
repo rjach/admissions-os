@@ -19,6 +19,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api-client';
+import { inSentence } from '@/lib/labels';
 
 /**
  * Moves a record to another stage. Offers only the stages the API says this
@@ -50,7 +51,7 @@ export function StageMenu<Stage extends string>({
   const move = useMutation({
     mutationFn: change,
     onSuccess: async (_, stage) => {
-      toast.success(`Moved to ${labels[stage].toLowerCase()}`);
+      toast.success(`Moved to ${inSentence(labels[stage])}`);
       setConfirming(null);
       await onChanged();
     },
@@ -101,9 +102,9 @@ export function StageMenu<Stage extends string>({
         <ConfirmDialog
           open
           onOpenChange={(open) => !open && setConfirming(null)}
-          title={`Move to ${labels[confirming].toLowerCase()}?`}
+          title={`Move to ${inSentence(labels[confirming])}?`}
           description={confirm[confirming] ?? ''}
-          confirmLabel={`Move to ${labels[confirming].toLowerCase()}`}
+          confirmLabel={`Move to ${inSentence(labels[confirming])}`}
           pendingLabel="Moving"
           tone="destructive"
           pending={move.isPending}
