@@ -47,7 +47,7 @@ When sources disagree on a figure, `value` is `null` and `candidates` lists each
 
 `parsePackLibrary` checks, and reports every problem in one run: JSON syntax; each file's schema; required and unknown files; pack codes match directories; every cited source exists; `[H]` cites a primary source; every required document type exists; every condition uses a known fact and operator with a value of the right type; conflicting figures list their candidates; a released pack names its reviewer.
 
-`buildChecklist(corridor, facts)` returns the required documents (each with every rule, reason, source and confidence that asks for it), the rules it could not decide because a fact is missing, and the pack versions used. `packReviewStatus(manifests, today)` says which packs are past `next_review`.
+`buildChecklist(corridor, facts)` returns the required documents (each with every rule, reason, source IDs, retrieved date and confidence that asks for it), the rules it could not decide because a fact is missing, and the version and status (draft or released) of each pack used. `packReviewStatus(manifests, today)` says which packs are past `next_review`.
 
 ## Rules for packs
 

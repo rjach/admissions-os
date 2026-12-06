@@ -45,9 +45,9 @@ const COMPLETE_SAVINGS_FACTS: StudentFacts = {
 describe('buildChecklist', () => {
   it('records the version of every pack it used', () => {
     expect(buildChecklist(syntheticCorridor(), COMPLETE_SAVINGS_FACTS).packVersions).toEqual([
-      { code: 'xs', version: '1.0.0' },
-      { code: 'xd', version: '1.0.0' },
-      { code: 'xs-xd', version: '1.0.0' },
+      { code: 'xs', version: '1.0.0', status: 'draft' },
+      { code: 'xd', version: '1.0.0', status: 'draft' },
+      { code: 'xs-xd', version: '1.0.0', status: 'draft' },
     ]);
   });
 
@@ -63,6 +63,7 @@ describe('buildChecklist', () => {
           packCode: 'xs',
           reasonEn: 'Synthetic reason for xs-identity.',
           sourceIds: ['XS1'],
+          retrievedOn: '2026-12-01',
           confidence: 'H',
         },
         {
@@ -70,6 +71,7 @@ describe('buildChecklist', () => {
           packCode: 'xs-xd',
           reasonEn: 'Synthetic reason for xs-xd-identity-translation.',
           sourceIds: ['XSD-PRACTICE'],
+          retrievedOn: '2026-12-01',
           confidence: 'L',
         },
       ],

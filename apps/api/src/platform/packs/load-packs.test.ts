@@ -68,9 +68,9 @@ describe('np-au checklists for synthetic students', () => {
   it.each(NP_AU_STUDENTS)('builds the expected checklist for $description', async (student) => {
     const checklist = buildChecklist(await npAuCorridor(), StudentFactsSchema.parse(student.facts));
     expect(checklist.packVersions).toEqual([
-      { code: 'np', version: '0.1.0' },
-      { code: 'au', version: '0.1.0' },
-      { code: 'np-au', version: '0.1.0' },
+      { code: 'np', version: '0.1.0', status: 'draft' },
+      { code: 'au', version: '0.1.0', status: 'draft' },
+      { code: 'np-au', version: '0.1.0', status: 'draft' },
     ]);
     expect(
       checklist.items.map((item) => ({
@@ -97,6 +97,7 @@ describe('np-au checklists for synthetic students', () => {
           reasonEn:
             'Overseas Student Health Cover is required for the visa period unless an exemption applies.',
           sourceIds: ['A7'],
+          retrievedOn: '2026-12-05',
           confidence: 'H',
         },
       ],

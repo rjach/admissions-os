@@ -4,6 +4,8 @@ import { type DocumentType, type PackManifest } from './schemas';
 export interface PackVersion {
   code: string;
   version: string;
+  /** A draft pack is shown as unreviewed wherever its output appears. */
+  status: PackManifest['status'];
 }
 
 /** A rule together with the pack that states it. */
@@ -53,7 +55,7 @@ export function resolveCorridor(
     corridor: {
       code: overlay.manifest.code,
       manifests,
-      packVersions: manifests.map(({ code, version }) => ({ code, version })),
+      packVersions: manifests.map(({ code, version, status }) => ({ code, version, status })),
       documentTypes: new Map(
         [...source.documentTypes, ...destination.documentTypes].map((type) => [type.code, type]),
       ),

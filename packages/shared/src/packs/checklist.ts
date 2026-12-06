@@ -9,6 +9,7 @@ export interface ChecklistReason {
   packCode: string;
   reasonEn: string;
   sourceIds: readonly string[];
+  retrievedOn: string;
   confidence: Confidence;
 }
 
@@ -73,6 +74,7 @@ export function buildChecklist(corridor: Corridor, facts: StudentFacts): Checkli
       packCode,
       reasonEn: rule.reason_en,
       sourceIds: rule.source_ids,
+      retrievedOn: rule.retrieved_on,
       confidence: rule.confidence,
     });
     items.set(documentType, item);
