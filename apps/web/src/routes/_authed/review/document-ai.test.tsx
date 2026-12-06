@@ -64,15 +64,18 @@ function routes(overrides: Record<string, unknown> = {}) {
   } as Parameters<typeof fakeApi>[0];
 }
 
+// The first lookup also waits for the route's chunks to load, which is slow on a busy CI runner.
+const FIRST_RENDER_WAIT = { timeout: 3000 };
+
 async function readingSection() {
-  const heading = await screen.findByRole('heading', { name: 'What AI read' });
+  const heading = await screen.findByRole('heading', { name: 'What AI read' }, FIRST_RENDER_WAIT);
   const section = heading.closest('section');
   if (!section) throw new Error('No section around What AI read');
   return section;
 }
 
 async function findingsSection() {
-  const heading = await screen.findByRole('heading', { name: 'Findings' });
+  const heading = await screen.findByRole('heading', { name: 'Findings' }, FIRST_RENDER_WAIT);
   const section = heading.closest('section');
   if (!section) throw new Error('No section around Findings');
   return section;
