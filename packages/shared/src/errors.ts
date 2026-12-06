@@ -12,6 +12,10 @@ export const ERROR_CODES = [
   'conflict',
   'rate_limited',
   'storage_not_configured',
+  // The model is off, unreachable, too slow or over budget. The caller does the step by hand.
+  'ai_unavailable',
+  // The model answered, but the answer failed validation or the wording filter and was discarded.
+  'ai_output_rejected',
   'internal',
 ] as const;
 
