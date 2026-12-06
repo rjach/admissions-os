@@ -2,9 +2,9 @@
 
 Operating system for study-abroad consultancies. First corridor: Nepal (source) to Australia (destination). We hold passports, bank statements and family records of young people. Treat every change as if a regulator and a student's parent will read it.
 
-## Current phase: FOUNDATION BUILT, IN REVIEW. NO PRODUCT SCREENS YET
+## Current phase: RELEASE 1 IN PROGRESS
 
-Phase 1 of `docs/10-roadmap.md` is built on stacked pull requests waiting for the founder: CI, staff sign-in with two-factor and its screens, country packs, the AI gateway, upload checks, error reporting and the platform admin portal. The sign-in screens and the admin portal are the only screens. No business features exist. Do not build another screen or a feature until the founder says so. Until then, work is the foundation, research, documents, country packs and marketing.
+Phase 1 of `docs/10-roadmap.md` (the foundation) is merged to `main`. On 6 December 2026 the founder said go on Release 1, which they call "Phase 2", and on the public website in `apps/website` (Next.js, independent of the other apps). The plan, its areas and their order are in `.rstack/plans/release-1.md`. Build only what that plan and the R1 rows of `docs/02-product-map.md` list. Release 2 and 3 work still waits for the founder.
 
 ## Stack
 
