@@ -25,12 +25,14 @@ import { StageMenu } from '@/components/stage-menu';
 import { RecordNotFoundState } from '@/components/states';
 import { AssignStudentDialog } from '@/components/students/assign-student-dialog';
 import { EditProfileDialog } from '@/components/students/edit-profile-dialog';
+import { explainGateRefusal } from '@/components/students/gate-refusal';
 import { useStudentRefresh } from '@/components/students/use-student-refresh';
 import { ApiError } from '@/lib/api-client';
 import { formatIntake } from '@/lib/format';
 import { STUDENT_STAGE_LABELS, STUDENT_STAGE_TONES } from '@/lib/labels';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
-import { changeStudentStage, studentQueryOptions } from '@/lib/students-api';
+import { studentQueryOptions } from '@/lib/students-api';
+import { changeStudentStage } from '@/lib/students-actions';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 
 const studentsCrumb = (
@@ -142,6 +144,7 @@ function StudentFrame({ role }: { role: Role }) {
                 change={(stage) => changeStudentStage(student.id, stage)}
                 onChanged={refresh}
                 confirm={CONFIRM_STAGES}
+                explainRefusal={(error) => explainGateRefusal(student.id, error)}
               />
             ) : null}
             <ManageMenu student={student} role={role} onChoose={setDialog} />

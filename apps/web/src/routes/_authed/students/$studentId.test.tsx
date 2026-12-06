@@ -15,6 +15,7 @@ function studentRoutes(overrides: Record<string, unknown> = {}) {
     [`GET ${PATH}`]: ok(STUDENT),
     [`GET /tasks?studentId=${STUDENT_ID}&state=open`]: page([]),
     [`GET ${PATH}/timeline`]: page([]),
+    [`GET ${PATH}/agreements`]: page([]),
     ...overrides,
   } as Parameters<typeof fakeApi>[0];
 }
@@ -126,7 +127,6 @@ describe('student record', () => {
   });
 
   it.each([
-    ['documents', 'Documents are added in a later update'],
     ['applications', 'Applications are added in a later update'],
     ['visa', 'Visa work is added in a later update'],
     ['money', 'Fees are added in a later update'],
@@ -136,6 +136,39 @@ describe('student record', () => {
     renderApp(`${PATH}/${tab}`);
     const heading = await screen.findByRole('heading', { name: title });
     expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+  });
+
+  it('explains a move refused for a missing signed agreement, with the way to it', async () => {
+    fakeApi(
+      studentRoutes({
+        [`GET ${PATH}`]: ok({
+          ...STUDENT,
+          stage: 'onboarding',
+          nextStages: ['documents', 'withdrawn'],
+        }),
+        [`POST ${PATH}/stage`]: apiError('conflict', [
+          { path: 'gate', message: 'signed_agreement' },
+        ]),
+      }),
+    );
+    renderApp(PATH);
+    openMenu(await screen.findByRole('button', { name: 'Move to' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Documents' }));
+    const dialog = await screen.findByRole('dialog', { name: 'This move needs a step first' });
+    expect(
+      within(dialog).getByText('The service agreement must be signed first.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: 'Open the service agreement' }),
+    ).toHaveAttribute('href', `${PATH}/agreement`);
+  });
+
+  it('shows where the service agreement stands on the overview', async () => {
+    fakeApi(studentRoutes());
+    renderApp(PATH);
+    expect(
+      await screen.findByText(/Not generated yet\. A signed agreement is needed/),
+    ).toBeInTheDocument();
   });
 
   it('asks before withdrawing a student', async () => {
