@@ -62,6 +62,14 @@ interface AdminRouteDefinition<TBody, TQuery, TParams, TOutput> {
     target: (output: TOutput) => { type: string; id: string };
     /** Plan and account changes the tenant must see ("changed by Admissions OS support"). */
     tenantCopy?: (output: TOutput) => TenantAuditCopy;
+    /**
+     * Set when the change runs on a client this pipeline does not hold: staff
+     * accounts live in platform/admin-auth. The handler passes the reason and
+     * the request ID to that service, which writes this audit event in the
+     * change's own transaction. The pipeline then writes none, and opens no
+     * transaction of its own.
+     */
+    recordedWithChange?: true;
   };
   handler: (context: AdminHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
@@ -125,6 +133,11 @@ export function adminRoute<
       `Admin route ${definition.method} ${definition.url} changes data and must declare an audit event and a body with a reason.`,
     );
   }
+  if (definition.audit?.recordedWithChange && definition.audit.tenantCopy) {
+    throw new Error(
+      `Admin route ${definition.method} ${definition.url} cannot copy to a tenant an event its service records.`,
+    );
+  }
 
   return (app, { db, resolveAdminSession }) => {
     app.route({
@@ -148,6 +161,9 @@ export function adminRoute<
             return definition.handler({ ...input, actor, requestId, db: db.admin });
           }
           const reason = reasonFrom(input.body);
+          if (audit.recordedWithChange) {
+            return definition.handler({ ...input, actor, requestId, db: db.admin });
+          }
           return db.admin.$transaction(async (transaction) => {
             const result = await definition.handler({
               ...input,

@@ -396,5 +396,8 @@ export type AdminDb = ReturnType<typeof createAdminClient>;
 /** Admin credentials and sessions. Used only inside platform/admin-auth. */
 export type AdminAuthDb = ReturnType<typeof createAdminAuthClient>;
 
+/** The admin auth client inside a transaction. Used only inside platform/admin-auth. */
+export type AdminAuthTransaction = Parameters<Parameters<AdminAuthDb['$transaction']>[0]>[0];
+
 /** The admin client inside a transaction. */
 export type AdminTransaction = Parameters<Parameters<AdminDb['$transaction']>[0]>[0];

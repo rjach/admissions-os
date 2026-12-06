@@ -11,7 +11,7 @@ import { hashPassword, spendPasswordCheckTime, verifyPassword } from '../auth/pa
 import { decryptSecret, encryptSecret } from '../auth/secret-box';
 import { createToken, hashToken, tokenHashesMatch } from '../auth/tokens';
 import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from '../auth/totp';
-import type { AdminAuthDb } from '../db/admin-client';
+import type { AdminAuthDb, AdminAuthTransaction } from '../db/admin-client';
 import { AppError, notFound } from '../errors';
 import {
   completeAdminTwoFactor,
@@ -38,6 +38,24 @@ export interface AdminAccountsDependencies {
   checkPasswordBreached: BreachCheck;
   /** Invite links point at the admin portal. */
   adminOrigin: string;
+}
+
+/** The admin audit actions for staff changes. The service writes them; the routes declare them. */
+export const STAFF_AUDIT_ACTIONS = {
+  invite: 'staff.invite',
+  rolesChange: 'staff.roles_change',
+  deactivate: 'staff.deactivate',
+} as const;
+
+/**
+ * Who made a staff change, why, and in which request. The event is written in
+ * the change's own transaction, so there is never a change without it
+ * (docs/12-platform-admin.md, security control 4).
+ */
+export interface StaffChangeAudit {
+  actorStaffId: string;
+  reason: string;
+  requestId: string;
 }
 
 export interface IssuedAdminToken {
@@ -82,6 +100,25 @@ interface AdminEvent {
   action: string;
   targetType: string;
   targetId: string;
+}
+
+async function recordStaffChange(
+  transaction: AdminAuthTransaction,
+  action: string,
+  targetStaffId: string,
+  audit: StaffChangeAudit,
+): Promise<void> {
+  await transaction.platformAuditEvent.create({
+    data: {
+      staffId: audit.actorStaffId,
+      action,
+      targetType: 'platform_staff',
+      targetId: targetStaffId,
+      reason: audit.reason,
+      requestId: audit.requestId,
+    },
+    select: { id: true },
+  });
 }
 
 /** Parses `<staffId>.<secret>`. @returns null when the shape is wrong */
@@ -418,15 +455,14 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
     /**
      * Invites a member of our staff, or renews the invite of someone invited
      * or deactivated before. The secret is returned once, inside the link.
-     * The admin pipeline writes the audit event with the reason.
+     * The invite and its audit event commit together.
      *
      * @throws AppError conflict when the person is already active
      */
-    async inviteStaff(invitation: {
-      email: string;
-      name: string;
-      roles: PlatformRole[];
-    }): Promise<{ staffId: string; inviteUrl: string }> {
+    async inviteStaff(
+      invitation: { email: string; name: string; roles: PlatformRole[] },
+      audit: StaffChangeAudit,
+    ): Promise<{ staffId: string; inviteUrl: string }> {
       const now = clock();
       const secret = createToken();
       const invite = {
@@ -435,80 +471,92 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
         inviteTokenHash: hashToken(secret),
         inviteExpiresAt: new Date(now.getTime() + ADMIN_INVITE_LIFETIME_MS),
       };
-      const existing = await adminAuth.platformStaff.findUnique({
-        where: { email: invitation.email },
-        select: { id: true, status: true },
-      });
-      if (existing?.status === 'active') {
-        throw new AppError('conflict', 'This person already has admin access', {
-          logContext: { staffId: existing.id },
+      const staffId = await adminAuth.$transaction(async (transaction) => {
+        const existing = await transaction.platformStaff.findUnique({
+          where: { email: invitation.email },
+          select: { id: true, status: true },
         });
-      }
-      const staff = existing
-        ? await adminAuth.platformStaff.update({
-            where: { id: existing.id },
-            data: invite,
-            select: { id: true },
-          })
-        : await adminAuth.platformStaff.create({
-            data: { ...invite, email: invitation.email, name: invitation.name },
-            select: { id: true },
+        if (existing?.status === 'active') {
+          throw new AppError('conflict', 'This person already has admin access', {
+            logContext: { staffId: existing.id },
           });
-      const token = [staff.id, secret].join(INVITE_SEPARATOR);
-      return { staffId: staff.id, inviteUrl: `${adminOrigin}${INVITE_PATH}#token=${token}` };
+        }
+        const staff = existing
+          ? await transaction.platformStaff.update({
+              where: { id: existing.id },
+              data: invite,
+              select: { id: true },
+            })
+          : await transaction.platformStaff.create({
+              data: { ...invite, email: invitation.email, name: invitation.name },
+              select: { id: true },
+            });
+        await recordStaffChange(transaction, STAFF_AUDIT_ACTIONS.invite, staff.id, audit);
+        return staff.id;
+      });
+      const token = [staffId, secret].join(INVITE_SEPARATOR);
+      return { staffId, inviteUrl: `${adminOrigin}${INVITE_PATH}#token=${token}` };
     },
 
     /**
-     * Changes a staff member's roles and ends their sessions.
+     * Changes a staff member's roles and ends their sessions. The change, the
+     * revocation and the audit event commit together.
      *
      * @throws AppError not_found; conflict for a deactivated person or a platform
      *   owner removing their own owner role
      */
     async changeRoles(
-      actorStaffId: string,
       change: { staffId: string; roles: PlatformRole[] },
+      audit: StaffChangeAudit,
     ): Promise<{ staffId: string }> {
-      const staff = await adminAuth.platformStaff.findUnique({
-        where: { id: change.staffId },
-        select: { id: true, status: true, roles: true },
+      return adminAuth.$transaction(async (transaction) => {
+        const staff = await transaction.platformStaff.findUnique({
+          where: { id: change.staffId },
+          select: { id: true, status: true, roles: true },
+        });
+        if (!staff) throw notFound('Staff member');
+        if (staff.status === 'deactivated') {
+          throw new AppError('conflict', 'This person is deactivated');
+        }
+        const removesOwnOwnerRole =
+          staff.id === audit.actorStaffId &&
+          staff.roles.includes('platform_owner') &&
+          !change.roles.includes('platform_owner');
+        if (removesOwnOwnerRole) {
+          throw new AppError('conflict', 'You cannot remove your own platform owner role');
+        }
+        await transaction.platformStaff.update({
+          where: { id: staff.id },
+          data: { roles: change.roles },
+          select: { id: true },
+        });
+        await revokeAdminSessions(transaction, staff.id, clock());
+        await recordStaffChange(transaction, STAFF_AUDIT_ACTIONS.rolesChange, staff.id, audit);
+        return { staffId: staff.id };
       });
-      if (!staff) throw notFound('Staff member');
-      if (staff.status === 'deactivated') {
-        throw new AppError('conflict', 'This person is deactivated');
-      }
-      const removesOwnOwnerRole =
-        staff.id === actorStaffId &&
-        staff.roles.includes('platform_owner') &&
-        !change.roles.includes('platform_owner');
-      if (removesOwnOwnerRole) {
-        throw new AppError('conflict', 'You cannot remove your own platform owner role');
-      }
-      await adminAuth.platformStaff.update({
-        where: { id: staff.id },
-        data: { roles: change.roles },
-        select: { id: true },
-      });
-      await revokeAdminSessions(adminAuth, staff.id, clock());
-      return { staffId: staff.id };
     },
 
     /**
      * Removes a staff member's access the moment it is no longer needed:
-     * deactivates the account, cancels any invite, and ends every session.
+     * deactivates the account, cancels any invite, and ends every session. The
+     * change, the revocation and the audit event commit together.
      *
      * @throws AppError not_found; conflict for oneself or a person already deactivated
      */
-    async deactivate(actorStaffId: string, staffId: string): Promise<{ staffId: string }> {
-      if (staffId === actorStaffId) {
+    async deactivate(staffId: string, audit: StaffChangeAudit): Promise<{ staffId: string }> {
+      if (staffId === audit.actorStaffId) {
         throw new AppError('conflict', 'You cannot deactivate yourself');
       }
-      const deactivated = await adminAuth.platformStaff.updateMany({
-        where: { id: staffId, status: { in: ['invited', 'active'] } },
-        data: { status: 'deactivated', inviteTokenHash: null, inviteExpiresAt: null },
+      return adminAuth.$transaction(async (transaction) => {
+        const deactivated = await transaction.platformStaff.updateMany({
+          where: { id: staffId, status: { in: ['invited', 'active'] } },
+          data: { status: 'deactivated', inviteTokenHash: null, inviteExpiresAt: null },
+        });
+        if (deactivated.count !== 1) throw notFound('Staff member');
+        await revokeAdminSessions(transaction, staffId, clock());
+        await recordStaffChange(transaction, STAFF_AUDIT_ACTIONS.deactivate, staffId, audit);
+        return { staffId };
       });
-      if (deactivated.count !== 1) throw notFound('Staff member');
-      await revokeAdminSessions(adminAuth, staffId, clock());
-      return { staffId };
     },
 
     /**

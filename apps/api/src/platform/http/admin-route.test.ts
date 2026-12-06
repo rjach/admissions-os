@@ -251,6 +251,61 @@ describe('adminRoute pipeline', () => {
   });
 });
 
+describe('a change whose service records its own audit event', () => {
+  const staffRoute = (handler: (reason: string) => Promise<{ staffId: string }>) =>
+    adminRoute({
+      method: 'POST',
+      url: '/admin/staff/:staffId/deactivate',
+      action: 'staff.manage',
+      input: {
+        params: z.strictObject({ staffId: z.string() }),
+        body: z.strictObject({ reason: z.string().min(1) }),
+      },
+      output: z.object({ staffId: z.string() }),
+      audit: {
+        action: 'staff.deactivate',
+        target: (result) => ({ type: 'platform_staff', id: result.staffId }),
+        recordedWithChange: true,
+      },
+      handler: ({ body }) => handler(body.reason),
+    });
+
+  it('hands the reason to the service and writes no event of its own', async () => {
+    const { db, platformAuditCreate, runTransaction } = fakeDatabase();
+    const service = vi.fn((_reason: string) => Promise.resolve({ staffId: 's1' }));
+    const app = await appWith([staffRoute(service)], db, { admin: adminWith('platform_owner') });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/admin/staff/s1/deactivate',
+      headers: FROM_ADMIN,
+      payload: { reason: 'Left the company' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(service).toHaveBeenCalledWith('Left the company');
+    expect(platformAuditCreate).not.toHaveBeenCalled();
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses one that also asks for a tenant copy', () => {
+    expect(() =>
+      adminRoute({
+        method: 'POST',
+        url: '/admin/staff/:staffId/roles',
+        action: 'staff.manage',
+        input: { body: z.strictObject({ reason: z.string() }) },
+        output: z.object({ staffId: z.string() }),
+        audit: {
+          action: 'staff.roles_change',
+          target: () => ({ type: 'platform_staff', id: 's1' }),
+          tenantCopy: () => ({ orgId: ORG_A, resourceType: 'x', resourceId: 'y' }),
+          recordedWithChange: true,
+        },
+        handler: () => Promise.resolve({ staffId: 's1' }),
+      }),
+    ).toThrow('cannot copy to a tenant an event its service records');
+  });
+});
+
 describe('admin route declarations', () => {
   it('refuses an admin route that changes data without an audit event', () => {
     expect(() =>

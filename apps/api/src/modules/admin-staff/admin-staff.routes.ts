@@ -8,7 +8,7 @@ import {
   StaffPageSchema,
   StaffParamsSchema,
 } from '@aos/shared';
-import type { AdminAccounts } from '../../platform/admin-auth/admin-accounts';
+import { STAFF_AUDIT_ACTIONS, type AdminAccounts } from '../../platform/admin-auth/admin-accounts';
 import { adminRoute } from '../../platform/http/admin-route';
 import type { RegisteredRoute } from '../../platform/http/route';
 import { listStaff } from './admin-staff.service';
@@ -38,15 +38,20 @@ export function adminStaffRoutes({ adminAccounts }: AdminStaffDependencies): Reg
     handler: ({ db, query }) => listStaff(db, query),
   });
 
+  // Staff accounts live in platform/admin-auth, which writes each change and
+  // its audit event, with the reason, in one transaction.
   const inviteRoute = adminRoute({
     method: 'POST',
     url: '/admin/staff/invite',
     action: 'staff.manage',
     input: { body: InviteStaffBodySchema },
     output: InviteStaffResultSchema,
-    audit: { action: 'staff.invite', target: staffTarget },
-    handler: ({ body }) =>
-      adminAccounts.inviteStaff({ email: body.email, name: body.name, roles: body.roles }),
+    audit: { action: STAFF_AUDIT_ACTIONS.invite, target: staffTarget, recordedWithChange: true },
+    handler: ({ actor, body, requestId }) =>
+      adminAccounts.inviteStaff(
+        { email: body.email, name: body.name, roles: body.roles },
+        { actorStaffId: actor.staffId, reason: body.reason, requestId },
+      ),
   });
 
   const changeRolesRoute = adminRoute({
@@ -55,9 +60,16 @@ export function adminStaffRoutes({ adminAccounts }: AdminStaffDependencies): Reg
     action: 'staff.manage',
     input: { params: StaffParamsSchema, body: ChangeStaffRolesBodySchema },
     output: StaffChangeResultSchema,
-    audit: { action: 'staff.roles_change', target: staffTarget },
-    handler: ({ actor, params, body }) =>
-      adminAccounts.changeRoles(actor.staffId, { staffId: params.staffId, roles: body.roles }),
+    audit: {
+      action: STAFF_AUDIT_ACTIONS.rolesChange,
+      target: staffTarget,
+      recordedWithChange: true,
+    },
+    handler: ({ actor, params, body, requestId }) =>
+      adminAccounts.changeRoles(
+        { staffId: params.staffId, roles: body.roles },
+        { actorStaffId: actor.staffId, reason: body.reason, requestId },
+      ),
   });
 
   const deactivateRoute = adminRoute({
@@ -66,8 +78,17 @@ export function adminStaffRoutes({ adminAccounts }: AdminStaffDependencies): Reg
     action: 'staff.manage',
     input: { params: StaffParamsSchema, body: ReasonOnlyBodySchema },
     output: StaffChangeResultSchema,
-    audit: { action: 'staff.deactivate', target: staffTarget },
-    handler: ({ actor, params }) => adminAccounts.deactivate(actor.staffId, params.staffId),
+    audit: {
+      action: STAFF_AUDIT_ACTIONS.deactivate,
+      target: staffTarget,
+      recordedWithChange: true,
+    },
+    handler: ({ actor, params, body, requestId }) =>
+      adminAccounts.deactivate(params.staffId, {
+        actorStaffId: actor.staffId,
+        reason: body.reason,
+        requestId,
+      }),
   });
 
   return [listRoute, inviteRoute, changeRolesRoute, deactivateRoute];

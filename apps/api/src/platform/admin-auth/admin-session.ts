@@ -2,7 +2,7 @@ import type { PlatformRole } from '@aos/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { usesSecureCookies } from '../auth/session-cookie';
 import { createToken, hashToken } from '../auth/tokens';
-import type { AdminAuthDb } from '../db/admin-client';
+import type { AdminAuthDb, AdminAuthTransaction } from '../db/admin-client';
 
 /**
  * Admin portal sessions (docs/12-platform-admin.md, security controls 1 and 2).
@@ -183,7 +183,7 @@ export async function completeAdminTwoFactor(
  * @returns How many sessions were ended
  */
 export async function revokeAdminSessions(
-  adminAuth: AdminAuthDb,
+  adminAuth: AdminAuthDb | AdminAuthTransaction,
   staffId: string,
   now: Date,
 ): Promise<number> {
