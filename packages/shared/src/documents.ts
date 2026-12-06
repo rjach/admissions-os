@@ -79,8 +79,14 @@ export type DocumentFileStatus = (typeof DOCUMENT_FILE_STATUSES)[number];
 /** Why the upload check refused a file. Never a word about authenticity. */
 export const UPLOAD_REJECTION_REASONS = ['type', 'size', 'pages', 'malware'] as const;
 
-/** What the completion call found. `pending`: the check could not finish; the file stays in quarantine. */
-export const UPLOAD_OUTCOMES = ['clean', 'rejected', 'pending'] as const;
+/**
+ * Where an upload check stands. The completion call always answers `pending`:
+ * the check runs in the background, and the screen polls
+ * `GET /students/:studentId/documents/:documentId/check` until it changes.
+ * `failed`: the check gave up after its retries; the file stays in quarantine
+ * and nothing can use it. Upload it again, or complete it again to retry.
+ */
+export const UPLOAD_OUTCOMES = ['clean', 'rejected', 'pending', 'failed'] as const;
 
 export const DOCUMENT_DECISIONS = ['approved', 'returned'] as const;
 

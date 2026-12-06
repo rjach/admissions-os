@@ -96,7 +96,9 @@ function ReviewQueueBody({ role }: { role: Role }) {
           <MemberPicker
             aria-label="Documentation officer"
             value={filters.documentationOfficerMemberId ?? null}
-            onChange={(memberId) => setFilter({ documentationOfficerMemberId: memberId ?? undefined })}
+            onChange={(memberId) =>
+              setFilter({ documentationOfficerMemberId: memberId ?? undefined })
+            }
             roles={OFFICER_ROLES}
             placeholder="Any officer"
             clearable

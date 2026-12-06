@@ -59,6 +59,9 @@ function prefetchPickers(queryClient: QueryClient) {
 }
 
 export const Route = createFileRoute('/_authed/leads/')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>) => pickValidSearch(LEAD_SEARCH, raw),
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => {

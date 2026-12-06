@@ -22,6 +22,7 @@ import {
   UploadTicketSchema,
 } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
+import type { AiGatewayDeps } from '../ai';
 import type { FieldKey } from '../../platform/field-encryption';
 import {
   tenantRoute,
@@ -50,10 +51,11 @@ import {
   startDocumentReview,
 } from './review.service';
 import {
-  completeUpload,
   createDocumentDownloadLink,
   issueChecklistUploadTicket,
   listItemDocuments,
+  readUploadCheck,
+  receiveUpload,
 } from './uploads.service';
 
 export interface DocumentDependencies {
@@ -64,6 +66,8 @@ export interface DocumentDependencies {
   packs: PackLibrary;
   fieldKey: FieldKey;
   clock: () => Date;
+  /** The AI gateway. Absent: AI reading reports `not_set_up` and nothing is queued. */
+  ai?: AiGatewayDeps;
 }
 
 /**
@@ -215,6 +219,7 @@ function uploadRoutes(dependencies: DocumentDependencies): RegisteredRoute[] {
       },
     }),
     tenantRoute({
+      // Records that the file arrived and queues its check (`document.check`). Answers `pending`.
       method: 'POST',
       url: '/students/:studentId/documents/:documentId/complete',
       action: 'document.upload',
@@ -224,11 +229,26 @@ function uploadRoutes(dependencies: DocumentDependencies): RegisteredRoute[] {
       handler: async (context) => {
         const work = await staffFileWork(context, clock);
         const student = await loadVisibleFile(work, context.params.studentId);
-        return completeUpload(work, dependencies, {
+        return receiveUpload(work, {
           studentId: student.id,
           documentId: context.params.documentId,
-          uploader: { kind: 'member', memberId: work.memberId },
           allowAgreement: can(work.actor.role, 'agreement.manage'),
+        });
+      },
+    }),
+    tenantRoute({
+      // What the screen polls after completing an upload: pending, clean, rejected or failed.
+      method: 'GET',
+      url: '/students/:studentId/documents/:documentId/check',
+      action: 'document.upload',
+      input: { params: StudentDocumentParamsSchema },
+      output: UploadCompletionSchema,
+      handler: async (context) => {
+        const work = await staffFileWork(context, clock);
+        const student = await loadVisibleFile(work, context.params.studentId);
+        return readUploadCheck(work, {
+          studentId: student.id,
+          documentId: context.params.documentId,
         });
       },
     }),

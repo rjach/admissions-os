@@ -95,6 +95,75 @@ export function completeUpload(studentId: string, documentId: string) {
   });
 }
 
+/** How often to ask whether the upload check has finished, and for how long. */
+const UPLOAD_CHECK_POLL_MS = 2000;
+const UPLOAD_CHECK_WAIT_MS = 60_000;
+
+function readUploadCheck(studentId: string, documentId: string, signal?: AbortSignal) {
+  return apiRequest(`${documentPath(studentId, documentId)}/check`, UploadCompletionSchema, {
+    ...(signal ? { signal } : {}),
+  });
+}
+
+function cancelled(): DOMException {
+  return new DOMException('Stopped waiting for the upload check', 'AbortError');
+}
+
+function pause(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(cancelled());
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    }, milliseconds);
+    function stop() {
+      clearTimeout(timer);
+      reject(cancelled());
+    }
+    signal?.addEventListener('abort', stop, { once: true });
+  });
+}
+
+/**
+ * The upload check runs as a background job. This asks for its outcome until
+ * it is no longer pending, or until about a minute has passed, and returns the
+ * last answer. A file still pending stays unusable; the person can ask again.
+ *
+ * @param signal - Stops waiting when the person leaves the screen
+ * @returns The last outcome: clean, rejected, failed or still pending
+ */
+export async function waitForUploadCheck(
+  studentId: string,
+  documentId: string,
+  signal?: AbortSignal,
+  pollMs = UPLOAD_CHECK_POLL_MS,
+) {
+  const deadline = Date.now() + UPLOAD_CHECK_WAIT_MS;
+  let check = await readUploadCheck(studentId, documentId, signal);
+  while (check.outcome === 'pending' && Date.now() < deadline) {
+    await pause(pollMs, signal);
+    check = await readUploadCheck(studentId, documentId, signal);
+  }
+  return check;
+}
+
+/**
+ * Completes the upload, then waits for its check. Calling it again after the
+ * check failed queues a new check.
+ */
+export async function completeAndCheckUpload(
+  studentId: string,
+  documentId: string,
+  signal?: AbortSignal,
+) {
+  const completion = await completeUpload(studentId, documentId);
+  if (completion.outcome !== 'pending') return completion;
+  return waitForUploadCheck(studentId, documentId, signal);
+}
+
 /**
  * A link that downloads one document and expires within minutes. Audited per
  * link. Use it at once; never store, cache or share it.

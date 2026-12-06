@@ -1,4 +1,4 @@
-import { CreateTenantBodySchema } from '@aos/shared';
+import { AI_DOCUMENT_READING_FLAG, CreateTenantBodySchema } from '@aos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ADMIN_IDLE_TIMEOUT_MS } from '../../platform/admin-auth/admin-session';
@@ -191,6 +191,7 @@ describe('the wall between customer and admin sessions', () => {
     `/admin/tenants/${organisationId}`,
     '/admin/plans',
     '/admin/flags',
+    '/admin/flags/known',
     '/admin/staff',
     '/admin/audit',
   ];
@@ -533,6 +534,44 @@ describe('feature flags', () => {
     });
     const detail = await adminGet(`/admin/tenants/${tenant.organisationId}`, owner.cookie);
     expect(detail.json()).toMatchObject({ flags: [{ key, enabled: false }] });
+  });
+
+  it('reports each known feature for one tenant, on only when everyone and the tenant are on', async () => {
+    const tenant = await createTenant('known-flags');
+    const url = `/admin/flags/known?organisationId=${tenant.organisationId}`;
+    const before = await adminGet(url, owner.cookie);
+    expect(before.statusCode, before.body).toBe(200);
+    expect(before.json()).toMatchObject({
+      items: [{ key: AI_DOCUMENT_READING_FLAG, tenant: null, effective: false }],
+    });
+
+    const turnOn = await adminPost(
+      app,
+      '/admin/flags',
+      {
+        key: AI_DOCUMENT_READING_FLAG,
+        organisationId: tenant.organisationId,
+        enabled: true,
+        reason: 'Pilot tenant for document reading',
+      },
+      owner.cookie,
+    );
+    expect(turnOn.statusCode, turnOn.body).toBe(200);
+    const after = (await adminGet(url, owner.cookie)).json<{
+      items: { key: string; global: boolean | null; tenant: boolean | null; effective: boolean }[];
+    }>();
+    const reading = after.items.find((item) => item.key === AI_DOCUMENT_READING_FLAG);
+    expect(reading?.tenant).toBe(true);
+    // Other test files switch the global flag, so the effective value is checked against it.
+    expect(reading?.effective).toBe(reading?.global === true);
+  });
+
+  it('answers not_found for known flags of an organisation that does not exist', async () => {
+    const response = await adminGet(
+      '/admin/flags/known?organisationId=000000000000000000000000',
+      owner.cookie,
+    );
+    expect(response.statusCode).toBe(404);
   });
 });
 

@@ -27,6 +27,38 @@ Passports, citizenship certificates, bank statements, loan and property papers, 
 | Data loss | Bad migration deletes records | Expand-and-contract migrations, point-in-time recovery, restore drills |
 | Fraud use of the product | A customer uses the product to fabricate files | No document editing features, audit trail, acceptable use policy, offboarding |
 
+### Background jobs (Release 1, area 2b, 6 December 2026)
+
+Threat model run with the `threat-model` skill before the job runner was built.
+
+**Path.** A signed-in staff member completes an upload or asks for a reading. The request, in its transaction, writes a `Job` row for its own organisation and its audit event. A worker in the API process lists active organisations through the directory client, enters each organisation's tenant context with a system actor, claims a due job, and runs its handler. The handler reads the file from Cloudinary, streams it to clamd, or sends it to the model provider, outside any transaction, then writes the result, the audit event and the job's end in one short transaction.
+
+**Data.** `Job`: kind, IDs, status, counters, lease, error code: `internal`. The files and readings the handlers touch: `sensitive`, unchanged in class and storage.
+
+| # | Threat | Control | Where | Test |
+|---|---|---|---|---|
+| J1 | A job runs against another organisation's records, for example a forged or corrupted payload naming B's document in A's job | The job runs in its own organisation's tenant context and gets only the tenant client, so every query is scoped and every result checked. The payload holds IDs only, is parsed with a strict ObjectId schema on every run, and a record outside the organisation is "not found". A tenant guard error ends the job at once and is reported | `job-runner.ts` (`runWithContext`, `systemActor`), `job-definition.ts` (`parseJobPayload`) | `job-runner.int.test.ts`: A's job cannot read B's record; a write into B fails with `tenant_scope` and is reported; B's poll never claims A's job |
+| J2 | The organisation comes from somewhere other than the session | `enqueueJob` takes the organisation from the actor of the request or the parent job; the tenant client refuses a row for any other. No input schema has `orgId` | `job-queue.ts` | route tests of completion and read |
+| J3 | Two workers run the same job: a file released twice, two readings, double model spend | Claim is a compare-and-set on `attempts` and due state inside a transaction (Prisma's conditional `updateMany` alone is not atomic on MongoDB). Every write a handler makes re-checks the lease in its transaction, so a worker that lost its lease has its writes rolled back | `job-store.ts` (`claim`, `holdIn`, `completeIn`) | `job-runner.int.test.ts`: 2 workers on 12 jobs and 6 workers on one job each run every job once; a handler whose lease was taken has its change rolled back |
+| J4 | A worker dies mid-job and the job is lost, or a stuck job runs forever | Lease of 60 seconds, renewed every 20; an expired lease makes the job due again. Attempts are counted at claim, so a job that crashes its worker still reaches its limit and fails | `job-runner.ts`, `job-store.ts` | `job-runner.test.ts`, `job-runner.int.test.ts` (an expired lease is taken over; a live one is left) |
+| J5 | An unscanned or infected file is released because the check failed open | The upload check fails closed: a scan that fails or times out leaves the file in quarantine and retries; after the last attempt the job is `failed` and the screen says so. Release happens only after a clean verdict is recorded | `upload-check.service.ts`, `check-upload.ts` | `document-jobs.int.test.ts`: a scanner that times out keeps the file in quarantine through every attempt and ends `failed`; `documents.int.test.ts`: malware is rejected |
+| J6 | A retry after a partial failure releases a file twice or loses one | Two phases: the outcome (clean with the new key and SHA-256, or rejected) is recorded first; attaching the file and ending the job is the second. A retry resumes at the second. A file found released but not recorded ends `released_unrecorded` and is reported for a person | `upload-check.service.ts` | `upload-check.service.test.ts` (resume, released_unrecorded) |
+| J7 | Personal data leaks into job rows, logs or error reports | Payload is IDs only, checked by schema. `lastErrorCode` must match a plain-code pattern; messages are never stored. Log lines carry job ID, kind, organisation ID, attempt and code | `job-definition.ts` (`JobError`), `job-runner.ts` | `job-runner.test.ts`: an error whose message holds a synthetic passport number stores only `unexpected` |
+| J8 | Nobody can tell afterwards who caused a change made by a job | Every change a job makes writes its audit event in the same transaction, with actor kind `system` and the person whose action queued it (`onBehalfOfUserId`); the queueing request writes its own event | `platform/audit/audit.ts` (`systemAuditActor`) | `document-jobs.int.test.ts`: release events name the system and the uploader |
+| J9 | Jobs used to spend AI budget or call the model when AI is off | The reading job asks the gateway, which checks the global-and-tenant feature flag first, then provider, consent and budget, before any provider call. The read route refuses at once with the reason; a reading already queued or running is not queued twice | `modules/ai` (`killSwitchFromFlags`), `reading-requests.service.ts` | `document-jobs.int.test.ts`: B with its flag off gets no model call after release and is refused on the read route; A with both on is read once |
+| J10 | An unknown or retired job kind, or a malformed payload, runs anyway | Kinds are a registry built at start-up; an unknown kind or a payload that does not parse fails at once without running anything | `job-definition.ts`, `job-runner.ts` | `job-runner.test.ts` |
+| J11 | A deploy kills jobs in flight and leaves them stuck until leases expire | On SIGTERM the runner stops claiming, waits up to 25 seconds, then gives the leases back | `job-runner.ts` (`stop`), `server.ts` | `job-runner.test.ts` (shutdown) |
+| J12 | A flood of completions or read requests fills the queue | One check or reading per document while one is queued or running; both routes need a signed-in staff member with the permission and are audited | `uploads.service.ts`, `reading-requests.service.ts` | `documents.routes.test.ts`, `document-ai.routes.test.ts` |
+
+Open risks for the founder:
+
+- **No per-organisation fairness or rate limit on job volume.** One organisation with many jobs delays others by a few poll cycles; workers rotate organisations but do not cap one.
+- **Polling cost grows with the number of organisations** (one query per active organisation every 2 seconds per worker). A cross-tenant due-job query would need a reviewed helper in `platform/db`.
+- **A file released but not recorded** (the database fails between the store's move and the record update) ends `released_unrecorded`: reported, but put right by a person.
+- **A rejected file deleted but not recorded** leaves the record `pending_check` with nothing behind it; the person sees `failed` and uploads again.
+- **No retry jitter**, so many failures at once retry together.
+- Rows are kept 30 days after they finish; nothing deletes them until the retention service exists.
+
 ## Controls the code must implement
 
 Mapped to the SOC 2 common criteria so evidence is easy to find.
@@ -78,7 +110,7 @@ As in `05-architecture-and-stack.md`: one guarded database client that adds the 
 
 ### Availability (A1)
 - Point-in-time recovery on the database; backups of stored documents (Cloudinary backup setting, to be confirmed by the founder); a restore drill each quarter with the result recorded.
-- Idempotent jobs with retries and dead-letter handling.
+- Idempotent jobs with retries and dead-letter handling. As built (area 2b): jobs retry with backoff to a limit per kind and then stay `failed` with a code, which is the dead letter; see "Background jobs" above.
 - Graceful degradation: if the AI provider is down, uploads still work and documents queue for processing.
 - Status page.
 

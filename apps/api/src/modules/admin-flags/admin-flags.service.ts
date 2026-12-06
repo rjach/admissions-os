@@ -1,7 +1,14 @@
-import type { FeatureFlag, FlagListQuery, SetFlagBody } from '@aos/shared';
+import {
+  KNOWN_FEATURE_FLAGS,
+  type FeatureFlag,
+  type FlagListQuery,
+  type KnownFlagState,
+  type KnownFlagsQuery,
+  type SetFlagBody,
+} from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { notFound } from '../../platform/errors';
-import { GLOBAL_FLAG_TARGET } from '../../platform/flags/feature-flags';
+import { decideGlobalAndTenant, GLOBAL_FLAG_TARGET } from '../../platform/flags/feature-flags';
 
 const FLAG_FIELDS = {
   id: true,
@@ -56,6 +63,51 @@ export async function listFlags(
   };
 }
 
+async function assertOrganisationExists(db: AdminTransaction, organisationId: string) {
+  const organisation = await db.organisation.findUnique({
+    where: { id: organisationId },
+    select: { id: true },
+  });
+  if (!organisation) throw notFound('Organisation', { organisationId });
+}
+
+/**
+ * The state of every feature the product knows, so the portal can show a
+ * switch for each one. Reads at most two rows per known key: the global flag
+ * and the tenant's.
+ *
+ * @param db - The admin client
+ * @param query - The tenant to report on, if any
+ * @throws AppError not_found for an unknown organisation
+ */
+export async function listKnownFlags(
+  db: AdminTransaction,
+  query: KnownFlagsQuery,
+): Promise<{ items: KnownFlagState[] }> {
+  const organisationId = query.organisationId ?? null;
+  if (organisationId) await assertOrganisationExists(db, organisationId);
+  const targets = organisationId ? [GLOBAL_FLAG_TARGET, organisationId] : [GLOBAL_FLAG_TARGET];
+  const rows = await db.featureFlag.findMany({
+    where: {
+      key: { in: KNOWN_FEATURE_FLAGS.map((flag) => flag.key) },
+      targetOrganisationId: { in: targets },
+    },
+    select: { key: true, targetOrganisationId: true, enabled: true },
+  });
+  const items = KNOWN_FEATURE_FLAGS.map(({ key }) => {
+    const forKey = rows.filter((row) => row.key === key);
+    const global = forKey.find((row) => row.targetOrganisationId === GLOBAL_FLAG_TARGET);
+    const tenant = forKey.find((row) => row.targetOrganisationId !== GLOBAL_FLAG_TARGET);
+    return {
+      key,
+      global: global?.enabled ?? null,
+      tenant: tenant?.enabled ?? null,
+      effective: organisationId ? decideGlobalAndTenant(forKey) : null,
+    };
+  });
+  return { items };
+}
+
 export interface FlagChange {
   flagId: string;
   organisationId: string | null;
@@ -73,13 +125,7 @@ export async function setFlag(
   staffId: string,
 ): Promise<FlagChange> {
   const organisationId = body.organisationId ?? null;
-  if (organisationId) {
-    const organisation = await db.organisation.findUnique({
-      where: { id: organisationId },
-      select: { id: true },
-    });
-    if (!organisation) throw notFound('Organisation', { organisationId });
-  }
+  if (organisationId) await assertOrganisationExists(db, organisationId);
   const target = organisationId ?? GLOBAL_FLAG_TARGET;
   const flag = await db.featureFlag.upsert({
     where: { key_targetOrganisationId: { key: body.key, targetOrganisationId: target } },

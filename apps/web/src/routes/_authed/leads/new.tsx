@@ -47,6 +47,9 @@ const crumbs = (
 const LEAD_OWNER_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
 export const Route = createFileRoute('/_authed/leads/new')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'lead.create')) return;
     void context.queryClient.query(directoryQueryOptions).catch(ignorePrefetchFailure);

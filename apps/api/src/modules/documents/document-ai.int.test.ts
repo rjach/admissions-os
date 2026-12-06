@@ -90,6 +90,7 @@ async function upload(member: TestMember, studentId: string, itemId: string): Pr
   if (!storageKey) throw new Error('ticket without a key');
   session.storage.put(storageKey);
   await send(member, 'POST', `/students/${studentId}/documents/${ticket.documentId}/complete`);
+  await session.runJobs(member.actor.orgId);
   return ticket.documentId;
 }
 
@@ -234,6 +235,7 @@ function fill(text: string, student: string): string {
 
 const RECORD_ROUTES: [string, Method, string, Record<string, unknown>?][] = [
   ['read the document reading', 'GET', '/students/:student/documents/:document/ai'],
+  ['ask AI to read the document', 'POST', '/students/:student/documents/:document/read'],
   ['reveal the reading', 'POST', '/students/:student/extractions/:extraction/reveal'],
   ['reveal the finding', 'POST', '/students/:student/findings/:finding/reveal'],
   ['decide the finding', 'POST', '/students/:student/findings/:finding/decision', REASON],
@@ -283,6 +285,7 @@ describe('permissions', () => {
   it.each([
     ['GET', '/students/:student/document-ai'],
     ['POST', '/students/:student/consistency-checks'],
+    ['POST', '/students/:student/documents/000000000000000000000000/read'],
   ] as const)('refuses a counsellor %s %s', async (method, url) => {
     session.signInAs(orgA.counsellor);
     const response = await session.request(method, url.replace(':student', ofA.student));
@@ -296,7 +299,8 @@ describe('one file, read and checked', () => {
       aiReading: { available: boolean; reason: string };
       documents: { documentId: string; extraction: { aiProduced: boolean } | null }[];
     }>(orgA.manager, 'GET', `/students/${ofA.student}/document-ai`);
-    expect(view.aiReading).toEqual({ available: false, reason: 'not_set_up' });
+    // The response now also carries the reason in plain words.
+    expect(view.aiReading).toMatchObject({ available: false, reason: 'not_set_up' });
     const read = view.documents.filter((document) => document.extraction !== null);
     expect(read.map((document) => document.documentId).sort()).toEqual(
       [ofA.passport, ofA.citizenship].sort(),

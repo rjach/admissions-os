@@ -52,6 +52,9 @@ const LANGUAGE_OPTIONS = [
 ] as const;
 
 export const Route = createFileRoute('/_authed/students/new')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'student.create')) return;
     void context.queryClient.query(directoryQueryOptions).catch(ignorePrefetchFailure);

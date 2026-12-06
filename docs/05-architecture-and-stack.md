@@ -23,7 +23,8 @@ The stack below was chosen by the founder on 6 December 2026 (ADR-0013) and repl
 | Tests | Vitest unit tests | No end-to-end tests yet |
 | Billing | Dodo Payments outside Nepal; NPR invoices by bank transfer in Nepal | ADR-0005. Not built |
 | Messaging | WhatsApp Cloud API as a Tech Provider | ADR-0008. Not built |
-| AI | Anthropic API through one gateway module | Not built |
+| AI | Anthropic API through one gateway module | Built in area 3; model calls run in background jobs |
+| Background jobs | A job runner on MongoDB in `platform/jobs`, no queue package or broker | See "Background jobs" below |
 
 Exact versions are in each `package.json`. Every package must be on the allowlist in `.claude/allowed-deps.json`.
 
@@ -32,7 +33,6 @@ Exact versions are in each `package.json`. Every package must be on the allowlis
 | Topic | Note |
 |---|---|
 | Sign-in | Needs staff two-factor and one-time codes for students. Until it exists, every tenant route answers "unauthenticated" |
-| Background jobs | Needed for document processing, reminders and webhooks |
 | Hosting | The web app is static files and can go on Vercel or any CDN. The API is a long-running container and cannot run as Vercel functions without changes. The founder handles infrastructure |
 | Interface language | English and Nepali. No library chosen |
 | Portal and admin apps | The student portal and the admin portal will be separate web apps in `apps/`, sharing `packages/` |
@@ -50,6 +50,8 @@ apps/
       auth/                session resolution
       audit/               audit events, written in the transaction of the change
       storage/             document storage interface and the Cloudinary adapter
+      jobs/                the job runner: queue in a transaction, lease, retry, run as the system
+      flags/               feature flags, read for one organisation
       logger.ts            the one logger, with redaction
       errors.ts            typed errors
       context.ts           who is acting, carried through async work
@@ -152,13 +154,28 @@ Two services run the same image (`clamav/clamav:1.5.5-debian13-slim`):
 
 clamd needs about 1 to 2 GB of memory with signatures loaded (measured: 1,018 MiB). Each container is capped at 3 GB because a signature reload briefly holds two copies. The image ships with signatures and freshclam keeps them current.
 
-Not built yet:
+Since area 2b (6 December 2026) the `document.check` job calls `checkUpload` (see "Background jobs" below). Still open:
 
-- Nothing calls `checkUpload`. It waits for the document model, the upload route and background jobs. The caller will save the released key on the document record.
-- Deleting a rejected file is not in a transaction and not audited. `checkUpload` deletes from the store directly. The caller must write the audit event for the check's outcome (release or deletion, with the reason) and record it in the same transaction as the document record change. If the store deletion succeeds and the record update fails, the record points at nothing; the caller must handle that.
-- Files rejected as `unreadable` stay in quarantine with no retry or clean-up. That belongs to the job runner and the retention service.
+- Deleting a rejected file happens in the store before the record says `rejected`. If the record update then fails, the job retries, finds the quarantine file gone, and ends `check_unfinished`. The record stays `pending_check` with nothing behind it; the person sees `failed` and uploads again.
+- Files left in quarantine after a failed check are not cleaned up. That belongs to the retention service.
 - `describe` finds a file by trying Cloudinary's image, raw and video kinds in turn, because uploads use resource type `auto`. Each try is one Admin API call; a check of an allowed file costs one. The account's Admin API rate limit has not been checked against expected volume.
 - CI does not run the ClamAV test. It needs a 1 GB container that CI does not start.
+
+## Background jobs
+
+Work that is slow, talks to a vendor or must survive a restart runs as a job, not in a request. Built in Release 1, area 2b. Code: `apps/api/src/platform/jobs/`.
+
+- **Queue.** `enqueueJob` creates a `Job` row in the caller's transaction: the organisation from the session, a registered kind, a payload of record IDs checked against the kind's schema, and `runAfter`. The request answers at once.
+- **Kinds** are registered at start-up with a payload schema and a retry limit. A job of a kind the runner does not know, or with a payload that does not parse, fails at once (`unknown_kind`, `payload_invalid`). Kinds today: `document.check` (6 attempts), `document.extract` (3), `document.compare` (3).
+- **Claim.** A worker lists active organisations through the directory client, then, in each organisation's tenant context, finds due jobs (queued and due, or running with an expired lease) and claims one with a compare-and-set in a transaction. The claim sets a lease (60 seconds, renewed every 20). Two workers never run the same job; proved on MongoDB in `job-runner.int.test.ts`.
+- **Run.** Each job runs in `runWithContext` with a system actor for its organisation and receives the tenant client, so the tenant guard applies to every query exactly as in a request. Model calls and the virus scan run outside any transaction; the results are saved in short transactions that also check the lease and write the audit event.
+- **Retry.** A failure a handler marks as retryable, a write conflict or an unexpected error is retried after 10 seconds, doubling to at most 15 minutes, until the kind's limit; then the job is `failed`. A tenant guard error ends the job at once and is reported. Only a plain error code is stored, never a message.
+- **Audit.** Changes a job makes are audited with actor kind `system` and the person whose action queued the work (`onBehalfOfUserId`).
+- **Logs** carry job ID, kind, organisation ID, attempt and error code only.
+- **Shutdown.** On SIGTERM the runner stops claiming, waits up to 25 seconds for running jobs, then gives back the leases of any still running so another worker picks them up without waiting for the lease to run out.
+- **Where it runs.** In the API process when `JOB_WORKERS=on` (the default outside production; production must say). `JOB_CONCURRENCY` sets jobs at a time per process (default 2). Several API processes can all run workers.
+
+Limits as built: every worker polls every active organisation every 2 seconds, one query each, which is fine for tens of organisations and not for thousands. Retries have no jitter. Jobs of a suspended organisation wait until it is active again. There is no separate worker process yet.
 
 ## Performance
 

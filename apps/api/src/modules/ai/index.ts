@@ -4,10 +4,12 @@
  * in it (ESLint enforces this): the provider, prices and stores stay internal.
  * Rules: .claude/rules/ai-guardrails.md and docs/07-ai-system.md.
  */
-export { createAiGatewayDeps, type AiGatewaySetup } from './deps';
+export { createAiGatewayDeps, killSwitchFromFlags, type AiGatewaySetup } from './deps';
 export {
   AiGatewayError,
+  checkAiAvailability,
   runAi,
+  type AiAvailability,
   type AiAttachment,
   type AiCallOptions,
   type AiGatewayDeps,

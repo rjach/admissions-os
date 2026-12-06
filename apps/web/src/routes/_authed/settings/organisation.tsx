@@ -26,6 +26,9 @@ const crumbs = (
 );
 
 export const Route = createFileRoute('/_authed/settings/organisation')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'organisation.read')) return;
     await context.queryClient.query(organisationQueryOptions);

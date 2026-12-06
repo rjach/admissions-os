@@ -7,6 +7,7 @@ export * from './auth';
 export * from './document-ai';
 export * from './documents';
 export * from './errors';
+export * from './feature-flags';
 export * from './home';
 export * from './ids';
 export * from './leads';

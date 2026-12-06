@@ -130,9 +130,12 @@ export const EXTRACTION_QUALITY_NOTES = [
 
 /** Why a person cannot ask AI to read a document right now. The step is done by hand. */
 export const AI_READING_UNAVAILABLE_REASONS = [
-  // No provider key, or the run route is not switched on yet.
+  // The `ai.document_reading` flag is not on both for everyone and for this
+  // organisation. AI is off by default; Admissions OS turns it on.
+  'turned_off',
+  // No provider key is configured.
   'not_set_up',
-  // The global or tenant kill switch, or the feature is not on for this organisation.
+  // Switched off for every organisation in the server's configuration.
   'switched_off',
   // The student has not consented to AI processing and to sending data abroad.
   'consent_missing',
@@ -181,6 +184,36 @@ export const ExtractionSummarySchema = z.object({
   needsPersonCount: z.number(),
 });
 
+/** Why the last AI reading of a document did not finish, in terms a person can act on. */
+export const READING_FAILURES = [
+  'turned_off',
+  'not_set_up',
+  'consent_missing',
+  'budget_used',
+  // The AI service did not answer in time, after retries.
+  'ai_did_not_answer',
+  // The answer did not fit the document type or was refused.
+  'answer_not_usable',
+  // A file type or file the model cannot read.
+  'file_not_readable',
+  // A newer file replaced this one before it was read.
+  'document_replaced',
+  'something_went_wrong',
+] as const;
+
+/** A reading asked for and not finished: waiting, running, or given up. Null once it is saved. */
+export const ReadingJobSchema = z.object({
+  status: z.enum(['queued', 'running', 'failed']),
+  failure: z.nullable(z.enum(READING_FAILURES)),
+});
+
+/** What "read this document" answers: the reading is queued, or was already. */
+export const ReadingRequestResultSchema = z.object({
+  studentId: z.string(),
+  documentId: z.string(),
+  status: z.enum(['queued', 'running']),
+});
+
 export const DocumentAiViewSchema = z.object({
   studentId: z.string(),
   documentId: z.string(),
@@ -188,11 +221,30 @@ export const DocumentAiViewSchema = z.object({
   readable: z.boolean(),
   /** The latest reading of this exact file, or null. */
   extraction: z.nullable(ExtractionSummarySchema),
+  /** A reading asked for and not saved yet, or null. Absent from older responses. */
+  reading: z.optional(z.nullable(ReadingJobSchema)),
 });
+
+export type AiReadingUnavailableReason = (typeof AI_READING_UNAVAILABLE_REASONS)[number];
+
+/** What each reason means, in plain words, for the person who cannot use AI reading. */
+export const AI_READING_UNAVAILABLE_EXPLANATIONS_EN: Readonly<
+  Record<AiReadingUnavailableReason, string>
+> = {
+  turned_off:
+    'AI reading is turned off for your organisation. Admissions OS turns it on when your organisation asks. Read the documents by hand.',
+  not_set_up: 'AI reading is not set up yet. Read the documents by hand.',
+  switched_off: 'AI reading is switched off for now. Read the documents by hand.',
+  consent_missing: 'The student has not consented to AI reading. Read the documents by hand.',
+  budget_used:
+    'Your organisation’s AI allowance for this month is used. Read the documents by hand.',
+};
 
 export const AiReadingStatusSchema = z.object({
   available: z.boolean(),
   reason: z.nullable(z.enum(AI_READING_UNAVAILABLE_REASONS)),
+  /** The reason in plain words. Absent from older responses. */
+  explanationEn: z.optional(z.nullable(z.string())),
 });
 
 /** One current document of the file and its latest reading. Bounded by the checklist items. */
@@ -203,6 +255,8 @@ export const FileAiDocumentSchema = z.object({
   nameEn: z.string(),
   readable: z.boolean(),
   extraction: z.nullable(ExtractionSummarySchema),
+  /** A reading asked for and not saved yet, or null. Absent from older responses. */
+  reading: z.optional(z.nullable(ReadingJobSchema)),
 });
 
 export const FileAiViewSchema = z.object({
@@ -360,6 +414,9 @@ export type RevealedFinding = z.infer<typeof RevealedFindingSchema>;
 export type FindingsQuery = z.infer<typeof FindingsQuerySchema>;
 export type ConsistencyRunResult = z.infer<typeof ConsistencyRunResultSchema>;
 export type AiReadingStatus = z.infer<typeof AiReadingStatusSchema>;
+export type ReadingFailure = (typeof READING_FAILURES)[number];
+export type ReadingJob = z.infer<typeof ReadingJobSchema>;
+export type ReadingRequestResult = z.infer<typeof ReadingRequestResultSchema>;
 export type ExtractionReadability = (typeof EXTRACTION_READABILITIES)[number];
 export type ExtractionQualityNote = (typeof EXTRACTION_QUALITY_NOTES)[number];
 export type DateCalendar = (typeof DATE_CALENDARS)[number];

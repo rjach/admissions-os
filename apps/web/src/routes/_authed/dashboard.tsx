@@ -19,6 +19,9 @@ const crumbs = <Crumb current>Dashboard</Crumb>;
 const ALL_BRANCHES = 'all';
 
 export const Route = createFileRoute('/_authed/dashboard')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'dashboard.read')) return;
     await context.queryClient.query(dashboardQueryOptions);

@@ -42,3 +42,40 @@ export async function isFeatureEnabled(
   });
   return decideFeature(flags);
 }
+
+/**
+ * The rule for features that are off unless Admissions OS turns them on for
+ * everyone and for the organisation (AI, founder decision of 6 December 2026):
+ * on only when the global flag exists and is on, and the organisation's flag
+ * exists and is on. A missing flag is off.
+ *
+ * @param flags - The flags for one key that apply: at most one global and one for the organisation
+ */
+export function decideGlobalAndTenant(
+  flags: readonly { targetOrganisationId: string; enabled: boolean }[],
+): boolean {
+  const global = flags.find((flag) => flag.targetOrganisationId === GLOBAL_FLAG_TARGET);
+  const tenant = flags.find((flag) => flag.targetOrganisationId !== GLOBAL_FLAG_TARGET);
+  return global?.enabled === true && tenant?.enabled === true;
+}
+
+/**
+ * Whether a feature under the global-and-tenant rule is on for one organisation.
+ * Reads only the flag rows for that key and that organisation (or global).
+ *
+ * @param globalDb - The global client (flags hold no tenant data)
+ * @param key - The flag key, for example `ai.document_reading`
+ * @param orgId - The organisation the work is for
+ * @returns true only when both flags exist and are on
+ */
+export async function isOnGloballyAndForTenant(
+  globalDb: GlobalDb,
+  key: string,
+  orgId: string,
+): Promise<boolean> {
+  const flags = await globalDb.featureFlag.findMany({
+    where: { key, targetOrganisationId: { in: [GLOBAL_FLAG_TARGET, orgId] } },
+    select: { targetOrganisationId: true, enabled: true },
+  });
+  return decideGlobalAndTenant(flags);
+}

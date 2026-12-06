@@ -203,3 +203,96 @@ export function checklistOf(overrides: Record<string, unknown> = {}) {
 }
 
 export const NO_CHECKLIST = { studentId: STUDENT_ID, checklist: null };
+
+/* ---------- AI reading and findings (area 3) ---------- */
+
+export const EXTRACTION_ID = '00000000000000000000f501';
+export const FINDING_ID = '00000000000000000000f601';
+export const SECOND_DOCUMENT_ID = '00000000000000000000f102';
+
+/** A reading of the synthetic passport: masked, one field low confidence. */
+export function extractionOf(overrides: Record<string, unknown> = {}) {
+  return {
+    id: EXTRACTION_ID,
+    documentId: DOCUMENT_ID,
+    documentType: 'np.passport',
+    aiProduced: true,
+    model: 'synthetic-model',
+    promptVersion: 'document-extract.v1',
+    requestedBy: { id: OFFICER_ID, name: 'Synthetic Officer' },
+    createdAt: '2026-12-03T10:00:00.000Z',
+    readability: 'readable',
+    qualityNotes: [],
+    instructionsFound: false,
+    fields: [
+      {
+        key: 'surname',
+        labelEn: 'Surname',
+        status: 'read',
+        confidence: 'high',
+        calendar: null,
+        page: 1,
+        region: { x: 0.7, y: 0.1, width: 0.2, height: 0.05 },
+        needsPerson: false,
+      },
+      {
+        key: 'date_of_birth',
+        labelEn: 'Date of birth',
+        status: 'read',
+        confidence: 'low',
+        calendar: 'AD',
+        page: 1,
+        region: { x: 0.1, y: 0.8, width: 0.2, height: 0.05 },
+        needsPerson: true,
+      },
+    ],
+    needsPersonCount: 1,
+    ...overrides,
+  };
+}
+
+/** The file's AI view; override what a test cares about. */
+export function fileAiViewOf(overrides: Record<string, unknown> = {}) {
+  return {
+    studentId: STUDENT_ID,
+    aiReading: { available: false, reason: 'not_set_up' },
+    documents: [
+      {
+        documentId: DOCUMENT_ID,
+        checklistItemId: ITEM_ID,
+        documentType: 'np.passport',
+        nameEn: 'Synthetic passport',
+        readable: true,
+        extraction: extractionOf(),
+      },
+    ],
+    openFindingCount: 1,
+    disclaimerEn:
+      'Findings help a person review the file. They do not check whether a document is authentic.',
+    ...overrides,
+  };
+}
+
+/** A finding between the passport and a replaced document known only by its type. */
+export function findingOf(overrides: Record<string, unknown> = {}) {
+  return {
+    id: FINDING_ID,
+    studentId: STUDENT_ID,
+    checkCode: 'field_differs',
+    source: 'rule',
+    aiProduced: true,
+    severity: 'warning',
+    fieldKeys: ['surname'],
+    documents: [
+      { documentId: DOCUMENT_ID, documentType: 'np.passport' },
+      { documentId: SECOND_DOCUMENT_ID, documentType: 'np.citizenship' },
+    ],
+    observationEn: 'The surname differs between Synthetic passport and Citizenship certificate.',
+    status: 'open',
+    resolutionNote: null,
+    decidedBy: null,
+    decidedAt: null,
+    createdAt: '2026-12-03T10:05:00.000Z',
+    ...overrides,
+  };
+}

@@ -1,4 +1,5 @@
 import { findForbiddenWording } from '../ai';
+import type { AuditActor } from '../../platform/audit/audit';
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
@@ -11,9 +12,9 @@ import { studentScope } from '../students';
  */
 export interface FileWork {
   db: TenantTransaction;
-  /** Who is written to the audit log: a user in this organisation. */
-  auditActor: Pick<Actor, 'userId' | 'orgId'>;
-  /** The colleague acting, or null when the student acts from the portal. */
+  /** Who is written to the audit log: a user in this organisation, or the system in a job. */
+  auditActor: AuditActor;
+  /** The colleague acting, or null when the student acts from the portal or a job acts. */
   memberId: string | null;
   requestId: string;
   now: Date;

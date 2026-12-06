@@ -15,6 +15,8 @@ import {
   checklistItem,
   checklistOf,
   DOCUMENT_ID,
+  fileAiViewOf,
+  findingOf,
   illustrationIn,
   ITEM_ID,
   LOOKUPS,
@@ -31,6 +33,11 @@ const PATH = `${STUDENT_PATH}/documents`;
 const CHECKLIST = `GET ${STUDENT_PATH}/checklist`;
 const TICKET = `POST ${STUDENT_PATH}/checklist/items/${ITEM_ID}/upload-ticket`;
 const COMPLETE = `POST ${STUDENT_PATH}/documents/${DOCUMENT_ID}/complete`;
+const CHECK = `GET ${STUDENT_PATH}/documents/${DOCUMENT_ID}/check`;
+
+function uploadOutcome(outcome: string, rejectionReason: string | null = null) {
+  return ok({ documentId: DOCUMENT_ID, studentId: STUDENT_ID, outcome, rejectionReason });
+}
 const SYNTHETIC_UPLOAD_URL = 'https://storage.synthetic.invalid/upload';
 
 function routes(overrides: Record<string, unknown> = {}) {
@@ -165,7 +172,7 @@ describe('student documents tab', () => {
     expect(await screen.findByText(/Past its review date: au\./)).toBeInTheDocument();
   });
 
-  it('uploads a file straight to storage with the ticket, then has it checked', async () => {
+  it('uploads a file straight to storage with the ticket, then waits for its check', async () => {
     vi.stubGlobal('XMLHttpRequest', FakeStorageRequest);
     FakeStorageRequest.autoFinishWith = 200;
     const api = fakeApi(
@@ -175,12 +182,8 @@ describe('student documents tab', () => {
           uploadUrl: SYNTHETIC_UPLOAD_URL,
           fields: { signature: 'synthetic' },
         }),
-        [COMPLETE]: ok({
-          documentId: DOCUMENT_ID,
-          studentId: STUDENT_ID,
-          outcome: 'clean',
-          rejectionReason: null,
-        }),
+        [COMPLETE]: uploadOutcome('pending'),
+        [CHECK]: uploadOutcome('clean'),
       }),
     );
     renderApp(PATH);
@@ -190,6 +193,7 @@ describe('student documents tab', () => {
     expect(lastStorageRequest().url).toBe(SYNTHETIC_UPLOAD_URL);
     expect(lastStorageRequest().body?.get('signature')).toBe('synthetic');
     expect(api.callsTo(COMPLETE)).toHaveLength(1);
+    expect(api.callsTo(CHECK)).toHaveLength(1);
     // The checklist is read again so the new status shows.
     await waitFor(() => expect(api.callsTo(CHECKLIST).length).toBeGreaterThan(1));
   });
@@ -200,12 +204,8 @@ describe('student documents tab', () => {
     fakeApi(
       routes({
         [TICKET]: ok({ documentId: DOCUMENT_ID, uploadUrl: SYNTHETIC_UPLOAD_URL, fields: {} }),
-        [COMPLETE]: ok({
-          documentId: DOCUMENT_ID,
-          studentId: STUDENT_ID,
-          outcome: 'rejected',
-          rejectionReason: 'type',
-        }),
+        [COMPLETE]: uploadOutcome('pending'),
+        [CHECK]: uploadOutcome('rejected', 'type'),
       }),
     );
     renderApp(PATH);
@@ -214,24 +214,21 @@ describe('student documents tab', () => {
     expect(await screen.findByText(/not a PDF, JPEG, PNG or HEIC file/)).toBeInTheDocument();
   });
 
-  it('offers to check again when the check could not finish', async () => {
+  it('runs the check once more when it could not finish', async () => {
     vi.stubGlobal('XMLHttpRequest', FakeStorageRequest);
     FakeStorageRequest.autoFinishWith = 200;
     const api = fakeApi(
       routes({
         [TICKET]: ok({ documentId: DOCUMENT_ID, uploadUrl: SYNTHETIC_UPLOAD_URL, fields: {} }),
-        [COMPLETE]: ok({
-          documentId: DOCUMENT_ID,
-          studentId: STUDENT_ID,
-          outcome: 'pending',
-          rejectionReason: null,
-        }),
+        [COMPLETE]: uploadOutcome('pending'),
+        [CHECK]: uploadOutcome('failed'),
       }),
     );
     renderApp(PATH);
     await screen.findByRole('button', { name: 'Upload' });
     chooseFile();
-    fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/The check could not finish/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(api.callsTo(COMPLETE)).toHaveLength(2));
   });
 
@@ -314,5 +311,69 @@ describe('student documents tab', () => {
     expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('names undecided documents and the facts they need as the facts form does', async () => {
+    fakeApi(
+      routes({
+        [CHECKLIST]: ok(
+          checklistOf({
+            undetermined: [
+              {
+                ruleId: 'np.synthetic_rule_bachelor',
+                documentType: 'np.bachelor',
+                nameEn: 'np.bachelor',
+                missingFacts: ['education.bachelor_completed'],
+              },
+            ],
+          }),
+        ),
+      }),
+    );
+    renderApp(PATH);
+    expect(
+      await screen.findByText("Bachelor's transcript, provisional or degree certificate"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Facts to record: Has completed a bachelor’s degree'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/np\.bachelor/)).not.toBeInTheDocument();
+  });
+
+  it('lists the file’s findings with the disclaimer', async () => {
+    fakeApi(
+      routes({
+        [`GET ${STUDENT_PATH}/document-ai`]: ok(fileAiViewOf()),
+        [`GET ${STUDENT_PATH}/findings?status=open`]: page([findingOf()]),
+      }),
+    );
+    renderApp(PATH);
+    expect(
+      await screen.findByText(
+        'The surname differs between Synthetic passport and Citizenship certificate.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/They do not check whether a document is authentic/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run consistency check' })).toBeInTheDocument();
+  });
+
+  it('keeps uploads working when the findings cannot be loaded', async () => {
+    fakeApi(routes({ [`GET ${STUDENT_PATH}/document-ai`]: apiError('internal') }));
+    renderApp(PATH);
+    expect(
+      await screen.findByRole('heading', { name: 'Could not load the findings' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeInTheDocument();
+  });
+
+  it('tells a counsellor the findings are for file reviewers', async () => {
+    fakeApi(routes({ 'GET /auth/session': ok(sessionAs({ role: 'counsellor' })) }));
+    renderApp(PATH);
+    const heading = await screen.findByRole('heading', {
+      name: 'Document checks are for file reviewers',
+    });
+    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
   });
 });

@@ -93,6 +93,7 @@ describe('loadEnv', () => {
     TRUST_PROXY_HOPS: '1',
     CLAMAV_HOST: 'clamav',
     CLAMAV_PORT: '3310',
+    JOB_WORKERS: 'on',
   };
 
   it('accepts real-looking secrets in production', () => {
@@ -122,6 +123,20 @@ describe('loadEnv', () => {
       AUTH_ENCRYPTION_KEY: DEVELOPMENT_ENCRYPTION_KEY,
     });
     expect(env.AUTH_ENCRYPTION_KEY).toHaveLength(32);
+  });
+
+  it('runs background jobs in the API process by default outside production', () => {
+    expect(loadEnv(validEnv)).toMatchObject({ JOB_WORKERS: 'on', JOB_CONCURRENCY: 2 });
+  });
+
+  it('requires the background job switch in production, with no default', () => {
+    const withoutJobs: Record<string, string> = { ...production };
+    delete withoutJobs.JOB_WORKERS;
+    expect(() => loadEnv(withoutJobs)).toThrow(/JOB_WORKERS: Required in production/);
+  });
+
+  it.each(['0', '17', 'many'])('refuses %s jobs at once', (concurrency) => {
+    expect(() => loadEnv({ ...validEnv, JOB_CONCURRENCY: concurrency })).toThrow(/JOB_CONCURRENCY/);
   });
 
   it('trusts one proxy hop by default', () => {

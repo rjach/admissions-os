@@ -22,19 +22,17 @@ import { type DocumentStorage, type StoredFileKind } from '../../platform/storag
 import { fieldNeedsPerson, type CrossScriptPair, type ReadValue } from './consistency';
 import { sealReadValues, type StoredFieldSummary } from './document-ai-records';
 import { type DocumentAiDependencies, type NameComparer } from './document-ai.service';
-import { loadVisibleFile, type StaffFileWork } from './file-work';
+import { loadVisibleFile, type FileWork, type StaffFileWork } from './file-work';
 
 /**
  * Asking a model to read a document (`docs/07-ai-system.md`, feature 1), and
  * to compare names across scripts (feature 2).
  *
- * NOT ROUTED YET. Every route that changes data runs its handler inside a
- * database transaction with Prisma's five-second limit, and a model reading a
- * passport takes longer. Serving this needs either a route that calls the
- * model outside the transaction (a reviewed change to platform/http/route.ts)
- * or a background job runner. The founder decides which; see the area 3 report.
- * Until then the gateway also refuses every call, because no student's
- * consent to AI processing is recorded yet (area 8).
+ * Run by the `document.extract` background job (document-jobs.ts): a model
+ * reading a passport takes longer than a request's transaction may stay open,
+ * so the job calls the model outside any transaction and saves the reading in
+ * a short one. The gateway still refuses every call until the organisation's
+ * AI flag is on and the student's consent is recorded (area 8).
  */
 
 export interface DocumentReadingDependencies extends DocumentAiDependencies {
@@ -56,15 +54,21 @@ function unreadableFile(documentId: string): AppError {
   });
 }
 
+/**
+ * The current file of one of the student's checklist items, with what the
+ * model needs. Scope is the caller's: a route checks the person may see the
+ * student; a job runs only what such a route queued.
+ *
+ * @throws AppError not_found for anything but a current checklist file of the student
+ */
 async function loadCurrentFile(
-  work: StaffFileWork,
+  db: FileWork['db'],
   request: { studentId: string; documentId: string },
 ) {
-  const student = await loadVisibleFile(work, request.studentId);
-  const document = await work.db.document.findFirst({
+  const document = await db.document.findFirst({
     where: {
       id: request.documentId,
-      studentId: student.id,
+      studentId: request.studentId,
       purpose: 'checklist',
       status: 'current',
     },
@@ -80,12 +84,12 @@ async function loadCurrentFile(
     },
   });
   if (!document?.checklistItemId) throw notFound('Document', { documentId: request.documentId });
-  const item = await work.db.checklistItem.findFirst({
-    where: { id: document.checklistItemId, studentId: student.id },
+  const item = await db.checklistItem.findFirst({
+    where: { id: document.checklistItemId, studentId: request.studentId },
     select: { id: true, documentType: true },
   });
   if (!item) throw notFound('Document', { documentId: request.documentId });
-  return { studentId: student.id, document, item };
+  return { studentId: request.studentId, document, item };
 }
 
 /**
@@ -178,22 +182,40 @@ function toSummary(field: ExtractedFieldOutput, value: ReadValue | undefined): S
   };
 }
 
+/** What a model read from one file, ready to save. Values are sealed only on save. */
+export interface DocumentReading {
+  studentId: string;
+  documentId: string;
+  checklistItemId: string;
+  documentType: string;
+  aiRunId: string;
+  model: string;
+  promptVersion: string;
+  readability: DocumentExtractOutput['readability'];
+  qualityNotes: DocumentExtractOutput['qualityNotes'];
+  instructionsFound: boolean;
+  fields: StoredFieldSummary[];
+  values: ReadValue[];
+}
+
 /**
- * Asks a model to read the current file of one checklist item, and saves the
- * reading against that file with its AiRun: the fields as written, sealed,
- * and their confidence and evidence in clear. The earlier reading of the same
- * file stays, no longer current. Nothing about the student or the item changes.
+ * Asks a model to read the current file of one checklist item. Saves
+ * nothing: a model call takes longer than a transaction may stay open, so the
+ * caller saves the reading afterwards with `saveDocumentReading`.
  *
- * @throws AppError not_found outside scope; invalid_input for a type AI does not read;
- *   ai_unavailable (switched off, no consent, budget, provider down, a file type it cannot read);
- *   ai_output_rejected for an answer that does not fit
+ * @param work - The tenant client (outside a transaction) and the organisation
+ * @param dependencies - Gateway and storage
+ * @param request - The student (already in the caller's scope) and the document
+ * @throws AppError not_found for a document that is not the student's current checklist file;
+ *   invalid_input for a type AI does not read; ai_unavailable (switched off, no consent, budget,
+ *   provider down, a file type it cannot read); ai_output_rejected for an answer that does not fit
  */
-export async function extractDocument(
-  work: StaffFileWork,
-  dependencies: DocumentReadingDependencies,
+export async function readDocumentWithModel(
+  work: { db: FileWork['db']; orgId: string },
+  dependencies: Pick<DocumentReadingDependencies, 'ai' | 'storage'>,
   request: { studentId: string; documentId: string },
-): Promise<{ studentId: string; documentId: string; extractionId: string }> {
-  const { studentId, document, item } = await loadCurrentFile(work, request);
+): Promise<DocumentReading> {
+  const { studentId, document, item } = await loadCurrentFile(work.db, request);
   const documentType = item.documentType;
   if (!isReadableDocumentType(documentType)) {
     throw new AppError('invalid_input', 'AI does not read this document type yet', {
@@ -206,7 +228,7 @@ export async function extractDocument(
   }
   const pages = document.pages ?? 1;
   const bytes = await readCheckedBytes(dependencies.storage, {
-    orgId: work.actor.orgId,
+    orgId: work.orgId,
     documentId: document.id,
     storageKey: document.storageKey,
     kind: document.storedKind,
@@ -225,32 +247,90 @@ export async function extractDocument(
     const value = toReadValue(field);
     return value ? [value] : [];
   });
-  const fields = result.output.fields.map((field) => toSummary(field, toReadValue(field)));
+  return {
+    studentId,
+    documentId: document.id,
+    checklistItemId: item.id,
+    documentType,
+    aiRunId: result.aiRunId,
+    model: result.model,
+    promptVersion: result.promptVersion,
+    readability: result.output.readability,
+    qualityNotes: result.output.qualityNotes,
+    instructionsFound: result.output.instructionsFound,
+    fields: result.output.fields.map((field) => toSummary(field, toReadValue(field))),
+    values,
+  };
+}
+
+/**
+ * Saves a reading against its file, values sealed. The earlier reading of the
+ * same file stays, no longer current. Nothing about the student or the item changes.
+ *
+ * @param work - The transaction and the organisation
+ * @param fieldKey - The key values are sealed with
+ * @param reading - What the model read
+ * @param requestedByMemberId - Who asked, or null for a reading after release
+ * @returns The new reading's ID
+ */
+export async function saveDocumentReading(
+  work: { db: FileWork['db']; orgId: string },
+  fieldKey: DocumentAiDependencies['fieldKey'],
+  reading: DocumentReading,
+  requestedByMemberId: string | null,
+): Promise<string> {
   await work.db.documentExtraction.updateMany({
-    where: { documentId: document.id, current: true },
+    where: { documentId: reading.documentId, current: true },
     data: { current: false },
   });
   const created = await work.db.documentExtraction.create({
     data: {
-      orgId: work.actor.orgId,
-      studentId,
-      documentId: document.id,
-      checklistItemId: item.id,
-      documentType,
-      aiRunId: result.aiRunId,
-      model: result.model,
-      promptVersion: result.promptVersion,
-      readability: result.output.readability,
-      qualityNotes: result.output.qualityNotes,
-      instructionsFound: result.output.instructionsFound,
-      fields,
-      valuesSealed: sealReadValues(dependencies.fieldKey, work.actor.orgId, values),
-      requestedByMemberId: work.memberId,
+      orgId: work.orgId,
+      studentId: reading.studentId,
+      documentId: reading.documentId,
+      checklistItemId: reading.checklistItemId,
+      documentType: reading.documentType,
+      aiRunId: reading.aiRunId,
+      model: reading.model,
+      promptVersion: reading.promptVersion,
+      readability: reading.readability,
+      qualityNotes: reading.qualityNotes,
+      instructionsFound: reading.instructionsFound,
+      fields: reading.fields,
+      valuesSealed: sealReadValues(fieldKey, work.orgId, reading.values),
+      requestedByMemberId,
       current: true,
     },
     select: { id: true },
   });
-  return { studentId, documentId: document.id, extractionId: created.id };
+  return created.id;
+}
+
+/**
+ * Asks a model to read the current file of one checklist item and saves the
+ * reading, in one go. For callers that hold no transaction open across the
+ * call; the background job uses the two steps above.
+ *
+ * @throws AppError not_found outside scope, and every failure of `readDocumentWithModel`
+ */
+export async function extractDocument(
+  work: StaffFileWork,
+  dependencies: DocumentReadingDependencies,
+  request: { studentId: string; documentId: string },
+): Promise<{ studentId: string; documentId: string; extractionId: string }> {
+  const student = await loadVisibleFile(work, request.studentId);
+  const orgWork = { db: work.db, orgId: work.actor.orgId };
+  const reading = await readDocumentWithModel(orgWork, dependencies, {
+    studentId: student.id,
+    documentId: request.documentId,
+  });
+  const extractionId = await saveDocumentReading(
+    orgWork,
+    dependencies.fieldKey,
+    reading,
+    work.memberId,
+  );
+  return { studentId: student.id, documentId: reading.documentId, extractionId };
 }
 
 /**

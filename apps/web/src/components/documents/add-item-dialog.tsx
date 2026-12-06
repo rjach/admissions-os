@@ -16,6 +16,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { addChecklistItem } from '@/lib/documents-actions';
 import { documentFailureMessage } from '@/lib/document-errors';
+import { documentTypeName } from '@/lib/document-type-names';
 
 type ChecklistContent = NonNullable<Checklist['checklist']>;
 
@@ -29,7 +30,10 @@ export function addableDocuments(checklist: ChecklistContent): { value: string; 
     checklist.items.filter((item) => item.inCurrentChecklist).map((item) => item.documentType),
   );
   const candidates = [
-    ...checklist.undetermined.map((rule) => ({ value: rule.documentType, label: rule.nameEn })),
+    ...checklist.undetermined.map((rule) => ({
+      value: rule.documentType,
+      label: documentTypeName(rule.documentType, rule.nameEn),
+    })),
     ...checklist.items
       .filter((item) => !item.inCurrentChecklist)
       .map((item) => ({ value: item.documentType, label: item.nameEn })),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideFeature } from './feature-flags';
+import { decideFeature, decideGlobalAndTenant } from './feature-flags';
 
 describe('decideFeature', () => {
   it.each([
@@ -12,5 +12,23 @@ describe('decideFeature', () => {
     ['both off', [false, false], false],
   ])('%s', (_case, states, expected) => {
     expect(decideFeature(states.map((enabled) => ({ enabled })))).toBe(expected);
+  });
+});
+
+describe('decideGlobalAndTenant', () => {
+  const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const global = (enabled: boolean) => ({ targetOrganisationId: '', enabled });
+  const tenant = (enabled: boolean) => ({ targetOrganisationId: ORG, enabled });
+
+  it.each([
+    ['no flag at all', [], false],
+    ['only the global flag, on', [global(true)], false],
+    ['only the tenant flag, on', [tenant(true)], false],
+    ['global on, tenant off', [global(true), tenant(false)], false],
+    ['global off, tenant on', [global(false), tenant(true)], false],
+    ['both off', [global(false), tenant(false)], false],
+    ['both on', [global(true), tenant(true)], true],
+  ])('%s', (_case, flags, expected) => {
+    expect(decideGlobalAndTenant(flags)).toBe(expected);
   });
 });

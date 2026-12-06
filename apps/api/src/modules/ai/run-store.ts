@@ -49,6 +49,8 @@ export interface AiRunStore {
   settle(orgId: string, period: string, deltaMinorUnits: number): Promise<void>;
   /** @returns The ID of the run record, which saved results refer to */
   record(orgId: string, run: AiRunRecord): Promise<string>;
+  /** The month's spend so far, with reservations held, in US cents. Zero for a month not started. */
+  committedSpend(orgId: string, period: string): Promise<number>;
 }
 
 /**
@@ -104,6 +106,13 @@ export function createAiRunStore(database: Pick<Database, 'tenant'>): AiRunStore
         select: { id: true },
       });
       return created.id;
+    },
+    async committedSpend(orgId, period) {
+      const row = await db.aiBudgetPeriod.findUnique({
+        where: { orgId_period: { orgId, period } },
+        select: { committedMinorUnits: true },
+      });
+      return row?.committedMinorUnits ?? 0;
     },
   };
 }
@@ -164,5 +173,6 @@ export function createInMemoryAiRunStore(priorSpendMinorUnits = 0): InMemoryAiRu
       runs.push({ orgId, ...run });
       return Promise.resolve(inMemoryRunId(runs.length));
     },
+    committedSpend: (orgId, period) => Promise.resolve(committed(orgId, period)),
   };
 }

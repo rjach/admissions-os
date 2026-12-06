@@ -87,7 +87,7 @@ Every model call goes through `modules/ai`:
 5. **Output validation.** Structured output is validated against a schema. Text shown to users passes a blocklist: guarantee language, approval probabilities, accusations.
 6. **Metering.** Tokens and cost per tenant per feature, with plan allowances and a hard cap.
 7. **Logging.** `ai_run` stores metadata, never document content. Prompts are versioned in the repository.
-8. **Kill switch.** Per feature and per tenant.
+8. **Kill switch.** Per feature and per tenant. Since 6 December 2026 it is a feature flag that is off by default (see "Turning AI on").
 
 ### In the code
 
@@ -99,7 +99,7 @@ The production registry holds `document.extract` and `document.consistency` (bel
 
 ### Document reading and consistency (Release 1, area 3)
 
-Built 6 December 2026. Code: `modules/ai/document-purposes.ts`, prompts `document-extract.v1.ts` and `document-consistency.v1.ts`, sets in `modules/ai/evals/sets/`, and in `modules/documents`: `consistency.ts` (the checks), `document-ai.service.ts` (views, reveals, decisions, the consistency run), `document-reading.service.ts` (the model run, not routed yet).
+Built 6 December 2026. Code: `modules/ai/document-purposes.ts`, prompts `document-extract.v1.ts` and `document-consistency.v1.ts`, sets in `modules/ai/evals/sets/`, and in `modules/documents`: `consistency.ts` (the checks), `document-ai.service.ts` (views, reveals, decisions, the consistency run), `document-reading.service.ts` (the model run), `document-jobs.ts` (the `document.extract` and `document.compare` jobs) and `reading-requests.service.ts` (the read route).
 
 | Purpose | Model tier | Sends | Returns |
 |---|---|---|---|
@@ -120,6 +120,19 @@ Passing bars, written in each set before the prompt:
 
 Both sets pass against a provider that behaves as the prompts ask, and fail against providers that guess with confidence, follow injected text, convert a BS date, or call every pair the same name. No real-model run yet.
 
+### Turning AI on (founder decision, 6 December 2026)
+
+Every AI feature is off by default and is turned on from the platform admin portal with the existing feature flags.
+
+- Flag key `ai.document_reading` (`AI_DOCUMENT_READING_FLAG` in `packages/shared/src/feature-flags.ts`) covers `document.extract` and `document.consistency`. `KNOWN_FEATURE_FLAGS` lists the known keys with a label and a description, for the admin portal's pick list.
+- A feature runs for an organisation only when its global flag is on **and** that organisation's tenant flag is on. A missing flag is off. One organisation's flag never turns a feature on for another.
+- The gateway's kill switch reads these flags through `isOnGloballyAndForTenant` in `platform/flags`, which reads only the flag rows for that key and that organisation. Tenant code is not given the admin client. A purpose with no flag is always refused.
+- The flag is the first check: a refusal comes before any provider call, consent or budget check. The file view's `aiReading` reports `turned_off`, with a plain explanation, before any other reason. The order after it is `not_set_up` (no API key), `switched_off` (`AI_DISABLED_PURPOSES`), `consent_missing`, `budget_used`.
+- The read route and the automatic reading after release both respect the flag. A reading job that finds the flag off ends at once with `disabled`, without a model call.
+- The admin portal sets a tenant flag with the existing `POST /admin/flags` (organisation and key), audited as `flag.set` in the platform audit. No admin route was added.
+- **Consent stays.** Even with both flags on, every call about a student is refused until consent is recorded (area 8).
+- **BS dates:** conversion is skipped for now; behaviour is unchanged (above).
+
 ### Open before the first real AI feature
 
 Recorded 6 December 2026 from the AI evaluator's review of the gateway, updated with area 3.
@@ -130,7 +143,7 @@ Recorded 6 December 2026 from the AI evaluator's review of the gateway, updated 
 - **A real-model baseline.** No set has been run against the real model yet. The first run with a key sets the baseline the drop check compares with, and measures tokens per page with `count_tokens` to replace the assumed bound of 8,000.
 - **Per-plan allowances.** The monthly cap is one value for every organisation (`AI_MONTHLY_BUDGET_MINOR_UNITS`). Allowances per plan come with billing.
 - **Consent.** Built in the gateway as `hasAiConsent`. No consent record exists until the student portal (area 8), so every call about a student is refused until then.
-- **The run route.** Asking a model to read a document is not served: every route that changes data runs inside a database transaction with Prisma's five-second limit, and a model call takes longer. It needs a route that calls the model outside the transaction (a reviewed change to `platform/http/route.ts`) or a background job runner. Automatic reading after release waits for the same decision.
+- **The run route.** Served since area 2b (6 December 2026) as a background job: `POST /students/:studentId/documents/:documentId/read` (permission `document_ai.run`, audited `document.read_request`) queues a `document.extract` job and answers `queued` or `running`. The model is called by the job, outside any transaction; the reading is saved in a short transaction with `document.extract`, and a `document.compare` job then runs the consistency comparison (`consistency.run`). A reading already queued or running is not queued twice. After a clean upload check, a reading is queued automatically when AI reading is available for the student and the document type is one AI reads.
 
 ## Model choice
 

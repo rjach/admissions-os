@@ -1,6 +1,43 @@
 import { runWithContext, type Actor } from '../context';
 import type { Database, TenantTransaction } from '../db/database';
 
+/**
+ * Who an audit event names. A member by default; a background job of the
+ * system when `kind` is `system`, with the person whose action queued it.
+ */
+export type AuditActor = Pick<Actor, 'userId' | 'orgId'> & {
+  kind?: 'system';
+  /** For a system actor: the user whose action queued the work, or null. */
+  onBehalfOfUserId?: string | null;
+};
+
+/**
+ * Stands in for "Admissions OS itself" in a tenant's audit log: a background
+ * job such as the upload check. Not a user, and distinct from support.
+ */
+export const SYSTEM_ACTOR_ID = '000000000000000000000001';
+
+/**
+ * The audit actor for a background job in one organisation.
+ *
+ * @param orgId - The organisation the job belongs to
+ * @param onBehalfOfUserId - The user whose action queued the job, or null
+ */
+export function systemAuditActor(orgId: string, onBehalfOfUserId: string | null): AuditActor {
+  return { userId: SYSTEM_ACTOR_ID, orgId, kind: 'system', onBehalfOfUserId };
+}
+
+/** The fields that name the actor on an audit event row. */
+function actorFields(actor: AuditActor) {
+  const base = { orgId: actor.orgId, actorUserId: actor.userId };
+  if (actor.kind !== 'system') return base;
+  return {
+    ...base,
+    actorKind: 'system' as const,
+    ...(actor.onBehalfOfUserId ? { onBehalfOfUserId: actor.onBehalfOfUserId } : {}),
+  };
+}
+
 export interface AuditedChange {
   /** What happened, as `resource.verb`, for example `branch.create`. */
   action: string;
@@ -21,14 +58,13 @@ export interface AuditedChange {
  */
 export async function recordAudit(
   transaction: TenantTransaction,
-  actor: Pick<Actor, 'userId' | 'orgId'>,
+  actor: AuditActor,
   requestId: string,
   change: AuditedChange,
 ): Promise<void> {
   await transaction.auditEvent.create({
     data: {
-      orgId: actor.orgId,
-      actorUserId: actor.userId,
+      ...actorFields(actor),
       action: change.action,
       resourceType: change.resourceType,
       resourceId: change.resourceId,
@@ -49,15 +85,14 @@ export async function recordAudit(
  */
 export async function recordAuditEvents(
   transaction: TenantTransaction,
-  actor: Pick<Actor, 'userId' | 'orgId'>,
+  actor: AuditActor,
   requestId: string,
   changes: readonly AuditedChange[],
 ): Promise<void> {
   if (changes.length === 0) return;
   await transaction.auditEvent.createMany({
     data: changes.map((change) => ({
-      orgId: actor.orgId,
-      actorUserId: actor.userId,
+      ...actorFields(actor),
       action: change.action,
       resourceType: change.resourceType,
       resourceId: change.resourceId,

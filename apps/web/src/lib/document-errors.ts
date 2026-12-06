@@ -64,3 +64,20 @@ export function refusedGates(error: unknown): StudentStageGate[] {
     .map((issue) => STUDENT_STAGE_GATES.find((gate) => gate === issue.message))
     .filter((gate): gate is StudentStageGate => gate !== undefined);
 }
+
+/**
+ * The sentence for a failed AI reading, reveal, decision or check. AI being
+ * unavailable is said plainly, with what still works.
+ *
+ * @param error - What the mutation threw
+ * @param fallback - The whole sentence when nothing more specific applies
+ */
+export function documentAiFailureMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.code === 'ai_unavailable') {
+    return 'AI reading is not available right now. Read the document yourself; review and approval work as usual.';
+  }
+  if (error instanceof ApiError && error.code === 'conflict') {
+    return 'Someone decided this while you were looking. The findings have been refreshed.';
+  }
+  return documentFailureMessage(error, fallback);
+}

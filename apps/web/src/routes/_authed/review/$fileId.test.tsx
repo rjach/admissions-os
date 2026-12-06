@@ -6,8 +6,10 @@ import {
   checklistItem,
   checklistOf,
   DOCUMENT_ID,
+  fileAiViewOf,
   illustrationIn,
   LOOKUPS,
+  page,
   SECOND_ITEM_ID,
   STUDENT,
   STUDENT_ID,
@@ -21,7 +23,12 @@ const DOCUMENT_PATH = `${STUDENT_PATH}/documents/${DOCUMENT_ID}`;
 const WAITING = checklistOf({
   fileReviewState: 'documents_awaiting_review',
   items: [
-    checklistItem({ id: SECOND_ITEM_ID, nameEn: 'Synthetic marksheet', documentType: 'np.synthetic_marksheet', status: 'approved' }),
+    checklistItem({
+      id: SECOND_ITEM_ID,
+      nameEn: 'Synthetic marksheet',
+      documentType: 'np.synthetic_marksheet',
+      status: 'approved',
+    }),
     checklistItem({ status: 'uploaded', currentDocument: SYNTHETIC_VERSION }),
   ],
 });
@@ -42,9 +49,14 @@ describe('review of one file', () => {
   it('opens on the first document waiting for review, beside the file’s list', async () => {
     fakeApi(routes());
     renderApp(PATH);
-    expect(await screen.findByRole('heading', { level: 2, name: 'Synthetic passport' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Synthetic passport' }),
+    ).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Documents in this file' });
-    expect(within(nav).getByRole('link', { name: /Synthetic passport/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: /Synthetic passport/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('approves the current version of a document', async () => {
@@ -75,7 +87,11 @@ describe('review of one file', () => {
 
   it('explains wording the API refuses in a return reason', async () => {
     fakeApi(
-      routes({ [`POST ${DOCUMENT_PATH}/return`]: apiError('invalid_input', [{ path: 'body.reason', message: 'x' }]) }),
+      routes({
+        [`POST ${DOCUMENT_PATH}/return`]: apiError('invalid_input', [
+          { path: 'body.reason', message: 'x' },
+        ]),
+      }),
     );
     renderApp(PATH);
     fireEvent.click(await screen.findByRole('button', { name: 'Return with a reason' }));
@@ -84,30 +100,47 @@ describe('review of one file', () => {
       target: { value: 'Synthetic reason with refused wording.' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Return document' }));
-    expect(await within(dialog).findByText(/Say what is missing or what differs/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(/Say what is missing or what differs/),
+    ).toBeInTheDocument();
   });
 
-  it('shows no findings yet, with the note that findings do not verify authenticity', async () => {
-    fakeApi(routes());
+  it('shows the findings disclaimer beside the document, never a verdict', async () => {
+    fakeApi(
+      routes({
+        [`GET ${STUDENT_PATH}/document-ai`]: ok(fileAiViewOf()),
+        [`GET ${STUDENT_PATH}/findings?documentId=${DOCUMENT_ID}&status=open`]: page([]),
+      }),
+    );
     renderApp(PATH);
-    const heading = await screen.findByRole('heading', { name: 'No findings yet' });
-    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
-    expect(screen.getByText(/do not verify whether a document is authentic/)).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'No open findings' });
+    expect(
+      screen.getByText(/They do not check whether a document is authentic/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/fake|fraud|forged/i)).not.toBeInTheDocument();
   });
 
   it('opens a PDF in a new tab, never in the address of this page', async () => {
     const replace = vi.fn();
-    vi.stubGlobal('open', vi.fn(() => ({ opener: {}, location: { replace }, close: vi.fn() })));
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => ({ opener: {}, location: { replace }, close: vi.fn() })),
+    );
     fakeApi(
       routes({
-        [`POST ${DOCUMENT_PATH}/download-link`]: ok({ documentId: DOCUMENT_ID, url: 'https://storage.synthetic.invalid/d', expiresInSeconds: 120 }),
+        [`POST ${DOCUMENT_PATH}/download-link`]: ok({
+          documentId: DOCUMENT_ID,
+          url: 'https://storage.synthetic.invalid/d',
+          expiresInSeconds: 120,
+        }),
         [`POST ${DOCUMENT_PATH}/start-review`]: changed,
       }),
     );
     const { router } = renderApp(PATH);
     fireEvent.click(await screen.findByRole('button', { name: 'Open in a new tab' }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('https://storage.synthetic.invalid/d'));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('https://storage.synthetic.invalid/d'),
+    );
     expect(router.state.location.href).not.toContain('storage.synthetic.invalid');
   });
 
@@ -115,14 +148,19 @@ describe('review of one file', () => {
     const api = fakeApi(
       routes({
         [`GET ${STUDENT_PATH}/checklist`]: ok(
-          checklistOf({ fileReviewState: 'ready_for_approval', items: [checklistItem({ status: 'approved', currentDocument: SYNTHETIC_VERSION })] }),
+          checklistOf({
+            fileReviewState: 'ready_for_approval',
+            items: [checklistItem({ status: 'approved', currentDocument: SYNTHETIC_VERSION })],
+          }),
         ),
         [`POST ${STUDENT_PATH}/file-approval`]: ok({ studentId: STUDENT_ID, approvalId: 'a1' }),
       }),
     );
     renderApp(PATH);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve the file' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Approve the file of Synthetic Student?' });
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Approve the file of Synthetic Student?',
+    });
     expect(api.callsTo(`POST ${STUDENT_PATH}/file-approval`)).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve the file' }));
     await waitFor(() => expect(api.callsTo(`POST ${STUDENT_PATH}/file-approval`)).toHaveLength(1));
@@ -131,22 +169,30 @@ describe('review of one file', () => {
   it('says why the file cannot be approved when the API refuses', async () => {
     fakeApi(
       routes({
-        [`GET ${STUDENT_PATH}/checklist`]: ok(checklistOf({ fileReviewState: 'ready_for_approval' })),
-        [`POST ${STUDENT_PATH}/file-approval`]: apiError('conflict', [{ path: 'file', message: 'open_findings' }]),
+        [`GET ${STUDENT_PATH}/checklist`]: ok(
+          checklistOf({ fileReviewState: 'ready_for_approval' }),
+        ),
+        [`POST ${STUDENT_PATH}/file-approval`]: apiError('conflict', [
+          { path: 'file', message: 'open_findings' },
+        ]),
       }),
     );
     renderApp(PATH);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve the file' }));
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve the file' }));
-    expect(await within(dialog).findByText('Some findings are still open. Look at each one first.')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('Some findings are still open. Look at each one first.'),
+    ).toBeInTheDocument();
   });
 
   it('keeps file approval unavailable until every document is settled', async () => {
     fakeApi(routes());
     renderApp(PATH);
     expect(await screen.findByRole('button', { name: 'Approve the file' })).toBeDisabled();
-    expect(screen.getByText('Possible once every document is approved or not applicable.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Possible once every document is approved or not applicable.'),
+    ).toBeInTheDocument();
   });
 
   it('shows a not-found state for a file outside the person’s scope', async () => {

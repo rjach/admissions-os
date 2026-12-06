@@ -31,6 +31,9 @@ import { ROLE_LABELS } from '@/lib/roles';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 
 export const Route = createFileRoute('/_authed/settings/team')({
+  // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
+  // out of the first download (initial script budget, frontend.md).
+  codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     // Hiding is for display only; the API refuses the list for other roles anyway.
     if (!can(context.session.role, 'member.read')) return;
