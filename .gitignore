@@ -10,3 +10,11 @@ coverage/
 .DS_Store
 .vite/
 *.tsbuildinfo
+
+# rstack: local-only ledgers (meeting notes can name people)
+.rstack/decisions.tsv
+.rstack/verify/
+.rstack/artifacts/
+.rstack/qa/*/evidence/
+.rstack/standups/
+.rstack/meetings/
