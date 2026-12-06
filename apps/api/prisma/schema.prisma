@@ -37,6 +37,22 @@ enum Role {
   front_desk
 }
 
+/// How one AI gateway call ended. Mirrors AI_RUN_OUTCOMES in src/modules/ai.
+enum AiRunOutcome {
+  ok
+  purpose_unregistered
+  disabled
+  unavailable
+  budget_exhausted
+  input_invalid
+  input_too_large
+  provider_error
+  timeout
+  model_refused
+  output_invalid
+  wording_blocked
+}
+
 // ---------- Global models: no orgId, reachable only through globalDb ----------
 
 /// A consultancy. The tenant.
@@ -106,4 +122,27 @@ model AuditEvent {
   @@index([orgId, occurredAt])
   @@index([orgId, resourceType, resourceId])
   @@map("audit_events")
+}
+
+/// One call through the AI gateway, for metering, budgets and evaluation.
+/// Metadata only: never a prompt, an input, an output or document content.
+/// Retention: 13 months (docs/04-data-model.md).
+model AiRun {
+  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String       @db.ObjectId
+  purposeId      String
+  promptVersion  String
+  model          String
+  inputTokens    Int
+  outputTokens   Int
+  /// Integer minor units of costCurrency. Rounded up, so budgets never undercount.
+  costMinorUnits Int
+  costCurrency   String
+  durationMs     Int
+  outcome        AiRunOutcome
+  createdAt      DateTime     @default(now())
+
+  // Serves the monthly spend sum for the budget check and the per-tenant usage list.
+  @@index([orgId, createdAt])
+  @@map("ai_runs")
 }
