@@ -97,3 +97,11 @@ export const OWNER_SESSION: Session = {
 export function sessionAs(overrides: Partial<Session>): Session {
   return { ...OWNER_SESSION, ...overrides };
 }
+
+/** A day with nothing due: what `/today` answers for a new organisation. */
+export const EMPTY_TODAY = {
+  until: '2026-12-13T00:00:00.000Z',
+  tasks: { total: 0, items: [] },
+  followUps: { total: 0, items: [] },
+  filesWaitingOnMe: { total: 0, items: [] },
+};
