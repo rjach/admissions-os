@@ -7,6 +7,8 @@ import rateLimit from '@fastify/rate-limit';
 import type { ApiErrorBody } from '@aos/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import type { Env } from '../../config/env';
+import { usesSecureAdminCookies } from '../admin-auth/admin-session';
+import { usesSecureCookies } from '../auth/session-cookie';
 import { AppError } from '../errors';
 import { ADMIN_PATH_PREFIX, type RegisteredRoute, type RouteDependencies } from './route';
 
@@ -14,19 +16,19 @@ const BODY_LIMIT_BYTES = 1024 * 1024;
 const RATE_LIMIT_MAX_REQUESTS = 300;
 const RATE_LIMIT_WINDOW = '1 minute';
 const HTTP_TOO_MANY_REQUESTS = 429;
+const DEFAULT_PROXY_HOPS = 1;
 const HTTP_INTERNAL_ERROR = 500;
 const HTTP_BAD_REQUEST = 400;
 export const API_PREFIX = '/api';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const PRODUCTION = 'production';
-const HTTPS_PREFIX = 'https:';
 
 export interface AppDependencies extends Omit<
   RouteDependencies,
   'secureCookies' | 'secureAdminCookies'
 > {
-  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> & Partial<Pick<Env, 'ADMIN_ORIGIN'>>;
+  env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> &
+    Partial<Pick<Env, 'ADMIN_ORIGIN' | 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
 }
@@ -77,6 +79,11 @@ function registerErrorHandling(app: FastifyInstance): void {
       .status(HTTP_INTERNAL_ERROR)
       .send(errorBody('internal', 'Something went wrong', request.id));
   });
+}
+
+/** Trusts the given number of proxy hops, counted from the connection inwards. */
+function trustNearestHops(hops: number): (address: string, hop: number) => boolean {
+  return (_address, hop) => hop < hops;
 }
 
 function originOf(value: string | undefined): string | null {
@@ -148,8 +155,9 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
     loggerInstance: logger,
     genReqId: () => randomUUID(),
     bodyLimit: BODY_LIMIT_BYTES,
-    // Behind a reverse proxy in every deployed environment; needed for the real client address.
-    trustProxy: true,
+    // A number, never true: true would trust every address in X-Forwarded-For,
+    // including ones the client wrote, and let it choose its own rate-limit key.
+    trustProxy: trustNearestHops(env.TRUST_PROXY_HOPS ?? DEFAULT_PROXY_HOPS),
   });
 
   await app.register(helmet);
@@ -161,8 +169,10 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   registerErrorHandling(app);
   refuseCrossSiteChanges(app, env.WEB_ORIGIN, env.ADMIN_ORIGIN);
 
-  const secureCookies = env.NODE_ENV === PRODUCTION;
-  const secureAdminCookies = secureCookies || (env.ADMIN_ORIGIN?.startsWith(HTTPS_PREFIX) ?? false);
+  const secureCookies = usesSecureCookies(env);
+  const secureAdminCookies = env.ADMIN_ORIGIN
+    ? usesSecureAdminCookies({ NODE_ENV: env.NODE_ENV, ADMIN_ORIGIN: env.ADMIN_ORIGIN })
+    : secureCookies;
   await app.register(
     (api, _options, done) => {
       for (const register of routes) {

@@ -348,6 +348,16 @@ describe('cross-site refusal between the two apps', () => {
     expect(response.statusCode).not.toBe(200);
   });
 
+  it('refuses an admin change with Origin: null, even with a referer from the admin portal', async () => {
+    const app = await appWith([adminSignIn], fakeDatabase().db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/admin/auth/ping',
+      headers: { origin: 'null', referer: `${ADMIN_ORIGIN}/tenants` },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+
   it('refuses a customer change from the admin portal origin', async () => {
     const app = await appWith([customerChange], fakeDatabase().db);
     const response = await app.inject({

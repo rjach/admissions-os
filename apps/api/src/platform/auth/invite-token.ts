@@ -10,6 +10,13 @@ const SEPARATOR = '.';
 const PARTS = 3;
 const MIN_SECRET_LENGTH = 32;
 
+/**
+ * Wrong tries allowed across every invite one membership is ever sent.
+ * Sending the invite again does not reset the count, so neither the inviting
+ * organisation nor a link holder gets more guesses by resending.
+ */
+export const MAX_INVITE_FAILURES = 5;
+
 export interface InviteToken {
   orgId: string;
   membershipId: string;

@@ -46,7 +46,7 @@ export async function buildAdminApp(
     env: { WEB_ORIGIN, ADMIN_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: options.logger ?? createLogger({ level: 'silent', pretty: false }),
     db,
-    resolveSession: createSessionResolver(db, clock.now),
+    resolveSession: createSessionResolver(db, clock.now, false),
     resolveAdminSession: createAdminSessionResolver(db.adminAuth, clock.now, false),
     routes: createRoutes({
       db,

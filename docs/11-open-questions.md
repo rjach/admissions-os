@@ -43,6 +43,7 @@ Things we do not know yet. Each has an owner and a way to close it. When one clo
 | T6 | Vercel limits for upload and long jobs on the chosen plan | Check current limits |
 | T7 | Per-tenant data region for Australian customers | Decide when the first Australian customer asks |
 | T8 | Auth library fit for portal one-time codes at scale | Spike |
+| T9 | Staff invites are not bound to a verified email. Whoever holds the invite link can accept it; the email on the invite is not proven to belong to that person. Known gap since 6 December 2026. Consequences until it closes: (1) a consultancy can invite any email that has no account yet, accept its own link and set that person's password; the person's real employer then gets "sign in to accept" for an account the person cannot open. (2) A consultancy can learn whether an email has an account elsewhere: it invites the email and opens its own link with the right secret; `sign_in_to_accept` means an account exists, `not_found` means another consultancy has an invite open for that person. (3) Five wrong tries across all invites to one membership stop that organisation inviting the person again; unblocking it is a support action we have not built | Choose an email vendor, then send the invite by email and confirm the address before the first password is set. Then give the same answer to every invite outcome a link holder can see, and build the support action for (3) |
 
 ## Legal (for counsel)
 

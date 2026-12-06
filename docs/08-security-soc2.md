@@ -34,14 +34,16 @@ Mapped to the SOC 2 common criteria so evidence is easy to find.
 ### Access control (CC6)
 - Authentication: staff two-factor mandatory (authenticator app or passkey); owners can enforce it but cannot disable it. Portal: one-time code to verified phone or email.
 - Passwords, where used: checked against breach lists; hashed with a memory-hard algorithm by the auth library.
-- Sessions: HttpOnly, Secure, SameSite cookies; idle timeout 30 minutes for the portal, 12 hours for staff; absolute timeout 7 days; revoked on role change, deactivation and password change.
+- Sessions: HttpOnly, Secure, SameSite cookies (named `__Host-aos_session` when Secure: in production and whenever the web app is served over https); idle timeout 30 minutes for the portal, 12 hours for staff; absolute timeout 7 days; revoked on role change, deactivation and password change.
 - Authorisation: deny by default. One function, `can(actor, action, resource)`, used by every service. Permission matrix is a tested table.
 - Record scoping: counsellors see their students; managers their branch; finance sees money views with identity masked where not needed.
-- Rate limiting and lockout on login, one-time codes, invite acceptance and search.
+- Rate limiting and lockout on login, one-time codes, invite acceptance and search. The rate-limit key is the client address read a set number of proxy hops from the right of `X-Forwarded-For`; production must state that number (`TRUST_PROXY_HOPS`) and has no default.
+- Two-factor setup: a setup code is confirmed only from the pending session that created the secret. A secret replaced by another pending session cannot be confirmed from the first.
+- Known gap (6 December 2026): a staff invite is not bound to a verified email until an email vendor is chosen. The link holder can accept it. Mitigations now: the token is single-use, hashed, expires, travels only in the URL fragment, accepting starts a session that can only set up two-factor (once, within 10 minutes; starting over needs the password again), a person who already has an account accepts only from their own signed-in session, and five wrong tries, counted across every invite ever sent to that membership, stop its invites working (sending again does not reset the count). A wrong try on an invite counts only against the invite, never against the invited person's sign-in lockout, and is audited in the inviting organisation, with the signed-in person's ID when there is one. A person invited by one organisation cannot have their first password set through another organisation's invite while the first is pending. Tracked as T9 in `11-open-questions.md`.
 - Internal access: the admin portal (`12-platform-admin.md`) has its own login, mandatory two-factor and its own database role, which can read account, billing and usage tables but no student tables. Reading student data requires a customer-approved request, a reason, a time limit, and writes audit events visible to the customer. Plan changes and suspensions are audited and shown to the tenant.
 
 ### Tenant isolation (CC6)
-As in `05-architecture-and-stack.md`: one guarded database client that adds the organisation to every call and checks every result, storage prefix checks, and isolation tests on every change. MongoDB does not enforce any of this itself, so that code and its tests are the control.
+As in `05-architecture-and-stack.md`: one guarded database client that adds the organisation to every call and checks every result, storage prefix checks, and isolation tests on every change. MongoDB does not enforce any of this itself, so that code and its tests are the control. Route handlers reach global models only through the directory client: named fields, no sessions or credentials, and writes limited to the organisation in the request context (create a person for it, or add it to a person's list; never change an email or remove an organisation).
 
 ### Encryption (CC6)
 - TLS everywhere; HSTS.

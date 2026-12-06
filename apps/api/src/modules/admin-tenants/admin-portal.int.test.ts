@@ -19,6 +19,7 @@ import {
 } from '../../test/admin-harness';
 import {
   acceptAndEnrol,
+  base32Decode,
   get,
   post,
   SYNTHETIC_PASSWORD,
@@ -122,6 +123,55 @@ describe('admin sign-in', () => {
   });
 });
 
+describe('admin two-factor setup', () => {
+  async function pendingSession(email: string): Promise<string> {
+    const signedIn = await adminPost(app, '/admin/auth/sign-in', {
+      email,
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(signedIn.json()).toEqual({ next: 'enrol_two_factor' });
+    return adminCookieFrom(signedIn);
+  }
+
+  it('creates the secret once per sign-in', async () => {
+    const staff = await createActiveStaff(db, ['support'], 'enrol-once');
+    const pending = await pendingSession(staff.email);
+    const first = await adminPost(app, '/admin/auth/two-factor/enrol', undefined, pending);
+    expect(first.statusCode).toBe(200);
+    const second = await adminPost(app, '/admin/auth/two-factor/enrol', undefined, pending);
+    expect(second.statusCode).toBe(409);
+  });
+
+  it('confirms a setup code only from the sign-in that created the secret', async () => {
+    const staff = await createActiveStaff(db, ['support'], 'enrol-bound');
+    const victim = await pendingSession(staff.email);
+    const attacker = await pendingSession(staff.email);
+    const victimSecret = await adminPost(app, '/admin/auth/two-factor/enrol', undefined, victim);
+    expect(victimSecret.statusCode).toBe(200);
+    const attackerSecret = await adminPost(
+      app,
+      '/admin/auth/two-factor/enrol',
+      undefined,
+      attacker,
+    );
+    expect(attackerSecret.statusCode).toBe(200);
+
+    const secret = base32Decode(attackerSecret.json<{ secret: string }>().secret);
+    const fromVictim = await adminPost(
+      app,
+      '/admin/auth/two-factor/enrol/confirm',
+      { code: totpAt(secret, clock.now()) },
+      victim,
+    );
+    expect(fromVictim.statusCode).toBe(409);
+    const stored = await db.adminAuth.platformStaff.findUnique({
+      where: { id: staff.id },
+      select: { totpEnabledAt: true },
+    });
+    expect(stored?.totpEnabledAt).toBeNull();
+  });
+});
+
 describe('the wall between customer and admin sessions', () => {
   let customerCookie: string;
   let organisationId: string;
@@ -129,7 +179,7 @@ describe('the wall between customer and admin sessions', () => {
   beforeAll(async () => {
     const tenant = await createTenant('wall');
     organisationId = tenant.organisationId;
-    const signedIn = await acceptAndEnrol(app, clock, tenant.inviteUrl, tenant.body.ownerEmail);
+    const signedIn = await acceptAndEnrol(app, clock, tenant.inviteUrl);
     customerCookie = signedIn.cookie;
   });
 
@@ -201,7 +251,7 @@ describe('create tenant and the handoff to the owner', () => {
     const tenant = await createTenant('handoff');
     expect(tenant.inviteUrl).toMatch(/^http:\/\/localhost:5173\/accept-invite#token=/);
 
-    const ownerSession = await acceptAndEnrol(app, clock, tenant.inviteUrl, tenant.body.ownerEmail);
+    const ownerSession = await acceptAndEnrol(app, clock, tenant.inviteUrl);
     const session = await get(app, '/auth/session', ownerSession.cookie);
     expect(session.json()).toMatchObject({
       organisation: { id: tenant.organisationId, name: 'Synthetic handoff' },
@@ -279,7 +329,7 @@ describe('create tenant and the handoff to the owner', () => {
 describe('plan and price changes', () => {
   it('writes the plan change, the admin audit event and the tenant copy, and the owner sees it', async () => {
     const tenant = await createTenant('plan');
-    const ownerSession = await acceptAndEnrol(app, clock, tenant.inviteUrl, tenant.body.ownerEmail);
+    const ownerSession = await acceptAndEnrol(app, clock, tenant.inviteUrl);
 
     const changed = await adminPost(
       app,

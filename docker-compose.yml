@@ -46,10 +46,12 @@ services:
       DATABASE_URL: mongodb://mongo:27017/admissions_os?replicaSet=rs0
       WEB_ORIGIN: http://localhost:8080
       ADMIN_ORIGIN: http://localhost:8081
-      # Local-only placeholder. A real deployment supplies its own secret.
+      # Local-only placeholders. The API refuses both when NODE_ENV=production.
       COOKIE_SECRET: local-development-only-not-a-real-secret
-      # Local-only placeholder: base64 of "local-dev-only-key-not-a-secret!".
+      # base64 of "local-dev-only-key-not-a-secret!".
       AUTH_ENCRYPTION_KEY: bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=
+      # One proxy: the web or admin container's nginx.
+      TRUST_PROXY_HOPS: 1
     depends_on:
       mongo:
         condition: service_healthy

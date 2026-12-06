@@ -14,8 +14,8 @@ import { createTenant, describeTenant, listTenants } from './admin-tenants.servi
 
 export interface AdminTenantDependencies {
   clock: Clock;
-  /** Create tenant writes the first branch and owner invite through the tenant client. */
-  db: Database;
+  /** Create tenant writes the first branch and owner invite through the tenant client and directory. */
+  db: Pick<Database, 'tenant' | 'directory'>;
   /** The owner's invite link points at the customer web app. */
   webOrigin: string;
 }
@@ -23,7 +23,7 @@ export interface AdminTenantDependencies {
 /**
  * The tenants list, tenant detail and create tenant.
  *
- * @param dependencies - Clock, database (for the tenant side of create) and web origin
+ * @param dependencies - Clock, tenant client and directory (for the tenant side of create) and web origin
  * @returns The routes, for routes.ts
  */
 export function adminTenantRoutes(dependencies: AdminTenantDependencies): RegisteredRoute[] {

@@ -59,6 +59,11 @@ const WRONG_CREDENTIALS = 'Email or password is wrong';
 const WRONG_CODE = 'That code is not valid';
 const SIGN_IN_FIRST = 'Sign in to continue';
 const INVALID_INVITE = 'This invite is not valid or has expired';
+const START_ENROLMENT_FIRST = 'Start two-factor setup first';
+const ENROLMENT_ALREADY_STARTED =
+  'Two-factor setup has already started. Sign in again to start over';
+const ENROLMENT_REPLACED =
+  'Two-factor setup was started again from another sign-in. Sign in again to start over';
 const BREACHED_PASSWORD =
   'This password appears in a known data breach. Choose a different password';
 
@@ -126,10 +131,17 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
     return session;
   }
 
-  async function claimTotpStep(staffId: string, step: number, enableAt: Date | null) {
+  /**
+   * Stores the step of an accepted code and clears the failure count, unless
+   * another request used this step or a later one first. Enabling also needs
+   * the secret to still be this session's, in the same update, so a secret
+   * swapped in after the check is never turned on.
+   */
+  async function claimTotpStep(session: StoredAdminSession, step: number, enableAt: Date | null) {
     const claimed = await adminAuth.platformStaff.updateMany({
       where: {
-        id: staffId,
+        id: session.staffId,
+        ...(enableAt ? { totpEnrolmentSessionId: session.id } : {}),
         AND: [
           {
             OR: [
@@ -145,7 +157,7 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
         lastTotpStep: step,
         failedSignInCount: 0,
         lockedUntil: null,
-        ...(enableAt ? { totpEnabledAt: enableAt } : {}),
+        ...(enableAt ? { totpEnabledAt: enableAt, totpEnrolmentSessionId: null } : {}),
       },
     });
     return claimed.count === 1;
@@ -160,21 +172,27 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
     const now = clock();
     const staff = await adminAuth.platformStaff.findUnique({
       where: { id: session.staffId },
-      select: { totpSecretEncrypted: true, totpEnabledAt: true, lastTotpStep: true, status: true },
+      select: {
+        totpSecretEncrypted: true,
+        totpEnrolmentSessionId: true,
+        totpEnabledAt: true,
+        lastTotpStep: true,
+        status: true,
+      },
     });
     if (staff?.status !== 'active') throw signInFirst();
     const enabled = staff.totpEnabledAt !== null;
     if (enrolling && enabled) throw new AppError('conflict', 'Two-factor is already set up');
     if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
-    if (!staff.totpSecretEncrypted) {
-      throw new AppError('conflict', 'Start two-factor setup first');
+    if (!staff.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
+    if (enrolling && staff.totpEnrolmentSessionId !== session.id) {
+      throw new AppError('conflict', ENROLMENT_REPLACED);
     }
     if (!(await claimAttempt(session.staffId, now))) throw wrongCode();
 
     const secret = decryptSecret(encryptionKey, staff.totpSecretEncrypted, session.staffId);
     const step = verifyTotp(secret, code, now, staff.lastTotpStep);
-    const accepted =
-      step !== null && (await claimTotpStep(session.staffId, step, enrolling ? now : null));
+    const accepted = step !== null && (await claimTotpStep(session, step, enrolling ? now : null));
     if (!accepted) {
       await recordFailure(session.staffId, now, requestId);
       throw wrongCode();
@@ -272,18 +290,33 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
     },
 
     /**
-     * Creates a TOTP secret for an admin who has none confirmed yet.
+     * Creates a TOTP secret for an admin who has none confirmed yet. Each
+     * pending session may do this once, so whoever holds a pending session
+     * cannot swap the secret behind the person's back: starting over needs the
+     * password again. The pending session's 10 minutes bound the setup.
      *
      * @returns The secret in base32 and the otpauth link, shown once
      */
     async startEnrolment(
       token: string | undefined,
     ): Promise<{ secret: string; otpauthUri: string }> {
-      const session = await requirePendingSession(token, clock());
+      const now = clock();
+      const session = await requirePendingSession(token, now);
+      const started = await adminAuth.platformSession.updateMany({
+        where: {
+          id: session.id,
+          OR: [{ enrolmentStartedAt: { isSet: false } }, { enrolmentStartedAt: null }],
+        },
+        data: { enrolmentStartedAt: now },
+      });
+      if (started.count !== 1) throw new AppError('conflict', ENROLMENT_ALREADY_STARTED);
       const secret = createTotpSecret();
       const stored = await adminAuth.platformStaff.updateMany({
         where: { id: session.staffId, status: 'active', ...TWO_FACTOR_NOT_ENABLED },
-        data: { totpSecretEncrypted: encryptSecret(encryptionKey, secret, session.staffId) },
+        data: {
+          totpSecretEncrypted: encryptSecret(encryptionKey, secret, session.staffId),
+          totpEnrolmentSessionId: session.id,
+        },
       });
       if (stored.count !== 1) throw new AppError('conflict', 'Two-factor is already set up');
       return { secret: base32Encode(secret), otpauthUri: buildOtpauthUri(secret) };
@@ -364,6 +397,7 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
           // A renewed invite starts two-factor again: the old authenticator may be gone.
           totpEnabledAt: null,
           totpSecretEncrypted: null,
+          totpEnrolmentSessionId: null,
           lastTotpStep: null,
         },
       });

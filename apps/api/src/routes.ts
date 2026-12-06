@@ -5,17 +5,19 @@ import { adminFlagRoutes } from './modules/admin-flags';
 import { adminStaffRoutes } from './modules/admin-staff';
 import { adminTenantRoutes } from './modules/admin-tenants';
 import { auditRoutes } from './modules/audit';
-import { authRoutes, type AuthDependencies } from './modules/auth';
-import { memberRoutes, type MemberDependencies } from './modules/members';
+import { authRoutes } from './modules/auth';
+import { memberRoutes } from './modules/members';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
+import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { healthRoute, readyRoute } from './platform/http/health';
 import type { RegisteredRoute } from './platform/http/route';
 
-export type RouteListDependencies = AuthDependencies &
-  MemberDependencies & {
-    /** Present only when the admin portal is configured (ADMIN_ORIGIN is set). */
-    adminAccounts?: AdminAccounts;
-  };
+export interface RouteListDependencies extends StaffAuthDependencies {
+  /** Invite links point at the web app. */
+  webOrigin: string;
+  /** Present only when the admin portal is configured (ADMIN_ORIGIN is set). */
+  adminAccounts?: AdminAccounts;
+}
 
 function adminPortalRoutes(
   dependencies: RouteListDependencies,
@@ -26,7 +28,7 @@ function adminPortalRoutes(
     ...adminStaffRoutes({ adminAccounts }),
     ...adminTenantRoutes({
       clock: dependencies.clock,
-      db: dependencies.db,
+      db: { tenant: dependencies.db.tenant, directory: dependencies.db.directory },
       webOrigin: dependencies.webOrigin,
     }),
     ...adminBillingRoutes({ clock: dependencies.clock }),
@@ -39,15 +41,23 @@ function adminPortalRoutes(
  * Every route the API serves. A module adds its routes here by exporting a
  * list from its index.ts. Nothing is served that is not in this list.
  *
+ * The full database is used here only to build platform/auth's sign-in
+ * operations and the readiness check. Modules get those operations, never the client.
+ *
  * @param dependencies - What the modules need beyond the request pipeline
  */
 export function createRoutes(dependencies: RouteListDependencies): readonly RegisteredRoute[] {
+  const auth = createStaffAuth(dependencies);
   const { adminAccounts } = dependencies;
   return [
     healthRoute,
-    readyRoute,
-    ...authRoutes(dependencies),
-    ...memberRoutes(dependencies),
+    readyRoute(() => dependencies.db.ping()),
+    ...authRoutes({ auth }),
+    ...memberRoutes({
+      clock: dependencies.clock,
+      webOrigin: dependencies.webOrigin,
+      revokeMemberSessions: auth.revokeMemberSessions,
+    }),
     ...auditRoutes(),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];

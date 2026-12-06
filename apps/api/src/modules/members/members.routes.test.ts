@@ -1,6 +1,7 @@
 import type { Role } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
-import { parseInviteToken } from '../../platform/auth/invite-token';
+import { MAX_INVITE_FAILURES, parseInviteToken } from '../../platform/auth/invite-token';
+import { revokeSessionsInOrganisation } from '../../platform/auth/session';
 import { hashToken } from '../../platform/auth/tokens';
 import type { Actor } from '../../platform/context';
 import {
@@ -25,7 +26,12 @@ const actorWithRole = (role: Role): Actor => ({ userId: OWNER, orgId: ORG, role,
 
 function setUp() {
   const fake = fakeDatabase();
-  const routes = memberRoutes({ clock: () => NOW, webOrigin: TEST_WEB_ORIGIN });
+  const routes = memberRoutes({
+    clock: () => NOW,
+    webOrigin: TEST_WEB_ORIGIN,
+    revokeMemberSessions: (userId, orgId) =>
+      revokeSessionsInOrganisation(fake.db.global, userId, orgId, NOW),
+  });
   return { ...fake, routes };
 }
 
@@ -51,10 +57,17 @@ describe('GET /members', () => {
   it('returns a page of members with only the listed fields', async () => {
     const fake = setUp();
     fake.tenant.membership.findMany?.mockResolvedValue([
-      { id: MEMBER, userId: INVITEE, role: 'counsellor', status: 'invited', branchIds: [BRANCH] },
+      {
+        id: MEMBER,
+        userId: INVITEE,
+        displayName: SYNTHETIC.studentName,
+        role: 'counsellor',
+        status: 'invited',
+        branchIds: [BRANCH],
+      },
     ]);
     fake.global.user.findMany?.mockResolvedValue([
-      { id: INVITEE, name: SYNTHETIC.studentName, email: SYNTHETIC.email, passwordHash: 'x' },
+      { id: INVITEE, email: SYNTHETIC.email, passwordHash: 'x' },
     ]);
     const response = await list(fake, actorWithRole('branch_manager'));
     expect(response.json()).toEqual({
@@ -77,6 +90,7 @@ describe('GET /members', () => {
     const row = (id: string) => ({
       id,
       userId: INVITEE,
+      displayName: SYNTHETIC.studentName,
       role: 'finance',
       status: 'active',
       branchIds: [],
@@ -141,7 +155,7 @@ describe('POST /members/invite', () => {
 
     expect(fake.global.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { email: SYNTHETIC.email, name: SYNTHETIC.studentName, membershipOrgIds: [ORG] },
+        data: { email: SYNTHETIC.email, membershipOrgIds: [ORG], createdByOrgId: ORG },
       }),
     );
     expect(fake.tenant.membership.create).toHaveBeenCalledWith(
@@ -150,9 +164,11 @@ describe('POST /members/invite', () => {
           orgId: ORG,
           userId: INVITEE,
           role: 'counsellor',
+          displayName: SYNTHETIC.studentName,
           status: 'invited',
           inviteTokenHash: hashToken(token?.secret ?? ''),
           inviteExpiresAt: new Date(NOW.getTime() + INVITE_LIFETIME_MS),
+          inviteFailedAttemptCount: 0,
           invitedByUserId: OWNER,
         }) as unknown,
       }),
@@ -190,6 +206,43 @@ describe('POST /members/invite', () => {
     const response = await invite(fake, actorWithRole('owner'));
     expect(response.json()).toMatchObject({ memberId: MEMBER });
     expect(fake.tenant.membership.create).not.toHaveBeenCalled();
+  });
+
+  it('renews an invite without forgetting the wrong tries made on earlier ones', async () => {
+    const fake = setUp();
+    newPerson(fake);
+    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteFailedAttemptCount: MAX_INVITE_FAILURES - 1,
+    });
+    fake.tenant.membership.update?.mockResolvedValue({ id: MEMBER });
+    await invite(fake, actorWithRole('owner'));
+    const renewal = fake.tenant.membership.update?.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(Object.keys(renewal.data)).not.toContain('inviteFailedAttemptCount');
+  });
+
+  it('refuses to renew an invite once its wrong tries reach the limit', async () => {
+    const fake = setUp();
+    newPerson(fake);
+    fake.global.user.findUnique?.mockResolvedValue({ id: INVITEE, membershipOrgIds: [ORG] });
+    fake.tenant.membership.findFirst?.mockResolvedValue({
+      id: MEMBER,
+      status: 'invited',
+      inviteFailedAttemptCount: MAX_INVITE_FAILURES,
+    });
+    const response = await invite(fake, actorWithRole('owner'));
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        message: 'Too many wrong tries were made on this person’s invites. It cannot be sent again',
+      },
+    });
+    expect(fake.tenant.membership.update).not.toHaveBeenCalled();
+    expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
   it('answers not_found for a branch outside the organisation', async () => {
@@ -250,6 +303,7 @@ describe.each([
     fake.tenant.membership.findUnique?.mockResolvedValue({
       id: MEMBER,
       userId: INVITEE,
+      role: 'counsellor',
       status: 'active',
     });
     fake.global.session.updateMany?.mockResolvedValue({ count: 2 });
@@ -286,6 +340,23 @@ describe.each([
     const response = await change(fake, actorWithRole('owner'));
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(fake.tenant.membership.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change or deactivate an owner', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findUnique?.mockResolvedValue({
+      id: MEMBER,
+      userId: INVITEE,
+      role: 'owner',
+      status: 'active',
+    });
+    const response = await change(fake, actorWithRole('owner'));
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', message: 'An owner cannot be changed or deactivated here' },
+    });
+    expect(fake.tenant.membership.update).not.toHaveBeenCalled();
+    expect(fake.global.session.updateMany).not.toHaveBeenCalled();
+    expect(auditedActions(fake.tenant)).toEqual([]);
   });
 
   it('refuses a deactivated member', async () => {

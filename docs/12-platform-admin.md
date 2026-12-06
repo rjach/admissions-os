@@ -62,7 +62,7 @@ While the team is one person, the founder holds all roles. Add a second approver
 ## Security controls
 
 1. Separate subdomain, separate session cookie, separate login. A customer account can never become an admin account.
-2. Two-factor is mandatory with a passkey or authenticator app; short idle timeout; sign-in alerts to the platform owner.
+2. Two-factor is mandatory with a passkey or authenticator app; short idle timeout; sign-in alerts to the platform owner. Admin sign-in carries the same hardening as staff sign-in: each password or code attempt is claimed in the database before it is checked (five, then a 15-minute lock); a used code step is refused; a setup code is confirmed only from the pending session that created the secret, and each pending session creates a secret once; the cookie is named `__Host-aos_admin_session` in production and whenever the portal is served over https; changes are refused unless they come from the admin origin (`Origin: null` included); the client address for rate limits is read `TRUST_PROXY_HOPS` hops from the right.
 3. Admin queries use their own database role and an audited path (`multi-tenancy.md`, rule 4). That role can read account, billing and usage tables across tenants. It cannot read student tables at all; a support session uses the tenant-scoped client with the approved organisation set.
 4. Every action needs a reason and writes an admin audit event in the same transaction. Plan and suspension events are also copied to the tenant's audit log.
 5. No bulk export of tenant data from this portal. No "log in as customer" button outside a support session.

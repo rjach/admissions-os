@@ -6,7 +6,7 @@ import type { AdminSessionResolver } from '../admin-auth/admin-session';
 import type { SessionResolver } from '../auth/session';
 import { sessionCookieFor, type SessionCookie } from '../auth/session-cookie';
 import { runWithContext, type Actor } from '../context';
-import type { Database, GlobalDb, TenantTransaction } from '../db/database';
+import type { Database, DirectoryDb, TenantTransaction } from '../db/database';
 import { AppError } from '../errors';
 
 /**
@@ -71,8 +71,8 @@ export interface TenantHandlerContext<TBody, TQuery, TParams> extends ParsedInpu
   actor: Actor;
   /** Already limited to the actor's organisation. Handlers have no other way to reach data. */
   db: TenantTransaction;
-  /** Models that hold no tenant data, such as users and sessions. Refuses every tenant model. */
-  globalDb: GlobalDb;
+  /** People by email and organisation names. Never sessions or credentials. */
+  directory: DirectoryDb;
   sessionCookie: SessionCookie;
   requestId: string;
 }
@@ -104,7 +104,6 @@ export interface PublicHandlerContext<TBody, TQuery, TParams> extends ParsedInpu
   TQuery,
   TParams
 > {
-  db: Database;
   sessionCookie: SessionCookie;
   requestId: string;
 }
@@ -197,7 +196,7 @@ export function tenantRoute<
           ...input,
           actor,
           requestId,
-          globalDb: db.global,
+          directory: db.directory,
           sessionCookie: sessionCookieFor(request, reply, secureCookies),
         };
 
@@ -226,8 +225,8 @@ export function tenantRoute<
 
 /**
  * Declares a route that needs no sign-in: a health check, or a sign-in step.
- * The handler runs with no organisation in its context, so the tenant client
- * refuses every call until the handler sets one explicitly with runWithContext.
+ * The handler gets no database client at all. A sign-in step reaches data
+ * only through the operations platform/auth gives its module.
  */
 export function publicRoute<
   TBody = undefined,
@@ -236,7 +235,7 @@ export function publicRoute<
   TOutput = unknown,
 >(definition: PublicRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
   assertNotAdminPath(definition.method, definition.url);
-  return (app, { db, secureCookies }) => {
+  return (app, { secureCookies }) => {
     app.route({
       method: definition.method,
       url: definition.url,
@@ -246,7 +245,6 @@ export function publicRoute<
         const output = await runWithContext({ requestId: request.id }, () =>
           definition.handler({
             ...input,
-            db,
             requestId: request.id,
             sessionCookie: sessionCookieFor(request, reply, secureCookies),
           }),

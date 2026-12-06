@@ -60,6 +60,7 @@ export const CREDENTIAL_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = 
   PlatformStaff: new Set([
     'passwordHash',
     'totpSecretEncrypted',
+    'totpEnrolmentSessionId',
     'lastTotpStep',
     'inviteTokenHash',
     'failedSignInCount',
@@ -68,6 +69,7 @@ export const CREDENTIAL_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = 
   User: new Set([
     'passwordHash',
     'totpSecretEncrypted',
+    'totpEnrolmentSessionId',
     'lastTotpStep',
     'failedSignInCount',
     'lockedUntil',

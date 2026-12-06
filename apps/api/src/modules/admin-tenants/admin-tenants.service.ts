@@ -109,14 +109,15 @@ async function findOwnerContact(db: AdminTransaction, organisationId: string) {
   const ownership = await db.membership.findFirst({
     where: { orgId: organisationId, role: 'owner' },
     orderBy: { createdAt: 'asc' },
-    select: { userId: true, status: true },
+    select: { userId: true, displayName: true, status: true },
   });
   if (!ownership) return null;
+  // The name is the one this organisation knows the owner by, kept on the membership.
   const user = await db.user.findUnique({
     where: { id: ownership.userId },
-    select: { name: true, email: true },
+    select: { email: true },
   });
-  return user ? { name: user.name, email: user.email, status: ownership.status } : null;
+  return user ? { name: ownership.displayName, email: user.email, status: ownership.status } : null;
 }
 
 function toFlag(row: {
@@ -296,8 +297,8 @@ function endDateFor(
 }
 
 export interface ProvisioningContext {
-  /** The tenant and global clients, for the branch and the owner invite. */
-  database: Database;
+  /** The tenant client and the directory, for the branch and the owner invite. */
+  database: Pick<Database, 'tenant' | 'directory'>;
   webOrigin: string;
   staffId: string;
   requestId: string;
@@ -324,7 +325,7 @@ async function provisionInsideTenant(
       });
       const invite = await inviteMember(
         transaction,
-        database.global,
+        database.directory,
         { orgId: organisationId, userId: null },
         { email: body.ownerEmail, name: body.ownerName, role: 'owner', branchIds: [] },
         { now: context.now, webOrigin: context.webOrigin },

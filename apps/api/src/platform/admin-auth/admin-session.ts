@@ -1,5 +1,6 @@
 import type { PlatformRole } from '@aos/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { usesSecureCookies } from '../auth/session-cookie';
 import { createToken, hashToken } from '../auth/tokens';
 import type { AdminAuthDb } from '../db/admin-client';
 
@@ -45,7 +46,17 @@ export interface AdminCookie {
   clear(): void;
 }
 
-/** @param secure - True when served over https or in production */
+/**
+ * Whether the admin cookie is Secure (and so named with __Host-): by the staff
+ * cookie's rule, applied to the admin portal's own origin.
+ *
+ * @param env - The environment name and the admin portal's origin
+ */
+export function usesSecureAdminCookies(env: { NODE_ENV: string; ADMIN_ORIGIN: string }): boolean {
+  return usesSecureCookies({ NODE_ENV: env.NODE_ENV, WEB_ORIGIN: env.ADMIN_ORIGIN });
+}
+
+/** @param secure - From usesSecureAdminCookies */
 export function adminCookieName(secure: boolean): string {
   return secure ? SECURE_ADMIN_COOKIE_NAME : ADMIN_COOKIE_NAME;
 }
@@ -87,6 +98,7 @@ const SESSION_FIELDS = {
   id: true,
   staffId: true,
   twoFactorVerifiedAt: true,
+  enrolmentStartedAt: true,
   lastSeenAt: true,
   expiresAt: true,
   revokedAt: true,
@@ -96,6 +108,8 @@ export interface StoredAdminSession {
   id: string;
   staffId: string;
   twoFactorVerifiedAt: Date | null;
+  /** Set once, when this pending session created a TOTP secret. */
+  enrolmentStartedAt: Date | null;
   lastSeenAt: Date;
   expiresAt: Date;
   revokedAt: Date | null;

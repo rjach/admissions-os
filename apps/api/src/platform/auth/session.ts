@@ -25,6 +25,8 @@ export const STAFF_IDLE_TIMEOUT_MS = 12 * HOUR_MS;
 export const STAFF_ABSOLUTE_LIFETIME_MS = 7 * DAY_MS;
 /** Between the password and the two-factor code. Long enough to open an authenticator app. */
 export const PENDING_SESSION_LIFETIME_MS = 10 * MINUTE_MS;
+/** From creating a TOTP secret to confirming it with a code. */
+export const ENROLMENT_WINDOW_MS = 10 * MINUTE_MS;
 // Activity is recorded at most once a minute, so reads do not each become a write.
 const LAST_SEEN_RESOLUTION_MS = MINUTE_MS;
 
@@ -37,6 +39,7 @@ const SESSION_FIELDS = {
   userId: true,
   activeOrgId: true,
   twoFactorVerifiedAt: true,
+  enrolmentStartedAt: true,
   lastSeenAt: true,
   expiresAt: true,
   revokedAt: true,
@@ -47,6 +50,7 @@ export interface StoredSession {
   userId: string;
   activeOrgId: string;
   twoFactorVerifiedAt: Date | null;
+  enrolmentStartedAt: Date | null;
   lastSeenAt: Date;
   expiresAt: Date;
   revokedAt: Date | null;
@@ -151,11 +155,17 @@ export async function revokeSessionsInOrganisation(
  *
  * @param db - Both database clients
  * @param clock - The current time
+ * @param secureCookies - Whether the cookie is Secure and __Host- named, from usesSecureCookies
  */
-export function createSessionResolver(db: Database, clock: Clock): SessionResolver {
+export function createSessionResolver(
+  db: Database,
+  clock: Clock,
+  secureCookies: boolean,
+): SessionResolver {
   return async (request) => {
     const now = clock();
-    const session = await findUsableSession(db.global, readSessionToken(request), now);
+    const token = readSessionToken(request, secureCookies);
+    const session = await findUsableSession(db.global, token, now);
     if (!session?.twoFactorVerifiedAt) return null;
 
     const membership = await findActiveMembership(

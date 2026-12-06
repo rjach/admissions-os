@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { loadEnv } from './env';
+import { DEVELOPMENT_COOKIE_SECRET, DEVELOPMENT_ENCRYPTION_KEY, loadEnv } from './env';
 
 const SYNTHETIC_SECRET = 'x'.repeat(32);
 const SYNTHETIC_ENCRYPTION_KEY = randomBytes(32).toString('base64');
@@ -72,5 +72,61 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...validEnv, PASSWORD_BREACH_CHECK: 'off' }).PASSWORD_BREACH_CHECK).toBe(
       'off',
     );
+  });
+
+  const production = {
+    ...validEnv,
+    NODE_ENV: 'production',
+    CLOUDINARY_CLOUD_NAME: 'synthetic',
+    CLOUDINARY_API_KEY: 'synthetic',
+    CLOUDINARY_API_SECRET: 'synthetic',
+    TRUST_PROXY_HOPS: '1',
+  };
+
+  it('accepts real-looking secrets in production', () => {
+    expect(loadEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it.each([
+    ['COOKIE_SECRET', DEVELOPMENT_COOKIE_SECRET],
+    ['AUTH_ENCRYPTION_KEY', DEVELOPMENT_ENCRYPTION_KEY],
+  ])(
+    'refuses the docker-compose placeholder %s in production without printing it',
+    (name, value) => {
+      try {
+        loadEnv({ ...production, [name]: value });
+        expect.unreachable('loadEnv should have thrown');
+      } catch (error) {
+        expect(String(error)).toContain(name);
+        expect(String(error)).not.toContain(value);
+      }
+    },
+  );
+
+  it('allows the placeholders in development', () => {
+    const env = loadEnv({
+      ...validEnv,
+      COOKIE_SECRET: DEVELOPMENT_COOKIE_SECRET,
+      AUTH_ENCRYPTION_KEY: DEVELOPMENT_ENCRYPTION_KEY,
+    });
+    expect(env.AUTH_ENCRYPTION_KEY).toHaveLength(32);
+  });
+
+  it('trusts one proxy hop by default', () => {
+    expect(loadEnv(validEnv).TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it('requires the number of proxy hops in production, with no default', () => {
+    const withoutHops: Record<string, string> = { ...production };
+    delete withoutHops.TRUST_PROXY_HOPS;
+    expect(() => loadEnv(withoutHops)).toThrow(/TRUST_PROXY_HOPS: Required in production/);
+  });
+
+  it('accepts zero proxy hops in production, for an API reached directly', () => {
+    expect(loadEnv({ ...production, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0);
+  });
+
+  it('refuses a negative number of proxy hops', () => {
+    expect(() => loadEnv({ ...validEnv, TRUST_PROXY_HOPS: '-1' })).toThrow(/TRUST_PROXY_HOPS/);
   });
 });

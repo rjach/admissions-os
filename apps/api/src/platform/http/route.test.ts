@@ -247,3 +247,36 @@ describe('per-route rate limit', () => {
     expect(refused.json()).toMatchObject({ error: { code: 'rate_limited' } });
   });
 });
+
+describe('the rate-limit key behind one proxy', () => {
+  const PROXY = '10.0.0.1';
+  const limited = publicRoute({
+    method: 'POST',
+    url: '/limited-by-address',
+    output: z.object({}),
+    rateLimit: { max: 2, timeWindow: '1 minute' },
+    handler: () => Promise.resolve({}),
+  });
+
+  const sendAs = (app: Awaited<ReturnType<typeof appWith>>, forwardedFor: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/limited-by-address',
+      remoteAddress: PROXY,
+      headers: { ...FROM_WEB_APP, 'x-forwarded-for': forwardedFor },
+    });
+
+  it('ignores addresses a client writes in front of the one the proxy added', async () => {
+    const app = await appWith([limited], null, fakeDatabase().db);
+    expect((await sendAs(app, '198.51.100.1, 203.0.113.7')).statusCode).toBe(200);
+    expect((await sendAs(app, '198.51.100.2, 203.0.113.7')).statusCode).toBe(200);
+    expect((await sendAs(app, '198.51.100.3, 203.0.113.7')).statusCode).toBe(429);
+  });
+
+  it('limits each real client on its own', async () => {
+    const app = await appWith([limited], null, fakeDatabase().db);
+    await sendAs(app, '203.0.113.7');
+    await sendAs(app, '203.0.113.7');
+    expect((await sendAs(app, '203.0.113.8')).statusCode).toBe(200);
+  });
+});
