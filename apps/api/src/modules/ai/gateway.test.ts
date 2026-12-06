@@ -341,6 +341,49 @@ describe('runAi', () => {
     expectOneContentFreeRun(deps.runs, 'provider_error');
   });
 
+  // Opus 5.5, one attempt at the purpose's limits: 16,000 x 400 + 2,048 x 2,000 = 11 cents.
+  const OPUS_ONE_ATTEMPT_WORST_CASE = 11;
+
+  function opusDeps(provider: ModelProvider) {
+    const deps = makeDeps({ provider, runs: createInMemoryAiRunStore() });
+    deps.config = aiConfigFromEnv({
+      AI_MODEL_FAST: 'claude-opus-5-5',
+      AI_MODEL_STRONG: 'claude-opus-5-5',
+      AI_DISABLED_PURPOSES: [],
+      AI_MONTHLY_BUDGET_MINOR_UNITS: BUDGET,
+    });
+    return deps;
+  }
+
+  it('charges the worst case of an attempt the provider may have billed before failing', async () => {
+    const { provider } = fakeProvider(new ProviderError('unavailable', 'connection reset'));
+    const deps = opusDeps(provider);
+    await gatewayError(asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps)));
+    expect(deps.runs.runs[0]).toMatchObject({
+      outcome: 'provider_error',
+      inputTokens: 0,
+      outputTokens: 0,
+      costMinorUnits: OPUS_ONE_ATTEMPT_WORST_CASE,
+    });
+    expect(deps.runs.committed(ORG_A, '2026-12')).toBe(OPUS_ONE_ATTEMPT_WORST_CASE);
+  });
+
+  it('adds the worst case of a failed retry to the actual cost of the first attempt', async () => {
+    const { provider } = fakeProvider(
+      answer('not json', { inputTokens: 3_000, outputTokens: 500 }),
+      new ProviderError('timeout', 'took too long'),
+    );
+    const deps = opusDeps(provider);
+    await gatewayError(asOrg(ORG_A, () => runAi(RULES_REFUSAL_PROBE, INPUT, deps)));
+    // Actual 3,000 x 400 + 500 x 2,000, plus 16,000 x 400 + 2,048 x 2,000 = 12,696,000 cent-millionths.
+    expect(deps.runs.runs[0]).toMatchObject({
+      outcome: 'timeout',
+      inputTokens: 3_000,
+      outputTokens: 500,
+      costMinorUnits: 13,
+    });
+  });
+
   it('records a fault in a provider and lets it surface', async () => {
     const { provider } = fakeProvider(new TypeError('bug'));
     const deps = makeDeps({ provider });

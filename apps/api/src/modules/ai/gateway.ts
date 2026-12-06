@@ -103,12 +103,18 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
   const startedAt = deps.now().getTime();
   const model = deps.config.models[purpose.tier];
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  // Tokens of attempts that failed after the request left, which the provider may have
+  // billed without telling us. Charged at the purpose's limits; never recorded as tokens.
+  const assumedUsage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
 
   const period = monthOf(deps.now());
   let reservedMinorUnits = 0;
 
   const finish = async (outcome: AiRunOutcome): Promise<void> => {
-    const costMinorUnits = costInMinorUnits(model.price, usage);
+    const costMinorUnits = costInMinorUnits(model.price, {
+      inputTokens: usage.inputTokens + assumedUsage.inputTokens,
+      outputTokens: usage.outputTokens + assumedUsage.outputTokens,
+    });
     // Settled before the record, so a failed record cannot leave the reservation held.
     if (reservedMinorUnits > 0) {
       await deps.runs.settle(orgId, period, costMinorUnits - reservedMinorUnits);
@@ -179,6 +185,8 @@ export async function runAi<TInput extends Partial<Record<string, string>>, TOut
     try {
       response = await callWithTimeout(provider, request, purpose.timeoutMs);
     } catch (error) {
+      assumedUsage.inputTokens += purpose.maxInputTokens;
+      assumedUsage.outputTokens += purpose.maxOutputTokens;
       if (!(error instanceof ProviderError)) {
         // Not a provider failure but a fault in our code: record it and let it surface.
         await finish('provider_error');
