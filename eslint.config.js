@@ -28,6 +28,33 @@ const apiBoundaries = [
   onlyIn('pino', 'platform/logger', 'Use the application logger, which redacts personal data.'),
 ];
 
+/**
+ * A module is imported only through its index.ts (.claude/rules/backend.md). Enforced
+ * for modules/ai, whose internals (provider, prices, stores) must not be reached around runAi.
+ */
+const moduleBoundaries = [
+  {
+    regex: String.raw`(^|/)modules/ai/(?!index(\.ts)?$)`,
+    message: 'Import the AI gateway from modules/ai (its index.ts) only.',
+  },
+  {
+    regex: String.raw`^\.\./(\.\./)*ai/(?!index(\.ts)?$)`,
+    message: 'Import the AI gateway from modules/ai (its index.ts) only.',
+  },
+];
+
+const processEnvBan = {
+  object: 'process',
+  property: 'env',
+  message: 'Read configuration through loadEnv() in config/env.ts, once, at start-up.',
+};
+
+const mathRandomBan = {
+  object: 'Math',
+  property: 'random',
+  message: 'Not for IDs or tokens. Use node:crypto.',
+};
+
 const webBanned = [
   {
     name: 'zod',
@@ -124,21 +151,17 @@ export default tseslint.config(
     files: ['apps/api/**/*.ts'],
     languageOptions: { globals: globals.node },
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: apiBoundaries }],
-      'no-restricted-properties': [
+      '@typescript-eslint/no-restricted-imports': [
         'error',
-        {
-          object: 'process',
-          property: 'env',
-          message: 'Read configuration through loadEnv() in config/env.ts, once, at start-up.',
-        },
-        {
-          object: 'Math',
-          property: 'random',
-          message: 'Not for IDs or tokens. Use node:crypto.',
-        },
+        { paths: apiBoundaries, patterns: moduleBoundaries },
       ],
+      'no-restricted-properties': ['error', processEnvBan, mathRandomBan],
     },
+  },
+  {
+    // Inside the AI module its own files import each other directly.
+    files: ['apps/api/src/modules/ai/**'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: apiBoundaries }] },
   },
   {
     files: ['apps/api/src/platform/db/**'],
@@ -163,14 +186,18 @@ export default tseslint.config(
     },
   },
   {
-    // The entry points that read the environment: the server, the integration test set-up, the dev seed and the admin bootstrap.
+    // The entry points that read the environment: the server, the integration test set-up,
+    // the dev seed, the admin bootstrap, and the evaluation command line.
     files: [
       'apps/api/src/server.ts',
       'apps/api/src/test/integration-setup.ts',
+      'apps/api/src/test/clamav-setup.ts',
       'apps/api/scripts/seed-dev.ts',
       'apps/api/scripts/admin-create-owner.ts',
+      'apps/api/src/modules/ai/evals/cli.ts',
     ],
-    rules: { 'no-restricted-properties': 'off' },
+    // Only the environment is allowed here; Math.random stays banned.
+    rules: { 'no-restricted-properties': ['error', mathRandomBan] },
   },
 
   {
@@ -192,6 +219,24 @@ export default tseslint.config(
           selector: "MemberExpression[property.name='global']",
           message:
             'Modules never use the global client. Use the directory, or an operation from platform/auth.',
+        },
+      ],
+    },
+  },
+
+  {
+    // The offline evaluation runner sets its own synthetic organisation, as a script does
+    // (multi-tenancy rule 10). Every other module boundary still applies.
+    files: ['apps/api/src/modules/ai/evals/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: apiBoundaries,
+          patterns: modulePatterns.filter(
+            (pattern) => !pattern.importNames?.includes('runWithContext'),
+          ),
         },
       ],
     },

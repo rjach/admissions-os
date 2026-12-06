@@ -33,6 +33,8 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   conflict: 409,
   rate_limited: 429,
   storage_not_configured: 503,
+  ai_unavailable: 503,
+  ai_output_rejected: 502,
   internal: 500,
 };
 

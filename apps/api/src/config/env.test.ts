@@ -4,6 +4,7 @@ import {
   ConfigurationError,
   DEVELOPMENT_COOKIE_SECRET,
   DEVELOPMENT_ENCRYPTION_KEY,
+  loadAiEnv,
   loadEnv,
 } from './env';
 
@@ -90,6 +91,8 @@ describe('loadEnv', () => {
     CLOUDINARY_API_KEY: 'synthetic',
     CLOUDINARY_API_SECRET: 'synthetic',
     TRUST_PROXY_HOPS: '1',
+    CLAMAV_HOST: 'clamav',
+    CLAMAV_PORT: '3310',
   };
 
   it('accepts real-looking secrets in production', () => {
@@ -137,5 +140,57 @@ describe('loadEnv', () => {
 
   it('refuses a negative number of proxy hops', () => {
     expect(() => loadEnv({ ...validEnv, TRUST_PROXY_HOPS: '-1' })).toThrow(/TRUST_PROXY_HOPS/);
+  });
+
+  it('requires the malware scanner in production', () => {
+    expect(() => loadEnv({ ...validEnv, NODE_ENV: 'production' })).toThrow(/CLAMAV_HOST/);
+  });
+
+  it('does not require the malware scanner in development', () => {
+    expect(loadEnv(validEnv).CLAMAV_HOST).toBeUndefined();
+  });
+
+  it('reads the scanner port as a number', () => {
+    expect(loadEnv({ ...validEnv, CLAMAV_HOST: 'clamav', CLAMAV_PORT: '3310' }).CLAMAV_PORT).toBe(
+      3310,
+    );
+  });
+
+  it.each(['0', '65536', 'clamd'])('refuses the scanner port %s', (port) => {
+    expect(() => loadEnv({ ...validEnv, CLAMAV_PORT: port })).toThrow(/CLAMAV_PORT/);
+  });
+
+  it('turns AI off when no API key is set', () => {
+    expect(loadEnv(validEnv).ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
+  it('requires a monthly AI budget when an API key is set', () => {
+    expect(() => loadEnv({ ...validEnv, ANTHROPIC_API_KEY: 'synthetic-key' })).toThrow(
+      /AI_MONTHLY_BUDGET_MINOR_UNITS/,
+    );
+  });
+
+  it('reads the list of disabled AI purposes', () => {
+    const env = loadEnv({
+      ...validEnv,
+      AI_DISABLED_PURPOSES: ' rules.refusal_probe , other.purpose,',
+    });
+    expect(env.AI_DISABLED_PURPOSES).toEqual(['rules.refusal_probe', 'other.purpose']);
+  });
+});
+
+describe('loadAiEnv', () => {
+  it('reads the AI settings without the server settings', () => {
+    expect(loadAiEnv({})).toEqual({
+      AI_MODEL_FAST: 'claude-haiku-5-5',
+      AI_MODEL_STRONG: 'claude-opus-5-5',
+      AI_DISABLED_PURPOSES: [],
+    });
+  });
+
+  it('rejects a negative budget', () => {
+    expect(() => loadAiEnv({ AI_MONTHLY_BUDGET_MINOR_UNITS: '-1' })).toThrow(
+      /AI_MONTHLY_BUDGET_MINOR_UNITS/,
+    );
   });
 });

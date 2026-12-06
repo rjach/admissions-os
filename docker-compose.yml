@@ -3,10 +3,35 @@
 #   Daily work:        pnpm db:up   then   pnpm dev      (database in Docker, code on the host)
 #   Full stack check:  docker compose --profile full up --build   then open http://localhost:8080
 #                      (staff app) and http://localhost:8081 (platform admin app)
+#   Malware scanner:   docker compose --profile scan up -d clamav-local   (for pnpm --filter @aos/api test:clamav)
 #
 # This file is for local use. Production secrets and hosting are set up by the founder.
 
 name: admissions-os
+
+# clamd, the ClamAV scanning daemon. The upload check streams each quarantined
+# file to it. Not started by `pnpm db:up`: it needs about 1 to 2 GB of memory
+# once its signatures are loaded, and twice that for a moment while freshclam
+# reloads them. Shared by the two clamav services below.
+x-clamav: &clamav
+  image: clamav/clamav:1.5.5-debian13-slim
+  volumes:
+    # Keeps downloaded signatures between restarts.
+    - clamav-db:/var/lib/clamav
+    # Our limits and alerts. Read-only: nothing in the container may change them.
+    - ./config/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+  healthcheck:
+    # The image's own check: clamd answers PING with PONG once signatures are loaded.
+    test: ['CMD-SHELL', 'clamdcheck.sh']
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 6m
+  # The start script needs root to own the signature folder, then runs clamd as user clamav.
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ['no-new-privileges:true']
+  mem_limit: 3g
 
 services:
   mongo:
@@ -34,8 +59,23 @@ services:
       retries: 12
       start_period: 5s
 
+  # The full stack's scanner: no published port, reachable only by the API.
+  clamav:
+    <<: *clamav
+    profiles: [full]
+    networks: [scanner, clamav-updates]
+
+  # A scanner for tests run on this machine (pnpm --filter @aos/api test:clamav).
+  clamav-local:
+    <<: *clamav
+    profiles: [scan]
+    ports:
+      - '127.0.0.1:3310:3310'
+    networks: [clamav-updates]
+
   api:
     profiles: [full]
+    networks: [default, scanner]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -52,6 +92,9 @@ services:
       AUTH_ENCRYPTION_KEY: bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=
       # One proxy: the web or admin container's nginx.
       TRUST_PROXY_HOPS: 1
+      # Until clamd has loaded its signatures, scans fail and uploads stay in quarantine.
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
     depends_on:
       mongo:
         condition: service_healthy
@@ -89,5 +132,13 @@ services:
     security_opt: ['no-new-privileges:true']
     mem_limit: 128m
 
+networks:
+  # The API and clamd only. Internal: no route out, and the web server is not on it.
+  scanner:
+    internal: true
+  # clamd's own way out, for freshclam to fetch signature updates.
+  clamav-updates:
+
 volumes:
   mongo-data:
+  clamav-db:

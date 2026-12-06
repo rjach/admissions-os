@@ -11,6 +11,38 @@ const DEFAULT_PORT = 4000;
 // set, because a wrong guess lets a client choose its own rate-limit key.
 const DEVELOPMENT_PROXY_HOPS = 1;
 
+// Model IDs from the claude-api skill's model table (cached 2026-11-03), read 6 December 2026.
+// The smallest model that passes a purpose's evaluation is chosen per purpose; these are the defaults.
+const DEFAULT_AI_MODEL_FAST = 'claude-haiku-5-5';
+const DEFAULT_AI_MODEL_STRONG = 'claude-opus-5-5';
+
+/** A comma-separated list, as written in an env file, read as trimmed non-empty items. */
+const CommaListSchema = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  );
+
+/**
+ * The AI gateway's settings. Without an API key, AI is off and every AI call
+ * answers `ai_unavailable`, so the rest of the product keeps working.
+ */
+const AiEnvShape = {
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  AI_MODEL_FAST: z.string().min(1).default(DEFAULT_AI_MODEL_FAST),
+  AI_MODEL_STRONG: z.string().min(1).default(DEFAULT_AI_MODEL_STRONG),
+  /** Purpose IDs switched off for every organisation, for example `rules.refusal_probe`. */
+  AI_DISABLED_PURPOSES: CommaListSchema,
+  /** Hard cap on model spend per organisation per calendar month (UTC), in US cents. */
+  AI_MONTHLY_BUDGET_MINOR_UNITS: z.coerce.number().int().nonnegative().optional(),
+};
+
+const MAX_TCP_PORT = 65_535;
+
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -48,8 +80,21 @@ const EnvSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+    ...AiEnvShape,
+
+    // clamd, the malware scanner. Without it every upload stays in quarantine.
+    CLAMAV_HOST: z.string().min(1).optional(),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(MAX_TCP_PORT).optional(),
   })
   .superRefine((env, context) => {
+    if (env.ANTHROPIC_API_KEY !== undefined && env.AI_MONTHLY_BUDGET_MINOR_UNITS === undefined) {
+      // A key without a cap would let one organisation spend without limit.
+      context.addIssue({
+        code: 'custom',
+        path: ['AI_MONTHLY_BUDGET_MINOR_UNITS'],
+        message: 'Required when ANTHROPIC_API_KEY is set',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (env.TRUST_PROXY_HOPS === undefined) {
       context.addIssue({
@@ -72,12 +117,14 @@ const EnvSchema = z
         message: PLACEHOLDER_IN_PRODUCTION,
       });
     }
-    const storageKeys = [
+    const requiredInProduction = [
       'CLOUDINARY_CLOUD_NAME',
       'CLOUDINARY_API_KEY',
       'CLOUDINARY_API_SECRET',
+      'CLAMAV_HOST',
+      'CLAMAV_PORT',
     ] as const;
-    for (const key of storageKeys) {
+    for (const key of requiredInProduction) {
       if (env[key] === undefined) {
         context.addIssue({ code: 'custom', path: [key], message: 'Required in production' });
       }
@@ -90,6 +137,11 @@ const EnvSchema = z
 
 export type Env = z.infer<typeof EnvSchema>;
 
+const AiEnvSchema = z.object(AiEnvShape);
+
+/** The AI settings alone, for tools such as the evaluation runner that start no server. */
+export type AiEnv = z.infer<typeof AiEnvSchema>;
+
 /**
  * Reads and validates configuration once, at start-up, so a missing value
  * stops the process instead of failing a request later.
@@ -99,11 +151,29 @@ export type Env = z.infer<typeof EnvSchema>;
  * @throws ConfigurationError naming each invalid variable. Values are never included, because they are secrets.
  */
 export function loadEnv(source: Record<string, string | undefined>): Env {
+  return parseSource(EnvSchema, source);
+}
+
+/**
+ * Reads only the AI settings. Used by command-line tools that need a model but no server.
+ *
+ * @param source - Variables to read, normally process.env
+ * @returns The typed AI settings
+ * @throws Error naming each invalid variable, without its value
+ */
+export function loadAiEnv(source: Record<string, string | undefined>): AiEnv {
+  return parseSource(AiEnvSchema, source);
+}
+
+function parseSource<TOutput>(
+  schema: z.ZodType<TOutput>,
+  source: Record<string, string | undefined>,
+): TOutput {
   // An empty string in an env file means "not set", not "set to nothing".
   const withoutBlanks = Object.fromEntries(
     Object.entries(source).filter(([, value]) => value !== ''),
   );
-  const parsed = EnvSchema.safeParse(withoutBlanks);
+  const parsed = schema.safeParse(withoutBlanks);
   if (parsed.success) return parsed.data;
 
   const problems = parsed.error.issues
