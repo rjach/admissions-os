@@ -1,0 +1,34 @@
+name: Proposal
+description: Suggest a change to the foundation, docs, research or a country pack.
+labels: [proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check `docs/00-vision-and-scope.md` first. Anything on the never-build list will be closed. A fact about law or fees needs a primary source.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who has the problem and when. Name the persona from `docs/01-personas-and-jobs.md` if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What you would change.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Links to primary sources for any legal, fee or market fact.
+  - type: checkboxes
+    id: no-personal-data
+    attributes:
+      label: Personal data
+      options:
+        - label: This issue contains no real personal data.
+          required: true
