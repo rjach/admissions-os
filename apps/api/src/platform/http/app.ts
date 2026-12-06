@@ -7,11 +7,12 @@ import rateLimit from '@fastify/rate-limit';
 import type { ApiErrorBody } from '@aos/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
 import type { Env } from '../../config/env';
+import { usesSecureAdminCookies } from '../admin-auth/admin-session';
 import { usesSecureCookies } from '../auth/session-cookie';
 import { reportUnexpectedError, type ReportError } from '../error-report';
 import { AppError } from '../errors';
 import { UNMATCHED_ROUTE } from '../logger';
-import type { RegisteredRoute, RouteDependencies } from './route';
+import { ADMIN_PATH_PREFIX, type RegisteredRoute, type RouteDependencies } from './route';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const RATE_LIMIT_MAX_REQUESTS = 300;
@@ -24,9 +25,12 @@ export const API_PREFIX = '/api';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export interface AppDependencies extends Omit<RouteDependencies, 'secureCookies'> {
+export interface AppDependencies extends Omit<
+  RouteDependencies,
+  'secureCookies' | 'secureAdminCookies'
+> {
   env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> &
-    Partial<Pick<Env, 'TRUST_PROXY_HOPS'>>;
+    Partial<Pick<Env, 'ADMIN_ORIGIN' | 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
   /** Records unexpected errors. Defaults to the redacting logger alone. */
@@ -97,13 +101,35 @@ function originOf(value: string | undefined): string | null {
   }
 }
 
+const ADMIN_ROUTE_PREFIX = `${API_PREFIX}${ADMIN_PATH_PREFIX}`;
+
 /**
- * Refuses a request that changes data unless it comes from the web app. The
- * session cookie is SameSite=Strict already; this is the second lock, and the
- * one that still holds for an older browser that ignores SameSite.
+ * Whether a request is for the admin portal. Decided by the route the router
+ * matched, so an encoded or doubled path cannot reach an admin route while
+ * being checked as a customer one. An unmatched request is judged by its path.
  */
-function refuseCrossSiteChanges(app: FastifyInstance, webOrigin: string): void {
-  const allowedOrigin = new URL(webOrigin).origin;
+function isAdminRequest(matchedUrl: string | undefined, rawUrl: string): boolean {
+  const path = matchedUrl ?? rawUrl;
+  return path === ADMIN_ROUTE_PREFIX || path.startsWith(`${ADMIN_ROUTE_PREFIX}/`);
+}
+
+/**
+ * Refuses a request that changes data unless it comes from the app it belongs
+ * to: customer routes only from the web app, admin routes only from the admin
+ * portal. The session cookies are SameSite=Strict already; this is the second
+ * lock, and the one that still holds between two apps on the same site (both
+ * are served from localhost locally, and from subdomains of one domain in production).
+ *
+ * @param webOrigin - The customer web app
+ * @param adminOrigin - The admin portal; when absent, every admin change is refused
+ */
+function refuseCrossSiteChanges(
+  app: FastifyInstance,
+  webOrigin: string,
+  adminOrigin: string | undefined,
+): void {
+  const webAppOrigin = new URL(webOrigin).origin;
+  const adminPortalOrigin = adminOrigin ? new URL(adminOrigin).origin : null;
   app.addHook('onRequest', (request, _reply, done) => {
     if (SAFE_METHODS.has(request.method)) {
       done();
@@ -111,7 +137,9 @@ function refuseCrossSiteChanges(app: FastifyInstance, webOrigin: string): void {
     }
     const { origin, referer } = request.headers;
     const sender = origin === undefined ? originOf(referer) : originOf(origin);
-    if (sender === allowedOrigin) {
+    const forAdmin = isAdminRequest(request.routeOptions.url, request.url);
+    const allowedOrigin = forAdmin ? adminPortalOrigin : webAppOrigin;
+    if (sender !== null && sender === allowedOrigin) {
       done();
       return;
     }
@@ -146,12 +174,25 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(rateLimit, { max: RATE_LIMIT_MAX_REQUESTS, timeWindow: RATE_LIMIT_WINDOW });
 
   registerErrorHandling(app, reportError);
-  refuseCrossSiteChanges(app, env.WEB_ORIGIN);
+  refuseCrossSiteChanges(app, env.WEB_ORIGIN, env.ADMIN_ORIGIN);
 
   const secureCookies = usesSecureCookies(env);
+  const secureAdminCookies = env.ADMIN_ORIGIN
+    ? usesSecureAdminCookies({ NODE_ENV: env.NODE_ENV, ADMIN_ORIGIN: env.ADMIN_ORIGIN })
+    : secureCookies;
   await app.register(
     (api, _options, done) => {
-      for (const register of routes) register(api, { db, resolveSession, secureCookies });
+      for (const register of routes) {
+        register(api, {
+          db,
+          resolveSession,
+          secureCookies,
+          secureAdminCookies,
+          ...(dependencies.resolveAdminSession
+            ? { resolveAdminSession: dependencies.resolveAdminSession }
+            : {}),
+        });
+      }
       done();
     },
     { prefix: API_PREFIX },

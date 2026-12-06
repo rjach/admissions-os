@@ -1,12 +1,44 @@
+import { adminAuditRoutes } from './modules/admin-audit';
+import { adminAuthRoutes } from './modules/admin-auth';
+import { adminBillingRoutes } from './modules/admin-billing';
+import { adminFlagRoutes } from './modules/admin-flags';
+import { adminStaffRoutes } from './modules/admin-staff';
+import { adminTenantRoutes } from './modules/admin-tenants';
+import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
-import { memberRoutes } from './modules/members';
+import { inviteMember, memberRoutes } from './modules/members';
+import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { healthRoute, readyRoute } from './platform/http/health';
 import type { RegisteredRoute } from './platform/http/route';
+import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
 
 export interface RouteListDependencies extends StaffAuthDependencies {
   /** Invite links point at the web app. */
   webOrigin: string;
+  /** Present only when the admin portal is configured (ADMIN_ORIGIN is set). */
+  adminAccounts?: AdminAccounts;
+}
+
+function adminPortalRoutes(
+  dependencies: RouteListDependencies,
+  adminAccounts: AdminAccounts,
+): RegisteredRoute[] {
+  return [
+    ...adminAuthRoutes({ adminAccounts }),
+    ...adminStaffRoutes({ adminAccounts }),
+    ...adminTenantRoutes({
+      clock: dependencies.clock,
+      provisionNewTenant: createNewTenantProvisioning({
+        db: dependencies.db,
+        inviteOwner: inviteMember,
+        webOrigin: dependencies.webOrigin,
+      }),
+    }),
+    ...adminBillingRoutes({ clock: dependencies.clock }),
+    ...adminFlagRoutes(),
+    ...adminAuditRoutes(),
+  ];
 }
 
 /**
@@ -20,6 +52,7 @@ export interface RouteListDependencies extends StaffAuthDependencies {
  */
 export function createRoutes(dependencies: RouteListDependencies): readonly RegisteredRoute[] {
   const auth = createStaffAuth(dependencies);
+  const { adminAccounts } = dependencies;
   return [
     healthRoute,
     readyRoute(() => dependencies.db.ping()),
@@ -29,5 +62,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       webOrigin: dependencies.webOrigin,
       revokeMemberSessions: auth.revokeMemberSessions,
     }),
+    ...auditRoutes(),
+    ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

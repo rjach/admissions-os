@@ -21,6 +21,9 @@ const EnvSchema = z
     LOG_FORMAT: z.enum(['json', 'pretty']).default('json'),
     DATABASE_URL: z.string().min(1),
     WEB_ORIGIN: z.url(),
+    // The admin portal's own origin (the admin. subdomain). Admin changes are accepted
+    // only from it. Unset: the admin portal is off and its routes are not served.
+    ADMIN_ORIGIN: z.url().optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
     AUTH_ENCRYPTION_KEY: z.string().transform((value, context) => {

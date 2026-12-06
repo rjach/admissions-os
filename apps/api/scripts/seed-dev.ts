@@ -1,6 +1,6 @@
 /**
- * Development seed: a synthetic consultancy, its first branch, and an owner
- * invite. Prints the invite link. Safe to run again: it reuses the
+ * Development seed: the draft plans, a synthetic consultancy, its first
+ * branch, and an owner invite. Prints the invite link. Safe to run again: it reuses the
  * organisation and branch and issues a fresh invite (an older link stops
  * working). Refuses to run in production or against a database that is
  * not local.
@@ -12,6 +12,7 @@ import { assertLocalDatabase } from '../src/config/local-database';
 import { inviteMember } from '../src/modules/members';
 import { runWithContext, type Actor } from '../src/platform/context';
 import { createDatabase, type Database } from '../src/platform/db/database';
+import { seedDraftPlans } from './plan-seeds';
 
 const ORGANISATION = {
   name: 'Synthetic Consultancy',
@@ -62,6 +63,10 @@ async function main(): Promise<void> {
   assertLocalDatabase(env.DATABASE_URL);
   const db = createDatabase(env.DATABASE_URL);
   try {
+    const planCount = await seedDraftPlans(db);
+    process.stdout.write(
+      `Draft plans written: ${String(planCount)} (prices are drafts, see scripts/plans.draft.json)\n`,
+    );
     const seededOrgId = await ensureOrganisation(db);
     const actor: Actor = { userId: SEED_USER_ID, orgId: seededOrgId, role: 'owner', branchIds: [] };
     const message = await runWithContext({ requestId: 'seed-dev', actor }, async () => {

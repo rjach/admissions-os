@@ -151,4 +151,18 @@ describe('assertGlobalModel', () => {
     expect(() => assertGlobalModel('Organisation')).not.toThrow();
     expect(() => assertGlobalModel('Membership')).toThrow(TenantScopeError);
   });
+
+  // Admin credentials, sessions and the admin audit log belong to platform/admin-auth
+  // and the admin client. Customer sign-in code holds the global client and must not reach them.
+  it.each(['PlatformStaff', 'PlatformSession', 'PlatformAuditEvent'])(
+    'refuses the admin portal model %s',
+    (model) => {
+      expect(() => assertGlobalModel(model)).toThrow(/only through the admin clients/);
+    },
+  );
+
+  it('allows plans and feature flags, which the flag check and billing read', () => {
+    expect(() => assertGlobalModel('Plan')).not.toThrow();
+    expect(() => assertGlobalModel('FeatureFlag')).not.toThrow();
+  });
 });

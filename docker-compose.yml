@@ -2,6 +2,7 @@
 #
 #   Daily work:        pnpm db:up   then   pnpm dev      (database in Docker, code on the host)
 #   Full stack check:  docker compose --profile full up --build   then open http://localhost:8080
+#                      (staff app) and http://localhost:8081 (platform admin app)
 #
 # This file is for local use. Production secrets and hosting are set up by the founder.
 
@@ -44,11 +45,12 @@ services:
       LOG_LEVEL: info
       DATABASE_URL: mongodb://mongo:27017/admissions_os?replicaSet=rs0
       WEB_ORIGIN: http://localhost:8080
+      ADMIN_ORIGIN: http://localhost:8081
       # Local-only placeholders. The API refuses both when NODE_ENV=production.
       COOKIE_SECRET: local-development-only-not-a-real-secret
       # base64 of "local-dev-only-key-not-a-secret!".
       AUTH_ENCRYPTION_KEY: bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=
-      # One proxy: the web container's nginx.
+      # One proxy: the web or admin container's nginx.
       TRUST_PROXY_HOPS: 1
     depends_on:
       mongo:
@@ -66,6 +68,20 @@ services:
       dockerfile: apps/web/Dockerfile
     ports:
       - '127.0.0.1:8080:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+
+  admin:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    ports:
+      - '127.0.0.1:8081:8081'
     depends_on:
       api:
         condition: service_healthy

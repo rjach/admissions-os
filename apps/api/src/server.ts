@@ -1,4 +1,9 @@
 import { ConfigurationError, loadEnv } from './config/env';
+import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
+import {
+  createAdminSessionResolver,
+  usesSecureAdminCookies,
+} from './platform/admin-auth/admin-session';
 import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
 import { usesSecureCookies } from './platform/auth/session-cookie';
@@ -34,18 +39,46 @@ async function main(): Promise<void> {
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
   const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
+  const checkPasswordBreached = createBreachCheck({
+    enabled: env.PASSWORD_BREACH_CHECK === 'on',
+    fetch,
+    logger,
+  });
+  const adminOrigin = env.ADMIN_ORIGIN;
+  const adminAccounts = adminOrigin
+    ? createAdminAccounts({
+        adminAuth: db.adminAuth,
+        clock,
+        encryptionKey: env.AUTH_ENCRYPTION_KEY,
+        checkPasswordBreached,
+        adminOrigin,
+      })
+    : undefined;
   const routes = createRoutes({
     db,
     clock,
     encryptionKey: env.AUTH_ENCRYPTION_KEY,
-    checkPasswordBreached: createBreachCheck({
-      enabled: env.PASSWORD_BREACH_CHECK === 'on',
-      fetch,
-      logger,
-    }),
+    checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
+    ...(adminAccounts ? { adminAccounts } : {}),
   });
-  const app = await buildApp({ env, logger, db, resolveSession, routes, reportError });
+  const app = await buildApp({
+    env,
+    logger,
+    db,
+    resolveSession,
+    ...(adminOrigin
+      ? {
+          resolveAdminSession: createAdminSessionResolver(
+            db.adminAuth,
+            clock,
+            usesSecureAdminCookies({ NODE_ENV: env.NODE_ENV, ADMIN_ORIGIN: adminOrigin }),
+          ),
+        }
+      : {}),
+    routes,
+    reportError,
+  });
 
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight before exiting, so a deploy never cuts a write in half.
