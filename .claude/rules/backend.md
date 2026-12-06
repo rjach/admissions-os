@@ -56,6 +56,10 @@ src/routes.ts   the list of every route served
 - Add an index with the query that needs it, in the same change.
 - Nothing blocks start-up or shutdown: connections open lazily, shutdown finishes requests in flight.
 
+## AI
+
+Every model call goes through `runAi` in `modules/ai`, with a purpose registered in `modules/ai/purposes.ts` and a prompt in `modules/ai/prompts/<id>.v<n>.ts`. A new purpose comes with an evaluation set in `modules/ai/evals/sets/` and its price checked in `modules/ai/pricing.ts`. Run it with `pnpm --filter @aos/api eval <purpose>`. Rules: `ai-guardrails.md`.
+
 ## Not here yet
 
-Sign-in, background jobs, WhatsApp, the AI gateway and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.
+Sign-in, background jobs, WhatsApp and billing are not built. Do not stub them or install their packages early. Each arrives with its own feature and its own threat model.

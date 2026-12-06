@@ -89,6 +89,10 @@ Every model call goes through `modules/ai`:
 7. **Logging.** `ai_run` stores metadata, never document content. Prompts are versioned in the repository.
 8. **Kill switch.** Per feature and per tenant.
 
+### In the code
+
+`apps/api/src/modules/ai`, built 6 December 2026. `runAi(purpose, input, deps)` refuses work with no tenant, a purpose not in the registry, a purpose switched off (by `AI_DISABLED_PURPOSES` or the per-tenant kill switch), a missing API key, invalid input, input over the purpose's token cap and a call that could pass the monthly budget. It wraps every input value as untrusted data with a per-call boundary, calls the provider with a timeout, validates the answer against the purpose's schema (one retry), runs the wording filter, and records an `AiRun` (metadata only) for every outcome. A caller that gets `ai_unavailable` falls back to the manual step. The only registered purpose, `rules.refusal_probe`, exists for evaluation.
+
 ## Model choice
 
 Use the smallest model that passes the evaluation for each feature: a fast model for classification and reply drafts, a stronger model for multi-document extraction and commission reading. Decide by evaluation results and cost per file, and record the choice with the prompt version. Check current model names and prices in the provider's documentation when building.
