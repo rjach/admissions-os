@@ -43,7 +43,7 @@ async function ownerOfNewOrganisation(label: string) {
   const orgId = await createOrganisation(db, label);
   const email = emailFor(label);
   const inviteUrl = await inviteOwner(db, orgId, email, clock.now());
-  const owner = await acceptAndEnrol(app, clock, inviteUrl, email);
+  const owner = await acceptAndEnrol(app, clock, inviteUrl);
   return { app, clock, orgId, email, owner };
 }
 
@@ -79,6 +79,25 @@ describe('the whole sign-in flow', () => {
     const signedOut = await post(app, '/auth/sign-out', undefined, secondSession);
     expect(signedOut.json()).toEqual({ next: 'sign_in' });
     expect((await get(app, '/auth/session', secondSession)).statusCode).toBe(401);
+  });
+
+  it('signs a new person in on acceptance, able only to set up two-factor, once', async () => {
+    const clock = new TestClock();
+    const app = await buildAuthApp(db, clock);
+    const orgId = await createOrganisation(db, 'pending');
+    const inviteUrl = await inviteOwner(db, orgId, emailFor('pending'), clock.now());
+    const accepted = await post(app, '/auth/accept-invite', {
+      token: tokenFromInviteUrl(inviteUrl),
+      name: 'Synthetic Person',
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(accepted.json()).toEqual({ next: 'enrol_two_factor' });
+    const pending = sessionCookieFrom(accepted);
+    expect((await get(app, '/auth/session', pending)).statusCode).toBe(401);
+
+    expect((await post(app, '/auth/two-factor/enrol', undefined, pending)).statusCode).toBe(200);
+    const again = await post(app, '/auth/two-factor/enrol', undefined, pending);
+    expect(again.json()).toMatchObject({ error: { code: 'conflict' } });
   });
 
   it('refuses a TOTP code that was already used', async () => {
@@ -316,7 +335,7 @@ describe('deactivation', () => {
     );
     const { memberId, inviteUrl } = invite.json<{ memberId: string; inviteUrl: string }>();
     clock.nextTotpStep();
-    const counsellor = await acceptAndEnrol(app, clock, inviteUrl, counsellorEmail);
+    const counsellor = await acceptAndEnrol(app, clock, inviteUrl);
     expect((await get(app, '/auth/session', counsellor.cookie)).json()).toMatchObject({
       role: 'counsellor',
     });

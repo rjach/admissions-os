@@ -19,6 +19,7 @@ function storedSession(overrides: Record<string, unknown> = {}) {
     userId: USER,
     activeOrgId: ORG,
     twoFactorVerifiedAt: new Date(NOW.getTime() - HOUR),
+    enrolmentStartedAt: null,
     lastSeenAt: new Date(NOW.getTime() - 5 * MINUTE),
     expiresAt: new Date(NOW.getTime() + 24 * HOUR),
     revokedAt: null,

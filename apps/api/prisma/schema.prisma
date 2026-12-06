@@ -89,6 +89,9 @@ model Session {
   userId              String    @db.ObjectId
   activeOrgId         String    @db.ObjectId
   twoFactorVerifiedAt DateTime?
+  /// classification: internal. When this pending session created a TOTP secret. Set once:
+  /// creating another secret needs a new sign-in, so a new password check.
+  enrolmentStartedAt  DateTime?
   createdAt           DateTime  @default(now())
   lastSeenAt          DateTime
   expiresAt           DateTime

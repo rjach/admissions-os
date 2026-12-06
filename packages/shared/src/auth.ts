@@ -66,12 +66,13 @@ export const AcceptInviteBodySchema = z.strictObject({
 export const SignInNextResultSchema = z.object({ next: z.literal('sign_in') });
 
 /**
- * After a new person accepts an invite. A person who already has an account
+ * After a new person accepts an invite they set up two-factor in the session
+ * the acceptance started. A person who already has an account
  * is told to sign in and accept from inside that session instead; this route
  * never takes or checks their existing password.
  */
 export const AcceptInviteResultSchema = z.object({
-  next: z.enum(['sign_in', 'sign_in_to_accept']),
+  next: z.enum(['enrol_two_factor', 'sign_in_to_accept']),
 });
 
 /** Accepting an invite while signed in. The person proved who they are by signing in. */

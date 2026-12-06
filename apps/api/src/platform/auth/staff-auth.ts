@@ -17,6 +17,7 @@ import { hashPassword, spendPasswordCheckTime, verifyPassword } from './password
 import { decryptSecret, encryptSecret } from './secret-box';
 import {
   completeTwoFactor,
+  ENROLMENT_WINDOW_MS,
   findUsableSession,
   revokeSessionsInOrganisation,
   startPendingSession,
@@ -60,6 +61,11 @@ const BREACHED_PASSWORD =
 // Invite acceptance runs before the person is known. The context needs a user
 // ID to be complete; nothing is written under it.
 const NOBODY_YET = '000000000000000000000000';
+
+const ENROLMENT_ALREADY_STARTED =
+  'Two-factor setup has already started. Sign in again to start over';
+const ENROLMENT_EXPIRED = 'Two-factor setup has expired. Sign in again to start over';
+const START_ENROLMENT_FIRST = 'Start two-factor setup first';
 
 const wrongCredentials = () => new AppError('unauthenticated', WRONG_CREDENTIALS);
 const wrongCode = () => new AppError('unauthenticated', WRONG_CODE);
@@ -185,7 +191,7 @@ async function checkCode(db: Database, check: TotpCheck, context: TwoFactorConte
   const enabled = user.totpEnabledAt !== null;
   if (enrolling && enabled) throw new AppError('conflict', 'Two-factor is already set up');
   if (!enrolling && !enabled) throw new AppError('conflict', 'Set up two-factor first');
-  if (!user.totpSecretEncrypted) throw new AppError('conflict', 'Start two-factor setup first');
+  if (!user.totpSecretEncrypted) throw new AppError('conflict', START_ENROLMENT_FIRST);
 
   if (!(await claimAttempt(db.global, session.userId, context.now))) {
     await settleFailedAttempt(db.global, session.userId, context.now);
@@ -248,11 +254,13 @@ export async function verifyTwoFactor(
 }
 
 /**
- * Creates a new TOTP secret for a person who has none yet. Calling it again
- * before confirming replaces the secret.
+ * Creates a new TOTP secret for a person who has none yet. Each pending
+ * session may do this once, so whoever holds a pending session cannot swap
+ * the secret behind the person's back: starting over needs the password again.
  *
  * @returns The secret in base32 and the otpauth link, shown once for the QR code
- * @throws AppError unauthenticated without a pending session; conflict when two-factor is already set up
+ * @throws AppError unauthenticated without a pending session; conflict when
+ *   setup already started in this session or two-factor is already set up
  */
 export async function startTwoFactorEnrolment(
   db: Database,
@@ -260,6 +268,14 @@ export async function startTwoFactorEnrolment(
   context: TwoFactorContext,
 ): Promise<{ secret: string; otpauthUri: string }> {
   const session = await requirePendingSession(db.global, token, context.now);
+  const started = await db.global.session.updateMany({
+    where: {
+      id: session.id,
+      OR: [{ enrolmentStartedAt: { isSet: false } }, { enrolmentStartedAt: null }],
+    },
+    data: { enrolmentStartedAt: context.now },
+  });
+  if (started.count !== 1) throw new AppError('conflict', ENROLMENT_ALREADY_STARTED);
   const secret = createTotpSecret();
   const stored = await db.global.user.updateMany({
     where: { id: session.userId, totpEnabledAt: { isSet: false } },
@@ -267,6 +283,15 @@ export async function startTwoFactorEnrolment(
   });
   if (stored.count !== 1) throw new AppError('conflict', 'Two-factor is already set up');
   return { secret: base32Encode(secret), otpauthUri: buildOtpauthUri(secret) };
+}
+
+/** A code is only checked against a secret this session created, within the window. */
+function requireOpenEnrolment(session: StoredSession, now: Date): void {
+  const started = session.enrolmentStartedAt;
+  if (!started) throw new AppError('conflict', START_ENROLMENT_FIRST);
+  if (now.getTime() - started.getTime() >= ENROLMENT_WINDOW_MS) {
+    throw new AppError('conflict', ENROLMENT_EXPIRED);
+  }
 }
 
 /**
@@ -283,6 +308,7 @@ export async function confirmTwoFactorEnrolment(
   context: TwoFactorContext,
 ): Promise<IssuedSessionToken> {
   const session = await requirePendingSession(db.global, token, context.now);
+  requireOpenEnrolment(session, context.now);
   await checkCode(db, { session, code, enrolling: true }, context);
   return finishSignIn(db, session, context, [
     { action: 'auth.two_factor_enrol', resourceType: 'user', resourceId: session.userId },
@@ -527,13 +553,14 @@ async function newPasswordHash(password: string, checkBreached: BreachCheck): Pr
 
 /**
  * Accepts an invite for a person new to Admissions OS: activates the
- * membership with their name and sets their first password. A person who
+ * membership with their name, sets their first password, and starts a
+ * session that can only set up two-factor. A person who
  * already has a password is sent to sign in and accept from that session;
  * this route never takes or checks an existing password.
  *
  * @param body - Token, name and password, already validated
  * @param context - The time, request ID and breach check
- * @returns What the person does next
+ * @returns What the person does next, and for a new person the token for the cookie
  * @throws AppError not_found with one message for any invalid, used, expired
  *   or locked invite; invalid_input for a breached password
  */
@@ -541,7 +568,7 @@ export async function acceptInvite(
   db: Database,
   body: AcceptInviteBody,
   context: AuthContext & { checkPasswordBreached: BreachCheck },
-): Promise<AcceptInviteResult> {
+): Promise<AcceptInviteResult & { session?: IssuedSessionToken }> {
   const orgId = parseInviteToken(body.token)?.orgId;
   if (!orgId) throw invalidInvite();
 
@@ -570,7 +597,14 @@ export async function acceptInvite(
         });
       },
     });
-    return { next: 'sign_in' as const };
+    // The link holder sets up two-factor now, in the same step, so the
+    // account is never left with a password and no second factor.
+    const session = await startPendingSession(
+      db.global,
+      { userId: invite.userId, activeOrgId: orgId },
+      context.now,
+    );
+    return { next: 'enrol_two_factor' as const, session };
   });
 }
 

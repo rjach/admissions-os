@@ -103,7 +103,11 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     input: { body: AcceptInviteBodySchema },
     output: AcceptInviteResultSchema,
     rateLimit: AUTH_RATE_LIMIT,
-    handler: ({ body, requestId }) => auth.acceptInvite(body, requestId),
+    handler: async ({ body, sessionCookie, requestId }) => {
+      const { session, next } = await auth.acceptInvite(body, requestId);
+      if (session) sessionCookie.write(session.token, session.expiresAt);
+      return { next };
+    },
   });
 
   // Public because the invite belongs to another organisation than the

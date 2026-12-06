@@ -143,12 +143,14 @@ export interface SignedIn {
   totpSecret: Buffer;
 }
 
-/** Accepts an invite, signs in, enrols an authenticator and confirms it. */
+/**
+ * Accepts an invite as a new person, then enrols an authenticator and confirms
+ * it in the pending session the acceptance started.
+ */
 export async function acceptAndEnrol(
   app: FastifyInstance,
   clock: TestClock,
   inviteUrl: string,
-  email: string,
 ): Promise<SignedIn> {
   const accepted = await post(app, '/auth/accept-invite', {
     token: tokenFromInviteUrl(inviteUrl),
@@ -156,8 +158,7 @@ export async function acceptAndEnrol(
     password: SYNTHETIC_PASSWORD,
   });
   if (accepted.statusCode !== 200) throw new Error(`accept-invite: ${accepted.body}`);
-  const signedIn = await post(app, '/auth/sign-in', { email, password: SYNTHETIC_PASSWORD });
-  const pending = sessionCookieFrom(signedIn);
+  const pending = sessionCookieFrom(accepted);
   const enrolment = await post(app, '/auth/two-factor/enrol', undefined, pending);
   const totpSecret = base32Decode(enrolment.json<{ secret: string }>().secret);
   const confirmed = await post(
