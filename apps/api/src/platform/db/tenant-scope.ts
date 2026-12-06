@@ -164,11 +164,26 @@ export function assertResultInTenant(result: unknown, orgId: string, model: stri
 }
 
 /**
- * Guards the global client: it may touch only models that hold no tenant data.
+ * Admin credentials, sessions and the admin audit log. Global, but reached only
+ * through the admin clients (admin-client.ts), never the global client that
+ * customer sign-in code holds.
+ */
+const ADMIN_ONLY_MODELS: ReadonlySet<string> = new Set([
+  'PlatformStaff',
+  'PlatformSession',
+  'PlatformAuditEvent',
+]);
+
+/**
+ * Guards the global client: it may touch only models that hold no tenant data,
+ * and none of the admin portal's own records.
  *
- * @throws TenantScopeError when the model is tenant data
+ * @throws TenantScopeError when the model is tenant data or admin-only
  */
 export function assertGlobalModel(model: string): void {
+  if (ADMIN_ONLY_MODELS.has(model)) {
+    throw new TenantScopeError(`${model} is reached only through the admin clients.`);
+  }
   if (!GLOBAL_MODELS.has(model)) {
     throw new TenantScopeError(`${model} holds tenant data. Use the tenant client for it.`);
   }
