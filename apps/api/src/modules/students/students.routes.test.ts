@@ -478,6 +478,29 @@ describe('POST /students/:studentId/assign', () => {
       },
     });
   });
+
+  it('moves the student’s visa cases on the board with them', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.membership?.findUnique?.mockResolvedValue({
+      id: OTHER_MEMBER,
+      role: 'counsellor',
+      status: 'active',
+      branchIds: [],
+    });
+    await call(routes, fake, actorAs('branch_manager'), {
+      method: 'POST',
+      url: `/students/${RECORD}/assign`,
+      body: { counsellorMemberId: OTHER_MEMBER },
+    });
+    expect(fake.tenant.visaCase?.updateMany).toHaveBeenCalledWith({
+      where: { studentId: RECORD },
+      data: {
+        branchId: undefined,
+        counsellorMemberId: OTHER_MEMBER,
+        documentationOfficerMemberId: undefined,
+      },
+    });
+  });
 });
 
 describe('GET /students/:studentId/timeline', () => {

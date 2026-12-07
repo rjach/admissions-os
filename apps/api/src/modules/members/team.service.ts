@@ -184,6 +184,15 @@ export async function reassignMemberWork(
     where: { studentId: { in: work.documentedStudentIds } },
     data: { documentationOfficerMemberId: target.id },
   });
+  // Visa cases copy it too (docs/04-data-model.md, area 5).
+  await db.visaCase.updateMany({
+    where: { studentId: { in: work.counselledStudentIds } },
+    data: { counsellorMemberId: target.id },
+  });
+  await db.visaCase.updateMany({
+    where: { studentId: { in: work.documentedStudentIds } },
+    data: { documentationOfficerMemberId: target.id },
+  });
   await db.lead.updateMany({
     where: { id: { in: work.leadIds } },
     data: { ownerMemberId: target.id },

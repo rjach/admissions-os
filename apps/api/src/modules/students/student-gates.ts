@@ -6,8 +6,10 @@ import { AppError } from '../../platform/errors';
  * Whether one gate is passed, read from the records a named person completes
  * (`docs/03-workflows.md`): a signed service agreement, a file approval
  * that still counts, and an application whose CoE is issued.
+ *
+ * @param studentId - A student already loaded through the tenant client
  */
-async function isGatePassed(
+export async function isGatePassed(
   db: TenantTransaction,
   studentId: string,
   gate: StudentStageGate,
