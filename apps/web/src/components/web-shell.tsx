@@ -33,6 +33,7 @@ import {
   SquareKanban,
   Stamp,
   Users,
+  Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { signOut, switchOrganisation } from '@/lib/auth-api';
@@ -50,6 +51,7 @@ type Place =
   | '/review'
   | '/tasks'
   | '/templates'
+  | '/tools'
   | '/settings/organisation'
   | '/settings/branches'
   | '/settings/team';
@@ -121,6 +123,7 @@ const WORK: NavItem[] = [
     icon: <FileText aria-hidden="true" />,
     action: 'template.read',
   },
+  { to: '/tools', label: 'Tools', icon: <Wrench aria-hidden="true" />, action: 'tool.read' },
 ];
 
 const SETTINGS: NavItem[] = [
