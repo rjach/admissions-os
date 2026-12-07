@@ -122,6 +122,21 @@ const SENSITIVE_FIELDS = [
   'overrideReason',
   'voidReason',
   'decisionNote',
+  // Compliance hub (Release 1, area 7): the person who complained and how to reach them,
+  // the resolution, a colleague's degree or training, a report's frozen student list, and
+  // CSV exports (student names, amounts).
+  'complainant',
+  'complainantName',
+  'complainantContact',
+  'resolution',
+  'institution',
+  'provider',
+  'snapshot',
+  'content',
+  'studentsSent',
+  'remittances',
+  'outstandingMinor',
+  'csv',
 ];
 
 const REDACT_PATHS = [

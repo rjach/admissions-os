@@ -10,7 +10,12 @@ import { recordAuditEvents, type AuditedChange } from '../../platform/audit/audi
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
-import { COUNSELLOR_ROLES, DOCUMENTATION_OFFICER_ROLES, loadActiveMember } from './member-lookup';
+import {
+  COUNSELLOR_ROLES,
+  DOCUMENTATION_OFFICER_ROLES,
+  loadActiveMember,
+  membersWithQualificationRecord,
+} from './member-lookup';
 
 const INVALID_CURSOR = new AppError('invalid_input', 'The request is not valid', {
   issues: [{ path: 'query.cursor', message: 'Expected a cursor from a previous page' }],
@@ -36,12 +41,17 @@ export async function listMemberDirectory(
     select: { id: true, displayName: true, role: true, branchIds: true },
   });
   const pageRows = rows.slice(0, page.limit);
+  const qualified = await membersWithQualificationRecord(
+    db,
+    pageRows.map((row) => row.id),
+  );
   return {
     items: pageRows.map((row) => ({
       id: row.id,
       name: row.displayName,
       role: row.role,
       branchIds: row.branchIds,
+      hasQualificationRecord: qualified.has(row.id),
     })),
     nextCursor: rows.length > page.limit ? (pageRows.at(-1)?.id ?? null) : null,
   };
