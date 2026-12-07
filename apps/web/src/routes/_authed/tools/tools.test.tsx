@@ -14,7 +14,7 @@ const SOURCE = {
   id: 'S1',
   title: 'Synthetic source',
   type: 'secondary',
-  urls: ['https://source.synthetic.invalid/'],
+  urls: ['https://www.source.synthetic.invalid/', 'https://wwwx.synthetic.invalid/'],
 };
 const REFERENCE = {
   noc: {
@@ -25,7 +25,6 @@ const REFERENCE = {
       currency: 'NPR',
       effectiveFrom: null,
       retrievedOn: '2026-12-05',
-      note: null,
     },
     sources: [SOURCE],
   },
@@ -64,6 +63,10 @@ describe('tools', () => {
     expect(await screen.findByText('Synthetic certificate')).toBeInTheDocument();
     expect(screen.getByText('NPR 123.00')).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent('has not been reviewed');
+    expect(screen.getByRole('note')).toHaveTextContent('5 Mar 2027');
+    // Only a real "www." is dropped: a look-alike host keeps its full name.
+    expect(screen.getByRole('link', { name: /^source\.synthetic\.invalid/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^wwwx\.synthetic\.invalid/ })).toBeInTheDocument();
   });
 
   it('shows no figure when there is none, and says the review date has passed', async () => {

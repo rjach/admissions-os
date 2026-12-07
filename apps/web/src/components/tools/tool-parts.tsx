@@ -7,7 +7,7 @@ import type { OfficialLink } from '@/lib/official-links';
 
 /** The site a source link leads to, such as "example.org". */
 function siteName(url: string): string {
-  return new URL(url).hostname.replace(/^www./, '');
+  return new URL(url).hostname.replace(/^www\./, '');
 }
 
 /** Opens another site in a new tab, without giving it a handle on this one. */
@@ -27,7 +27,7 @@ export function PackNotice({ pack }: { pack: ToolPack }) {
   const warning = pack.reviewOverdue
     ? `Our ${pack.name} information was due for review on ${review}. Do not treat it as current.`
     : pack.status === 'draft'
-      ? `Our ${pack.name} information is a draft that has not been reviewed. Check the official site before you tell a student.`
+      ? `Our ${pack.name} information is a draft that has not been reviewed. Review is due by ${review}. Check the official site before you tell a student.`
       : null;
   if (!warning) {
     return <p className="text-muted-foreground text-[13px]">{`Next review: ${review}.`}</p>;
@@ -53,11 +53,9 @@ export function FeeSection({ title, fee }: { title: string; fee: ToolFee }) {
               {fee.effectiveFrom ? `From ${formatIsoDate(fee.effectiveFrom)}. ` : ''}
               {`Read on ${formatIsoDate(fee.retrievedOn)}.`}
             </p>
-            {fee.note ? (
-              <p className="text-muted-foreground border-t pt-3 text-[13px] leading-relaxed">
-                {fee.note}
-              </p>
-            ) : null}
+            <p className="text-muted-foreground border-t pt-3 text-[13px] leading-relaxed">
+              Check the official site for the fee that applies to this person.
+            </p>
           </>
         ) : (
           <p className="text-sm">We do not have a fee we can show. Check the official site.</p>

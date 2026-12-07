@@ -53,11 +53,21 @@ export const CorridorManifestSchema = z.strictObject({
   ...manifestCommon,
 });
 
+/** A source address is shown to staff as a link: https only, with no sign-in details in it. */
+const SourceUrlSchema = z
+  .url({ protocol: /^https$/ })
+  .check(
+    z.refine(
+      (value) => !/^https:\/\/[^/?#]*@/i.test(value),
+      'a source URL carries no user name or password',
+    ),
+  );
+
 export const SourceSchema = z.strictObject({
   id: TextSchema,
   title_en: TextSchema,
   type: z.enum(SOURCE_TYPES),
-  urls: z.array(z.url()),
+  urls: z.array(SourceUrlSchema),
   retrieved_on: IsoDateSchema,
   access_note_en: z.optional(TextSchema),
 });

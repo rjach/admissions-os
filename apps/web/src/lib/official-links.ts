@@ -71,7 +71,7 @@ export const LINK_GROUPS: readonly { country: string; links: readonly OfficialLi
       NOC_PORTAL,
       {
         name: 'Ministry of Education',
-        description: 'Ministry of Education, Science and Technology.',
+        description: 'The ministry’s website.',
         url: 'https://moest.gov.np/',
       },
       {

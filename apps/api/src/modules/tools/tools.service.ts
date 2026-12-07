@@ -38,7 +38,10 @@ function sourcesFor(pack: CountryPack, ids: Iterable<string>): ToolReference['no
     }));
 }
 
-/** A low-confidence or disputed figure is never shown as a fee. */
+/**
+ * A low-confidence or disputed figure is never shown as a fee. The pack note
+ * stays behind: it is written for maintainers and can name unconfirmed amounts.
+ */
 function feeFrom(pack: CountryPack, code: string): { fee: ToolFee; sourceIds: string[] } {
   const figure = pack.figures.find((candidate) => candidate.code === code);
   if (figure?.value?.kind !== 'money' || figure.confidence === 'L') {
@@ -50,7 +53,6 @@ function feeFrom(pack: CountryPack, code: string): { fee: ToolFee; sourceIds: st
       currency: figure.value.currency,
       effectiveFrom: figure.effective_from ?? null,
       retrievedOn: figure.retrieved_on,
-      note: figure.note_en ?? null,
     },
     sourceIds: figure.source_ids,
   };

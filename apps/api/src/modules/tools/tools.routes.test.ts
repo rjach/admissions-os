@@ -47,6 +47,13 @@ describe('GET /tools/reference', () => {
     expect(visaCharge.sources.length).toBeGreaterThan(0);
   });
 
+  it('keeps maintainers’ notes, with their unconfirmed amounts, off the screen', async () => {
+    const { noc, visaCharge } = await read();
+    expect(noc.fee).not.toHaveProperty('note');
+    expect(visaCharge.fee).not.toHaveProperty('note');
+    expect(JSON.stringify(visaCharge)).not.toContain('[L]');
+  });
+
   it('says when a pack is past its review date', async () => {
     expect((await read('2026-12-07')).visaCharge.pack.reviewOverdue).toBe(false);
     expect((await read('2028-01-01')).visaCharge.pack.reviewOverdue).toBe(true);

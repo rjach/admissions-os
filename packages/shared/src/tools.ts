@@ -29,7 +29,6 @@ const ToolFeeSchema = z.nullable(
     currency: z.string(),
     effectiveFrom: z.nullable(z.string()),
     retrievedOn: z.string(),
-    note: z.nullable(z.string()),
   }),
 );
 
