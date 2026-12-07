@@ -16,6 +16,8 @@ import { loadItem } from './checklist.service';
 import {
   DOCUMENT_VERSION_FIELDS,
   documentMemberIds,
+  isStudentDocumentPurpose,
+  STUDENT_DOCUMENT_PURPOSES,
   toDocumentVersion,
   type DocumentVersionRow,
 } from './document-views';
@@ -194,8 +196,12 @@ export async function receiveUpload(
   request: { studentId: string; documentId: string; allowAgreement: boolean },
 ): Promise<UploadCompletion> {
   const { db } = work;
-  const document: ReceivedDocument | null = await db.document.findFirst({
-    where: { id: request.documentId, studentId: request.studentId },
+  const row = await db.document.findFirst({
+    where: {
+      id: request.documentId,
+      studentId: request.studentId,
+      purpose: { in: [...STUDENT_DOCUMENT_PURPOSES] },
+    },
     select: {
       id: true,
       purpose: true,
@@ -205,7 +211,10 @@ export async function receiveUpload(
       uploadReceivedAt: true,
     },
   });
-  if (!document) throw notFound('Document', { documentId: request.documentId });
+  if (!row || !isStudentDocumentPurpose(row.purpose)) {
+    throw notFound('Document', { documentId: request.documentId });
+  }
+  const document: ReceivedDocument = { ...row, purpose: row.purpose };
   if (document.purpose === 'agreement' && !request.allowAgreement) {
     throw new AppError('forbidden', 'You do not have permission to do this');
   }
@@ -256,7 +265,11 @@ export async function readUploadCheck(
   request: { studentId: string; documentId: string },
 ): Promise<UploadCompletion> {
   const document = await work.db.document.findFirst({
-    where: { id: request.documentId, studentId: request.studentId },
+    where: {
+      id: request.documentId,
+      studentId: request.studentId,
+      purpose: { in: [...STUDENT_DOCUMENT_PURPOSES] },
+    },
     select: { id: true, status: true, rejectionReason: true },
   });
   if (!document) throw notFound('Document', { documentId: request.documentId });
@@ -291,6 +304,7 @@ export async function createDocumentDownloadLink(
     where: {
       id: request.documentId,
       studentId: request.studentId,
+      purpose: { in: [...STUDENT_DOCUMENT_PURPOSES] },
       status: { in: ['current', 'superseded'] },
     },
     select: { id: true, storageKey: true, storedKind: true },
@@ -326,6 +340,8 @@ export async function listItemDocuments(
   const rows: DocumentVersionRow[] = await db.document.findMany({
     where: {
       checklistItemId: item.id,
+      studentId: request.studentId,
+      purpose: 'checklist',
       ...(page.cursor ? { id: { lt: page.cursor } } : {}),
     },
     orderBy: { id: 'desc' },

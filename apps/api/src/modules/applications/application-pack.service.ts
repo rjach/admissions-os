@@ -117,7 +117,7 @@ async function packDocuments(
     documentIds.length === 0
       ? []
       : await db.document.findMany({
-          where: { id: { in: documentIds }, studentId, status: 'current' },
+          where: { id: { in: documentIds }, studentId, purpose: 'checklist', status: 'current' },
           select: { id: true, format: true, pages: true, bytes: true },
         });
   const fileById = new Map(files.map((file) => [file.id, file]));
