@@ -14,6 +14,7 @@ import {
   type IssueInvoiceBody,
   type VoidBody,
 } from '@aos/shared';
+import type { PackLibrary } from '@aos/shared/packs';
 import type { Actor } from '../../platform/context';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
 import { recordAudit } from '../../platform/audit/audit';
@@ -209,9 +210,17 @@ function draftLine(
   };
 }
 
-interface VatTerms {
+/** Why no VAT rate applies: no VAT number on the profile, or no settled rate in the pack. */
+export type VatUnavailableReason = 'no_vat_number' | 'rate_unavailable';
+
+/** The organisation's VAT position as an invoice would use it now. */
+export interface VatTerms {
   vatNumber: string | null;
-  rate: { basisPoints: number; packCode: string; packVersion: string } | null;
+  /** Null unless there is a VAT number and the pack has a settled `rate` figure. */
+  rateBasisPoints: number | null;
+  packCode: string;
+  packVersion: string;
+  unavailableReason: VatUnavailableReason | null;
 }
 
 /** The refusal for VAT the pack cannot price yet. */
@@ -229,26 +238,52 @@ export function vatRateUnavailable(): AppError {
 }
 
 /**
+ * The one place VAT terms are resolved, for issuing an invoice and for the
+ * issue dialog's preview, so the two cannot differ: the organisation's VAT
+ * number, and the `np` pack's `np.vat.standard_rate` only when it is a
+ * settled `rate` figure. A missing figure, or a null value because sources
+ * disagree, is `rate_unavailable`, never a guess.
+ *
+ * @throws Error when the `np` pack is missing (a deployment fault, caught by the pack test)
+ */
+export async function resolveVatTerms(
+  db: TenantTransaction,
+  packs: PackLibrary,
+): Promise<VatTerms> {
+  const pack = packs.countries.get(SOURCE_PACK_CODE);
+  if (!pack) throw new Error(`No pack ${SOURCE_PACK_CODE}`);
+  const profile = await db.organisationProfile.findFirst({ select: { vatNumber: true } });
+  const vatNumber = profile?.vatNumber ?? null;
+  const base = { vatNumber, packCode: pack.manifest.code, packVersion: pack.manifest.version };
+  if (vatNumber === null) {
+    return { ...base, rateBasisPoints: null, unavailableReason: 'no_vat_number' };
+  }
+  const figure = pack.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);
+  if (figure?.value?.kind !== 'rate') {
+    return { ...base, rateBasisPoints: null, unavailableReason: 'rate_unavailable' };
+  }
+  return { ...base, rateBasisPoints: figure.value.basis_points, unavailableReason: null };
+}
+
+/**
  * VAT for a new invoice: none without the organisation's VAT number or
- * without a line the schedule charges VAT on. Otherwise the `np` pack's
- * rate, which must be a settled `rate` figure: missing, or null because its
- * sources disagree, refuses the invoice rather than guess.
+ * without a line the schedule charges VAT on; otherwise the resolved rate,
+ * and a refusal when there is none.
  *
  * @throws AppError conflict (`vat_rate_unavailable`)
  */
-async function vatTermsFor(work: FeeWork, chargesVatOnALine: boolean): Promise<VatTerms> {
-  const profile = await work.db.organisationProfile.findFirst({ select: { vatNumber: true } });
-  const vatNumber = profile?.vatNumber ?? null;
-  if (vatNumber === null || !chargesVatOnALine) return { vatNumber, rate: null };
-  const pack = work.packs.countries.get(SOURCE_PACK_CODE);
-  const figure = pack?.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);
-  if (!pack || figure?.value?.kind !== 'rate') throw vatRateUnavailable();
+async function vatTermsFor(work: FeeWork, chargesVatOnALine: boolean) {
+  const terms = await resolveVatTerms(work.db, work.packs);
+  if (terms.vatNumber === null || !chargesVatOnALine) {
+    return { vatNumber: terms.vatNumber, rate: null };
+  }
+  if (terms.rateBasisPoints === null) throw vatRateUnavailable();
   return {
-    vatNumber,
+    vatNumber: terms.vatNumber,
     rate: {
-      basisPoints: figure.value.basis_points,
-      packCode: pack.manifest.code,
-      packVersion: pack.manifest.version,
+      basisPoints: terms.rateBasisPoints,
+      packCode: terms.packCode,
+      packVersion: terms.packVersion,
     },
   };
 }

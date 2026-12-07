@@ -372,6 +372,21 @@ export const InvoiceVatSchema = z.object({
   packVersion: z.string(),
 });
 
+export const VAT_UNAVAILABLE_REASONS = ['no_vat_number', 'rate_unavailable'] as const;
+
+/**
+ * VAT as an invoice issued now would apply it, for the issue dialog to show
+ * VAT and the total before issuing. Lines use `lineVatMinor` with this rate.
+ */
+export const VatTermsSchema = z.object({
+  vatNumber: z.nullable(z.string()),
+  /** Null when there is no VAT number, or the pack has no settled rate. */
+  rateBasisPoints: z.nullable(z.number()),
+  packCode: z.string(),
+  packVersion: z.string(),
+  unavailableReason: z.nullable(z.enum(VAT_UNAVAILABLE_REASONS)),
+});
+
 export const VoidRecordSchema = z.object({
   voidedAt: z.string(),
   reason: z.string(),
@@ -606,6 +621,7 @@ export type InvoiceListItem = z.infer<typeof InvoiceListItemSchema>;
 export type Invoice = z.infer<typeof InvoiceSchema>;
 export type FeeIssuer = z.infer<typeof FeeIssuerSchema>;
 export type VoidBody = z.infer<typeof VoidBodySchema>;
+export type VatTerms = z.infer<typeof VatTermsSchema>;
 export type RecordReceiptBody = z.infer<typeof RecordReceiptBodySchema>;
 export type ReceiptListQuery = z.infer<typeof ReceiptListQuerySchema>;
 export type ReceiptListItem = z.infer<typeof ReceiptListItemSchema>;

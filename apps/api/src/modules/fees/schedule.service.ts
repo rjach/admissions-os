@@ -177,7 +177,7 @@ export const MAX_PUBLISHED_ITEMS = 200;
 const PERCENT_BASIS_POINTS = BASIS_POINTS_WHOLE / 100;
 
 function percentOf(basisPoints: number): string {
-  return `${String(basisPoints / PERCENT_BASIS_POINTS)} %`;
+  return `${String(basisPoints / PERCENT_BASIS_POINTS)}%`;
 }
 
 function publishedItem(item: ScheduleItemRow, chargesVat: boolean): string {

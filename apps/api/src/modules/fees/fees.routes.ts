@@ -36,6 +36,7 @@ import {
   StudentFeesSchema,
   StudentParamsSchema,
   UpdateFeeScheduleItemBodySchema,
+  VatTermsSchema,
   VoidBodySchema,
 } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
@@ -47,7 +48,13 @@ import {
 import { findActorMemberId } from '../members';
 import { listOwedAfterRefusal, readStudentFees, searchFeeStudents } from './fee-views.service';
 import { retryableFeeChange, type FeeWork } from './fee-work';
-import { issueInvoice, listInvoices, readInvoice, voidInvoice } from './invoices.service';
+import {
+  issueInvoice,
+  listInvoices,
+  readInvoice,
+  resolveVatTerms,
+  voidInvoice,
+} from './invoices.service';
 import { listReceipts, readReceipt, recordReceipt, voidReceipt } from './receipts.service';
 import { decideRefund, listRefunds, recordRefundPayment, requestRefund } from './refunds.service';
 import { listRemittances, recordRemittance } from './remittances.service';
@@ -186,6 +193,14 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
     }),
 
     // ---------- Invoices ----------
+    // VAT and its rate as an invoice issued now would use them, for the issue dialog's totals.
+    tenantRoute({
+      method: 'GET',
+      url: '/fees/vat-terms',
+      action: 'invoice.issue',
+      output: VatTermsSchema,
+      handler: ({ db }) => resolveVatTerms(db, packs),
+    }),
     tenantRoute({
       method: 'GET',
       url: '/invoices',

@@ -1,4 +1,4 @@
-import type { PackLibrary } from '@aos/shared/packs';
+import type { Figure, PackLibrary } from '@aos/shared/packs';
 import { describe, expect, it } from 'vitest';
 import { loadPackLibrary } from '../../platform/packs/load-packs';
 import { auditActionsOf } from '../../test/fake-tenant';
@@ -34,25 +34,27 @@ const SYNTHETIC_VAT_NUMBER = 'SYNTH-VAT-000';
 const SYNTHETIC_RATE_BPS = 1300;
 
 /** The real packs with a synthetic `np.vat.standard_rate`, so VAT maths can be tested. */
-function packsWithVatRate(basisPoints: number): PackLibrary {
+const VAT_FIGURE_CODE = 'np.vat.standard_rate';
+
+/** The repository packs with the np VAT figure replaced, or removed when `figure` is null. */
+function packsWithVatFigure(figure: Figure | null): PackLibrary {
   const np = packs.countries.get('np');
   if (!np) throw new Error('np pack missing');
+  const others = np.figures.filter((each) => each.code !== VAT_FIGURE_CODE);
   const countries = new Map(packs.countries);
-  countries.set('np', {
-    ...np,
-    figures: [
-      ...np.figures,
-      {
-        code: 'np.vat.standard_rate',
-        label_en: 'Synthetic VAT rate',
-        value: { kind: 'rate', basis_points: basisPoints },
-        source_ids: ['SYNTHETIC'],
-        retrieved_on: '2026-12-07',
-        confidence: 'L',
-      },
-    ],
-  });
+  countries.set('np', { ...np, figures: figure ? [...others, figure] : others });
   return { ...packs, countries };
+}
+
+function packsWithVatRate(basisPoints: number): PackLibrary {
+  return packsWithVatFigure({
+    code: VAT_FIGURE_CODE,
+    label_en: 'Synthetic VAT rate',
+    value: { kind: 'rate', basis_points: basisPoints },
+    source_ids: ['SYNTHETIC'],
+    retrieved_on: '2026-12-07',
+    confidence: 'L',
+  });
 }
 
 const validInvoice = { studentId: STUDENT, lines: [{ scheduleItemId: ITEM }] };
@@ -71,6 +73,12 @@ const validRemittance = {
 };
 
 describeRouteContracts(routes, [
+  {
+    name: 'GET /fees/vat-terms',
+    method: 'GET',
+    url: '/fees/vat-terms',
+    action: 'invoice.issue',
+  },
   {
     name: 'GET /fee-schedule',
     method: 'GET',
@@ -381,13 +389,14 @@ describe('POST /invoices', () => {
     });
   });
 
-  it('refuses VAT the pack cannot price (no np.vat.standard_rate yet) with vat_rate_unavailable', async () => {
+  it('refuses VAT when the pack has no np.vat.standard_rate, with vat_rate_unavailable', async () => {
     const fake = fakeWithMember();
     readyToIssue(fake);
     fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({
       vatNumber: SYNTHETIC_VAT_NUMBER,
     });
-    const response = await send(fake, 'owner', 'POST', '/invoices', validInvoice);
+    const withoutRate = feeRoutes({ clock: () => NOW, packs: packsWithVatFigure(null) });
+    const response = await send(fake, 'owner', 'POST', '/invoices', validInvoice, withoutRate);
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(conflictIssues(response)).toContainEqual({
       path: 'vat',
@@ -402,25 +411,18 @@ describe('POST /invoices', () => {
     fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({
       vatNumber: SYNTHETIC_VAT_NUMBER,
     });
-    const np = packs.countries.get('np');
-    if (!np) throw new Error('np pack missing');
-    const countries = new Map(packs.countries);
-    countries.set('np', {
-      ...np,
-      figures: [
-        ...np.figures,
-        {
-          code: 'np.vat.standard_rate',
-          label_en: 'Synthetic disputed rate',
-          value: null,
-          candidates: [{ kind: 'rate', basis_points: 1300 }],
-          source_ids: ['SYNTHETIC'],
-          retrieved_on: '2026-12-07',
-          confidence: 'L',
-        },
-      ],
+    const disputed = feeRoutes({
+      clock: () => NOW,
+      packs: packsWithVatFigure({
+        code: VAT_FIGURE_CODE,
+        label_en: 'Synthetic disputed rate',
+        value: null,
+        candidates: [{ kind: 'rate', basis_points: SYNTHETIC_RATE_BPS }],
+        source_ids: ['SYNTHETIC'],
+        retrieved_on: '2026-12-07',
+        confidence: 'L',
+      }),
     });
-    const disputed = feeRoutes({ clock: () => NOW, packs: { ...packs, countries } });
     const response = await send(fake, 'owner', 'POST', '/invoices', validInvoice, disputed);
     expect(conflictIssues(response)).toContainEqual({
       path: 'vat',
@@ -1263,7 +1265,7 @@ describe('schedule', () => {
     expect(generatedOn).toBe(TODAY);
     expect(text).toContain('Fees of Synthetic Consultancy Pvt Ltd');
     expect(text).toContain('Application service: Rs 25,00,000.00 plus VAT');
-    expect(text).toContain('50 % of what was paid for this fee is refunded');
+    expect(text).toContain('50% of what was paid for this fee is refunded');
     expect(text).not.toMatch(/guarantee|cash/i);
   });
 });
@@ -1320,5 +1322,83 @@ describe('remittances', () => {
       paidOn: TOMORROW,
     });
     expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+  });
+});
+
+describe('GET /fees/vat-terms', () => {
+  const NP_VERSION = packs.countries.get('np')?.manifest.version ?? '';
+  const terms = (fake: Fake, packLibrary: PackLibrary, role: Role = 'finance') =>
+    send(
+      fake,
+      role,
+      'GET',
+      '/fees/vat-terms',
+      undefined,
+      feeRoutes({ clock: () => NOW, packs: packLibrary }),
+    );
+
+  function withVatNumber(): Fake {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({
+      vatNumber: SYNTHETIC_VAT_NUMBER,
+      legalName: 'Synthetic Consultancy Pvt Ltd',
+    });
+    return fake;
+  }
+
+  it('returns the VAT number and the pack rate, with only the output fields', async () => {
+    const response = await terms(withVatNumber(), packsWithVatRate(SYNTHETIC_RATE_BPS));
+    expect(response.json()).toEqual({
+      vatNumber: SYNTHETIC_VAT_NUMBER,
+      rateBasisPoints: SYNTHETIC_RATE_BPS,
+      packCode: 'np',
+      packVersion: NP_VERSION,
+      unavailableReason: null,
+    });
+  });
+
+  it('gives no rate without a VAT number: no_vat_number', async () => {
+    const response = await terms(fakeWithMember(), packsWithVatRate(SYNTHETIC_RATE_BPS));
+    expect(response.json()).toEqual({
+      vatNumber: null,
+      rateBasisPoints: null,
+      packCode: 'np',
+      packVersion: NP_VERSION,
+      unavailableReason: 'no_vat_number',
+    });
+  });
+
+  it('gives no rate when the pack has no VAT figure: rate_unavailable', async () => {
+    const response = await terms(withVatNumber(), packsWithVatFigure(null));
+    expect(response.json()).toMatchObject({
+      vatNumber: SYNTHETIC_VAT_NUMBER,
+      rateBasisPoints: null,
+      unavailableReason: 'rate_unavailable',
+    });
+  });
+
+  it('gives no rate when the figure is disputed (value null): rate_unavailable', async () => {
+    const disputed = packsWithVatFigure({
+      code: VAT_FIGURE_CODE,
+      label_en: 'Synthetic disputed rate',
+      value: null,
+      candidates: [{ kind: 'rate', basis_points: SYNTHETIC_RATE_BPS }],
+      source_ids: ['SYNTHETIC'],
+      retrieved_on: '2026-12-07',
+      confidence: 'L',
+    });
+    const response = await terms(withVatNumber(), disputed);
+    expect(response.json()).toMatchObject({
+      rateBasisPoints: null,
+      unavailableReason: 'rate_unavailable',
+    });
+  });
+
+  it('agrees with issuing: a rate_unavailable preview means the invoice is refused', async () => {
+    const fake = withVatNumber();
+    readyToIssue(fake);
+    const withoutRate = feeRoutes({ clock: () => NOW, packs: packsWithVatFigure(null) });
+    const issued = await send(fake, 'finance', 'POST', '/invoices', validInvoice, withoutRate);
+    expect(conflictIssues(issued)).toContainEqual({ path: 'vat', message: 'vat_rate_unavailable' });
   });
 });

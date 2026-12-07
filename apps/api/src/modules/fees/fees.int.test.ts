@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { lineVatMinor } from '@aos/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
@@ -573,7 +574,25 @@ describe('the fee cycle inside one organisation', () => {
 });
 
 describe('VAT', () => {
-  it('refuses an invoice with VAT while the np pack has no rate, and issues one without', async () => {
+  it('shows each organisation its own VAT terms; B’s VAT number never appears for A', async () => {
+    session.signInAs(orgB.owner);
+    await ok('PUT', '/organisation', {
+      legalName: 'Synthetic B Pvt Ltd',
+      licenceNumber: 'SYNTHETIC-LIC-B',
+      vatNumber: 'SYNTH-VAT-ORG-B',
+    });
+    session.signInAs(orgA.finance);
+    const ofA = await session.request('GET', '/fees/vat-terms');
+    expect(ofA.statusCode).toBe(200);
+    expect(ofA.body).not.toContain('SYNTH-VAT-ORG-B');
+    expect(ofA.json()).toMatchObject({ vatNumber: null, unavailableReason: 'no_vat_number' });
+    session.signInAs(orgB.finance);
+    expect((await ok<{ vatNumber: string }>('GET', '/fees/vat-terms')).vatNumber).toBe(
+      'SYNTH-VAT-ORG-B',
+    );
+  });
+
+  it('charges VAT at the np pack rate the preview shows, and none on a line without VAT', async () => {
     const org = await createTestOrganisation(db, 'fees-vat');
     session.signInAs(org.owner);
     await ok('PUT', '/organisation', {
@@ -581,33 +600,38 @@ describe('VAT', () => {
       licenceNumber: 'SYNTHETIC-LIC-VAT',
       vatNumber: 'SYNTH-VAT-000',
     });
-    const withVat = await scheduleItem(org, { amountMinor: 1_000, vatApplies: true });
+    const withVat = await scheduleItem(org, { amountMinor: 1_050, vatApplies: true });
     const withoutVat = await scheduleItem(org, { amountMinor: 1_000, vatApplies: false });
     const studentId = await student(org);
     session.signInAs(org.finance);
-    const refused = await session.request('POST', '/invoices', {
-      studentId,
-      lines: [{ scheduleItemId: withVat }],
-    });
-    expect(refused.json()).toMatchObject({
-      error: {
-        code: 'conflict',
-        issues: [
-          { path: 'vat', message: 'vat_rate_unavailable' },
-          { path: 'pack_figure', message: 'np.vat.standard_rate' },
-        ],
-      },
-    });
+    const terms = await ok<{
+      rateBasisPoints: number | null;
+      packCode: string;
+      packVersion: string;
+      unavailableReason: string | null;
+    }>('GET', '/fees/vat-terms');
+    expect(terms.unavailableReason).toBeNull();
+    const rate = terms.rateBasisPoints;
+    if (rate === null) throw new Error('the np pack has no VAT rate');
     const issued = await ok<{ invoiceId: string; number: string }>('POST', '/invoices', {
       studentId,
-      lines: [{ scheduleItemId: withoutVat }],
+      lines: [{ scheduleItemId: withVat }, { scheduleItemId: withoutVat }],
     });
-    // The refused invoice gave its number back.
     expect(issued.number).toBe('INV-000001');
-    const printed = await ok<{ issuer: { vatNumber: string | null }; vat: unknown }>(
-      'GET',
-      `/invoices/${issued.invoiceId}`,
-    );
-    expect(printed).toMatchObject({ issuer: { vatNumber: 'SYNTH-VAT-000' }, vat: null });
+    const printed = await ok<{
+      issuer: { vatNumber: string | null };
+      vat: unknown;
+      lines: { vatMinor: number }[];
+      vatMinor: number;
+      totalMinor: number;
+    }>('GET', `/invoices/${issued.invoiceId}`);
+    const expectedVat = lineVatMinor(1_050, rate);
+    expect(printed).toMatchObject({
+      issuer: { vatNumber: 'SYNTH-VAT-000' },
+      vat: { rateBasisPoints: rate, packCode: terms.packCode, packVersion: terms.packVersion },
+      lines: [{ vatMinor: expectedVat }, { vatMinor: 0 }],
+      vatMinor: expectedVat,
+      totalMinor: 2_050 + expectedVat,
+    });
   });
 });
