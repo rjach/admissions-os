@@ -1,4 +1,4 @@
-import { can, type OrganisationSettings } from '@aos/shared';
+import { can, UpdateOrganisationBodySchema, type OrganisationSettings } from '@aos/shared';
 import {
   Button,
   Crumb,
@@ -70,25 +70,43 @@ function factsOf(organisation: OrganisationSettings) {
     { label: 'Trading name', value: organisation.name },
     { label: 'Legal name', value: organisation.legalName ?? NOT_SET },
     { label: 'Licence number', value: organisation.licenceNumber ?? NOT_SET },
+    { label: 'VAT number (PAN)', value: organisation.vatNumber ?? NOT_SET },
   ];
 }
 
 interface RegistrationErrors {
   legalName?: string;
   licenceNumber?: string;
+  vatNumber?: string;
+}
+
+const VAT_HINT =
+  'VAT is added to invoices only when a VAT number is set. Leave it empty if you are not registered for VAT.';
+
+/** Whether the VAT number reads as the API accepts it: letters, digits and hyphens, short. */
+function vatNumberIsValid(vatNumber: string): boolean {
+  return UpdateOrganisationBodySchema.shape.vatNumber.safeParse(vatNumber).success;
 }
 
 function OrganisationForm({ organisation }: { organisation: OrganisationSettings }) {
   const queryClient = useQueryClient();
   const [legalName, setLegalName] = useState(organisation.legalName ?? '');
   const [licenceNumber, setLicenceNumber] = useState(organisation.licenceNumber ?? '');
+  const [vatNumber, setVatNumber] = useState(organisation.vatNumber ?? '');
+  // Sent only when it changed: an empty field clears it with null.
+  const vatChanged = vatNumber.trim() !== (organisation.vatNumber ?? '');
   const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
   const unchanged =
     legalName.trim() === (organisation.legalName ?? '') &&
-    licenceNumber.trim() === (organisation.licenceNumber ?? '');
+    licenceNumber.trim() === (organisation.licenceNumber ?? '') &&
+    !vatChanged;
   const save = useMutation({
     mutationFn: () =>
-      updateOrganisation({ legalName: legalName.trim(), licenceNumber: licenceNumber.trim() }),
+      updateOrganisation({
+        legalName: legalName.trim(),
+        licenceNumber: licenceNumber.trim(),
+        ...(vatChanged ? { vatNumber: vatNumber.trim() || null } : {}),
+      }),
     onSuccess: async () => {
       toast.success('Registration saved');
       await queryClient.invalidateQueries({ queryKey: organisationKeys.settings() });
@@ -101,8 +119,11 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
     if (!legalName.trim()) errors.legalName = 'Enter the name as registered.';
     if (!licenceNumber.trim())
       errors.licenceNumber = 'Enter the licence number from your regulator.';
+    if (vatNumber.trim() && !vatNumberIsValid(vatNumber)) {
+      errors.vatNumber = 'Use letters, digits and hyphens only, as registered.';
+    }
     setFieldErrors(errors);
-    if (errors.legalName || errors.licenceNumber) return;
+    if (errors.legalName || errors.licenceNumber || errors.vatNumber) return;
     save.mutate();
   }
 
@@ -135,6 +156,14 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
           spellCheck={false}
           value={licenceNumber}
           onChange={(event) => setLicenceNumber(event.target.value)}
+        />
+      </Field>
+      <Field label="VAT number (PAN)" hint={VAT_HINT} error={fieldErrors.vatNumber}>
+        <Input
+          autoComplete="off"
+          spellCheck={false}
+          value={vatNumber}
+          onChange={(event) => setVatNumber(event.target.value)}
         />
       </Field>
       {save.isError ? (

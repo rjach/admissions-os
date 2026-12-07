@@ -26,6 +26,10 @@ const MANAGERS = ['owner', 'branch_manager'] as const;
 const FILE_REVIEWERS = ['owner', 'branch_manager', 'documentation_officer'] as const;
 /** Roles that agree terms with a student. */
 const COUNSELLING_STAFF = ['owner', 'branch_manager', 'counsellor'] as const;
+/** Roles that issue invoices, record receipts and request refunds. */
+const FEE_STAFF = ['owner', 'branch_manager', 'finance'] as const;
+/** Roles that may change or void money records: the owner and finance. */
+const FEE_KEEPERS = ['owner', 'finance'] as const;
 
 export const PERMISSIONS = {
   'organisation.read': ROLES,
@@ -109,6 +113,24 @@ export const PERMISSIONS = {
   // Funds worksheet amounts are sensitive: every read is audited.
   'funds_worksheet.read': STUDENT_STAFF,
   'funds_worksheet.write': STUDENT_STAFF,
+  // Fees (Release 1, area 6). Scope in the service: finance and branch managers see students of
+  // their branches, counsellors the students they counsel. Finance sees the student's name and
+  // fee records only, never the student record, documents or visa data.
+  'fee.read': [...FEE_STAFF, 'counsellor'],
+  'fee_schedule.manage': FEE_KEEPERS,
+  'invoice.issue': FEE_STAFF,
+  // A line amount different from the schedule's. Needs a reason, stored on the line and audited.
+  'fee.override': MANAGERS,
+  'invoice.void': FEE_KEEPERS,
+  'receipt.record': FEE_STAFF,
+  'receipt.void': FEE_KEEPERS,
+  'refund.request': FEE_STAFF,
+  // Which transitions a role may make is decided by REFUND_STATUS_MACHINE.
+  'refund.decide': ['owner'],
+  'refund.record_payment': FEE_KEEPERS,
+  // Money sent to the institution, on an application (workflow step 7).
+  'remittance.read': [...STUDENT_STAFF, 'finance'],
+  'remittance.record': [...STUDENT_STAFF, 'finance'],
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
   // Every signed-in person can see and switch their own session.

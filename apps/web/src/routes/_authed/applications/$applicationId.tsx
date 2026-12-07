@@ -33,6 +33,7 @@ import { ClipboardList, MoreHorizontal, PencilLine, Stamp } from 'lucide-react';
 import { useState } from 'react';
 import { EditApplicationDialog } from '@/components/applications/application-dialogs';
 import { NocSection } from '@/components/applications/noc-section';
+import { RemittanceSection } from '@/components/applications/remittance-section';
 import {
   explainApplicationRefusal,
   ProviderGateList,
@@ -213,8 +214,11 @@ function ApplicationBody({ role }: { role: Role }) {
         </Section>
         <StageHistory applicationId={application.id} stageNames={stageNames} />
       </div>
-      <div className="mt-8">
+      <div className="mt-8 grid gap-8">
         <NocSection application={application} canManage={can(role, 'noc.manage')} />
+        {can(role, 'remittance.read') ? (
+          <RemittanceSection application={application} canRecord={can(role, 'remittance.record')} />
+        ) : null}
       </div>
       {editing ? (
         <EditApplicationDialog application={application} onClose={() => setEditing(false)} />

@@ -32,6 +32,8 @@ export interface TestOrganisation {
   manager: TestMember;
   officer: TestMember;
   frontDesk: TestMember;
+  /** Finance in the organisation's first branch (fees, Release 1 area 6). */
+  finance: TestMember;
 }
 
 function objectId(): string {
@@ -85,6 +87,7 @@ export async function createTestOrganisation(
     counsellor: await addMember(db, orgId, 'counsellor', branches),
     officer: await addMember(db, orgId, 'documentation_officer', branches),
     frontDesk: await addMember(db, orgId, 'front_desk', branches),
+    finance: await addMember(db, orgId, 'finance', branches),
   };
 }
 

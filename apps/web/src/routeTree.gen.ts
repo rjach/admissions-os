@@ -21,6 +21,7 @@ import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
 import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications/index'
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
+import { Route as AuthedFeesIndexRouteImport } from './routes/_authed/fees/index'
 import { Route as AuthedLeadsIndexRouteImport } from './routes/_authed/leads/index'
 import { Route as AuthedLeadsLeadIdRouteImport } from './routes/_authed/leads/$leadId'
 import { Route as AuthedLeadsNewRouteImport } from './routes/_authed/leads/new'
@@ -39,6 +40,9 @@ import { Route as AuthedTemplatesTemplateIdRouteImport } from './routes/_authed/
 import { Route as AuthedVisaIndexRouteImport } from './routes/_authed/visa/index'
 import { Route as AuthedVisaVisaCaseIdRouteImport } from './routes/_authed/visa/$visaCaseId'
 import { Route as AuthedApplicationsApplicationIdPackRouteImport } from './routes/_authed/applications/$applicationId_.pack'
+import { Route as AuthedFeesInvoicesInvoiceIdRouteImport } from './routes/_authed/fees/invoices/$invoiceId'
+import { Route as AuthedFeesReceiptsReceiptIdRouteImport } from './routes/_authed/fees/receipts/$receiptId'
+import { Route as AuthedFeesStudentsStudentIdRouteImport } from './routes/_authed/fees/students/$studentId'
 import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
 import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './routes/_authed/students/$studentId/applications'
 import { Route as AuthedStudentsStudentIdDocumentsRouteImport } from './routes/_authed/students/$studentId/documents'
@@ -109,6 +113,11 @@ const AuthedApplicationsApplicationIdRoute =
     path: '/applications/$applicationId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedFeesIndexRoute = AuthedFeesIndexRouteImport.update({
+  id: '/fees/',
+  path: '/fees/',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedLeadsIndexRoute = AuthedLeadsIndexRouteImport.update({
   id: '/leads/',
   path: '/leads/',
@@ -203,6 +212,24 @@ const AuthedApplicationsApplicationIdPackRoute =
     path: '/applications/$applicationId/pack',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedFeesInvoicesInvoiceIdRoute =
+  AuthedFeesInvoicesInvoiceIdRouteImport.update({
+    id: '/fees/invoices/$invoiceId',
+    path: '/fees/invoices/$invoiceId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedFeesReceiptsReceiptIdRoute =
+  AuthedFeesReceiptsReceiptIdRouteImport.update({
+    id: '/fees/receipts/$receiptId',
+    path: '/fees/receipts/$receiptId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedFeesStudentsStudentIdRoute =
+  AuthedFeesStudentsStudentIdRouteImport.update({
+    id: '/fees/students/$studentId',
+    path: '/fees/students/$studentId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedStudentsStudentIdIndexRoute =
   AuthedStudentsStudentIdIndexRouteImport.update({
     id: '/',
@@ -281,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
   '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/applications/': typeof AuthedApplicationsIndexRoute
+  '/fees/': typeof AuthedFeesIndexRoute
   '/leads/': typeof AuthedLeadsIndexRoute
   '/providers/': typeof AuthedProvidersIndexRoute
   '/review/': typeof AuthedReviewIndexRoute
@@ -288,6 +316,9 @@ export interface FileRoutesByFullPath {
   '/templates/': typeof AuthedTemplatesIndexRoute
   '/visa/': typeof AuthedVisaIndexRoute
   '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
+  '/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
+  '/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
+  '/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -320,6 +351,7 @@ export interface FileRoutesByTo {
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
   '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/applications': typeof AuthedApplicationsIndexRoute
+  '/fees': typeof AuthedFeesIndexRoute
   '/leads': typeof AuthedLeadsIndexRoute
   '/providers': typeof AuthedProvidersIndexRoute
   '/review': typeof AuthedReviewIndexRoute
@@ -327,6 +359,9 @@ export interface FileRoutesByTo {
   '/templates': typeof AuthedTemplatesIndexRoute
   '/visa': typeof AuthedVisaIndexRoute
   '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
+  '/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
+  '/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
+  '/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -362,6 +397,7 @@ export interface FileRoutesById {
   '/_authed/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
   '/_authed/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
+  '/_authed/fees/': typeof AuthedFeesIndexRoute
   '/_authed/leads/': typeof AuthedLeadsIndexRoute
   '/_authed/providers/': typeof AuthedProvidersIndexRoute
   '/_authed/review/': typeof AuthedReviewIndexRoute
@@ -369,6 +405,9 @@ export interface FileRoutesById {
   '/_authed/templates/': typeof AuthedTemplatesIndexRoute
   '/_authed/visa/': typeof AuthedVisaIndexRoute
   '/_authed/applications/$applicationId_/pack': typeof AuthedApplicationsApplicationIdPackRoute
+  '/_authed/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
+  '/_authed/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
+  '/_authed/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
   '/_authed/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/_authed/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -404,6 +443,7 @@ export interface FileRouteTypes {
     | '/templates/$templateId'
     | '/visa/$visaCaseId'
     | '/applications/'
+    | '/fees/'
     | '/leads/'
     | '/providers/'
     | '/review/'
@@ -411,6 +451,9 @@ export interface FileRouteTypes {
     | '/templates/'
     | '/visa/'
     | '/applications/$applicationId/pack'
+    | '/fees/invoices/$invoiceId'
+    | '/fees/receipts/$receiptId'
+    | '/fees/students/$studentId'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
@@ -443,6 +486,7 @@ export interface FileRouteTypes {
     | '/templates/$templateId'
     | '/visa/$visaCaseId'
     | '/applications'
+    | '/fees'
     | '/leads'
     | '/providers'
     | '/review'
@@ -450,6 +494,9 @@ export interface FileRouteTypes {
     | '/templates'
     | '/visa'
     | '/applications/$applicationId/pack'
+    | '/fees/invoices/$invoiceId'
+    | '/fees/receipts/$receiptId'
+    | '/fees/students/$studentId'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
@@ -484,6 +531,7 @@ export interface FileRouteTypes {
     | '/_authed/templates/$templateId'
     | '/_authed/visa/$visaCaseId'
     | '/_authed/applications/'
+    | '/_authed/fees/'
     | '/_authed/leads/'
     | '/_authed/providers/'
     | '/_authed/review/'
@@ -491,6 +539,9 @@ export interface FileRouteTypes {
     | '/_authed/templates/'
     | '/_authed/visa/'
     | '/_authed/applications/$applicationId_/pack'
+    | '/_authed/fees/invoices/$invoiceId'
+    | '/_authed/fees/receipts/$receiptId'
+    | '/_authed/fees/students/$studentId'
     | '/_authed/students/$studentId/applications'
     | '/_authed/students/$studentId/documents'
     | '/_authed/students/$studentId/messages'
@@ -594,6 +645,13 @@ declare module '@tanstack/react-router' {
       path: '/applications/$applicationId'
       fullPath: '/applications/$applicationId'
       preLoaderRoute: typeof AuthedApplicationsApplicationIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/': {
+      id: '/_authed/fees/'
+      path: '/fees'
+      fullPath: '/fees/'
+      preLoaderRoute: typeof AuthedFeesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/leads/': {
@@ -722,6 +780,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedApplicationsApplicationIdPackRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/fees/invoices/$invoiceId': {
+      id: '/_authed/fees/invoices/$invoiceId'
+      path: '/fees/invoices/$invoiceId'
+      fullPath: '/fees/invoices/$invoiceId'
+      preLoaderRoute: typeof AuthedFeesInvoicesInvoiceIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/receipts/$receiptId': {
+      id: '/_authed/fees/receipts/$receiptId'
+      path: '/fees/receipts/$receiptId'
+      fullPath: '/fees/receipts/$receiptId'
+      preLoaderRoute: typeof AuthedFeesReceiptsReceiptIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/students/$studentId': {
+      id: '/_authed/fees/students/$studentId'
+      path: '/fees/students/$studentId'
+      fullPath: '/fees/students/$studentId'
+      preLoaderRoute: typeof AuthedFeesStudentsStudentIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/students/$studentId/': {
       id: '/_authed/students/$studentId/'
       path: '/'
@@ -837,6 +916,7 @@ interface AuthedRouteChildren {
   AuthedTemplatesTemplateIdRoute: typeof AuthedTemplatesTemplateIdRoute
   AuthedVisaVisaCaseIdRoute: typeof AuthedVisaVisaCaseIdRoute
   AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
+  AuthedFeesIndexRoute: typeof AuthedFeesIndexRoute
   AuthedLeadsIndexRoute: typeof AuthedLeadsIndexRoute
   AuthedProvidersIndexRoute: typeof AuthedProvidersIndexRoute
   AuthedReviewIndexRoute: typeof AuthedReviewIndexRoute
@@ -844,6 +924,9 @@ interface AuthedRouteChildren {
   AuthedTemplatesIndexRoute: typeof AuthedTemplatesIndexRoute
   AuthedVisaIndexRoute: typeof AuthedVisaIndexRoute
   AuthedApplicationsApplicationIdPackRoute: typeof AuthedApplicationsApplicationIdPackRoute
+  AuthedFeesInvoicesInvoiceIdRoute: typeof AuthedFeesInvoicesInvoiceIdRoute
+  AuthedFeesReceiptsReceiptIdRoute: typeof AuthedFeesReceiptsReceiptIdRoute
+  AuthedFeesStudentsStudentIdRoute: typeof AuthedFeesStudentsStudentIdRoute
   AuthedStudentsStudentIdAgreementRoute: typeof AuthedStudentsStudentIdAgreementRoute
 }
 
@@ -866,6 +949,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedTemplatesTemplateIdRoute: AuthedTemplatesTemplateIdRoute,
   AuthedVisaVisaCaseIdRoute: AuthedVisaVisaCaseIdRoute,
   AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
+  AuthedFeesIndexRoute: AuthedFeesIndexRoute,
   AuthedLeadsIndexRoute: AuthedLeadsIndexRoute,
   AuthedProvidersIndexRoute: AuthedProvidersIndexRoute,
   AuthedReviewIndexRoute: AuthedReviewIndexRoute,
@@ -874,6 +958,9 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedVisaIndexRoute: AuthedVisaIndexRoute,
   AuthedApplicationsApplicationIdPackRoute:
     AuthedApplicationsApplicationIdPackRoute,
+  AuthedFeesInvoicesInvoiceIdRoute: AuthedFeesInvoicesInvoiceIdRoute,
+  AuthedFeesReceiptsReceiptIdRoute: AuthedFeesReceiptsReceiptIdRoute,
+  AuthedFeesStudentsStudentIdRoute: AuthedFeesStudentsStudentIdRoute,
   AuthedStudentsStudentIdAgreementRoute: AuthedStudentsStudentIdAgreementRoute,
 }
 

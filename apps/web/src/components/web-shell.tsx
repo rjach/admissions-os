@@ -28,6 +28,7 @@ import {
   Landmark,
   ListChecks,
   MapPin,
+  Receipt,
   SearchCheck,
   SquareKanban,
   Stamp,
@@ -44,6 +45,7 @@ type Place =
   | '/students'
   | '/applications'
   | '/visa'
+  | '/fees'
   | '/providers'
   | '/review'
   | '/tasks'
@@ -91,6 +93,14 @@ const WORK: NavItem[] = [
     label: 'Visa',
     icon: <Stamp aria-hidden="true" />,
     action: 'visa.read',
+  },
+  {
+    to: '/fees',
+    label: 'Fees',
+    icon: <Receipt aria-hidden="true" />,
+    // Counsellors read fees on the student record only; the place is for the roles
+    // that issue invoices (owner, branch manager, finance).
+    action: 'invoice.issue',
   },
   {
     to: '/providers',

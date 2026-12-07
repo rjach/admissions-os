@@ -9,6 +9,7 @@ import { applicationRoutes } from './modules/applications';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
 import { agreementRoutes, documentRoutes } from './modules/documents';
+import { feeRoutes } from './modules/fees';
 import { homeRoutes } from './modules/home';
 import { leadRoutes } from './modules/leads';
 import { inviteMember, memberRoutes } from './modules/members';
@@ -108,6 +109,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...providerRoutes({ clock }),
     ...applicationRoutes({ clock, packs: dependencies.packs }),
     ...visaRoutes({ clock, packs: dependencies.packs, fieldKey }),
+    ...feeRoutes({ clock, packs: dependencies.packs }),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

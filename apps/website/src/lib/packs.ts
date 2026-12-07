@@ -24,7 +24,13 @@ const moneySchema = z.object({
 });
 const countSchema = z.object({ kind: z.literal('count'), count: z.number(), unit: z.string() });
 const dateSchema = z.object({ kind: z.literal('date'), date: z.iso.date() });
-const valueSchema = z.discriminatedUnion('kind', [moneySchema, countSchema, dateSchema]);
+const rateSchema = z.object({ kind: z.literal('rate'), basis_points: z.number().int() });
+const valueSchema = z.discriminatedUnion('kind', [
+  moneySchema,
+  countSchema,
+  dateSchema,
+  rateSchema,
+]);
 export type PackValue = z.infer<typeof valueSchema>;
 export type PackMoney = z.infer<typeof moneySchema>;
 

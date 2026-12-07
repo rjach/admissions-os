@@ -6,6 +6,7 @@ export {
   assertIdCursor,
   asDestination,
   createStudent,
+  literalPattern,
   STUDENT_LIST_FIELDS,
   toStudentListItem,
 } from './students.service';

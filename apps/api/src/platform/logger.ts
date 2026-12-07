@@ -106,6 +106,22 @@ const SENSITIVE_FIELDS = [
   'childCount',
   'tuitionFirstYearAudMinor',
   'travelAudMinor',
+  // Fees (Release 1, area 6): amounts charged, paid and refunded to one student, bank and
+  // transaction references, and free text on overrides, voids and refund decisions.
+  'amountMinor',
+  'subtotalMinor',
+  'vatMinor',
+  'totalMinor',
+  'receivedMinor',
+  'owedMinor',
+  'lines',
+  'bankReference',
+  'reference',
+  'bank',
+  'paidOn',
+  'overrideReason',
+  'voidReason',
+  'decisionNote',
 ];
 
 const REDACT_PATHS = [

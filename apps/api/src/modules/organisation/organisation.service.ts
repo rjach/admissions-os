@@ -34,19 +34,21 @@ export async function readOrganisationSettings(
   });
   if (!organisation) throw notFound('Organisation', { orgId: actor.orgId });
   const profile = await db.organisationProfile.findFirst({
-    select: { legalName: true, licenceNumber: true },
+    select: { legalName: true, licenceNumber: true, vatNumber: true },
   });
   return {
     id: organisation.id,
     name: organisation.name,
     legalName: profile?.legalName ?? null,
     licenceNumber: profile?.licenceNumber ?? null,
+    vatNumber: profile?.vatNumber ?? null,
   };
 }
 
 /**
- * Sets the legal name and licence number. One profile per organisation:
- * the first save creates it.
+ * Sets the legal name and licence number, and the VAT number when it is
+ * sent (`null` clears it). One profile per organisation: the first save
+ * creates it. Invoices already issued keep the VAT number they printed.
  */
 export async function updateOrganisationSettings(
   db: TenantTransaction,
@@ -54,7 +56,11 @@ export async function updateOrganisationSettings(
   body: UpdateOrganisationBody,
 ): Promise<{ organisationId: string }> {
   const existing = await db.organisationProfile.findFirst({ select: { id: true } });
-  const data = { legalName: body.legalName, licenceNumber: body.licenceNumber };
+  const data = {
+    legalName: body.legalName,
+    licenceNumber: body.licenceNumber,
+    ...(body.vatNumber === undefined ? {} : { vatNumber: body.vatNumber }),
+  };
   if (existing) {
     await db.organisationProfile.update({ where: { id: existing.id }, data, select: { id: true } });
   } else {

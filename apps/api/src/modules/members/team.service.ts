@@ -193,6 +193,12 @@ export async function reassignMemberWork(
     where: { studentId: { in: work.documentedStudentIds } },
     data: { documentationOfficerMemberId: target.id },
   });
+  // Fee records copy the counsellor (docs/04-data-model.md, area 6).
+  const counselled = { studentId: { in: work.counselledStudentIds } };
+  const newCounsellor = { counsellorMemberId: target.id };
+  await db.invoice.updateMany({ where: counselled, data: newCounsellor });
+  await db.receipt.updateMany({ where: counselled, data: newCounsellor });
+  await db.refund.updateMany({ where: counselled, data: newCounsellor });
   await db.lead.updateMany({
     where: { id: { in: work.leadIds } },
     data: { ownerMemberId: target.id },

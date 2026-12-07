@@ -8,6 +8,7 @@ const SETTINGS = {
   name: 'Synthetic Consultancy',
   legalName: null,
   licenceNumber: null,
+  vatNumber: null,
 };
 
 describe('organisation settings', () => {
@@ -48,6 +49,70 @@ describe('organisation settings', () => {
     expect(api.callsTo('PUT /organisation')).toHaveLength(0);
   });
 
+  it('saves a VAT number and says when VAT is added', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /organisation': ok({
+        ...SETTINGS,
+        legalName: 'Synthetic Consultancy Private Limited',
+        licenceNumber: 'SYNTHETIC-LICENCE-000',
+      }),
+      'PUT /organisation': ok({ organisationId: 'org-a' }),
+    });
+    renderApp('/settings/organisation');
+    const field = await screen.findByLabelText('VAT number (PAN)');
+    expect(field).toHaveAccessibleDescription(
+      /VAT is added to invoices only when a VAT number is set/,
+    );
+    fireEvent.change(field, { target: { value: 'SYNTHETIC-PAN-000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.callsTo('PUT /organisation')[0]?.body).toEqual({
+        legalName: 'Synthetic Consultancy Private Limited',
+        licenceNumber: 'SYNTHETIC-LICENCE-000',
+        vatNumber: 'SYNTHETIC-PAN-000',
+      }),
+    );
+  });
+
+  it('clears the VAT number with null when the field is emptied', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /organisation': ok({
+        ...SETTINGS,
+        legalName: 'Synthetic Consultancy Private Limited',
+        licenceNumber: 'SYNTHETIC-LICENCE-000',
+        vatNumber: 'SYNTHETIC-PAN-000',
+      }),
+      'PUT /organisation': ok({ organisationId: 'org-a' }),
+    });
+    renderApp('/settings/organisation');
+    fireEvent.change(await screen.findByLabelText('VAT number (PAN)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.callsTo('PUT /organisation')[0]?.body).toMatchObject({ vatNumber: null }),
+    );
+  });
+
+  it('refuses a VAT number with other characters before saving', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /organisation': ok({
+        ...SETTINGS,
+        legalName: 'Synthetic',
+        licenceNumber: 'SYNTHETIC-LICENCE-000',
+      }),
+    });
+    renderApp('/settings/organisation');
+    const field = await screen.findByLabelText('VAT number (PAN)');
+    fireEvent.change(field, { target: { value: 'SYNTHETIC PAN/000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(field).toHaveAccessibleDescription(
+      'Use letters, digits and hyphens only, as registered.',
+    );
+    expect(api.callsTo('PUT /organisation')).toHaveLength(0);
+  });
+
   it('shows other roles the registration without a form', async () => {
     fakeApi({
       'GET /auth/session': ok(sessionAs({ role: 'counsellor' })),
@@ -55,7 +120,7 @@ describe('organisation settings', () => {
     });
     renderApp('/settings/organisation');
     expect(await screen.findByText('Trading name')).toBeInTheDocument();
-    expect(screen.getAllByText('Not set yet')).toHaveLength(2);
+    expect(screen.getAllByText('Not set yet')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
