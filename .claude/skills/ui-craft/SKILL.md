@@ -45,6 +45,7 @@ The same comment twice means step 2 was skipped.
 - Spacing on a 4px grid. Group with space first, then a divider, then a card. Never all three.
 - Motion: short (150 to 250 ms), opacity and transform only, through `transitions` in `@aos/ui`. It must respect the motion preference.
 - Responsive from 360px: dialogs become bottom sheets, row details wrap below the name, touch targets reach 44px.
+- A horizontal scroll strip is `relative`, so `sr-only` text and other absolute children are clipped by it instead of widening the page. Check 360px with records on screen, not only the empty state.
 
 **Preferences**
 - Mode (system, light, dark), accent, font, text size, density, corners, sidebar and motion live in the appearance dialog and the command menu. A new visual option goes there, not in a page.

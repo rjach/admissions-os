@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-07: An empty board proved nothing about overflow
+- **We believed:** the applications board fitted a 360px screen, because the area 4 walk measured no page overflow (`.rstack/plans/release-1.md`, area 4).
+- **We learned:** that walk ran on an empty board. With one card, the page was 2930px wide. Root cause: each column header holds screen-reader text (`sr-only`, which is `position: absolute`), and its containing block sat outside the board's scroll strip, so the strip's `overflow-x-auto` did not clip it and the text widened the page. Separately, the card list was a `grid` with an auto column, so truncated text sized the card past its column.
+- **Source of correction:** review (area 5 browser walk on the Docker stack)
+- **Changed:** `apps/web/src/components/applications/application-board.tsx`, `apps/web/src/components/visa/visa-board.tsx` (strip is `relative`; card list is `grid-cols-1`)
+- **Rule going forward:** a horizontal scroll strip is `relative`, so anything absolutely positioned inside it is clipped by it. Check 360px on a screen with records in it, not only the empty state. Added to `ui-craft`.
+
 ### 2026-12-06: Every route adds to the first download, even when its screen is lazy
 - **We believed:** screens load as lazy chunks, so the initial script "should barely move as the product grows" (`apps/web/scripts/check-bundle-size.mjs`).
 - **We learned:** each route still puts its configuration in the first download: `createFileRoute` with `validateSearch`, the `pendingComponent` skeleton and its crumbs, the loader stub, and one entry per split chunk in the preload table. The five area 4 routes and the Applications tab loader took the web initial script from 227.3 kB to 229.2 kB gzip (about 0.35 kB per route), 0.8 kB under the 230 kB budget. Merging the error component into the component chunk, or dropping the tab loader, saved under 0.05 kB.
