@@ -127,7 +127,6 @@ describe('student record', () => {
   });
 
   it.each([
-    ['visa', 'Visa work is added in a later update'],
     ['money', 'Fees are added in a later update'],
     ['messages', 'Messages are added in a later update'],
   ])('says what the %s tab will hold, with a picture', async (tab, title) => {

@@ -1437,6 +1437,12 @@ enum ApplicationStage {
   offer_lapsed
 }
 
+/// Mirrors NOC_STATUSES in @aos/shared.
+enum NocStatus {
+  applied
+  issued
+}
+
 /// An institution the consultancy applies to. Registration facts are never in code:
 /// the `registration*` fields copy the check with the latest `checkedOn`, so the list
 /// and the gate need no second query. The checks themselves are kept as history.
@@ -1536,6 +1542,17 @@ model Application {
   documentationOfficerMemberId String?          @db.ObjectId
   /// classification: internal
   createdByMemberId            String           @db.ObjectId
+  /// classification: internal. The NOC (area 5). Unset until one is recorded.
+  nocStatus                    NocStatus?
+  /// classification: personal. `YYYY-MM-DD`.
+  nocAppliedOn                 String?
+  /// classification: personal. `YYYY-MM-DD`; set when issued.
+  nocIssuedOn                  String?
+  /// classification: personal. The number on the certificate.
+  nocNumber                    String?
+  /// classification: internal
+  nocRecordedByMemberId        String?          @db.ObjectId
+  nocRecordedAt                DateTime?
   createdAt                    DateTime         @default(now())
   updatedAt                    DateTime         @updatedAt
 
@@ -1570,4 +1587,181 @@ model ApplicationStageChange {
 
   @@index([orgId, applicationId, id])
   @@map("application_stage_changes")
+}
+
+// ---------- Visa cases and funds worksheets (Release 1, area 5) ----------
+// Retention: docs/04-data-model.md. Sensitive values (health examination, refusal, every
+// worksheet amount) are sealed with the field key and read in clear only on audited routes.
+
+/// Mirrors VISA_STAGES in @aos/shared (the `au` pack's visa track).
+/// Changes go through VISA_STAGE_MACHINE.
+enum VisaStage {
+  evidence_gathering
+  oshc_arranged
+  health_examination
+  biometrics
+  ready_to_lodge
+  lodged
+  further_information_requested
+  granted
+  refused
+  withdrawn
+}
+
+/// Mirrors FUNDS_STATUSES in @aos/shared.
+enum FundsStatus {
+  covered
+  shortfall
+  rate_missing
+}
+
+/// A student's visa case, opened by staff from one application whose CoE is issued.
+/// One per application; at most one open case per student (`studentSlot`).
+/// Retention: with the student record.
+model VisaCase {
+  id                           String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                        String    @db.ObjectId
+  /// classification: internal
+  applicationId                String    @db.ObjectId
+  /// classification: internal
+  studentId                    String    @db.ObjectId
+  /// classification: internal. The student's ID while the case is open, the case's own ID once
+  /// it is granted, refused or withdrawn. Unique, so two open cases for one student cannot exist
+  /// even when two people open them at once.
+  studentSlot                  String
+  /// classification: internal. Copied from the application.
+  destinationCountry           String
+  /// classification: internal. The destination pack the case was opened with.
+  packCode                     String
+  /// classification: internal
+  packVersion                  String
+  /// classification: internal
+  stage                        VisaStage @default(evidence_gathering)
+  stageChangedAt               DateTime
+  /// classification: internal. Copy of the student's scope, kept in step by the students and
+  /// members modules, so the board is an indexed list.
+  branchId                     String    @db.ObjectId
+  /// classification: internal
+  counsellorMemberId           String?   @db.ObjectId
+  /// classification: internal
+  documentationOfficerMemberId String?   @db.ObjectId
+  /// classification: internal
+  openedByMemberId             String    @db.ObjectId
+  /// classification: personal. The CoE number.
+  coeNumber                    String?
+  /// classification: internal. `YYYY-MM-DD`.
+  courseStartsOn               String?
+  /// classification: internal. `YYYY-MM-DD`.
+  courseEndsOn                 String?
+  /// classification: internal. The OSHC insurer's name.
+  oshcProviderName             String?
+  /// classification: personal. `YYYY-MM-DD`.
+  oshcStartsOn                 String?
+  /// classification: personal. `YYYY-MM-DD`.
+  oshcEndsOn                   String?
+  /// classification: sensitive. Health examination date and reference as JSON, sealed.
+  healthExaminationSealed      String?
+  /// classification: personal. `YYYY-MM-DD`.
+  biometricsOn                 String?
+  /// classification: personal. `YYYY-MM-DD`.
+  lodgedOn                     String?
+  /// classification: personal. The ImmiAccount reference a person copied.
+  lodgementReference           String?
+  /// classification: internal. `YYYY-MM-DD`: the request-for-information deadline.
+  furtherInformationDueOn      String?
+  /// classification: internal. The task created for that deadline.
+  furtherInformationTaskId     String?   @db.ObjectId
+  /// classification: personal. `YYYY-MM-DD`.
+  grantedOn                    String?
+  /// classification: personal. `YYYY-MM-DD`.
+  visaExpiresOn                String?
+  /// classification: personal. Conditions as written on the grant notice.
+  grantConditions              String?
+  /// classification: sensitive. Refusal decision date and reason categories as JSON, sealed.
+  refusalSealed                String?
+  createdAt                    DateTime  @default(now())
+  updatedAt                    DateTime  @updatedAt
+
+  // One case per application.
+  @@unique([orgId, applicationId])
+  // At most one open case per student.
+  @@unique([orgId, studentSlot])
+  // Board for the owner, by stage.
+  @@index([orgId, stage, id])
+  // Board for a branch manager, a counsellor and a documentation officer.
+  @@index([orgId, branchId, stage, id])
+  @@index([orgId, counsellorMemberId, stage, id])
+  @@index([orgId, documentationOfficerMemberId, stage, id])
+  // Keeping the scope copy in step with the student.
+  @@index([orgId, studentId, id])
+  @@map("visa_cases")
+}
+
+/// One move of a visa case between stages, append-only, for its history.
+model VisaStageChange {
+  id                String     @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String     @db.ObjectId
+  /// classification: internal
+  visaCaseId        String     @db.ObjectId
+  /// classification: internal
+  studentId         String     @db.ObjectId
+  /// classification: internal. Unset for the opening.
+  fromStage         VisaStage?
+  /// classification: internal
+  toStage           VisaStage
+  /// classification: internal
+  changedByMemberId String     @db.ObjectId
+  createdAt         DateTime   @default(now())
+
+  @@index([orgId, visaCaseId, id])
+  @@map("visa_stage_changes")
+}
+
+/// A pack figure as a worksheet used it. Pack figures are public; the amounts a person
+/// entered are not, and are sealed on the worksheet.
+type FundsFigureUsed {
+  /// `student`, `partner` or `child`.
+  key         String
+  code        String
+  labelEn     String
+  amountMinor Int
+  currency    String
+  sourceIds   String[]
+  retrievedOn String
+  /// `H`, `M` or `L`.
+  confidence  String
+  noteEn      String?
+}
+
+/// The funds worksheet of one visa case, replaced on each save.
+/// Retention: with the visa case (the student record).
+model FundsWorksheet {
+  id                  String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String            @db.ObjectId
+  /// classification: internal
+  visaCaseId          String            @db.ObjectId
+  /// classification: internal
+  studentId           String            @db.ObjectId
+  /// classification: internal. The destination pack used on save.
+  packCode            String
+  /// classification: internal
+  packVersion         String
+  /// classification: public. The pack figures used, with their sources.
+  figures             FundsFigureUsed[]
+  /// classification: internal. The approved documents the evidence lines name, so the lodge
+  /// gate can check they are still approved without opening the amounts.
+  evidenceDocumentIds String[]          @db.ObjectId
+  /// classification: sensitive. Counts, amounts, evidence lines, rate and the result as JSON,
+  /// sealed. Read in clear only through the audited read route.
+  amountsSealed       String
+  /// classification: personal. Whether the evidence covers the requirement, for the lodge gate.
+  fundsStatus         FundsStatus
+  /// classification: internal
+  savedByMemberId     String            @db.ObjectId
+  savedAt             DateTime
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@unique([orgId, visaCaseId])
+  @@map("funds_worksheets")
 }

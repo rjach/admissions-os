@@ -94,6 +94,21 @@ export const PERMISSIONS = {
   'application.stage_change': STUDENT_STAFF,
   // The pack a person copies into the provider's portal. Sensitive fields stay masked.
   'application.pack_read': STUDENT_STAFF,
+  // NOC on an application (Release 1, area 5): applied, issued, number and dates.
+  'noc.manage': STUDENT_STAFF,
+  // Visa cases (Release 1, area 5). Record scope is applied in the service.
+  'visa.read': STUDENT_STAFF,
+  // Open a case from an application, and record CoE, OSHC, health examination and biometrics.
+  'visa.update': STUDENT_STAFF,
+  // Which transitions a role may make is decided by VISA_STAGE_MACHINE.
+  'visa.stage_change': STUDENT_STAFF,
+  // The documentation officer's gate: the file is ready to lodge. Checked again by the machine.
+  'visa.sign_off': FILE_REVIEWERS,
+  // The health examination and the refusal, in clear. Sensitive; audited per read.
+  'visa.reveal_sensitive': STUDENT_STAFF,
+  // Funds worksheet amounts are sensitive: every read is audited.
+  'funds_worksheet.read': STUDENT_STAFF,
+  'funds_worksheet.write': STUDENT_STAFF,
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
   // Every signed-in person can see and switch their own session.

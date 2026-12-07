@@ -215,6 +215,46 @@ Rules as built:
 - **Application pack:** the consultancy's own records for one application: student contact fields, course, intake, provider's registration code and reference, approved documents with file names built from position and document type (no personal data), and checklist items still outstanding. Date of birth and passport number are never in the pack: the web reads each through the audited student reveal route. No portal login, no stored portal password, no submission.
 - **Retention:** below.
 
+## Built: NOC, visa cases and funds worksheets (Release 1, area 5, 7 December 2026)
+
+`noc_record` is six fields on `Application` (one NOC per application, replaced on each save). `visa_case` is `VisaCase` with `VisaStageChange` for its history. `health_and_biometrics` and `insurance_policy` are fields on `VisaCase`. `enrolment_confirmation` is the CoE number and course dates on `VisaCase`. `funds_worksheet` is `FundsWorksheet`. A responsible registered migration agent is not recorded: every organisation is read as `np` in Release 1.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `Application` (added) | NOC status (`applied`, `issued`), applied and issued dates, number, who recorded it and when | personal: `nocAppliedOn`, `nocIssuedOn`, `nocNumber` | none added |
+| `VisaCase` | Application, student, destination, pack code and version at opening, stage, scope copy (`branchId`, `counsellorMemberId`, `documentationOfficerMemberId`), CoE number and course dates, OSHC insurer and policy dates, health examination (sealed), biometrics date, lodgement date and reference, request-for-information deadline and its task, grant date, visa expiry and conditions, refusal (sealed), `studentSlot` | personal: `coeNumber`, `oshcStartsOn`, `oshcEndsOn`, `biometricsOn`, `lodgedOn`, `lodgementReference`, `grantedOn`, `visaExpiresOn`, `grantConditions`. sensitive (sealed, audited reveal): `healthExaminationSealed` (date and reference), `refusalSealed` (decision date and categories) | `orgId, applicationId` unique (one case per application); `orgId, studentSlot` unique (one open case per student); `orgId, stage, id`; `orgId, branchId, stage, id`; `orgId, counsellorMemberId, stage, id`; `orgId, documentationOfficerMemberId, stage, id` (board by role scope); `orgId, studentId, id` (keeping the scope copy in step) |
+| `VisaStageChange` | One move between visa stages, append-only; `fromStage` unset for the opening | none | `orgId, visaCaseId, id` |
+| `FundsWorksheet` | One per visa case, replaced on save: pack code and version, the pack figures used with sources (`FundsFigureUsed`), the evidence document IDs, the sealed amounts, `fundsStatus` (`covered`, `shortfall`, `rate_missing`), who saved it and when | sensitive (sealed, audited read): `amountsSealed` (partner and child counts, tuition, travel, evidence lines, the NPR per AUD rate and its date, the result). personal: `fundsStatus` | `orgId, visaCaseId` unique |
+
+Rules as built:
+
+- **NOC gate** (`np.noc-before-payment`): an application moves to `accepted_deposit_paid` only with an issued NOC; the write is conditional on `nocStatus: issued`. The refusal names `noc_gate: noc_not_issued` and `rule: np.noc-before-payment`. At `accepted_deposit_paid` or `coe_issued` the NOC cannot go back to `applied` (conditional write too); it can still be corrected. Dates cannot be in the future.
+- **NOC documents** are the student's checklist requirements with a reason from a rule whose ID starts `np-noc-` (the pack loader already requires a pack's rule IDs to start with its code, so no pack field was added and no pack version changed), with each item's status, plus NOC rules still undetermined. Shown in the application detail.
+- **Opening a case:** from an application at `coe_issued`, by anyone with `visa.update`. Refused while the application or the student has a case in `studentSlot`. On granted, refused or withdrawn the slot becomes the case's own ID, so a new case can open. Scope is copied from the student; `students` and `members` keep the copy in step, as for applications.
+- **Stages** come from the `au` pack's visa track; the codes are `VISA_STAGES` and moves go through `VISA_STAGE_MACHINE` with a conditional write. A test fails if the pack and the code disagree. Preparation stages (`evidence_gathering`, `oshc_arranged`, `health_examination`, `biometrics`) move freely. `ready_to_lodge` is the sign-off: only owner, branch manager or documentation officer (`visa.sign_off`), and every lodge gate open: an active file approval; OSHC, health examination and biometrics recorded; a saved worksheet with a total and no shortfall, whose evidence documents are still current and approved and whose pack version is the current one. A refusal lists each closed gate under `visa_gate`. Then `lodged` (lodgement date and reference required the first time), `further_information_requested` (deadline required; creates a task for the documentation officer, else the counsellor, else the person recording it), `granted`, `refused`; `withdrawn` from any open stage. Granted, refused and withdrawn are final. The student's own stage is never changed.
+- **After sign-off** the OSHC, health examination and biometrics records can be corrected but not cleared; the worksheet can change only in preparation or while further information is requested.
+- **Funds worksheet:** `calculateFunds` in `packages/shared`. Required: `au.living.student`, plus `au.living.partner` and `au.living.child` times the counts (shown with `au.family.include`), plus tuition for the first 12 months and travel entered by staff, all in AUD minor units. Evidence: lines against approved documents of the student (loaded through the tenant client), in NPR or AUD. NPR lines are summed, then converted once with the person's integer rate (paisa per AUD) and rounded down, so the worksheet never shows more than the documents hold. With NPR evidence and no rate there is no total (`rate_missing`). A pack figure not in AUD is refused, never added.
+- **Refusal categories:** `VISA_REFUSAL_CATEGORIES` (genuine student, financial capacity, English, documents, health, character, other), sealed with the decision date; only for the owner's aggregate view later.
+
+Routes (each through `tenantRoute`; record scope is the student's):
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `PUT /applications/:applicationId/noc` | `noc.manage` | `application.noc_record` |
+| `GET /visa-cases` (board page, `stage` filter) | `visa.read` | none |
+| `GET /visa-cases/stages` | `visa.read` | none |
+| `GET /visa-cases/:visaCaseId` | `visa.read` | none |
+| `GET /visa-cases/:visaCaseId/history` | `visa.read` | none |
+| `POST /applications/:applicationId/visa-case` | `visa.update` | `visa_case.open` |
+| `PATCH /visa-cases/:visaCaseId` | `visa.update` | `visa_case.update` |
+| `POST /visa-cases/:visaCaseId/stage` | `visa.stage_change` (+ `visa.sign_off` for ready to lodge) | `visa_case.stage_change` |
+| `POST /visa-cases/:visaCaseId/reveal/health-examination` | `visa.reveal_sensitive` | `visa_case.reveal_health_examination` |
+| `POST /visa-cases/:visaCaseId/reveal/refusal` | `visa.reveal_sensitive` | `visa_case.reveal_refusal` |
+| `POST /visa-cases/:visaCaseId/funds-worksheet/read` | `funds_worksheet.read` | `funds_worksheet.read` |
+| `PUT /visa-cases/:visaCaseId/funds-worksheet` | `funds_worksheet.write` | `funds_worksheet.save` |
+
+`GET /applications/:applicationId` now also returns `noc`, `nocDocuments` and `visaCaseId`.
+
 ## Key relationships
 
 ```
@@ -261,3 +301,6 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Background jobs (`Job`) | 30 days after the job finished | Delete. Not enforced until the retention service exists |
 | Providers and their registration checks | While the organisation is a customer | Delete with the organisation |
 | Applications and their stage changes | With the student record (commission and the quarterly report read them) | Keep with the minimal record |
+| NOC record on an application | With the application | Keep with the minimal record |
+| Visa cases and their stage changes, including the sealed health examination and refusal | With the student record (the owner's outcome view reads them) | Keep stage, dates and categories with the minimal record; delete the health examination |
+| Funds worksheets | With the visa case | Delete with the student's documents |

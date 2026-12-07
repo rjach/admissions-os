@@ -30,6 +30,7 @@ import {
   MapPin,
   SearchCheck,
   SquareKanban,
+  Stamp,
   Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -42,6 +43,7 @@ type Place =
   | '/leads'
   | '/students'
   | '/applications'
+  | '/visa'
   | '/providers'
   | '/review'
   | '/tasks'
@@ -83,6 +85,12 @@ const WORK: NavItem[] = [
     label: 'Applications',
     icon: <SquareKanban aria-hidden="true" />,
     action: 'application.read',
+  },
+  {
+    to: '/visa',
+    label: 'Visa',
+    icon: <Stamp aria-hidden="true" />,
+    action: 'visa.read',
   },
   {
     to: '/providers',

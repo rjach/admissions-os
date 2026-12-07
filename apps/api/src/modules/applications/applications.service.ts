@@ -5,6 +5,7 @@ import {
   canMoveStage,
   DESTINATION_COUNTRIES,
   isProviderGatedMove,
+  NOC_GATED_STAGE,
   nextStages,
   type Application,
   type ApplicationBoardQuery,
@@ -27,6 +28,7 @@ import {
   loadVisibleApplication,
   type ApplicationWhere,
 } from './application-scope';
+import { loadNocDocuments, NOC_FIELDS, nocGateRefusal, toNoc } from './noc.service';
 
 /**
  * Applications (`docs/03-workflows.md`, steps 5 and 6). Stages move only
@@ -276,6 +278,7 @@ export async function readApplication(
       documentationOfficerMemberId: true,
       createdByMemberId: true,
       createdAt: true,
+      ...NOC_FIELDS,
     },
   });
   const provider = await db.provider.findUniqueOrThrow({
@@ -285,8 +288,12 @@ export async function readApplication(
   const context = await loadListContext(
     db,
     [row],
-    [row.documentationOfficerMemberId, row.createdByMemberId],
+    [row.documentationOfficerMemberId, row.createdByMemberId, row.nocRecordedByMemberId],
   );
+  const visaCase = await db.visaCase.findFirst({
+    where: { applicationId: row.id },
+    select: { id: true },
+  });
   return {
     ...toListItem(row, context),
     destinationCountry: asDestination(row.destinationCountry),
@@ -298,6 +305,9 @@ export async function readApplication(
     createdAt: row.createdAt.toISOString(),
     nextStages: nextStages(APPLICATION_STAGE_MACHINE, row.stage, actor.role),
     providerGates: gatesOf(provider, isoDay(request.now)),
+    noc: toNoc(row, context.names),
+    nocDocuments: await loadNocDocuments(db, row.studentId),
+    visaCaseId: visaCase?.id ?? null,
   };
 }
 
@@ -398,11 +408,11 @@ export async function updateApplication(
 /**
  * Moves an application to another stage, through APPLICATION_STAGE_MACHINE
  * only, and records the move. Recording a submission checks the provider gate
- * again. The write is conditional on the stage read, so two people moving the
+ * again; recording the deposit needs an issued NOC. The write is conditional on the stage read, so two people moving the
  * same application at once cannot both succeed.
  *
  * @throws AppError not_found outside scope; forbidden for a move the table does not give the
- *   role; conflict for a closed provider gate or a stage changed meanwhile
+ *   role; conflict for a closed provider gate, a NOC not issued, or a stage changed meanwhile
  */
 export async function changeApplicationStage(
   work: ApplicationWork,
@@ -418,8 +428,15 @@ export async function changeApplicationStage(
   if (isProviderGatedMove(application.stage, request.stage)) {
     await loadOpenProvider(db, application.providerId, work.now);
   }
+  const nocGated = request.stage === NOC_GATED_STAGE;
+  if (nocGated) await assertNocIssued(db, application.id);
   const moved = await db.application.updateMany({
-    where: { id: application.id, stage: application.stage },
+    // The NOC condition rides on the same write, so a NOC taken back meanwhile cannot slip past.
+    where: {
+      id: application.id,
+      stage: application.stage,
+      ...(nocGated ? { nocStatus: 'issued' as const } : {}),
+    },
     data: { stage: request.stage, stageChangedAt: work.now },
   });
   if (moved.count !== 1) {
@@ -443,6 +460,20 @@ export async function changeApplicationStage(
     select: { id: true },
   });
   return { applicationId: application.id, studentId: application.studentId };
+}
+
+/**
+ * The NOC gate (`np.noc-before-payment`): the deposit goes to the provider
+ * by bank only after the NOC is issued.
+ *
+ * @throws AppError conflict naming the gate and the pack rule
+ */
+async function assertNocIssued(db: TenantTransaction, applicationId: string): Promise<void> {
+  const row = await db.application.findUniqueOrThrow({
+    where: { id: applicationId },
+    select: { nocStatus: true },
+  });
+  if (row.nocStatus !== 'issued') throw nocGateRefusal(applicationId);
 }
 
 /**

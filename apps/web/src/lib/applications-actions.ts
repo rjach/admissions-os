@@ -2,6 +2,7 @@ import {
   ApplicationChangeResultSchema,
   type ApplicationStage,
   type CreateApplicationBody,
+  type RecordNocBody,
   type UpdateApplicationBody,
 } from '@aos/shared';
 import { apiRequest } from './api-client';
@@ -35,4 +36,12 @@ export function changeApplicationStage(applicationId: string, stage: Application
     ApplicationChangeResultSchema,
     { method: 'POST', body: { stage } },
   );
+}
+
+/** Records the NOC on an application: applied, or issued with its number. Replaces what was there. */
+export function recordNoc(applicationId: string, body: RecordNocBody) {
+  return apiRequest(`/applications/${segment(applicationId)}/noc`, ApplicationChangeResultSchema, {
+    method: 'PUT',
+    body,
+  });
 }

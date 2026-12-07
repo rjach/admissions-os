@@ -1,6 +1,7 @@
 import { PROVIDER_GATES, type ProviderGate } from '@aos/shared';
 import { ApiError } from './api-client';
 import { refusedGates } from './document-errors';
+import { refusedForNoc } from './visa-errors';
 
 /*
   Reads refusals in the providers and applications area. Screens switch on
@@ -33,6 +34,7 @@ export function isGateRefusal(error: unknown): boolean {
   return (
     refusedProviderGates(error).length > 0 ||
     refusedForStudentStage(error) ||
+    refusedForNoc(error) ||
     refusedGates(error).length > 0
   );
 }

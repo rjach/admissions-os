@@ -33,6 +33,7 @@ export function StageMenu<Stage extends string>({
   onChanged,
   confirm = {},
   explainRefusal,
+  askFor,
 }: {
   nextStages: readonly Stage[];
   labels: Record<Stage, string>;
@@ -45,6 +46,11 @@ export function StageMenu<Stage extends string>({
    * signed agreement. Returns null for any other failure.
    */
   explainRefusal?: (error: unknown) => ReactNode;
+  /**
+   * For moves that record something, such as a decision date: returns true
+   * when it took the choice (and opened its own form), so the menu does not move.
+   */
+  askFor?: (stage: Stage) => boolean;
 }) {
   const [confirming, setConfirming] = useState<Stage | null>(null);
   const [refusal, setRefusal] = useState<ReactNode>(null);
@@ -71,6 +77,7 @@ export function StageMenu<Stage extends string>({
   if (nextStages.length === 0) return null;
 
   function choose(stage: Stage) {
+    if (askFor?.(stage)) return;
     if (confirm[stage]) {
       move.reset();
       setConfirming(stage);

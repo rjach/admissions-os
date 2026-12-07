@@ -75,6 +75,37 @@ const SENSITIVE_FIELDS = [
   'allocationNote',
   'note',
   'externalReference',
+  // NOC, visa cases and funds worksheets (Release 1, area 5): identifiers and dates of one
+  // student's NOC, CoE, OSHC, lodgement and grant; sealed health, refusal and funds values;
+  // and the worksheet's amounts and family counts as sent in a body.
+  'nocNumber',
+  'nocAppliedOn',
+  'nocIssuedOn',
+  'coeNumber',
+  'coe',
+  'oshc',
+  'oshcStartsOn',
+  'oshcEndsOn',
+  'healthExamination',
+  'healthExaminationSealed',
+  'biometricsOn',
+  'lodgement',
+  'lodgedOn',
+  'lodgementReference',
+  'grantedOn',
+  'visaExpiresOn',
+  'conditions',
+  'grantConditions',
+  'refusal',
+  'refusalSealed',
+  'categories',
+  'amountsSealed',
+  'evidence',
+  'exchangeRate',
+  'partnerCount',
+  'childCount',
+  'tuitionFirstYearAudMinor',
+  'travelAudMinor',
 ];
 
 const REDACT_PATHS = [

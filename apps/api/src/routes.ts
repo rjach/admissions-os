@@ -17,6 +17,7 @@ import { providerRoutes } from './modules/providers';
 import { studentRoutes } from './modules/students';
 import { taskRoutes } from './modules/tasks';
 import { templateRoutes } from './modules/templates';
+import { visaRoutes } from './modules/visa';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { deriveFieldKey } from './platform/field-encryption';
@@ -106,6 +107,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...templateRoutes({ clock }),
     ...providerRoutes({ clock }),
     ...applicationRoutes({ clock, packs: dependencies.packs }),
+    ...visaRoutes({ clock, packs: dependencies.packs, fieldKey }),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }
