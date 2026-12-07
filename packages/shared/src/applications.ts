@@ -1,8 +1,15 @@
 import * as z from 'zod/mini';
+import { CHECKLIST_ITEM_STATUSES } from './documents';
 import { ObjectIdSchema } from './ids';
 import { PageQuerySchema } from './pagination';
 import { PROVIDER_GATES } from './providers';
-import { DESTINATION_COUNTRIES, IntakeSchema, MemberRefSchema, ShortTextSchema } from './records';
+import {
+  DateOnlySchema,
+  DESTINATION_COUNTRIES,
+  IntakeSchema,
+  MemberRefSchema,
+  ShortTextSchema,
+} from './records';
 import type { StageMachine } from './stage-machine';
 import type { StudentStage } from './students';
 
@@ -109,6 +116,100 @@ export function isProviderGatedMove(from: ApplicationStage, to: ApplicationStage
 }
 
 /**
+ * The No Objection Certificate (`docs/03-workflows.md`, step 7). Recorded on
+ * the application: the bank will not remit tuition without it.
+ */
+export const NOC_STATUSES = ['applied', 'issued'] as const;
+export type NocStatus = (typeof NOC_STATUSES)[number];
+
+/** The source pack rule the NOC gate enforces (`packs/np/agent-rules.json`). */
+export const NOC_BEFORE_PAYMENT_RULE = 'np.noc-before-payment';
+
+/** The application stage that needs an issued NOC: the deposit goes by bank only after it. */
+export const NOC_GATED_STAGE = 'accepted_deposit_paid' satisfies ApplicationStage;
+
+/**
+ * Stages that rely on an issued NOC. Once an application is at one of them,
+ * its NOC cannot go back to `applied`: the payment was recorded against it.
+ */
+export const NOC_RELIED_ON_STAGES = [
+  'accepted_deposit_paid',
+  'coe_issued',
+] as const satisfies readonly ApplicationStage[];
+
+/**
+ * Checklist rules for the NOC application are the `np` pack's rules whose ID
+ * starts with this. The pack loader already requires every rule ID of a pack
+ * to start with its code, so the prefix names one pack's NOC rules and no
+ * pack field had to be added.
+ */
+export const NOC_CHECKLIST_RULE_PREFIX = 'np-noc-';
+
+/** @returns true for a checklist rule that asks for a document of the NOC application */
+export function isNocChecklistRule(ruleId: string): boolean {
+  return ruleId.startsWith(NOC_CHECKLIST_RULE_PREFIX);
+}
+
+const NOC_NUMBER_MAX_LENGTH = 60;
+
+/** The NOC number as written on the certificate. Personal data. */
+export const NocNumberSchema = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(NOC_NUMBER_MAX_LENGTH));
+
+/** The whole NOC record, replaced on each save. */
+export const RecordNocBodySchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('applied'), appliedOn: DateOnlySchema }),
+  z
+    .strictObject({
+      status: z.literal('issued'),
+      appliedOn: DateOnlySchema,
+      issuedOn: DateOnlySchema,
+      nocNumber: NocNumberSchema,
+    })
+    .check(
+      z.refine((body) => body.issuedOn >= body.appliedOn, {
+        error: 'The NOC was issued before it was applied for',
+        path: ['issuedOn'],
+      }),
+    ),
+]);
+
+export const NocSchema = z.object({
+  status: z.enum(NOC_STATUSES),
+  appliedOn: z.string(),
+  issuedOn: z.nullable(z.string()),
+  nocNumber: z.nullable(z.string()),
+  recordedBy: z.nullable(MemberRefSchema),
+  recordedAt: z.string(),
+});
+
+/**
+ * The documents the NOC application needs: the student's checklist items
+ * that come from the `np` pack's NOC rules, and NOC rules not yet decided
+ * because a fact is not recorded.
+ */
+export const NocDocumentsSchema = z.object({
+  checklistGenerated: z.boolean(),
+  items: z.array(
+    z.object({
+      checklistItemId: z.nullable(z.string()),
+      documentType: z.string(),
+      nameEn: z.string(),
+      /** Null when the checklist asks for it but no item exists yet. */
+      status: z.nullable(z.enum(CHECKLIST_ITEM_STATUSES)),
+    }),
+  ),
+  undetermined: z.array(
+    z.object({
+      ruleId: z.string(),
+      documentType: z.string(),
+      missingFacts: z.array(z.string()),
+    }),
+  ),
+});
+
+/**
  * Student stages in which a new application may be created. The student
  * gates (signed agreement, file approval) are checked again as well.
  */
@@ -200,6 +301,10 @@ export const ApplicationSchema = z.object({
   nextStages: z.array(z.enum(APPLICATION_STAGES)),
   /** Provider gates closed today. Submitting needs them all open. */
   providerGates: z.array(z.enum(PROVIDER_GATES)),
+  noc: z.nullable(NocSchema),
+  nocDocuments: NocDocumentsSchema,
+  /** The visa case opened from this application, if any. */
+  visaCaseId: z.nullable(z.string()),
 });
 
 /** One stage change, newest first. `from` is null for the creation. */
@@ -309,6 +414,9 @@ export const ApplicationPackSchema = z.object({
   ),
 });
 
+export type RecordNocBody = z.infer<typeof RecordNocBodySchema>;
+export type Noc = z.infer<typeof NocSchema>;
+export type NocDocuments = z.infer<typeof NocDocumentsSchema>;
 export type ApplicationBoardQuery = z.infer<typeof ApplicationBoardQuerySchema>;
 export type CreateApplicationBody = z.infer<typeof CreateApplicationBodySchema>;
 export type UpdateApplicationBody = z.infer<typeof UpdateApplicationBodySchema>;
