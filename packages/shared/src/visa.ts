@@ -203,6 +203,8 @@ export const VisaCaseParamsSchema = z.strictObject({ visaCaseId: ObjectIdSchema 
 export const VisaBoardQuerySchema = z.strictObject({
   ...PageQuerySchema.shape,
   stage: z.optional(z.enum(VISA_STAGES)),
+  /** One student's cases, for the Visa tab of the student record. An ID, so safe in a URL. */
+  studentId: z.optional(ObjectIdSchema),
 });
 export const VisaHistoryQuerySchema = PageQuerySchema;
 export const VisaStagesQuerySchema = z.strictObject({

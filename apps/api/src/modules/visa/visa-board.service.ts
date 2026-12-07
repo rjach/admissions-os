@@ -114,7 +114,9 @@ export function toListItem(row: VisaListRow, context: ListContext): VisaCaseList
     stage: row.stage,
     counsellor: memberRef(context.names, row.counsellorMemberId),
     documentationOfficer: memberRef(context.names, row.documentationOfficerMemberId),
-    furtherInformationDueOn: row.furtherInformationDueOn,
+    // The stored deadline outlives the request; a card shows it only while a reply is due.
+    furtherInformationDueOn:
+      row.stage === 'further_information_requested' ? row.furtherInformationDueOn : null,
     stageChangedAt: row.stageChangedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -122,7 +124,7 @@ export function toListItem(row: VisaListRow, context: ListContext): VisaCaseList
 
 /**
  * One page of the visa board: the cases the person may see, newest first,
- * usually one stage (one column) at a time.
+ * usually one stage (one column) at a time, or one student's cases.
  *
  * @throws AppError invalid_input for a bad cursor
  */
@@ -137,6 +139,8 @@ export async function listVisaBoard(
     visaCaseScope(actor, actorMemberId),
     query.stage === undefined ? {} : { stage: query.stage },
     query.cursor === undefined ? {} : { id: { lt: query.cursor } },
+    // One student's cases (the student record's Visa tab). The scope above still applies.
+    ...(query.studentId === undefined ? [] : [{ studentId: query.studentId }]),
   ];
   const rows: VisaListRow[] = await db.visaCase.findMany({
     where: { AND: where },

@@ -844,6 +844,30 @@ describe('GET /visa-cases', () => {
     );
   });
 
+  it('lists one student’s cases inside the person’s scope', async () => {
+    const fake = fakeWithMember();
+    await call(routes, fake, actorAs('counsellor'), {
+      method: 'GET',
+      url: `/visa-cases?studentId=${STUDENT}`,
+    });
+    expect(fake.tenant.visaCase?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ counsellorMemberId: ME }, {}, {}, { studentId: STUDENT }] },
+      }),
+    );
+  });
+
+  it('refuses a student filter that is not an ID, without echoing it', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/visa-cases?studentId=SYNTHETIC-NOT-AN-ID',
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).not.toContain('SYNTHETIC-NOT-AN-ID');
+    expect(fake.tenant.visaCase?.findMany).not.toHaveBeenCalled();
+  });
+
   it('returns list items with names and nothing else', async () => {
     const fake = fakeWithMember();
     fake.tenant.visaCase?.findMany?.mockResolvedValue([
@@ -890,6 +914,29 @@ describe('GET /visa-cases', () => {
       ],
       nextCursor: null,
     });
+  });
+
+  it('shows a reply deadline only while further information is requested', async () => {
+    const fake = fakeWithMember();
+    const answered = {
+      studentId: STUDENT,
+      applicationId: APPLICATION,
+      counsellorMemberId: null,
+      documentationOfficerMemberId: null,
+      furtherInformationDueOn: '2026-12-21',
+      stageChangedAt: NOW,
+      updatedAt: NOW,
+    };
+    fake.tenant.visaCase?.findMany?.mockResolvedValue([
+      { ...answered, id: RECORD, stage: 'further_information_requested' },
+      { ...answered, id: STUDENT, stage: 'refused' },
+    ]);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/visa-cases',
+    });
+    const body = response.json<{ items: { furtherInformationDueOn: string | null }[] }>();
+    expect(body.items.map((item) => item.furtherInformationDueOn)).toEqual(['2026-12-21', null]);
   });
 });
 
