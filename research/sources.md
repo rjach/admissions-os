@@ -26,6 +26,11 @@ Collected 5 December 2026. `[P]` marks a primary source (regulator, legislature,
 - N16. Nepal SaaS, IT export tax and gateways: https://www.nepalsaas.com/news/it-export-tax-nepal-budget-2083-84/
 - N17. Global IME Bank, education loan documents: https://www.globalimebank.com/blog/required-documents-for-education-loans/
 - N18. KIEC document checklist for Australia: https://kiec.edu.np/wp-content/uploads/2024/06/document-checklist-for-australia.pdf
+- N19. VAT Act 2052 as amended by the Financial Act 2068, Law Commission text (ICNL copy) `[P]`: https://www.icnl.org/wp-content/uploads/Nepal_Value.pdf
+- N20. Ekantipur, multi-rate VAT (Finance Act 2083): https://ekantipur.com/business/2026/05/31/en/multi-rate-vat-for-the-first-time-18-26.html
+- N21. Lookuptax, VAT section 7(1kha) 2026: https://lookuptax.com/tax-changes/nepal/vat-section-7-1kha-2026
+- N22. Lawalpine, VAT rates and thresholds 2082-83: https://lawalpine.com/blog/vat-in-nepal-rates-and-thresholds-2082-83
+- N23. IRD, VAT Act 2052 as amended (text not readable on 7 December 2026): https://ird.gov.np/content/13407/value-added-tax-act--2052--as-amended/
 - np-practice-001. Not an external source: `research/nepal-regulation.md` section 4 (financial evidence in practice), unconfirmed industry practice `[L]`. Cited by the `np-au` corridor rules.
 
 ## Australia

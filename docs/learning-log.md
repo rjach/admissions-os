@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-07: Nepal now has more than one VAT rate
+- **We believed:** VAT in Nepal is a single 13% rate on service fees `[L]`, from memory of secondary sources.
+- **We learned:** the 2011 amendment's primary text sets a single 13% rate (N19), but Finance Act 2083 added a 5% rate for ride-sharing and electricity (N20, N21). 13% still appears to apply to consultancy fees, and the 2011 text lists educational consultancy among businesses that must register. The current consolidated Act could not be read: the IRD page had no readable text and the Law Commission site returned 404.
+- **Source of correction:** research (area 6 build)
+- **Changed:** `packs/np/figures.json` (`np.vat.standard_rate`, new `rate` kind, pack 0.2.0), `packs/np/sources.json`, `research/nepal-regulation.md`, `research/sources.md`, `docs/country-packs/np-nepal.md`
+- **Rule going forward:** invoices read the VAT rate from the pack and refuse to issue a VAT invoice without it. Confidence stays `[L]` until the current Act or a Nepali accountant confirms the rate, the exemption list and the threshold.
+
 ### 2026-12-07: An empty board proved nothing about overflow
 - **We believed:** the applications board fitted a 360px screen, because the area 4 walk measured no page overflow (`.rstack/plans/release-1.md`, area 4).
 - **We learned:** that walk ran on an empty board. With one card, the page was 2930px wide. Root cause: each column header holds screen-reader text (`sr-only`, which is `position: absolute`), and its containing block sat outside the board's scroll strip, so the strip's `overflow-x-auto` did not clip it and the text widened the page. Separately, the card list was a `grid` with an auto column, so truncated text sized the card past its column.

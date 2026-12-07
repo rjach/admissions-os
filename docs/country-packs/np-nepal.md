@@ -10,7 +10,7 @@ Draft content for the pack files. Status: **unreviewed**. Confidence follows `re
 | Languages | Nepali (Devanagari), English |
 | Calendar | Bikram Sambat alongside Gregorian. Fiscal year runs mid-July to mid-July (Shrawan to Ashadh) |
 | Regulator | Ministry of Education (name and structure changed in 2026; confirm) |
-| Tax on service fees | VAT 13% `[L]` |
+| Tax on service fees | VAT 13% `[L]` (`np.vat.standard_rate`; research section on payments, 7 December 2026) |
 
 ## Regulator duties (drives the compliance hub)
 
