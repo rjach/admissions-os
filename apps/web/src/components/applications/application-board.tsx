@@ -32,7 +32,7 @@ export function ApplicationBoard({
       role="region"
       aria-label="Applications by stage"
       tabIndex={0}
-      className="focus-visible:ring-ring/40 -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 outline-none focus-visible:ring-2 sm:mx-0 sm:px-0"
+      className="focus-visible:ring-ring/40 relative -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-2 outline-none focus-visible:ring-2 sm:mx-0 sm:px-0"
     >
       <ol className="flex min-w-max items-start gap-3">
         {columns.map((column) => (
@@ -117,7 +117,7 @@ function ColumnCards({
   if (items.length === 0) return <EmptyColumn />;
   return (
     <>
-      <ul className="grid gap-1.5" aria-label={name}>
+      <ul className="grid grid-cols-1 gap-1.5" aria-label={name}>
         {items.map((application) => (
           <li key={application.id} className="bg-card shadow-raised rounded-md px-3 py-2">
             <Link
