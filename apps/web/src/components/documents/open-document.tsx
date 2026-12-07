@@ -15,10 +15,20 @@ import { documentFailureMessage } from '@/lib/document-errors';
  * component while it is shown, and never stored, cached or put in the address.
  */
 export function useOpenDocument(studentId: string) {
+  return useOpenFile((documentId) => createDownloadLink(studentId, documentId));
+}
+
+/**
+ * The same as useOpenDocument, for any short-lived link: a student's document
+ * or a compliance file.
+ *
+ * @param createLink - Asks the API for one audited link that expires within minutes
+ */
+export function useOpenFile(createLink: (documentId: string) => Promise<{ url: string }>) {
   const [blockedLink, setBlockedLink] = useState<string | null>(null);
   const open = useMutation({
     mutationFn: async ({ documentId, tab }: { documentId: string; tab: Window | null }) => ({
-      link: await createDownloadLink(studentId, documentId),
+      link: await createLink(documentId),
       tab,
     }),
     onSuccess: ({ link, tab }) => {

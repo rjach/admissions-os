@@ -22,7 +22,7 @@ import {
   Slash,
 } from 'lucide-react';
 import { RecordRow } from '@/components/record-list';
-import { requestItemUploadTicket } from '@/lib/documents-actions';
+import { requestItemUploadTicket, studentUploadChecker } from '@/lib/documents-actions';
 import { CONFIDENCE_LABELS, ITEM_STATUS_LABELS, ITEM_STATUS_TONES } from '@/lib/document-labels';
 import { formatDate } from '@/lib/format';
 import { BlockedLink, useOpenDocument } from './open-document';
@@ -127,7 +127,7 @@ export function ChecklistItemRow({
       <div className="flex w-full items-start gap-1 pl-7 sm:w-auto sm:pl-0">
         {canUpload ? (
           <UploadControl
-            studentId={studentId}
+            checker={studentUploadChecker(studentId)}
             name={item.nameEn}
             label={current ? 'Upload a new version' : 'Upload'}
             requestTicket={() => requestItemUploadTicket(studentId, item.id)}
