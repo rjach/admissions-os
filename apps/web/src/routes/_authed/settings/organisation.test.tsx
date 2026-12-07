@@ -8,6 +8,7 @@ const SETTINGS = {
   name: 'Synthetic Consultancy',
   legalName: null,
   licenceNumber: null,
+  vatNumber: null,
 };
 
 describe('organisation settings', () => {

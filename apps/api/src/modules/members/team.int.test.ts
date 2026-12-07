@@ -33,7 +33,8 @@ describe('organisation A cannot reach organisation B’s members', () => {
     session.signInAs(orgA.frontDesk);
     const response = await session.request('GET', '/members/directory?limit=100');
     const ids = response.json<{ items: { id: string }[] }>().items.map((item) => item.id);
-    expect(ids).toHaveLength(5);
+    // The harness creates six members per organisation (one per staff role).
+    expect(ids).toHaveLength(6);
     expect(ids).not.toContain(orgB.counsellor.memberId);
   });
 

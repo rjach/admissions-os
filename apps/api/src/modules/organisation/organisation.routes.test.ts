@@ -80,6 +80,7 @@ describe('GET /organisation', () => {
       name: 'Synthetic',
       legalName: null,
       licenceNumber: null,
+      vatNumber: null,
     });
   });
 });
@@ -97,6 +98,42 @@ describe('PUT /organisation', () => {
       expect.objectContaining({ data: { ...settings, orgId: ORG } }),
     );
     expect(auditActionsOf(fake.tenant)).toEqual(['organisation.update']);
+  });
+
+  it('sets the VAT number when it is sent', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: BRANCH });
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, vatNumber: 'SYNTH-VAT-000' },
+    });
+    expect(fake.tenant.organisationProfile?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { ...settings, vatNumber: 'SYNTH-VAT-000' } }),
+    );
+  });
+
+  it('leaves the VAT number alone when it is not sent', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: BRANCH });
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: settings,
+    });
+    expect(fake.tenant.organisationProfile?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: settings }),
+    );
+  });
+
+  it('rejects a VAT number with other characters without echoing it', async () => {
+    const response = await call(routes, fakeWithMember(), actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, vatNumber: 'SYNTH VAT/000' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).not.toContain('SYNTH VAT/000');
   });
 });
 

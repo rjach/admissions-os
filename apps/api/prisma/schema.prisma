@@ -603,6 +603,8 @@ model OrganisationProfile {
   legalName     String?
   /// classification: internal. The licence from the consultancy's regulator.
   licenceNumber String?
+  /// classification: internal. The VAT number (PAN) as registered. VAT is charged only when set.
+  vatNumber     String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -1694,6 +1696,10 @@ model VisaCase {
   @@index([orgId, documentationOfficerMemberId, stage, id])
   // Keeping the scope copy in step with the student.
   @@index([orgId, studentId, id])
+  // Fees: students with a refused case, by student, for the "owed after refusal" list (area 6).
+  @@index([orgId, stage, studentId])
+  @@index([orgId, branchId, stage, studentId])
+  @@index([orgId, counsellorMemberId, stage, studentId])
   @@map("visa_cases")
 }
 
@@ -1764,4 +1770,333 @@ model FundsWorksheet {
 
   @@unique([orgId, visaCaseId])
   @@map("funds_worksheets")
+}
+
+// ---------- Fees (Release 1, area 6) ----------
+
+/// Mirrors PAYMENT_CHANNELS in @aos/shared. No cash value, by design.
+enum PaymentChannel {
+  bank_transfer
+  bank_deposit
+  cheque
+  connect_ips
+  fonepay
+  esewa
+  khalti
+}
+
+/// Mirrors INVOICE_PAYMENT_STATUSES in @aos/shared.
+enum InvoicePaymentStatus {
+  unpaid
+  part_paid
+  paid
+  void
+}
+
+/// Mirrors RECEIPT_STATES in @aos/shared.
+enum ReceiptState {
+  live
+  void
+}
+
+/// Mirrors REFUND_REASONS in @aos/shared.
+enum RefundReason {
+  visa_refused
+  student_withdrew
+  service_not_provided
+  overpayment
+  other
+}
+
+/// Mirrors REFUND_STATUSES in @aos/shared.
+enum RefundStatus {
+  requested
+  approved
+  declined
+  paid
+}
+
+/// Mirrors DOCUMENT_NUMBER_KINDS in @aos/shared.
+enum NumberSeriesKind {
+  invoice
+  receipt
+}
+
+/// One service on the consultancy's fee schedule. Archived, never deleted: invoices copy the
+/// name and amount they used. Retention: while the organisation is a customer.
+model FeeScheduleItem {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String    @db.ObjectId
+  /// classification: public. The consultancy publishes its schedule.
+  name              String
+  /// classification: public
+  description       String?
+  /// classification: public. Paisa.
+  amountMinor       Int
+  /// classification: public. Always NPR in Release 1.
+  currency          String
+  /// classification: public
+  vatApplies        Boolean
+  /// classification: public. Share refunded on a visa refusal, in basis points: the consultancy's
+  /// own term.
+  refusalRefundBps  Int
+  /// classification: internal
+  createdByMemberId String    @db.ObjectId
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // The schedule list, oldest first.
+  @@index([orgId, id])
+  @@map("fee_schedule_items")
+}
+
+/// One line of an invoice, copied from a schedule item when the invoice was issued.
+type InvoiceLineRecord {
+  /// classification: internal
+  scheduleItemId   String  @db.ObjectId
+  /// classification: public. The schedule item's name at issue.
+  name             String
+  /// classification: personal. Paisa, before VAT.
+  amountMinor      Int
+  /// classification: personal. Paisa, rounded half up.
+  vatMinor         Int
+  /// classification: public. The schedule's refund share at issue, basis points.
+  refusalRefundBps Int
+  /// classification: personal. Why the amount differs from the schedule's; null when it does not.
+  overrideReason   String?
+}
+
+/// An invoice to a student, numbered in the organisation's continuous series. Never deleted: a
+/// void keeps its number. Retention: at least 5 years.
+model Invoice {
+  id                 String               @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String               @db.ObjectId
+  /// classification: internal. `INV-000001`.
+  number             String
+  /// classification: internal
+  studentId          String               @db.ObjectId
+  /// classification: internal. Copy of the student's scope, kept in step by the students and
+  /// members modules, so the fee lists are indexed.
+  branchId           String               @db.ObjectId
+  /// classification: internal
+  counsellorMemberId String?              @db.ObjectId
+  /// classification: personal. What the student was charged for.
+  lines              InvoiceLineRecord[]
+  /// classification: personal. Paisa.
+  subtotalMinor      Int
+  /// classification: personal. Paisa.
+  vatMinor           Int
+  /// classification: personal. Paisa.
+  totalMinor         Int
+  /// classification: internal
+  currency           String
+  /// classification: personal. Live receipts against the invoice, paisa. Changed only with a
+  /// receipt, in the same transaction.
+  receivedMinor      Int
+  /// classification: personal
+  paymentStatus      InvoicePaymentStatus
+  /// classification: internal. The organisation's VAT number when issued; null without VAT.
+  vatNumber          String?
+  /// classification: internal. The pack's VAT rate used, basis points; null without VAT.
+  vatRateBps         Int?
+  /// classification: internal. The pack the rate came from.
+  vatPackCode        String?
+  /// classification: internal
+  vatPackVersion     String?
+  issuedAt           DateTime
+  /// classification: internal
+  issuedByMemberId   String               @db.ObjectId
+  voidedAt           DateTime?
+  /// classification: personal
+  voidReason         String?
+  /// classification: internal
+  voidedByMemberId   String?              @db.ObjectId
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  // One number is one invoice: the backstop for the number series.
+  @@unique([orgId, number])
+  // /fees lists: the owner's, then by branch and by counsellor, each with the status filter.
+  @@index([orgId, id])
+  @@index([orgId, paymentStatus, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, paymentStatus, id])
+  @@index([orgId, counsellorMemberId, id])
+  @@index([orgId, counsellorMemberId, paymentStatus, id])
+  // A student's invoices, the refund owed and keeping the scope copy in step.
+  @@index([orgId, studentId, id])
+  @@map("invoices")
+}
+
+/// Money a student paid into the consultancy's account against one invoice. Never deleted: a
+/// void keeps its number. Retention: at least 5 years.
+model Receipt {
+  id                 String         @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String         @db.ObjectId
+  /// classification: internal. `RCT-000001`.
+  number             String
+  /// classification: internal
+  invoiceId          String         @db.ObjectId
+  /// classification: internal. Copy, for lists.
+  invoiceNumber      String
+  /// classification: internal
+  studentId          String         @db.ObjectId
+  /// classification: internal. Copy of the student's scope, as on Invoice.
+  branchId           String         @db.ObjectId
+  /// classification: internal
+  counsellorMemberId String?        @db.ObjectId
+  /// classification: personal. Paisa.
+  amountMinor        Int
+  /// classification: internal
+  currency           String
+  /// classification: internal
+  channel            PaymentChannel
+  /// classification: personal. `YYYY-MM-DD`.
+  paidOn             String
+  /// classification: personal. The bank or transaction reference.
+  bankReference      String
+  /// classification: internal
+  state              ReceiptState
+  /// classification: internal
+  recordedByMemberId String         @db.ObjectId
+  recordedAt         DateTime
+  voidedAt           DateTime?
+  /// classification: personal
+  voidReason         String?
+  /// classification: internal
+  voidedByMemberId   String?        @db.ObjectId
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([orgId, number])
+  @@index([orgId, id])
+  @@index([orgId, state, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, state, id])
+  @@index([orgId, counsellorMemberId, id])
+  @@index([orgId, counsellorMemberId, state, id])
+  // An invoice's receipts, and a student's.
+  @@index([orgId, invoiceId, id])
+  @@index([orgId, studentId, id])
+  @@map("receipts")
+}
+
+/// Money returned to a student: requested, decided by the owner, then paid.
+/// Retention: at least 5 years, with the receipts.
+model Refund {
+  id                     String          @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String          @db.ObjectId
+  /// classification: internal
+  studentId              String          @db.ObjectId
+  /// classification: internal. Copy of the student's scope, as on Invoice.
+  branchId               String          @db.ObjectId
+  /// classification: internal
+  counsellorMemberId     String?         @db.ObjectId
+  /// classification: internal. Optional: a refund against one invoice.
+  invoiceId              String?         @db.ObjectId
+  /// classification: internal
+  invoiceNumber          String?
+  /// classification: personal. Paisa.
+  amountMinor            Int
+  /// classification: internal
+  currency               String
+  /// classification: personal. A visa refusal reason here is the fact of a refusal.
+  reasonCategory         RefundReason
+  /// classification: personal
+  note                   String?
+  /// classification: internal
+  status                 RefundStatus
+  /// classification: internal
+  requestedByMemberId    String          @db.ObjectId
+  requestedAt            DateTime
+  /// classification: internal
+  decidedByMemberId      String?         @db.ObjectId
+  decidedAt              DateTime?
+  /// classification: personal
+  decisionNote           String?
+  /// classification: personal. `YYYY-MM-DD`.
+  paidOn                 String?
+  /// classification: internal
+  channel                PaymentChannel?
+  /// classification: personal. The bank or transaction reference of the refund.
+  reference              String?
+  /// classification: internal
+  paidRecordedByMemberId String?         @db.ObjectId
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, status, id])
+  @@index([orgId, counsellorMemberId, id])
+  @@index([orgId, counsellorMemberId, status, id])
+  @@index([orgId, studentId, id])
+  @@index([orgId, invoiceId, id])
+  @@map("refunds")
+}
+
+/// The next number of an organisation's invoice or receipt series. Incremented inside the
+/// transaction that issues the document, so a rolled-back issue gives its number back and two
+/// writers at once conflict instead of sharing a number. Retention: while the organisation is a
+/// customer.
+model NumberSeries {
+  id        String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String           @db.ObjectId
+  /// classification: internal
+  kind      NumberSeriesKind
+  /// classification: internal. The next sequence to issue, from 1.
+  next      Int
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([orgId, kind])
+  @@map("number_series")
+}
+
+/// One per student with fee records: a counter every change to the student's fee records
+/// increments first, in its transaction. Two changes to one student's money at once then
+/// conflict, and one is asked to try again, so the checks (outstanding, refundable) always read
+/// the latest records. Holds no amounts. Retention: with the student's fee records.
+model FeeAccount {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String   @db.ObjectId
+  /// classification: internal
+  studentId String   @db.ObjectId
+  /// classification: internal
+  version   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, studentId])
+  @@map("fee_accounts")
+}
+
+/// Money sent to the institution for one application (`docs/03-workflows.md`, step 7).
+/// Recorded only once the NOC is issued (`np.noc-before-payment`).
+/// Retention: with the application (the student record).
+model Remittance {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String   @db.ObjectId
+  /// classification: internal
+  applicationId      String   @db.ObjectId
+  /// classification: internal
+  studentId          String   @db.ObjectId
+  /// classification: internal. The sending bank's name.
+  bank               String
+  /// classification: personal. `YYYY-MM-DD`.
+  paidOn             String
+  /// classification: personal. Minor units of `currency`.
+  amountMinor        Int
+  /// classification: internal. ISO 4217.
+  currency           String
+  /// classification: personal. The bank's reference for the transfer.
+  reference          String
+  /// classification: internal
+  recordedByMemberId String   @db.ObjectId
+  createdAt          DateTime @default(now())
+
+  @@index([orgId, applicationId, id])
+  @@map("remittances")
 }
