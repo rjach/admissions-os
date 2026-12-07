@@ -37,6 +37,20 @@ export function isWriteConflict(error: unknown): boolean {
   );
 }
 
+// Prisma's code for a unique index refusing a second row: two first schedules of one kind at once.
+const UNIQUE_VIOLATION_CODE = 'P2002';
+
+/** Whether an error is another transaction scheduling the same recurring job at the same moment. */
+export function isScheduleRace(error: unknown): boolean {
+  return (
+    isWriteConflict(error) ||
+    (typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === UNIQUE_VIOLATION_CODE)
+  );
+}
+
 const NOT_RUNNING = { leaseOwner: null, leaseExpiresAt: null };
 
 /**

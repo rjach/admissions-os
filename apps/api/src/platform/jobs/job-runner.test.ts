@@ -12,6 +12,7 @@ import {
   type JobPayload,
 } from './job-definition';
 import { createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS, type JobRunnerOptions } from './job-runner';
+import type { RecurringJob } from './job-queue';
 import { RETRY_BASE_MS } from './retry-policy';
 
 const ORG_A = objectId();
@@ -327,5 +328,103 @@ describe('shutdown', () => {
     await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
     await runner.stop();
     expect(signal?.aborted).toBe(true);
+  });
+});
+
+const DAILY = defineJob({
+  kind: 'synthetic.daily',
+  payloadIds: ['organisationId'],
+  resourceType: 'organisation',
+  resourceKey: 'organisationId',
+  maxAttempts: 2,
+});
+const ONE_DAY_MS = 86_400_000;
+
+function setUpRecurring(
+  firstRunAt: (now: Date) => Date = (now) => new Date(now.getTime() + ONE_DAY_MS),
+) {
+  const fake = createFakeJobDatabase([ORG_A, ORG_B]);
+  const clock = new Clock();
+  const reportError = vi.fn(() => Promise.resolve());
+  const handler = vi.fn(succeed);
+  const recurring: RecurringJob = {
+    definition: DAILY,
+    payloadFor: (orgId) => ({ organisationId: orgId }),
+    firstRunAt,
+  };
+  const runner = createJobRunner(
+    {
+      db: fake.db,
+      jobs: createJobRegistry([handleJob(DAILY, handler)]),
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      reportError,
+      clock: clock.now,
+      recurring: [recurring],
+    },
+    { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'worker-test', renewEveryMs: 3_600_000 },
+  );
+  const dailyJobs = (orgId: string) =>
+    fake.rows.filter((row) => row.orgId === orgId && row.kind === DAILY.kind);
+  return { fake, clock, runner, handler, reportError, dailyJobs };
+}
+
+describe('recurring jobs', () => {
+  it('queues one run for every organisation, for its organisation, at the first run time', async () => {
+    const { runner, dailyJobs } = setUpRecurring();
+    await runner.runDue();
+    for (const orgId of [ORG_A, ORG_B]) {
+      expect(dailyJobs(orgId)).toHaveLength(1);
+      expect(dailyJobs(orgId)[0]).toMatchObject({
+        status: 'queued',
+        payload: { organisationId: orgId },
+        resourceId: orgId,
+        runAfter: new Date(START.getTime() + ONE_DAY_MS),
+        enqueuedByUserId: null,
+      });
+    }
+  });
+
+  it('queues no second run while one is pending, however often it polls', async () => {
+    const { runner, clock, dailyJobs } = setUpRecurring();
+    await runner.runDue();
+    clock.advance(DEFAULT_JOB_RUNNER_OPTIONS.scheduleEveryMs);
+    await runner.runDue();
+    clock.advance(DEFAULT_JOB_RUNNER_OPTIONS.scheduleEveryMs);
+    await runner.runDue();
+    expect(dailyJobs(ORG_A)).toHaveLength(1);
+  });
+
+  it('runs a run that is due, then queues none until the next check', async () => {
+    const { runner, handler, dailyJobs } = setUpRecurring((now) => now);
+    expect(await runner.runDue()).toBe(2);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(await runner.runDue()).toBe(0);
+    expect(dailyJobs(ORG_A).map((row) => row.status)).toEqual(['succeeded']);
+  });
+
+  it('queues a new run at the next check once the last one ended without queuing one', async () => {
+    const { runner, clock, dailyJobs } = setUpRecurring();
+    await runner.runDue();
+    const first = dailyJobs(ORG_A)[0];
+    if (first) first.status = 'failed';
+    clock.advance(DEFAULT_JOB_RUNNER_OPTIONS.scheduleEveryMs - 1);
+    await runner.runDue();
+    expect(dailyJobs(ORG_A)).toHaveLength(1);
+    clock.advance(1);
+    await runner.runDue();
+    expect(dailyJobs(ORG_A).map((row) => row.status)).toEqual(['failed', 'queued']);
+  });
+
+  it('holds the organisation’s schedule row in every scheduling transaction', async () => {
+    const { runner, fake } = setUpRecurring();
+    await runner.runDue();
+    expect(fake.schedules.get(`${ORG_A}:${DAILY.kind}`)).toBe(1);
+    expect(fake.schedules.get(`${ORG_B}:${DAILY.kind}`)).toBe(1);
+  });
+
+  it('queues nothing when no recurring job is registered', async () => {
+    const { runner, fake } = setUp(succeed);
+    await runner.runDue();
+    expect(fake.rows).toEqual([]);
   });
 });
