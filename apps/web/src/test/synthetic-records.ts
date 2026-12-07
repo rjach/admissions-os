@@ -411,3 +411,129 @@ export function stagesOf(counts: Record<string, number> = {}, nextReview = '2099
 }
 
 export const STAGES_PATH = '/applications/stages?destinationCountry=AU';
+
+/* ---------- NOC and visa cases (area 5) ---------- */
+
+export const VISA_CASE_ID = '00000000000000000000ad01';
+export const VISA_STAGES_PATH = '/visa-cases/stages?destinationCountry=AU';
+
+const VISA_STAGE_NAMES = [
+  ['evidence_gathering', 'Synthetic evidence gathering'],
+  ['oshc_arranged', 'Synthetic OSHC arranged'],
+  ['health_examination', 'Synthetic health examination'],
+  ['biometrics', 'Synthetic biometrics'],
+  ['ready_to_lodge', 'Synthetic ready to lodge'],
+  ['lodged', 'Synthetic lodged'],
+  ['further_information_requested', 'Synthetic further information'],
+  ['granted', 'Synthetic granted'],
+  ['refused', 'Synthetic refused'],
+  ['withdrawn', 'Synthetic withdrawn'],
+] as const;
+
+/** The visa board's columns. Every name differs from any built-in text, so a test can tell they came from the pack. */
+export function visaStagesOf(counts: Record<string, number> = {}, nextReview = '2099-01-01') {
+  return {
+    destinationCountry: 'AU',
+    pack: { code: 'au', version: '0.2.0', status: 'released', nextReview },
+    stages: VISA_STAGE_NAMES.map(([code, name]) => ({ code, name, count: counts[code] ?? 0 })),
+  };
+}
+
+export const VISA_CASE_ROW = {
+  id: VISA_CASE_ID,
+  student: { id: STUDENT_ID, fullName: 'Synthetic Student' },
+  application: { id: APPLICATION_ID, courseName: 'Synthetic Master of Testing', intake: '2027-07' },
+  provider: { id: PROVIDER_ID, name: 'Synthetic Institute of Study' },
+  stage: 'evidence_gathering',
+  counsellor: { id: COUNSELLOR_ID, name: 'Synthetic Counsellor' },
+  documentationOfficer: { id: OFFICER_ID, name: 'Synthetic Officer' },
+  furtherInformationDueOn: null,
+  stageChangedAt: '2026-12-05T10:00:00.000Z',
+  updatedAt: '2026-12-05T10:00:00.000Z',
+};
+
+/** One visa case as the case page reads it; override what a test cares about. */
+export function visaCaseOf(overrides: Record<string, unknown> = {}) {
+  return {
+    ...VISA_CASE_ROW,
+    destinationCountry: 'AU',
+    branchId: BRANCH_ID,
+    pack: { code: 'au', version: '0.2.0' },
+    coe: null,
+    oshc: null,
+    healthExamination: { isSet: false },
+    biometricsOn: null,
+    lodgement: null,
+    furtherInformation: null,
+    grant: null,
+    refusal: { isSet: false },
+    openedBy: { id: OFFICER_ID, name: 'Synthetic Officer' },
+    createdAt: '2026-12-05T10:00:00.000Z',
+    nextStages: [
+      'oshc_arranged',
+      'health_examination',
+      'biometrics',
+      'ready_to_lodge',
+      'withdrawn',
+    ],
+    lodgeGates: [],
+    ...overrides,
+  };
+}
+
+const SYNTHETIC_FIGURE_SOURCE = {
+  sourceIds: ['SYN-1'],
+  retrievedOn: '2026-12-01',
+  confidence: 'H',
+  noteEn: null,
+};
+
+/** Invented living-cost figures; a real pack's values never appear in tests. */
+export const SYNTHETIC_FIGURES = [
+  {
+    key: 'student',
+    code: 'au.living.student',
+    labelEn: 'Synthetic student living costs',
+    amountMinor: 2_000_000,
+    currency: 'AUD',
+    ...SYNTHETIC_FIGURE_SOURCE,
+  },
+  {
+    key: 'partner',
+    code: 'au.living.partner',
+    labelEn: 'Synthetic partner living costs',
+    amountMinor: 700_000,
+    currency: 'AUD',
+    ...SYNTHETIC_FIGURE_SOURCE,
+  },
+  {
+    key: 'child',
+    code: 'au.living.child',
+    labelEn: 'Synthetic child living costs',
+    amountMinor: 300_000,
+    currency: 'AUD',
+    ...SYNTHETIC_FIGURE_SOURCE,
+  },
+];
+
+/** A worksheet read with nothing saved yet; override `saved` to add one. */
+export function fundsWorksheetOf(overrides: Record<string, unknown> = {}) {
+  return {
+    visaCaseId: VISA_CASE_ID,
+    current: {
+      pack: { code: 'au', version: '0.2.0', status: 'released', nextReview: '2099-01-01' },
+      figures: SYNTHETIC_FIGURES,
+      familyRule: {
+        code: 'au.family.include',
+        ruleEn: 'Synthetic rule: family members are counted on the worksheet.',
+        behaviourEn: null,
+        sourceIds: ['SYN-2'],
+        retrievedOn: '2026-12-01',
+        confidence: 'M',
+        noteEn: null,
+      },
+    },
+    saved: null,
+    ...overrides,
+  };
+}
