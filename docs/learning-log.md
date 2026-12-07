@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-07: A route skeleton imported from a screen module puts the screen in the first download
+- **We believed:** only the route's configuration stays in the first download, about 0.35 kB per route (entry of 6 December 2026).
+- **We learned:** `pendingComponent` is not split, so whatever module it is imported from comes with it. The area 6 fee routes imported `StudentFeesSkeleton` from `student-fees.tsx`, which brought the fee rows, dialogs and labels with it: the web initial script went from 230.0 kB to 256.0 kB gzip, over the 250 kB budget. Moving the skeleton to its own file that imports only `@aos/ui` brought it to 231.2 kB.
+- **Source of correction:** measurement (`pnpm build && pnpm size`), area 6 screens
+- **Changed:** `apps/web/src/components/fees/student-fees-skeleton.tsx`
+- **Rule going forward:** a route's `pendingComponent` comes from a file that imports nothing but `@aos/ui` and other skeletons. Run `pnpm size` after adding any route.
+
 ### 2026-12-07: Nepal now has more than one VAT rate
 - **We believed:** VAT in Nepal is a single 13% rate on service fees `[L]`, from memory of secondary sources.
 - **We learned:** the 2011 amendment's primary text sets a single 13% rate (N19), but Finance Act 2083 added a 5% rate for ride-sharing and electricity (N20, N21). 13% still appears to apply to consultancy fees, and the 2011 text lists educational consultancy among businesses that must register. The current consolidated Act could not be read: the IRD page had no readable text and the Law Commission site returned 404.
