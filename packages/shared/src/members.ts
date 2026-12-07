@@ -56,6 +56,12 @@ export const MemberDirectoryEntrySchema = z.object({
   name: z.string(),
   role: z.enum(ROLES),
   branchIds: z.array(z.string()),
+  /**
+   * Whether the staff register holds a degree or training record for them
+   * (Release 1, area 7). The counsellor picker shows a note beside a name
+   * without one; nothing is blocked.
+   */
+  hasQualificationRecord: z.optional(z.boolean()),
 });
 
 /** Moves a member's students, open leads and open tasks to another active member. */

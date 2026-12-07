@@ -131,6 +131,25 @@ export const PERMISSIONS = {
   // Money sent to the institution, on an application (workflow step 7).
   'remittance.read': [...STUDENT_STAFF, 'finance'],
   'remittance.record': [...STUDENT_STAFF, 'finance'],
+  // Compliance hub (Release 1, area 7). Branch managers see the licences, deposits, staff and
+  // board rows of their branches only; that scope is applied in the service.
+  'compliance.read': MANAGERS,
+  // Record or correct a branch licence or security deposit, and upload their documents.
+  'licence.manage': ['owner'],
+  'staff_register.read': MANAGERS,
+  'staff_register.manage': MANAGERS,
+  // Anyone on staff records a complaint: front desk takes most of them.
+  'grievance.create': ROLES,
+  // Every grievance in the person's branches.
+  'grievance.read': MANAGERS,
+  // Assign, change status, resolve.
+  'grievance.manage': MANAGERS,
+  // Read and add steps to the grievances assigned to oneself. The service limits it to those.
+  'grievance.work_assigned': ROLES,
+  // Quarterly and annual reports, their CSV exports and the fee ledger export.
+  'compliance_report.manage': ['owner'],
+  // The audit log as CSV. Audited itself.
+  'audit.export': ['owner'],
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
