@@ -255,6 +255,63 @@ Routes (each through `tenantRoute`; record scope is the student's):
 
 `GET /applications/:applicationId` now also returns `noc`, `nocDocuments` and `visaCaseId`.
 
+## Built: fees (Release 1, area 6, 7 December 2026)
+
+`fee_schedule` is `FeeScheduleItem`. `invoice` is `Invoice` with its lines embedded (`InvoiceLineRecord`); `receipt` is `Receipt`; `refund` is `Refund`. The number series is `NumberSeries`. `FeeAccount` is a per-student counter that serialises changes to one student's money. The remittance to the institution (workflow step 7) is `Remittance` on an application. Money is integer paisa in NPR (remittances: minor units of the ISO currency entered). Pure money functions are in `packages/shared/src/fees.ts`.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `OrganisationProfile` (changed) | Adds `vatNumber` (PAN), set on the owner's settings route. VAT is charged only when it is set | none | unchanged |
+| `FeeScheduleItem` | Name, description, amount, currency, whether VAT applies, refund share on a visa refusal (basis points, the consultancy's own term), who created it, archived time. Never deleted | none (the schedule is published) | `orgId, id` (the schedule, oldest first) |
+| `Invoice` | Number, student, scope copy (`branchId`, `counsellorMemberId`), lines (schedule item, name, amount, VAT, refund share, override reason), subtotal, VAT, total, received (live receipts), payment status (`unpaid`, `part_paid`, `paid`, `void`), the VAT number, rate and pack version used, who issued it and when, void time, reason and person | personal: `lines` (amounts and override reasons), `subtotalMinor`, `vatMinor`, `totalMinor`, `receivedMinor`, `paymentStatus`, `voidReason` | unique `orgId, number`; `orgId, id`; `orgId, paymentStatus, id`; `orgId, branchId, id`; `orgId, branchId, paymentStatus, id`; `orgId, counsellorMemberId, id`; `orgId, counsellorMemberId, paymentStatus, id` (`/fees` lists by scope and status); `orgId, studentId, id` (Fees tab, refund owed, scope copy) |
+| `Receipt` | Number, invoice and its number, student, scope copy, amount, channel (no cash value), paid date, bank or transaction reference, state (`live`, `void`), who recorded it, void time, reason and person | personal: `amountMinor`, `paidOn`, `bankReference`, `voidReason` | unique `orgId, number`; `orgId, id`; `orgId, state, id`; the same two after `branchId` and after `counsellorMemberId`; `orgId, invoiceId, id`; `orgId, studentId, id` |
+| `Refund` | Student, scope copy, optional invoice and its number, amount, reason category, note, status (`requested`, `approved`, `declined`, `paid`), who requested and when, who decided, when and why, and the payment (date, channel, reference, who recorded it) | personal: `amountMinor`, `reasonCategory` (`visa_refused` is the fact of a refusal), `note`, `decisionNote`, `paidOn`, `reference` | `orgId, id`; `orgId, status, id`; the same two after `branchId` and after `counsellorMemberId`; `orgId, studentId, id`; `orgId, invoiceId, id` |
+| `NumberSeries` | Next sequence per organisation for `invoice` and `receipt` | none | unique `orgId, kind` |
+| `FeeAccount` | A counter per student with fee records; no amounts | none | unique `orgId, studentId` |
+| `Remittance` | Application, student, sending bank, paid date, amount, currency, reference, who recorded it | personal: `paidOn`, `amountMinor`, `reference` | `orgId, applicationId, id` |
+| `VisaCase` (changed) | Indexes only | unchanged | adds `orgId, stage, studentId`; `orgId, branchId, stage, studentId`; `orgId, counsellorMemberId, stage, studentId` (the "owed after refusal" list, by student) |
+
+Rules as built:
+
+- **Scope.** `fee.read`: owner all; branch manager and finance the students of their branches; counsellor the students they counsel. Lists read the scope copy on each record, which the students module (branch move, assignment) and the members module (bulk reassign) keep in step in the same transaction. A single record is checked against the student itself. Finance reads a student's ID and name only; `student.read`, documents and visa routes stay closed to finance.
+- **Schedule.** Owner and finance manage it. Archived, never deleted. A change does not touch issued invoices, which hold their own copy. The publication route returns plain text of the active items with amounts in lakh grouping (`Rs 25,00,000.00`), "plus VAT" only when the organisation has a VAT number, and the refund share; nothing is published by us.
+- **Invoices.** Lines come from active schedule items loaded through the tenant client. A different amount needs `fee.override` (owner, branch manager) and a reason, stored on the line; the issue writes `invoice.fee_override` besides `invoice.issue`. VAT: only with the organisation's VAT number and on lines whose item charges VAT, at the `np` pack's `np.vat.standard_rate` (a `rate` figure in basis points), rounded half up per line (`lineVatMinor`). Missing figure, or a null value because sources disagree: refused with `conflict` and issues `vat: vat_rate_unavailable`, `pack_figure: np.vat.standard_rate`. The VAT number, rate and pack version are stored on the invoice. Void: owner or finance, with a reason, refused while `receivedMinor` is above zero (`invoice_has_receipts`).
+- **Receipts.** Against a live invoice only (`invoice_void`), at most what is outstanding (`exceeds_outstanding`), dated today or earlier, with a channel and a reference. The invoice's received amount and status change in the same transaction. Void: owner or finance, with a reason; refused when refunds not declined would exceed what the student, or that invoice, then has received (`refunds_exceed_received`).
+- **Refunds.** `REFUND_STATUS_MACHINE`: requested to approved or declined (owner, who may decide their own request; a decline needs a note); approved to paid (owner or finance). A request is at most live receipts less refunds requested, approved or paid, for the student and, when named, for the invoice (`exceeds_refundable`).
+- **Refund owed after a refusal** (`refusalRefundOwedMinor`), for a student with a visa case at `refused`: for each live invoice, floor(received × Σ(line total including VAT × line refund share in basis points) ÷ invoice total ÷ 10,000), summed, less refunds paid for any reason, never below zero. Shown on the Fees tab and in `GET /fees/owed-after-refusal`.
+- **Numbers.** `INV-000001` and `RCT-000001`, one continuous series per organisation per kind, taken by incrementing `NumberSeries` inside the route's transaction. A rolled-back issue gives its number back, so there are no gaps; a void keeps its number. The unique index on `orgId, number` is the backstop.
+- **Concurrent changes.** Every change to a student's money first increments that student's `FeeAccount` in the route's transaction; on MongoDB a second transaction writing the same row gets a write conflict (`P2034`), so the cap checks always read settled records. A lost conflict, or a unique-index race on a new series or account (`P2002`), is answered as `409 conflict` with issue `retry: concurrent_change`, never a 500; nothing was written and the client may send the request again. `fees.int.test.ts` races 8 invoices and 3 receipts against the real database.
+- **Remittance.** On an application, by student staff (their student scope) or finance (their branches). Refused unless the application's NOC is issued, with the NOC gate's refusal (`noc_gate: noc_not_issued`, `rule: np.noc-before-payment`).
+
+Routes (each through `tenantRoute`):
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `GET /fee-schedule` (`status` active or archived) | `fee.read` | none |
+| `GET /fee-schedule/publication` | `fee.read` | none |
+| `POST /fee-schedule` | `fee_schedule.manage` | `fee_schedule.create` |
+| `PATCH /fee-schedule/:scheduleItemId` | `fee_schedule.manage` | `fee_schedule.update` |
+| `POST /fee-schedule/:scheduleItemId/archive` | `fee_schedule.manage` | `fee_schedule.archive` |
+| `POST /fees/students/search` | `fee.read` | `fee.student_search` (no text stored) |
+| `GET /students/:studentId/fees` | `fee.read` | none |
+| `GET /fees/owed-after-refusal` | `fee.read` | none |
+| `GET /invoices` (`status` filter) | `fee.read` | none |
+| `GET /invoices/:invoiceId` | `fee.read` | none |
+| `POST /invoices` | `invoice.issue` (+ `fee.override` for a changed amount) | `invoice.issue`, `invoice.fee_override` |
+| `POST /invoices/:invoiceId/void` | `invoice.void` | `invoice.void` |
+| `GET /receipts` (`state` filter) | `fee.read` | none |
+| `GET /receipts/:receiptId` | `fee.read` | none |
+| `POST /invoices/:invoiceId/receipts` | `receipt.record` | `receipt.record` |
+| `POST /receipts/:receiptId/void` | `receipt.void` | `receipt.void` |
+| `GET /refunds` (`status` filter) | `fee.read` | none |
+| `POST /students/:studentId/refunds` | `refund.request` | `refund.request` |
+| `POST /refunds/:refundId/decision` | `refund.decide` | `refund.decide` |
+| `POST /refunds/:refundId/payment` | `refund.record_payment` | `refund.record_payment` |
+| `GET /applications/:applicationId/remittances` | `remittance.read` | none |
+| `POST /applications/:applicationId/remittances` | `remittance.record` | `remittance.record` |
+
+`GET /organisation` now returns `vatNumber`; `PUT /organisation` accepts it (optional: absent leaves it, `null` clears it).
+
 ## Key relationships
 
 ```
@@ -304,3 +361,9 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | NOC record on an application | With the application | Keep with the minimal record |
 | Visa cases and their stage changes, including the sealed health examination and refusal | With the student record (the owner's outcome view reads them) | Keep stage, dates and categories with the minimal record; delete the health examination |
 | Funds worksheets | With the visa case | Delete with the student's documents |
+| Invoices (void ones included) and receipts (void ones included) | At least 5 years after issue | Delete. Not enforced until the retention service exists |
+| Refunds | At least 5 years after the decision or payment, with the receipts | Delete |
+| Fee schedule items, archived ones included | While the organisation is a customer; an item an invoice used is copied onto the invoice | Delete with the organisation |
+| Number series | While the organisation is a customer | Delete with the organisation |
+| Fee accounts | With the student's fee records | Delete with the last of them |
+| Remittances | With the application (the student record) | Keep with the minimal record |
