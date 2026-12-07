@@ -93,6 +93,18 @@ describeRouteContracts(routes, [
     readsRecord: true,
   },
   {
+    name: 'PUT /applications/:applicationId/noc',
+    method: 'PUT',
+    url: `/applications/${RECORD}/noc`,
+    action: 'noc.manage',
+    body: { status: 'applied', appliedOn: '2026-12-01' },
+    invalid: {
+      body: { status: 'issued', appliedOn: '2026-12-01', issuedOn: 'SYNTH-DAY', nocNumber: 'X' },
+      echo: 'SYNTH-DAY',
+    },
+    readsRecord: true,
+  },
+  {
     name: 'POST /applications/:applicationId/stage',
     method: 'POST',
     url: `/applications/${RECORD}/stage`,
@@ -508,5 +520,270 @@ describe('GET /applications/:applicationId/pack', () => {
         where: { id: { in: [DOCUMENT] }, studentId: STUDENT, status: 'current' },
       }),
     );
+  });
+});
+
+describe('PUT /applications/:applicationId/noc', () => {
+  const issued = {
+    status: 'issued',
+    appliedOn: '2026-11-20',
+    issuedOn: '2026-12-01',
+    nocNumber: 'SYNTHETIC-NOC-000',
+  };
+  const record = (fake: Fake, body: Record<string, unknown>) =>
+    call(routes, fake, actorAs('counsellor'), {
+      method: 'PUT',
+      url: `/applications/${RECORD}/noc`,
+      body,
+    });
+
+  it('records an issued NOC, names who recorded it, and audits it', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    const response = await record(fake, issued);
+    expect(response.json()).toEqual({ applicationId: RECORD, studentId: STUDENT });
+    expect(fake.tenant.application?.updateMany).toHaveBeenCalledWith({
+      where: { id: RECORD },
+      data: {
+        nocStatus: 'issued',
+        nocAppliedOn: '2026-11-20',
+        nocIssuedOn: '2026-12-01',
+        nocNumber: 'SYNTHETIC-NOC-000',
+        nocRecordedByMemberId: ME,
+        nocRecordedAt: NOW,
+      },
+    });
+    expect(auditActionsOf(fake.tenant)).toEqual(['application.noc_record']);
+  });
+
+  it('clears the issued fields when the NOC is recorded as applied', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'conditional_offer');
+    await record(fake, { status: 'applied', appliedOn: '2026-11-20' });
+    expect(fake.tenant.application?.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ nocIssuedOn: null, nocNumber: null }) as unknown,
+      }),
+    );
+  });
+
+  it('refuses an issued date before the applied date', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    const response = await record(fake, { ...issued, issuedOn: '2026-11-19' });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+  });
+
+  it('refuses a date in the future', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    const response = await record(fake, { ...issued, issuedOn: '2026-12-07' });
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.issuedOn' }] },
+    });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it.each(['accepted_deposit_paid', 'coe_issued'])(
+    'refuses to take an issued NOC back to applied at %s',
+    async (stage) => {
+      const fake = fakeWithMember();
+      applicationAt(fake, stage);
+      const response = await record(fake, { status: 'applied', appliedOn: '2026-11-20' });
+      expect(response.json()).toMatchObject({
+        error: { code: 'conflict', issues: [{ path: 'noc', message: 'noc_relied_on' }] },
+      });
+      expect(fake.tenant.application?.updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the write conditional on the stage when taking a NOC back', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    fake.tenant.application?.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await record(fake, { status: 'applied', appliedOn: '2026-11-20' });
+    expect(fake.tenant.application?.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: RECORD, stage: { notIn: ['accepted_deposit_paid', 'coe_issued'] } },
+      }),
+    );
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('lets an issued NOC be corrected at a stage that relied on it', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'coe_issued');
+    const response = await record(fake, issued);
+    expect(response.statusCode).toBe(200);
+  });
+});
+
+describe('the NOC gate on accepted_deposit_paid', () => {
+  it('refuses the move without an issued NOC, citing the gate and the pack rule', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    fake.tenant.application?.findUniqueOrThrow?.mockResolvedValue({ nocStatus: 'applied' });
+    const response = await move(fake, 'accepted_deposit_paid');
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        issues: [
+          { path: 'noc_gate', message: 'noc_not_issued' },
+          { path: 'rule', message: 'np.noc-before-payment' },
+        ],
+      },
+    });
+    expect(fake.tenant.application?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses the move when no NOC is recorded at all', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    fake.tenant.application?.findUniqueOrThrow?.mockResolvedValue({ nocStatus: null });
+    const response = await move(fake, 'accepted_deposit_paid');
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('records the move with an issued NOC, conditional on the NOC still being issued', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'unconditional_offer');
+    fake.tenant.application?.findUniqueOrThrow?.mockResolvedValue({ nocStatus: 'issued' });
+    const response = await move(fake, 'accepted_deposit_paid');
+    expect(response.statusCode).toBe(200);
+    expect(fake.tenant.application?.updateMany).toHaveBeenCalledWith({
+      where: { id: RECORD, stage: 'unconditional_offer', nocStatus: 'issued' },
+      data: { stage: 'accepted_deposit_paid', stageChangedAt: NOW },
+    });
+  });
+
+  it('does not ask for a NOC on other moves', async () => {
+    const fake = fakeWithMember();
+    applicationAt(fake, 'accepted_deposit_paid');
+    const response = await move(fake, 'coe_issued', 'documentation_officer');
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('is the rule the Nepal pack states', () => {
+    const codes = packs.countries.get('np')?.agentRules.map((rule) => rule.code);
+    expect(codes).toContain('np.noc-before-payment');
+  });
+});
+
+describe('GET /applications/:applicationId: NOC', () => {
+  function detailReady(fake: Fake): void {
+    applicationAt(fake, 'unconditional_offer');
+    fake.tenant.application?.findUniqueOrThrow?.mockResolvedValue({
+      id: RECORD,
+      studentId: STUDENT,
+      providerId: PROVIDER,
+      courseName: 'Synthetic Diploma',
+      intake: '2027-02',
+      stage: 'unconditional_offer',
+      counsellorMemberId: null,
+      stageChangedAt: NOW,
+      updatedAt: NOW,
+      destinationCountry: 'AU',
+      courseCode: null,
+      externalReference: null,
+      branchId: BRANCH,
+      documentationOfficerMemberId: null,
+      createdByMemberId: ME,
+      createdAt: NOW,
+      nocStatus: 'issued',
+      nocAppliedOn: '2026-11-20',
+      nocIssuedOn: '2026-12-01',
+      nocNumber: 'SYNTHETIC-NOC-000',
+      nocRecordedByMemberId: ME,
+      nocRecordedAt: NOW,
+    });
+    fake.tenant.provider?.findUniqueOrThrow?.mockResolvedValue(openProvider);
+    fake.tenant.documentChecklist?.findFirst?.mockResolvedValue({
+      requirements: [
+        requirement('np.passport', 'np-passport'),
+        requirement('np.citizenship', 'np-noc-citizenship'),
+        requirement('np.see', 'np-noc-see'),
+      ],
+      undetermined: [
+        { ruleId: 'np-noc-bachelor', documentType: 'np.bachelor', missingFacts: ['x'] },
+        { ruleId: 'np-other', documentType: 'np.other', missingFacts: ['y'] },
+      ],
+    });
+    fake.tenant.checklistItem?.findMany?.mockResolvedValue([
+      { id: ITEM, documentType: 'np.citizenship', status: 'approved' },
+    ]);
+    fake.tenant.visaCase?.findFirst?.mockResolvedValue({ id: DOCUMENT });
+  }
+
+  function requirement(documentType: string, ruleId: string) {
+    return {
+      documentType,
+      nameEn: documentType,
+      withTranslation: false,
+      reasons: [{ ruleId, packCode: 'np' }],
+    };
+  }
+
+  const read = (fake: Fake) =>
+    call(routes, fake, actorAs('counsellor'), { method: 'GET', url: `/applications/${RECORD}` });
+
+  it('includes the NOC, who recorded it, and the visa case', async () => {
+    const fake = fakeWithMember();
+    detailReady(fake);
+    const body = (await read(fake)).json<Record<string, unknown>>();
+    expect(body.noc).toEqual({
+      status: 'issued',
+      appliedOn: '2026-11-20',
+      issuedOn: '2026-12-01',
+      nocNumber: 'SYNTHETIC-NOC-000',
+      recordedBy: null,
+      recordedAt: NOW.toISOString(),
+    });
+    expect(body.visaCaseId).toBe(DOCUMENT);
+  });
+
+  it('lists only the checklist items the NOC rules ask for, with their status', async () => {
+    const fake = fakeWithMember();
+    detailReady(fake);
+    const body = (await read(fake)).json<{ nocDocuments: unknown }>();
+    expect(body.nocDocuments).toEqual({
+      checklistGenerated: true,
+      items: [
+        {
+          checklistItemId: ITEM,
+          documentType: 'np.citizenship',
+          nameEn: 'np.citizenship',
+          status: 'approved',
+        },
+        { checklistItemId: null, documentType: 'np.see', nameEn: 'np.see', status: null },
+      ],
+      undetermined: [
+        { ruleId: 'np-noc-bachelor', documentType: 'np.bachelor', missingFacts: ['x'] },
+      ],
+    });
+  });
+
+  it('says when the student has no checklist yet', async () => {
+    const fake = fakeWithMember();
+    detailReady(fake);
+    fake.tenant.documentChecklist?.findFirst?.mockResolvedValue(null);
+    const body = (await read(fake)).json<{ nocDocuments: unknown }>();
+    expect(body.nocDocuments).toEqual({ checklistGenerated: false, items: [], undetermined: [] });
+  });
+});
+
+describe('the Nepal pack’s NOC checklist rules', () => {
+  it('are the rules whose ID starts with the NOC prefix', () => {
+    const ids = packs.countries
+      .get('np')
+      ?.checklistRules.map((rule) => rule.id)
+      .filter((id) => id.startsWith('np-noc-'));
+    expect(ids).toEqual([
+      'np-noc-citizenship',
+      'np-noc-see',
+      'np-noc-plus2',
+      'np-noc-bachelor',
+      'np-noc-equivalence',
+      'np-noc-certificate',
+    ]);
   });
 });

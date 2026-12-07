@@ -372,6 +372,9 @@ export function applicationOf(overrides: Record<string, unknown> = {}) {
     createdAt: '2026-12-02T10:00:00.000Z',
     nextStages: ['submitted', 'withdrawn'],
     providerGates: [],
+    noc: null,
+    nocDocuments: { checklistGenerated: false, items: [], undetermined: [] },
+    visaCaseId: null,
     ...overrides,
   };
 }
