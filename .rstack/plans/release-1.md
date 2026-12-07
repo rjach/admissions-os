@@ -88,6 +88,26 @@ Filled in as found.
 | 4 | Application pack: provider form field order, provider file naming conventions, the zip | Fixed field order in `APPLICATION_PACK_FIELDS`; file names are position and document type only (names in file names are personal data); no zip: it needs a zip writer (a dependency or about 150 lines) and the files would pass through the API | Collect provider forms (open question P8); approve a zip approach |
 | 4 | CoE number, course dates, offers, provider requests and deadlines | Not built in this area | Build with area 5 or as an area 4 follow-up |
 | 4 | Gates compare UTC days; Nepal is UTC+5:45, so between 00:00 and 05:45 Nepal time "today" is the previous day | As stated | Use the organisation's time zone |
+| 5 | Where the NOC lives. The product map puts a NOC column on the visa board, but the workflow orders NOC, then the tuition deposit, then the CoE, and the CoE gate opens the visa stage | NOC is recorded on the application (applied, issued, number, dates) and its document list is the `np` pack's NOC checklist rules. The visa board follows the `au` pack's visa stages, which have no NOC stage | A NOC lane on the visa board |
+| 5 | `np.noc-before-payment` | An application moves to `accepted_deposit_paid` only with an issued NOC on it. Closes the area 4 row | |
+| 5 | Remittance record (bank, date, amount, reference), workflow step 7 | Built with fees (area 6) | |
+| 5 | When a visa case opens | One per application, opened by staff from an application at `coe_issued`; at most one open case per student. Pack code and version stored on the case | |
+| 5 | Visa stage order | Preparation stages (evidence, OSHC, health examination, biometrics) move freely between each other; `ready_to_lodge` is a gate; lodged, further information, granted, refused, withdrawn follow the pack's track | A strict order |
+| 5 | Ready-to-lodge gate (documentation officer sign-off) | Active file approval, OSHC, health examination and biometrics recorded, and a saved funds worksheet with no shortfall. Owner, branch manager or documentation officer signs off | Drop the funds condition |
+| 5 | Funds worksheet figures | Living costs from the `au` pack with source and review date; tuition for the first 12 months and travel entered by staff (the pack has no sourced travel figure); partner and child lines show `au.family.include`. Evidence lines are entered by staff against approved documents, with an NPR to AUD rate the person enters with its date. Amounts are sensitive: sealed, and reading them is audited | A sourced travel figure through `research-update` |
+| 5 | Refusal reason categories | A fixed internal list in `packages/shared` (genuine student, financial capacity, English, documents, health, character, other), used only for the owner's aggregate view | Categories from the pack |
+| 5 | Refund entitlement after a refusal, shown to finance | Built with fees (area 6) | |
+| 5 | Responsible registered migration agent on the visa case | Not required: every organisation is read as `np` in Release 1 | Required when Australian tenants arrive |
+| 5 | Request for information | Moving to it needs a deadline; a task is created for the case's documentation officer, or the counsellor when there is none | |
+| 5 | How the NOC rules are told apart in the `np` pack | Rule ID prefix `np-noc-` (`NOC_CHECKLIST_RULE_PREFIX`); the pack loader already requires every rule ID to start with its pack code. No pack field added, no pack version bump | A `group` field on checklist rules (pack schema change and version bump) |
+| 5 | Taking an issued NOC back to applied | Refused once the application is at `accepted_deposit_paid` or `coe_issued`; corrections of an issued NOC are allowed | Allow with a manager's reason |
+| 5 | Health examination date | Sealed with the reference (health data is `sensitive`); the date is read through the audited reveal | Keep the date in clear |
+| 5 | Family members on the worksheet | Partner (0 or 1) and child counts with `au.family.include` shown; no exception is chosen or recorded | Require choosing an exception before counts above zero |
+| 5 | NPR to AUD rate | An integer, paisa per AUD (8853 is 88.53), entered with its date; NPR lines summed then converted once, rounded down | A decimal entry converted on the web |
+| 5 | When the worksheet can change | Preparation stages and `further_information_requested`; a signed-off or lodged file keeps its worksheet. Gate records (OSHC, health, biometrics) can be corrected after sign-off, not cleared | Freeze everything after sign-off |
+| 5 | Request-for-information task | Due at 00:00 UTC on the deadline day; title fixed English text; assignee the documentation officer, else the counsellor, else the person recording it, whichever is active | The organisation's time zone |
+| 5 | Final visa stages | Granted, refused and withdrawn are final; a new case needs another application at `coe_issued` (one case per application) | Reopen a withdrawn case |
+| 5 | Sensitive reveals on a visa case | Their own action `visa.reveal_sensitive` (same roles as `visa.read`), like `student.reveal_sensitive` | Use `visa.read` |
 
 Area 1 backend: built 6 December 2026 (API contract in the area 1 report). Screens next.
 
@@ -96,5 +116,7 @@ Area 2 backend: built 6 December 2026 (checklist, uploads, review queue, file ap
 Area 3 backend: built 6 December 2026 (purposes `document.extract` and `document.consistency` with evaluation sets on fakes, consent check and file input in the gateway, code consistency checks, readings and findings views, reveals, decisions, consistency run). The model run route is served since area 2b. Screens next.
 
 Area 4 backend: built 6 December 2026 (providers with registration checks and the provider gate; applications with the stage machine, board, history and audited moves; the CoE gate on the student; the application pack). Screens built 6 December 2026: `/providers`, `/providers/[id]`, `/applications` (board), `/applications/[id]`, `/applications/[id]/pack` and the student's Applications tab. Browser walk next.
+
+Area 5 backend: built 7 December 2026 (NOC on applications with the `np.noc-before-payment` gate and the NOC document list; visa cases with the stage machine, board, history, ready-to-lodge gates, request-for-information task and sealed health examination and refusal; funds worksheet with sealed amounts and audited reads). Routes and models in `docs/04-data-model.md`. Screens next.
 
 Area 2b backend: built 6 December 2026 (job runner in `platform/jobs` with a `Job` model, atomic lease claim, lease renewal and expiry, retry with backoff, system actor and audit, graceful shutdown; jobs `document.check`, `document.extract`, `document.compare`; check status and read routes; AI behind the `ai.document_reading` flag). Threat model in `docs/08-security-soc2.md`. Screens: the upload flow polls the check status; the file view shows reading jobs.
