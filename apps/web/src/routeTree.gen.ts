@@ -36,6 +36,8 @@ import { Route as AuthedStudentsStudentIdRouteImport } from './routes/_authed/st
 import { Route as AuthedStudentsNewRouteImport } from './routes/_authed/students/new'
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedTemplatesTemplateIdRouteImport } from './routes/_authed/templates/$templateId'
+import { Route as AuthedVisaIndexRouteImport } from './routes/_authed/visa/index'
+import { Route as AuthedVisaVisaCaseIdRouteImport } from './routes/_authed/visa/$visaCaseId'
 import { Route as AuthedApplicationsApplicationIdPackRouteImport } from './routes/_authed/applications/$applicationId_.pack'
 import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
 import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './routes/_authed/students/$studentId/applications'
@@ -185,6 +187,16 @@ const AuthedTemplatesTemplateIdRoute =
     path: '/templates/$templateId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedVisaIndexRoute = AuthedVisaIndexRouteImport.update({
+  id: '/visa/',
+  path: '/visa/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedVisaVisaCaseIdRoute = AuthedVisaVisaCaseIdRouteImport.update({
+  id: '/visa/$visaCaseId',
+  path: '/visa/$visaCaseId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedApplicationsApplicationIdPackRoute =
   AuthedApplicationsApplicationIdPackRouteImport.update({
     id: '/applications/$applicationId_/pack',
@@ -267,12 +279,14 @@ export interface FileRoutesByFullPath {
   '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/applications/': typeof AuthedApplicationsIndexRoute
   '/leads/': typeof AuthedLeadsIndexRoute
   '/providers/': typeof AuthedProvidersIndexRoute
   '/review/': typeof AuthedReviewIndexRoute
   '/students/': typeof AuthedStudentsIndexRoute
   '/templates/': typeof AuthedTemplatesIndexRoute
+  '/visa/': typeof AuthedVisaIndexRoute
   '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
@@ -304,12 +318,14 @@ export interface FileRoutesByTo {
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/applications': typeof AuthedApplicationsIndexRoute
   '/leads': typeof AuthedLeadsIndexRoute
   '/providers': typeof AuthedProvidersIndexRoute
   '/review': typeof AuthedReviewIndexRoute
   '/students': typeof AuthedStudentsIndexRoute
   '/templates': typeof AuthedTemplatesIndexRoute
+  '/visa': typeof AuthedVisaIndexRoute
   '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
@@ -344,12 +360,14 @@ export interface FileRoutesById {
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/_authed/students/new': typeof AuthedStudentsNewRoute
   '/_authed/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/_authed/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/leads/': typeof AuthedLeadsIndexRoute
   '/_authed/providers/': typeof AuthedProvidersIndexRoute
   '/_authed/review/': typeof AuthedReviewIndexRoute
   '/_authed/students/': typeof AuthedStudentsIndexRoute
   '/_authed/templates/': typeof AuthedTemplatesIndexRoute
+  '/_authed/visa/': typeof AuthedVisaIndexRoute
   '/_authed/applications/$applicationId_/pack': typeof AuthedApplicationsApplicationIdPackRoute
   '/_authed/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
@@ -384,12 +402,14 @@ export interface FileRouteTypes {
     | '/students/$studentId'
     | '/students/new'
     | '/templates/$templateId'
+    | '/visa/$visaCaseId'
     | '/applications/'
     | '/leads/'
     | '/providers/'
     | '/review/'
     | '/students/'
     | '/templates/'
+    | '/visa/'
     | '/applications/$applicationId/pack'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
@@ -421,12 +441,14 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/students/new'
     | '/templates/$templateId'
+    | '/visa/$visaCaseId'
     | '/applications'
     | '/leads'
     | '/providers'
     | '/review'
     | '/students'
     | '/templates'
+    | '/visa'
     | '/applications/$applicationId/pack'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
@@ -460,12 +482,14 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId'
     | '/_authed/students/new'
     | '/_authed/templates/$templateId'
+    | '/_authed/visa/$visaCaseId'
     | '/_authed/applications/'
     | '/_authed/leads/'
     | '/_authed/providers/'
     | '/_authed/review/'
     | '/_authed/students/'
     | '/_authed/templates/'
+    | '/_authed/visa/'
     | '/_authed/applications/$applicationId_/pack'
     | '/_authed/students/$studentId/applications'
     | '/_authed/students/$studentId/documents'
@@ -677,6 +701,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTemplatesTemplateIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/visa/': {
+      id: '/_authed/visa/'
+      path: '/visa'
+      fullPath: '/visa/'
+      preLoaderRoute: typeof AuthedVisaIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/visa/$visaCaseId': {
+      id: '/_authed/visa/$visaCaseId'
+      path: '/visa/$visaCaseId'
+      fullPath: '/visa/$visaCaseId'
+      preLoaderRoute: typeof AuthedVisaVisaCaseIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/applications/$applicationId_/pack': {
       id: '/_authed/applications/$applicationId_/pack'
       path: '/applications/$applicationId/pack'
@@ -797,12 +835,14 @@ interface AuthedRouteChildren {
   AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
   AuthedStudentsNewRoute: typeof AuthedStudentsNewRoute
   AuthedTemplatesTemplateIdRoute: typeof AuthedTemplatesTemplateIdRoute
+  AuthedVisaVisaCaseIdRoute: typeof AuthedVisaVisaCaseIdRoute
   AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
   AuthedLeadsIndexRoute: typeof AuthedLeadsIndexRoute
   AuthedProvidersIndexRoute: typeof AuthedProvidersIndexRoute
   AuthedReviewIndexRoute: typeof AuthedReviewIndexRoute
   AuthedStudentsIndexRoute: typeof AuthedStudentsIndexRoute
   AuthedTemplatesIndexRoute: typeof AuthedTemplatesIndexRoute
+  AuthedVisaIndexRoute: typeof AuthedVisaIndexRoute
   AuthedApplicationsApplicationIdPackRoute: typeof AuthedApplicationsApplicationIdPackRoute
   AuthedStudentsStudentIdAgreementRoute: typeof AuthedStudentsStudentIdAgreementRoute
 }
@@ -824,12 +864,14 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
   AuthedStudentsNewRoute: AuthedStudentsNewRoute,
   AuthedTemplatesTemplateIdRoute: AuthedTemplatesTemplateIdRoute,
+  AuthedVisaVisaCaseIdRoute: AuthedVisaVisaCaseIdRoute,
   AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
   AuthedLeadsIndexRoute: AuthedLeadsIndexRoute,
   AuthedProvidersIndexRoute: AuthedProvidersIndexRoute,
   AuthedReviewIndexRoute: AuthedReviewIndexRoute,
   AuthedStudentsIndexRoute: AuthedStudentsIndexRoute,
   AuthedTemplatesIndexRoute: AuthedTemplatesIndexRoute,
+  AuthedVisaIndexRoute: AuthedVisaIndexRoute,
   AuthedApplicationsApplicationIdPackRoute:
     AuthedApplicationsApplicationIdPackRoute,
   AuthedStudentsStudentIdAgreementRoute: AuthedStudentsStudentIdAgreementRoute,
