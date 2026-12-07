@@ -126,15 +126,15 @@ describe('student record', () => {
     });
   });
 
-  it.each([
-    ['money', 'Fees are added in a later update'],
-    ['messages', 'Messages are added in a later update'],
-  ])('says what the %s tab will hold, with a picture', async (tab, title) => {
-    fakeApi(studentRoutes());
-    renderApp(`${PATH}/${tab}`);
-    const heading = await screen.findByRole('heading', { name: title });
-    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
-  });
+  it.each([['messages', 'Messages are added in a later update']])(
+    'says what the %s tab will hold, with a picture',
+    async (tab, title) => {
+      fakeApi(studentRoutes());
+      renderApp(`${PATH}/${tab}`);
+      const heading = await screen.findByRole('heading', { name: title });
+      expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+    },
+  );
 
   it('explains a move refused for a missing signed agreement, with the way to it', async () => {
     fakeApi(
