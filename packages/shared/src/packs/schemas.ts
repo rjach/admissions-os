@@ -106,10 +106,20 @@ const DateValueSchema = z.strictObject({
   date: IsoDateSchema,
 });
 
+/** 100 % in basis points. */
+const MAX_BASIS_POINTS = 10_000;
+
+/** A rate such as a tax rate, in whole basis points: 1300 is 13 %. Never a float. */
+const RateValueSchema = z.strictObject({
+  kind: z.literal('rate'),
+  basis_points: z.int().check(z.gte(0), z.lte(MAX_BASIS_POINTS)),
+});
+
 export const FigureValueSchema = z.discriminatedUnion('kind', [
   MoneySchema,
   CountValueSchema,
   DateValueSchema,
+  RateValueSchema,
 ]);
 
 /**
