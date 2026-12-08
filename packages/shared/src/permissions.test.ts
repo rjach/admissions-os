@@ -4,6 +4,8 @@ import { can, PERMISSIONS, ROLES, type Action, type Role } from './permissions';
 describe('can', () => {
   it.each<[Role, Action, boolean]>([
     ['owner', 'organisation.update', true],
+    ['front_desk', 'tool.read', true],
+    ['finance', 'tool.read', true],
     ['counsellor', 'organisation.update', false],
     ['finance', 'organisation.read', true],
     ['branch_manager', 'member.read', true],

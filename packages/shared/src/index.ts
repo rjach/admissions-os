@@ -24,4 +24,5 @@ export * from './stage-machine';
 export * from './students';
 export * from './tasks';
 export * from './templates';
+export * from './tools';
 export * from './visa';
