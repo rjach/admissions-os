@@ -50,3 +50,22 @@ export function sealAccessToken(key: WhatsAppTokenKey, accessToken: string, orgI
 export function openAccessToken(key: WhatsAppTokenKey, sealed: string, orgId: string): string {
   return openField(key.sealing, sealed, { orgId, model: MODEL, field: FIELD });
 }
+
+const CONNECT_MODEL = 'WhatsAppConnectAttempt';
+const CODE_FIELD = 'code';
+
+/**
+ * Seals Meta's OAuth code between the complete route and the connect job.
+ *
+ * @returns The sealed code, safe to store until the job has exchanged it
+ */
+export function sealConnectCode(key: WhatsAppTokenKey, code: string, orgId: string): string {
+  return sealField(key.sealing, code, { orgId, model: CONNECT_MODEL, field: CODE_FIELD });
+}
+
+/**
+ * @throws Error when altered, or sealed for another organisation or with another key
+ */
+export function openConnectCode(key: WhatsAppTokenKey, sealed: string, orgId: string): string {
+  return openField(key.sealing, sealed, { orgId, model: CONNECT_MODEL, field: CODE_FIELD });
+}
