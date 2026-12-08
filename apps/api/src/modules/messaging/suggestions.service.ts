@@ -12,7 +12,7 @@ import {
 } from '../ai';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
-import { enqueueJob } from '../../platform/jobs';
+import { enqueueJob, latestJobOn } from '../../platform/jobs';
 import { loadVisibleConversation, type InboxViewer } from './inbox-scope';
 import { WHATSAPP_ASSIST_JOB } from './messaging-job-kinds';
 
@@ -125,6 +125,15 @@ function oneOf<TValue extends string>(
 }
 
 /**
+ * Whether the suggestion's job ended without storing an answer (every attempt
+ * threw), so the screen stops polling a suggestion that will stay queued.
+ */
+async function jobGaveUp(db: TenantTransaction, suggestionId: string): Promise<boolean> {
+  const job = await latestJobOn(db, WHATSAPP_ASSIST_JOB, suggestionId);
+  return job?.status === 'failed';
+}
+
+/**
  * One suggestion on a conversation the person may see.
  *
  * @throws AppError not_found outside scope, or for a suggestion of another conversation
@@ -151,15 +160,16 @@ export async function readSuggestion(
     },
   });
   if (!row) throw notFound('Suggestion', { suggestionId });
+  const interrupted = row.status === 'queued' && (await jobGaveUp(db, row.id));
   return {
     id: row.id,
     kind: row.kind,
-    status: row.status,
+    status: interrupted ? 'failed' : row.status,
     outcome: oneOf(INBOX_SUGGESTION_OUTCOMES, row.outcome),
     text: row.text,
     declineReason: oneOf(INBOX_SUGGESTION_DECLINE_REASONS, row.declineReason),
     instructionsFound: row.instructionsFound,
-    failure: oneOf(INBOX_SUGGESTION_FAILURES, row.failureCode),
+    failure: interrupted ? 'interrupted' : oneOf(INBOX_SUGGESTION_FAILURES, row.failureCode),
     aiProduced: true,
     createdAt: row.createdAt.toISOString(),
   };

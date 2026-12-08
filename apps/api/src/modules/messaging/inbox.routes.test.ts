@@ -876,6 +876,34 @@ describe('suggestions', () => {
   });
 });
 
+describe('a suggestion whose job gave up', () => {
+  it('reads as failed and interrupted, so the screen stops polling', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    fake.tenant.inboxSuggestion?.findFirst?.mockResolvedValue({
+      id: SUGGESTION,
+      kind: 'summary',
+      status: 'queued',
+      outcome: null,
+      text: null,
+      declineReason: null,
+      instructionsFound: false,
+      failureCode: null,
+      createdAt: NOW,
+    });
+    fake.tenant.job?.findFirst?.mockResolvedValue({
+      id: OTHER_MEMBER,
+      status: 'failed',
+      attempts: 2,
+      lastErrorCode: 'internal',
+    });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: `${BASE}/suggestions/${SUGGESTION}`,
+    });
+    expect(response.json()).toMatchObject({ status: 'failed', failure: 'interrupted' });
+  });
+});
+
 describe('template sync', () => {
   it('queues one sync for a connected number and audits the request', async () => {
     const fake = withConversation();
