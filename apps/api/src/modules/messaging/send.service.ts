@@ -158,7 +158,7 @@ async function queueOutbound(
   );
   await db.conversation.update({
     where: { id: conversation.id },
-    data: { lastMessageAt: request.now, status: 'open' },
+    data: { lastMessageAt: request.now, status: 'open', awaitingReply: false },
     select: { id: true },
   });
   return toInboxMessage(message, await loadMemberNames(db, [viewer.memberId]));

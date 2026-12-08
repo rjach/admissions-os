@@ -2923,6 +2923,10 @@ model Conversation {
   /// classification: internal. The type of the contact's newest message, so the list can say
   /// a voice message or a document arrived. Unset before the first inbound message.
   lastInboundType         MessageType?
+  /// classification: internal. The newest message is from the contact: nobody has answered it.
+  /// Set by an inbound message, cleared by a message staff send. Not set on conversations
+  /// written before this field existed until their next message.
+  awaitingReply           Boolean            @default(false)
   createdAt               DateTime           @default(now())
   updatedAt               DateTime           @updatedAt
 
@@ -2932,6 +2936,8 @@ model Conversation {
   @@index([orgId, status, lastMessageAt, id])
   // The inbox list: mine, and unassigned.
   @@index([orgId, assignedMemberId, status, lastMessageAt, id])
+  // The needs-reply view: open, waiting for an answer, oldest wait first.
+  @@index([orgId, status, awaitingReply, lastInboundAt, id])
   // A student's conversations: counsellor scope, the privacy page, the data download, deletion.
   @@index([orgId, studentId])
   @@map("conversations")

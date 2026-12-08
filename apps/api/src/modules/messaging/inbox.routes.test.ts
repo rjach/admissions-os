@@ -69,6 +69,17 @@ describeRouteContracts(routes, [
     },
   },
   {
+    name: 'POST /inbox/conversations/search',
+    method: 'POST',
+    url: '/inbox/conversations/search',
+    action: 'inbox.read',
+    body: { text: SYNTHETIC.studentName },
+    invalid: {
+      body: { text: SYNTHETIC.studentName, status: SYNTHETIC.passportNumber },
+      echo: SYNTHETIC.passportNumber,
+    },
+  },
+  {
     name: 'GET one conversation',
     method: 'GET',
     url: BASE,
@@ -306,6 +317,7 @@ function withConversation(options: ConversationOptions = {}): Fake {
     lastMessageAt: NOW,
     documentReceived: true,
     lastInboundType: 'audio',
+    awaitingReply: true,
     optInHistory: [
       {
         kind: 'opt_in',
@@ -419,6 +431,7 @@ describe('GET /inbox/conversations', () => {
       lastInboundAt: null,
       documentReceived: false,
       lastInboundType: null,
+      awaitingReply: false,
     });
     fake.tenant.conversation?.findMany?.mockResolvedValue([
       row('111111111111111111111111', 1),
@@ -451,6 +464,88 @@ describe('GET /inbox/conversations', () => {
       .where;
     expect(where).toEqual({ AND: [{ status: 'closed' }, { assignedMemberId: ME }, {}] });
   });
+
+  it('lists open conversations waiting for a reply, the longest wait first', async () => {
+    const fake = fakeWithMember();
+    await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/inbox/conversations?view=needs_reply&status=closed',
+    });
+    const args = fake.tenant.conversation?.findMany?.mock.calls[0]?.[0] as {
+      where: unknown;
+      orderBy: unknown;
+    };
+    expect(args.where).toEqual({ AND: [{ status: 'open' }, { awaitingReply: true }, {}] });
+    expect(args.orderBy).toEqual([{ lastInboundAt: 'asc' }, { id: 'asc' }]);
+  });
+
+  it('pages the needs-reply view forward from the cursor’s wait time', async () => {
+    const fake = fakeWithMember();
+    const at = NOW.getTime() - HOUR_MS;
+    await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: `/inbox/conversations?view=needs_reply&cursor=${String(at)}_${RECORD}`,
+    });
+    const where = (fake.tenant.conversation?.findMany?.mock.calls[0]?.[0] as { where: unknown })
+      .where;
+    expect(where).toEqual({
+      AND: [
+        { status: 'open' },
+        { awaitingReply: true },
+        {},
+        {
+          OR: [
+            { lastInboundAt: { gt: new Date(at) } },
+            { lastInboundAt: new Date(at), id: { gt: RECORD } },
+          ],
+        },
+      ],
+    });
+  });
+});
+
+describe('POST /inbox/conversations/search', () => {
+  function searchedWhere(fake: Fake): unknown {
+    return (fake.tenant.conversation?.findMany?.mock.calls[0]?.[0] as { where: unknown }).where;
+  }
+
+  it('matches the profile name as literal text and the number by its digits, within scope', async () => {
+    const fake = fakeWithMember();
+    await call(routes, fake, actorAs('counsellor'), {
+      method: 'POST',
+      url: '/inbox/conversations/search',
+      body: { text: '+977 98.*' },
+    });
+    const where = JSON.stringify(searchedWhere(fake));
+    expect(where).toContain(JSON.stringify({ contactWaId: { contains: '97798' } }));
+    expect(where).toContain(String.raw`+977 98\\.\\*`);
+    // A counsellor's scope: the conversations they are assigned or whose student they counsel.
+    expect(where).toContain('assignedMemberId');
+  });
+
+  it('does not match numbers on fewer than four digits', async () => {
+    const fake = fakeWithMember();
+    await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: '/inbox/conversations/search',
+      body: { text: 'Synthetic 12' },
+    });
+    expect(JSON.stringify(searchedWhere(fake))).not.toContain('contactWaId');
+  });
+
+  it('audits the search and never stores the text in the event', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, actorAs('front_desk'), {
+      method: 'POST',
+      url: '/inbox/conversations/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.search']);
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
+  });
 });
 
 describe('POST read', () => {
@@ -469,6 +564,18 @@ describe('POST read', () => {
 });
 
 describe('POST messages', () => {
+  it('clears the waiting-for-reply flag when staff send', async () => {
+    const fake = withConversation();
+    await call(routes, fake, actorAs('counsellor'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply' },
+    });
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ awaitingReply: false }) }),
+    );
+  });
+
   it('saves text as queued, queues the send job and audits, without Meta’s placeholder ID', async () => {
     const fake = withConversation();
     const response = await call(routes, fake, actorAs('counsellor'), {

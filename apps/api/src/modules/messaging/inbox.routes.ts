@@ -6,6 +6,7 @@ import {
   ConversationNoteSchema,
   ConversationParamsSchema,
   ConversationSchema,
+  ConversationSearchBodySchema,
   ConversationTemplatesSchema,
   CreateConversationNoteBodySchema,
   DocumentHandledBodySchema,
@@ -46,6 +47,7 @@ import {
   listMessages,
   markConversationRead,
   readConversation,
+  searchConversations,
 } from './inbox.service';
 import { sendMessage, sendUploadLink } from './send.service';
 import { assistanceBlock, readSuggestion, requestSuggestion } from './suggestions.service';
@@ -86,6 +88,20 @@ function readRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       output: pageOf(ConversationListItemSchema),
       handler: async ({ db, actor, query }) =>
         listConversations(db, await viewerOf(db, actor), query, clock()),
+    }),
+    tenantRoute({
+      // Search text is personal data: it travels in a body, never a URL, and each search is audited.
+      method: 'POST',
+      url: '/inbox/conversations/search',
+      action: 'inbox.read',
+      input: { body: ConversationSearchBodySchema },
+      output: pageOf(ConversationListItemSchema),
+      audit: {
+        action: 'conversation.search',
+        resource: () => ({ type: 'conversation', id: 'search' }),
+      },
+      handler: async ({ db, actor, body }) =>
+        searchConversations(db, await viewerOf(db, actor), body, clock()),
     }),
     tenantRoute({
       method: 'GET',

@@ -31,7 +31,7 @@ function message(overrides: Partial<InboundMessage> = {}): InboundMessage {
 
 interface Scenario {
   storedMessageIds?: string[];
-  conversation?: { lastInboundAt: Date | null } | null;
+  conversation?: { lastInboundAt: Date | null; lastMessageAt?: Date } | null;
   students?: string[];
   /** Students whose portal profile lists a sponsor with the sender's number. */
   sponsorOf?: string[];
@@ -51,7 +51,8 @@ function setUp(scenario: Scenario = {}) {
           id: CONVERSATION,
           contactWaId: WA_ID,
           lastInboundAt: scenario.conversation.lastInboundAt,
-          lastMessageAt: new Date('2026-12-01T00:00:00.000Z'),
+          lastMessageAt:
+            scenario.conversation.lastMessageAt ?? new Date('2026-12-01T00:00:00.000Z'),
         },
       ]
     : [];
@@ -307,6 +308,31 @@ describe('recordInboundMessages', () => {
       status: 'open',
     });
     expect(update.data).not.toHaveProperty('documentReceived');
+  });
+
+  it('marks the conversation as waiting for a reply when the contact wrote last', async () => {
+    const { t, db } = setUp({ conversation: { lastInboundAt: null } });
+    await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+    const update = firstArgument(t.conversation?.update) as { data: Record<string, unknown> };
+    expect(update.data.awaitingReply).toBe(true);
+  });
+
+  it('does not mark it waiting when a late message is older than a reply already sent', async () => {
+    const { t, db } = setUp({
+      conversation: { lastInboundAt: null, lastMessageAt: new Date('2026-12-09T05:30:00.000Z') },
+    });
+    await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+    const update = firstArgument(t.conversation?.update) as { data: Record<string, unknown> };
+    expect(update.data).not.toHaveProperty('awaitingReply');
+  });
+
+  it('opens a new conversation as waiting for a reply', async () => {
+    const { t, db } = setUp();
+    await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+    const created = firstArgument(t.conversation?.createMany) as {
+      data: { awaitingReply: boolean }[];
+    };
+    expect(created.data[0]?.awaitingReply).toBe(true);
   });
 
   it('stores a voice message as audio and says so on the conversation, without the document flag', async () => {

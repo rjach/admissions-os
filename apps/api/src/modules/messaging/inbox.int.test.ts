@@ -213,6 +213,23 @@ describe('organisation A reaching organisation B’s conversation', () => {
     expect(ids).not.toContain(conversationB);
   });
 
+  it('does not list it as waiting for a reply', async () => {
+    const list = await as(orgA.owner, 'GET', '/inbox/conversations?view=needs_reply');
+    const ids = list.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+    expect(ids).toContain(conversationA);
+    expect(ids).not.toContain(conversationB);
+  });
+
+  it('does not find it by its number', async () => {
+    const own = await as(orgB.owner, 'GET', base());
+    const digits = own.json<{ contactPhone: string }>().contactPhone.replace(/\D/g, '');
+    const found = await as(orgA.owner, 'POST', '/inbox/conversations/search', { text: digits });
+    expect(found.statusCode).toBe(200);
+    expect(found.json<{ items: { id: string }[] }>().items.map((item) => item.id)).not.toContain(
+      conversationB,
+    );
+  });
+
   it.each([
     ['read it', 'GET', '', undefined],
     ['read its messages', 'GET', '/messages', undefined],
@@ -227,6 +244,7 @@ describe('organisation A reaching organisation B’s conversation', () => {
     ['record opt-in', 'POST', '/opt-in', { source: 'in_person' }],
     ['record opt-out', 'POST', '/opt-out', undefined],
     ['close it', 'POST', '/close', undefined],
+    ['mark a document handled', 'POST', '/document-handled', {}],
     ['reopen it', 'POST', '/reopen', undefined],
     ['ask for a suggestion', 'POST', '/suggestions', { kind: 'reply' }],
   ] as const)('cannot %s', async (_what, method, path, body) => {
@@ -275,9 +293,26 @@ describe('scope within an organisation', () => {
     expect(response.json()).toMatchObject({ id: conversationA, window: { open: true } });
   });
 
-  it('refuses the inbox to a documentation officer', async () => {
-    const response = await as(orgA.officer, 'GET', '/inbox/conversations');
-    expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
+  it('finds its own conversation by the contact’s number', async () => {
+    const own = await as(orgA.owner, 'GET', `/inbox/conversations/${conversationA}`);
+    const digits = own.json<{ contactPhone: string }>().contactPhone.replace(/\D/g, '');
+    const found = await as(orgA.counsellor, 'POST', '/inbox/conversations/search', {
+      text: digits.slice(-6),
+    });
+    expect(found.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toContain(
+      conversationA,
+    );
+  });
+
+  // Documentation officers read the inbox since the 9 December 2026 review, but only
+  // conversations linked to a student in their offices: never an unlinked one.
+  it('does not show a documentation officer an unlinked conversation', async () => {
+    const list = await as(orgA.officer, 'GET', '/inbox/conversations');
+    expect(list.json<{ items: { id: string }[] }>().items.map((item) => item.id)).not.toContain(
+      conversationA,
+    );
+    const read = await as(orgA.officer, 'GET', `/inbox/conversations/${conversationA}`);
+    expect(read.json()).toMatchObject({ error: { code: 'not_found' } });
   });
 });
 
@@ -294,6 +329,10 @@ describe('sending', () => {
     );
     await session.runJobs(orgA.orgId);
     expect(setup.gateway.sent.some((message) => message.text === SYNTHETIC_REPLY_TEXT)).toBe(true);
+    const waiting = await as(orgA.counsellor, 'GET', '/inbox/conversations?view=needs_reply');
+    expect(waiting.json<{ items: { id: string }[] }>().items.map((item) => item.id)).not.toContain(
+      conversationA,
+    );
     const messages = await as(
       orgA.counsellor,
       'GET',

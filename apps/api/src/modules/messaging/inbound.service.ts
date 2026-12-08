@@ -242,6 +242,7 @@ async function conversationsFor(
         status: 'open' as const,
         unreadCount: 0,
         documentReceived: false,
+        awaitingReply: true,
       };
     }),
   });
@@ -306,6 +307,8 @@ async function updateConversations(
           : {}),
         ...(profileName ? { profileName } : {}),
         ...(isNewest ? { lastInboundType: newestOwn.type } : {}),
+        // A late delivery older than a reply already sent does not reopen the wait.
+        ...(newest !== null && newest >= conversation.lastMessageAt ? { awaitingReply: true } : {}),
       },
       select: { id: true },
     });

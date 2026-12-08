@@ -1,7 +1,13 @@
 import * as z from 'zod/mini';
 import { ObjectIdSchema } from './ids';
 import { PageQuerySchema } from './pagination';
-import { MemberRefSchema, NoteTextSchema, TimestampSchema } from './records';
+import {
+  MemberRefSchema,
+  NoteTextSchema,
+  PageLimitSchema,
+  SearchTextSchema,
+  TimestampSchema,
+} from './records';
 import {
   CHANNEL_ACCOUNT_STATUSES,
   CONVERSATION_STATUSES,
@@ -24,8 +30,12 @@ export const MAX_TEMPLATE_PARAMETERS = 10;
 const MAX_TEMPLATE_PARAMETER_LENGTH = 200;
 const MAX_CURSOR_LENGTH = 64;
 
-/** `mine`: assigned to me; `unassigned`: nobody's yet; `all`: everything I may see. */
-export const CONVERSATION_VIEWS = ['mine', 'unassigned', 'all'] as const;
+/**
+ * `mine`: assigned to me; `unassigned`: nobody's yet; `all`: everything I may see;
+ * `needs_reply`: open conversations whose newest message is from the contact,
+ * the longest wait first (the `status` filter does not apply).
+ */
+export const CONVERSATION_VIEWS = ['mine', 'unassigned', 'all', 'needs_reply'] as const;
 export type ConversationView = (typeof CONVERSATION_VIEWS)[number];
 
 /** `GET /inbox/conversations`. The cursor is the `nextCursor` of the previous page. */
@@ -37,6 +47,20 @@ export const ConversationListQuerySchema = z.strictObject({
 });
 
 export type ConversationListQuery = z.infer<typeof ConversationListQuerySchema>;
+
+/**
+ * `POST /inbox/conversations/search`: the contact's number or WhatsApp
+ * profile name. Search text is personal data, so it is sent in a body, never
+ * a URL. Latest activity first; without `status`, open and closed.
+ */
+export const ConversationSearchBodySchema = z.strictObject({
+  text: SearchTextSchema,
+  status: z.optional(z.enum(CONVERSATION_STATUSES)),
+  cursor: z.optional(z.string().check(z.minLength(1), z.maxLength(MAX_CURSOR_LENGTH))),
+  limit: PageLimitSchema,
+});
+
+export type ConversationSearchBody = z.infer<typeof ConversationSearchBodySchema>;
 
 /** `GET /inbox/conversations/:conversationId/messages` and `/notes`. */
 export const InboxPageQuerySchema = z.strictObject({
@@ -82,6 +106,8 @@ export const ConversationListItemSchema = z.object({
   documentReceived: z.boolean(),
   /** The type of the contact's newest message (`audio`: a voice message). Null before one arrives. */
   lastInboundType: z.nullable(z.enum(MESSAGE_TYPES)),
+  /** The newest message is from the contact and nobody has answered it yet. */
+  awaitingReply: z.boolean(),
   window: ReplyWindowSchema,
 });
 

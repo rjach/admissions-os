@@ -2,13 +2,14 @@ import type {
   Conversation,
   ConversationListItem,
   ConversationListQuery,
+  ConversationSearchBody,
   InboxAssistanceBlock,
   InboxMessage,
   InboxPageQuery,
   UploadLinkBlock,
 } from '@aos/shared';
 import type { TenantTransaction } from '../../platform/db/database';
-import { assertIdCursor } from '../students';
+import { assertIdCursor, literalPattern } from '../students';
 import { loadMemberNames, memberRef, type MemberNames } from '../members';
 import { decodeTimeCursor, encodeTimeCursor } from './inbox-cursor';
 import {
@@ -48,6 +49,7 @@ const LIST_FIELDS = {
   lastInboundAt: true,
   documentReceived: true,
   lastInboundType: true,
+  awaitingReply: true,
 } as const;
 
 interface ListRow {
@@ -63,6 +65,7 @@ interface ListRow {
   lastInboundAt: Date | null;
   documentReceived: boolean;
   lastInboundType: ConversationListItem['lastInboundType'];
+  awaitingReply: boolean;
 }
 
 /** Names on the linked records, by ID, loaded in one query per kind. */
@@ -127,9 +130,14 @@ function toListItem(
     lastMessageAt: row.lastMessageAt.toISOString(),
     documentReceived: row.documentReceived,
     lastInboundType: row.lastInboundType,
+    awaitingReply: row.awaitingReply,
     window: { open: window.open, closesAt: window.closesAt?.toISOString() ?? null },
   };
 }
+
+/** A search shorter than this many digits does not look at numbers: too many matches. */
+const MIN_NUMBER_SEARCH_DIGITS = 4;
+const NON_DIGITS = /\D/g;
 
 function viewFilter(view: ConversationListQuery['view'], memberId: string): ConversationWhere {
   switch (view) {
@@ -139,41 +147,69 @@ function viewFilter(view: ConversationListQuery['view'], memberId: string): Conv
       return UNASSIGNED;
     case 'all':
       return {};
+    case 'needs_reply':
+      return { awaitingReply: true };
   }
 }
 
 /**
- * One page of the conversations the person may see, latest activity first.
- *
- * @throws AppError invalid_input for a cursor this server did not make
+ * How a page is ordered. Latest activity first for every list but the
+ * needs-reply view, which puts the longest wait first.
  */
-export async function listConversations(
+interface ConversationOrder {
+  field: 'lastMessageAt' | 'lastInboundAt';
+  direction: 'asc' | 'desc';
+}
+
+const LATEST_ACTIVITY: ConversationOrder = { field: 'lastMessageAt', direction: 'desc' };
+const LONGEST_WAIT: ConversationOrder = { field: 'lastInboundAt', direction: 'asc' };
+
+function onOrderTime(order: ConversationOrder, condition: Date | { gt: Date } | { lt: Date }) {
+  return order.field === 'lastInboundAt'
+    ? { lastInboundAt: condition }
+    : { lastMessageAt: condition };
+}
+
+function afterCursor(
+  order: ConversationOrder,
+  cursor: string | undefined,
+  path: string,
+): ConversationWhere[] {
+  const position = decodeTimeCursor(cursor, path);
+  if (!position) return [];
+  const beyond = (value: Date) => (order.direction === 'asc' ? { gt: value } : { lt: value });
+  const idBeyond = order.direction === 'asc' ? { gt: position.id } : { lt: position.id };
+  return [
+    {
+      OR: [
+        onOrderTime(order, beyond(position.at)),
+        { ...onOrderTime(order, position.at), id: idBeyond },
+      ],
+    },
+  ];
+}
+
+function orderTimeOf(row: ListRow, order: ConversationOrder): Date {
+  // A conversation waiting for a reply always has an inbound time; the fallback keeps the type total.
+  return order.field === 'lastInboundAt'
+    ? (row.lastInboundAt ?? row.lastMessageAt)
+    : row.lastMessageAt;
+}
+
+async function pageOfConversations(
   db: TenantTransaction,
-  viewer: InboxViewer,
-  query: ConversationListQuery,
+  where: ConversationWhere[],
+  order: ConversationOrder,
+  page: { limit: number },
   now: Date,
 ): Promise<Page<ConversationListItem>> {
-  const cursor = decodeTimeCursor(query.cursor);
-  const scope = await conversationScope(db, viewer);
-  const after: ConversationWhere[] = cursor
-    ? [
-        {
-          OR: [
-            { lastMessageAt: { lt: cursor.at } },
-            { lastMessageAt: cursor.at, id: { lt: cursor.id } },
-          ],
-        },
-      ]
-    : [];
   const rows = await db.conversation.findMany({
-    where: {
-      AND: [{ status: query.status }, viewFilter(query.view, viewer.memberId), scope, ...after],
-    },
-    orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
-    take: query.limit + 1,
+    where: { AND: where },
+    orderBy: [{ [order.field]: order.direction }, { id: order.direction }],
+    take: page.limit + 1,
     select: LIST_FIELDS,
   });
-  const pageRows = rows.slice(0, query.limit);
+  const pageRows = rows.slice(0, page.limit);
   const links = await loadLinkNames(db, pageRows);
   const members = await loadMemberNames(
     db,
@@ -183,8 +219,66 @@ export async function listConversations(
   return {
     items: pageRows.map((row) => toListItem(row, now, links, members)),
     nextCursor:
-      rows.length > query.limit && last ? encodeTimeCursor(last.lastMessageAt, last.id) : null,
+      rows.length > page.limit && last ? encodeTimeCursor(orderTimeOf(last, order), last.id) : null,
   };
+}
+
+/**
+ * One page of the conversations the person may see: latest activity first,
+ * or for `needs_reply` the open ones waiting for an answer, longest wait first.
+ *
+ * @throws AppError invalid_input for a cursor this server did not make
+ */
+export async function listConversations(
+  db: TenantTransaction,
+  viewer: InboxViewer,
+  query: ConversationListQuery,
+  now: Date,
+): Promise<Page<ConversationListItem>> {
+  const needsReply = query.view === 'needs_reply';
+  const order = needsReply ? LONGEST_WAIT : LATEST_ACTIVITY;
+  const after = afterCursor(order, query.cursor, 'query.cursor');
+  const scope = await conversationScope(db, viewer);
+  const status = needsReply ? 'open' : query.status;
+  return pageOfConversations(
+    db,
+    [{ status }, viewFilter(query.view, viewer.memberId), scope, ...after],
+    order,
+    query,
+    now,
+  );
+}
+
+/**
+ * Like listConversations, matching the text as literal characters against the
+ * contact's number (at least four digits) and WhatsApp profile name. The same
+ * scope. Bounded by the page size; no index serves a substring match, so the
+ * scan is over this organisation's conversations only.
+ *
+ * @throws AppError invalid_input for a cursor this server did not make
+ */
+export async function searchConversations(
+  db: TenantTransaction,
+  viewer: InboxViewer,
+  body: ConversationSearchBody,
+  now: Date,
+): Promise<Page<ConversationListItem>> {
+  const after = afterCursor(LATEST_ACTIVITY, body.cursor, 'body.cursor');
+  const scope = await conversationScope(db, viewer);
+  const digits = body.text.replace(NON_DIGITS, '');
+  const text: ConversationWhere = {
+    OR: [
+      { profileName: { contains: literalPattern(body.text), mode: 'insensitive' } },
+      ...(digits.length >= MIN_NUMBER_SEARCH_DIGITS ? [{ contactWaId: { contains: digits } }] : []),
+    ],
+  };
+  return pageOfConversations(
+    db,
+    [...(body.status === undefined ? [] : [{ status: body.status }]), scope, text, ...after],
+    LATEST_ACTIVITY,
+    body,
+    now,
+  );
 }
 
 /** What the detail view needs from outside this file. */
