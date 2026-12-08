@@ -39,6 +39,7 @@ import {
   Stamp,
   UserRoundCheck,
   Users,
+  Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { signOut, switchOrganisation } from '@/lib/auth-api';
@@ -62,6 +63,7 @@ type Place =
   | '/compliance/grievances'
   | '/compliance/reports'
   | '/compliance/audit'
+  | '/tools'
   | '/settings/organisation'
   | '/settings/branches'
   | '/settings/team';
@@ -133,6 +135,7 @@ const WORK: NavItem[] = [
     icon: <FileText aria-hidden="true" />,
     action: 'template.read',
   },
+  { to: '/tools', label: 'Tools', icon: <Wrench aria-hidden="true" />, action: 'tool.read' },
 ];
 
 /** The compliance hub (Release 1, area 7). Anyone sees Grievances: front desk takes complaints. */

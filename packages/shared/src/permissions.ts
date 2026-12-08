@@ -60,6 +60,8 @@ export const PERMISSIONS = {
   'task.create': ROLES,
   'task.update': ROLES,
   'today.read': ROLES,
+  // Tools: lookups from the country packs. No student data.
+  'tool.read': ROLES,
   // Documents (Release 1, area 2). Record scope (own students, own branch) is applied in the service.
   'document.read': STUDENT_STAFF,
   'document.upload': STUDENT_STAFF,
