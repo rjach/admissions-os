@@ -5,6 +5,7 @@ export {
   findLatestConsent,
   hasCurrentConsent,
   isCurrent,
+  listConsents,
   recordConsent,
   withdrawConsent,
   type ConsentSource,

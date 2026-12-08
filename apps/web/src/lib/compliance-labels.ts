@@ -55,6 +55,7 @@ export const GRIEVANCE_CHANNEL_LABELS: Record<(typeof GRIEVANCE_CHANNELS)[number
   whatsapp: 'WhatsApp',
   letter: 'Letter',
   other: 'Other',
+  portal: 'Student portal',
 };
 
 export const DOCUMENT_PURPOSE_LABELS: Record<ComplianceDocumentPurpose, string> = {

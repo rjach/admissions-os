@@ -54,6 +54,30 @@ export async function findLatestConsent(
   };
 }
 
+/** Consent records a student can hold. Each is a separate act; this only stops a runaway read. */
+const MAX_CONSENT_RECORDS = 200;
+
+/**
+ * Every consent record of a student, newest first, for the student's own
+ * data export. Call with a student from the portal session or in scope.
+ */
+export async function listConsents(
+  db: TenantTransaction,
+  studentId: string,
+): Promise<ConsentSummary[]> {
+  const records = await db.consentRecord.findMany({
+    where: { studentId },
+    orderBy: { id: 'desc' },
+    take: MAX_CONSENT_RECORDS,
+    select: CONSENT_FIELDS,
+  });
+  return records.map((record) => ({
+    ...record,
+    acceptedAt: record.acceptedAt.toISOString(),
+    withdrawnAt: record.withdrawnAt?.toISOString() ?? null,
+  }));
+}
+
 /** @returns Whether a consent stands: the latest record exists and is not withdrawn */
 export function isCurrent(consent: ConsentSummary | null): consent is ConsentSummary {
   return consent !== null && consent.withdrawnAt === null;
