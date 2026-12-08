@@ -6,7 +6,7 @@ type ReassignResult = z.infer<typeof ReassignWorkResultSchema>;
 
 /** What moved, as one sentence for the toast. */
 export function movedSummary(result: ReassignResult): string {
-  return `Students: ${String(result.students)}. Open leads: ${String(result.leads)}. Open tasks: ${String(result.tasks)}.`;
+  return `Students: ${String(result.students)}. Open leads: ${String(result.leads)}. Open tasks: ${String(result.tasks)}. WhatsApp conversations: ${String(result.conversations)}.`;
 }
 
 export function reassignFailure(error: unknown): string {

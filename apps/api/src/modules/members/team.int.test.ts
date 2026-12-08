@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { runWithContext } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
 import { SYNTHETIC } from '../../test/synthetic';
 import {
@@ -84,7 +85,7 @@ describe('organisation A cannot reach organisation B’s members', () => {
 });
 
 describe('reassigning a leaver’s work', () => {
-  it('moves their students, leads and tasks to a colleague, who then sees them', async () => {
+  it('moves their students, leads, tasks and conversations to a colleague, who then sees them', async () => {
     session.signInAs(orgA.owner);
     const student = await session.request('POST', '/students', {
       fullName: SYNTHETIC.studentName,
@@ -105,6 +106,21 @@ describe('reassigning a leaver’s work', () => {
       dueAt: new Date(Date.now() + 86_400_000).toISOString(),
       assigneeMemberId: orgA.counsellor.memberId,
     });
+    const phone = syntheticPhone();
+    const conversation = await runWithContext({ requestId: 'test', actor: orgA.owner.actor }, () =>
+      db.tenant.conversation.create({
+        data: {
+          orgId: orgA.orgId,
+          // No channel account is needed to prove the move; any ID will do.
+          channelAccountId: '000000000000000000000000',
+          contactWaId: `977${phone}`,
+          contactPhone: phone,
+          assignedMemberId: orgA.counsellor.memberId,
+          lastMessageAt: new Date(),
+        },
+        select: { id: true },
+      }),
+    );
 
     const response = await session.request(
       'POST',
@@ -116,7 +132,15 @@ describe('reassigning a leaver’s work', () => {
       students: 1,
       leads: 1,
       tasks: 1,
+      conversations: 1,
     });
+    const moved = await runWithContext({ requestId: 'test', actor: orgA.owner.actor }, () =>
+      db.tenant.conversation.findUniqueOrThrow({
+        where: { id: conversation.id },
+        select: { assignedMemberId: true },
+      }),
+    );
+    expect(moved.assignedMemberId).toBe(orgA.manager.memberId);
     const read = await session.request('GET', `/students/${studentId}`);
     expect(read.json()).toMatchObject({ counsellor: { id: orgA.manager.memberId } });
 
