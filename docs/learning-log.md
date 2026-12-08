@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-08: A helper at a route file's top level can pull shared schemas into the first download
+- **We believed:** a route costs about 0.35 kB of initial script once its loader and component are split (entries of 6 and 7 December 2026).
+- **We learned:** `/compliance/data-requests` had a `statusIn` helper at the top of the route file, used by both the loader and the component, that read `DATA_REQUEST_STATUSES` from `@aos/shared`. The splitter keeps such a helper in the route's main file, and the import brought part of the shared portal schemas with it (the visa history refinement was in `index-*.js`). The web initial script went from 235.0 kB to 240.8 kB gzip. Moving the helper to `lib/portal-api.ts`, which only the split chunks import, brought it to 235.4 kB.
+- **Source of correction:** measurement (`pnpm build && pnpm size`), area 8 staff screens
+- **Changed:** `apps/web/src/lib/portal-api.ts` (`dataRequestStatusIn`), `apps/web/src/routes/_authed/compliance/data-requests.tsx`
+- **Rule going forward:** a route file's top level imports nothing from `@aos/shared` except `can` and types. Helpers shared by the loader and the component live in the area's `lib/*-api.ts`. Run `pnpm size` after adding any route.
+
 ### 2026-12-07: A route skeleton imported from a screen module puts the screen in the first download
 - **We believed:** only the route's configuration stays in the first download, about 0.35 kB per route (entry of 6 December 2026).
 - **We learned:** `pendingComponent` is not split, so whatever module it is imported from comes with it. The area 6 fee routes imported `StudentFeesSkeleton` from `student-fees.tsx`, which brought the fee rows, dialogs and labels with it: the web initial script went from 230.0 kB to 256.0 kB gzip, over the 250 kB budget. Moving the skeleton to its own file that imports only `@aos/ui` brought it to 231.2 kB.
