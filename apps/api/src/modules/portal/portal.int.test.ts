@@ -233,7 +233,11 @@ describe('invite, sign in, consent and withdraw', () => {
     const hasAiConsent = createAiConsentCheck(db);
     const askAi = () =>
       runWithContext({ requestId: 'test', actor: orgA.owner.actor }, () =>
-        hasAiConsent({ orgId: orgA.orgId, studentId: student.studentId }),
+        hasAiConsent({
+          orgId: orgA.orgId,
+          studentId: student.studentId,
+          purposeId: 'document.extract',
+        }),
       );
     expect(await askAi()).toBe(true);
 

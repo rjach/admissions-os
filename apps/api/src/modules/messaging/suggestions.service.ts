@@ -10,6 +10,7 @@ import {
   INBOX_SUMMARY,
   type AiGatewayDeps,
 } from '../ai';
+import { PACK_STATUSES } from '@aos/shared/packs';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
 import { enqueueJob, latestJobOn } from '../../platform/jobs';
@@ -156,6 +157,7 @@ export async function readSuggestion(
       declineReason: true,
       instructionsFound: true,
       failureCode: true,
+      packVersions: true,
       createdAt: true,
     },
   });
@@ -170,6 +172,13 @@ export async function readSuggestion(
     declineReason: oneOf(INBOX_SUGGESTION_DECLINE_REASONS, row.declineReason),
     instructionsFound: row.instructionsFound,
     failure: interrupted ? 'interrupted' : oneOf(INBOX_SUGGESTION_FAILURES, row.failureCode),
+    packs: row.packVersions.map((pack) => ({
+      id: pack.code,
+      version: pack.version,
+      // A status this code does not know is shown as the stricter one.
+      reviewStatus: oneOf(PACK_STATUSES, pack.status) ?? 'draft',
+      nextReviewOn: pack.nextReview === '' ? null : pack.nextReview,
+    })),
     aiProduced: true,
     createdAt: row.createdAt.toISOString(),
   };

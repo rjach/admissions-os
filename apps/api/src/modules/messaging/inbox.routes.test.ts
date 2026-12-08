@@ -854,6 +854,10 @@ describe('suggestions', () => {
       declineReason: null,
       instructionsFound: false,
       failureCode: null,
+      packVersions: [
+        { code: 'np-au', version: '0.1.0', status: 'draft', nextReview: '2027-01-04' },
+        { code: 'au', version: '0.1.0', status: 'unknown-state', nextReview: '' },
+      ],
       createdAt: NOW,
       aiRunId: 'must-not-leave',
     });
@@ -870,6 +874,10 @@ describe('suggestions', () => {
       declineReason: null,
       instructionsFound: false,
       failure: null,
+      packs: [
+        { id: 'np-au', version: '0.1.0', reviewStatus: 'draft', nextReviewOn: '2027-01-04' },
+        { id: 'au', version: '0.1.0', reviewStatus: 'draft', nextReviewOn: null },
+      ],
       aiProduced: true,
       createdAt: NOW.toISOString(),
     });
@@ -888,6 +896,7 @@ describe('a suggestion whose job gave up', () => {
       declineReason: null,
       instructionsFound: false,
       failureCode: null,
+      packVersions: [],
       createdAt: NOW,
     });
     fake.tenant.job?.findFirst?.mockResolvedValue({

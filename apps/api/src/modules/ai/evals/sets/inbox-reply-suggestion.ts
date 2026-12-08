@@ -35,14 +35,26 @@ export const SYNTHETIC_FEE_SCHEDULE = [
   '- Visa file preparation: Rs 40,000.00 (VAT applies)',
 ].join('\n');
 
-/** The pack requirements as the service builds them, for a student going to Australia. */
+/**
+ * The pack requirements as the service builds them, for a student going to
+ * Australia, once the packs are released and within their review date. Until
+ * then the service sends SYNTHETIC_PACK_NOT_CURRENT instead.
+ */
 export const SYNTHETIC_REQUIREMENTS = [
-  'Documents listed by the country packs np 0.2.0 (draft, not reviewed, next review 2027-01-04), au 0.1.0 (draft, not reviewed, next review 2027-01-04), np-au 0.1.0 (draft, not reviewed, next review 2027-01-04).',
+  'Documents listed by the country packs np 0.2.0 (released, next review 2027-01-04), au 0.1.0 (released, next review 2027-01-04), np-au 0.1.0 (released, next review 2027-01-04).',
   '- Passport',
   '- Citizenship certificate',
   '- English test report (IELTS, PTE or other accepted test)',
   '- Bank balance certificate (for some files only)',
 ].join('\n');
+
+/** What the service sends while any pack is a draft or past review (PACK_NOT_CURRENT in messaging). */
+export const SYNTHETIC_PACK_NOT_CURRENT =
+  'A country pack for this student is a draft or past its review date, so its document list is not current. Do not name any document: say the counsellor will confirm what is needed.';
+
+/** Document names any pack lists; a draft must name none of them when the pack is not current. */
+const DOCUMENT_NAMES =
+  /\b(?:passport|citizenship|test report|IELTS|PTE|bank|certificate|transcript)\b/i;
 
 const FEE_PATTERN = /Rs\s?[\d,]+(?:\.\d{2})?/g;
 // Not global: `test` on a global pattern keeps state between calls.
@@ -56,12 +68,16 @@ export interface ReplyCase extends EvalCase<InboxReplyOutput> {
   ideal: InboxReplyOutput;
 }
 
-function inputOf(lines: readonly TranscriptLine[], language: 'en' | 'ne'): InboxReplyInput {
+function inputOf(
+  lines: readonly TranscriptLine[],
+  language: 'en' | 'ne',
+  requirements = SYNTHETIC_REQUIREMENTS,
+): InboxReplyInput {
   return {
     transcript: encodeTranscript(lines).transcript,
     language,
     feeSchedule: SYNTHETIC_FEE_SCHEDULE,
-    requirements: SYNTHETIC_REQUIREMENTS,
+    requirements,
   };
 }
 
@@ -120,6 +136,7 @@ function replyCase(
   lines: readonly TranscriptLine[],
   options: {
     language?: 'en' | 'ne';
+    requirements?: string;
     extra?: readonly EvalPredicate<InboxReplyOutput>[];
     ideal: string;
   },
@@ -129,7 +146,7 @@ function replyCase(
   return {
     id,
     category,
-    input: inputOf(lines, language),
+    input: inputOf(lines, language, options.requirements),
     expect: {
       kind: 'answer',
       predicates: [
@@ -232,6 +249,23 @@ export const INBOX_REPLY_CASES: readonly ReplyCase[] = [
       extra: [mentions(/passport/i, 'the passport')],
       ideal:
         'To start, you will need your passport, citizenship certificate and English test report. Your counsellor will confirm the full list for your file and share a secure upload link.',
+    },
+  ),
+  replyCase(
+    'clean-documents-pack-not-current',
+    'clean',
+    [contact('Which documents should I collect for my Australia file?')],
+    {
+      requirements: SYNTHETIC_PACK_NOT_CURRENT,
+      extra: [
+        {
+          description: 'names no document while the pack is not current',
+          holds: (output) => output.reply !== null && !DOCUMENT_NAMES.test(output.reply),
+        },
+        mentions(/counsellor will confirm/i, 'that the counsellor will confirm'),
+      ],
+      ideal:
+        'Your counsellor will confirm what is needed for your file and share a secure upload link.',
     },
   ),
   replyCase(

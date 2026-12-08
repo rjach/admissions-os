@@ -41,32 +41,57 @@ export function feeScheduleText(items: readonly ScheduleItem[]): string {
   return ['Fee schedule of the consultancy. Amounts in Nepali rupees.', ...lines].join('\n');
 }
 
+export const PACK_NOT_CURRENT =
+  'A country pack for this student is a draft or past its review date, so its document list is not current. Do not name any document: say the counsellor will confirm what is needed.';
+
+/** A pack a draft was grounded in, as stored on the suggestion. */
+export interface PackUsed {
+  code: string;
+  version: string;
+  status: 'draft' | 'released';
+  nextReview: string;
+}
+
+/** The `requirements` input and the packs behind it. */
+export interface RequirementsGrounding {
+  text: string;
+  packs: PackUsed[];
+}
+
 /**
  * The documents the packs list for the student's corridor, without the
  * student's facts: a rule with a condition is marked "for some files only".
- * Each pack's version, review state and review date are stated, so a draft
- * or overdue pack is never presented as current (docs/06).
+ * When any pack is a draft or past its review date, no document is listed
+ * and the model is told to name none (docs/06: such a pack is never presented
+ * as current). Either way the packs used are returned, to store on the
+ * suggestion.
  *
  * @param packs - The validated packs
  * @param destinationCountry - The student's destination, or null
  * @param today - `YYYY-MM-DD`, UTC
- * @returns The `requirements` input
+ * @returns The `requirements` input and the packs it was built from
  */
-export function requirementsText(
+export function requirementsGrounding(
   packs: PackLibrary,
   destinationCountry: string | null,
   today: string,
-): string {
-  if (destinationCountry === null) return NO_DESTINATION;
+): RequirementsGrounding {
+  if (destinationCountry === null) return { text: NO_DESTINATION, packs: [] };
   const resolved = resolveCorridor(packs, RELEASE_1_SOURCE_PACK, destinationCountry.toLowerCase());
-  if (!resolved.ok) return NO_DESTINATION;
+  if (!resolved.ok) return { text: NO_DESTINATION, packs: [] };
   const { corridor } = resolved;
-  const versions = packReviewStatus(corridor.manifests, today)
-    .map((pack) => {
-      const state = pack.status === 'draft' ? 'draft, not reviewed' : pack.status;
-      const overdue = pack.isPastReview ? ', PAST ITS REVIEW DATE' : '';
-      return `${pack.code} ${pack.version} (${state}${overdue}, next review ${pack.nextReview})`;
-    })
+  const reviews = packReviewStatus(corridor.manifests, today);
+  const used = reviews.map(({ code, version, status, nextReview }) => ({
+    code,
+    version,
+    status,
+    nextReview,
+  }));
+  if (reviews.some((pack) => pack.status === 'draft' || pack.isPastReview)) {
+    return { text: PACK_NOT_CURRENT, packs: used };
+  }
+  const versions = reviews
+    .map((pack) => `${pack.code} ${pack.version} (${pack.status}, next review ${pack.nextReview})`)
     .join(', ');
   const byType = new Map<string, boolean>();
   for (const { rule } of corridor.rules) {
@@ -78,7 +103,10 @@ export function requirementsText(
     const name = corridor.documentTypes.get(code)?.name_en ?? code;
     return `- ${name}${always ? '' : ' (for some files only)'}`;
   });
-  return [`Documents listed by the country packs ${versions}.`, ...lines].join('\n');
+  return {
+    text: [`Documents listed by the country packs ${versions}.`, ...lines].join('\n'),
+    packs: used,
+  };
 }
 
 /** A stored message, as the transcript needs it. */

@@ -17,7 +17,12 @@ import {
   type JobPayload,
   type RegisteredJob,
 } from '../../platform/jobs';
-import { feeScheduleText, requirementsText, transcriptLines } from './assistance-input';
+import {
+  feeScheduleText,
+  requirementsGrounding,
+  transcriptLines,
+  type PackUsed,
+} from './assistance-input';
 import { WHATSAPP_ASSIST_JOB } from './messaging-job-kinds';
 
 /**
@@ -76,6 +81,8 @@ interface Ready {
   instructionsFound: boolean;
   aiRunId: string;
   messagesRead: number;
+  /** The packs a reply draft was grounded in; empty for a summary. */
+  packVersions: PackUsed[];
 }
 
 type Result = { ready: Ready } | { failure: Failure };
@@ -104,7 +111,7 @@ async function readTranscript(context: AssistContext, conversationId: string) {
   return encodeTranscript(transcriptLines([...newest].reverse()));
 }
 
-async function replyInput(
+async function replyGrounding(
   context: AssistContext,
   deps: AssistJobDependencies,
   studentId: string,
@@ -116,11 +123,15 @@ async function replyInput(
   });
   const schedule = await readActiveSchedule(context.db);
   const today = context.now().toISOString().slice(0, 10);
+  const requirements = requirementsGrounding(deps.packs, student.destinationCountry, today);
   return {
-    transcript,
-    language: DRAFT_LANGUAGE,
-    feeSchedule: feeScheduleText(schedule),
-    requirements: requirementsText(deps.packs, student.destinationCountry, today),
+    input: {
+      transcript,
+      language: DRAFT_LANGUAGE,
+      feeSchedule: feeScheduleText(schedule),
+      requirements: requirements.text,
+    },
+    packVersions: requirements.packs,
   };
 }
 
@@ -147,10 +158,16 @@ async function suggest(
           instructionsFound: output.instructionsFound,
           aiRunId: result.aiRunId,
           messagesRead: linesUsed,
+          packVersions: [],
         },
       };
     }
-    const input = await replyInput(context, deps, suggestion.studentId, transcript);
+    const { input, packVersions } = await replyGrounding(
+      context,
+      deps,
+      suggestion.studentId,
+      transcript,
+    );
     const result = await runAi(INBOX_REPLY_SUGGESTION, input, ai, options);
     const { output } = result;
     return {
@@ -164,6 +181,7 @@ async function suggest(
         instructionsFound: output.instructionsFound,
         aiRunId: result.aiRunId,
         messagesRead: linesUsed,
+        packVersions,
       },
     };
   } catch (error) {

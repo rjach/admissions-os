@@ -6,7 +6,8 @@ import {
   feeScheduleText,
   NO_DESTINATION,
   NO_FEE_SCHEDULE,
-  requirementsText,
+  PACK_NOT_CURRENT,
+  requirementsGrounding,
   transcriptLines,
 } from './assistance-input';
 
@@ -38,24 +39,60 @@ describe('feeScheduleText', () => {
   });
 });
 
-describe('requirementsText', () => {
-  it('names each pack with its version, review state and review date', () => {
-    const text = requirementsText(packs, 'AU', '2026-12-09');
-    expect(text).toMatch(/^Documents listed by the country packs np \S+ \(/);
-    expect(text).toContain('next review');
+/** The real packs with every manifest marked released, to reach the path for current packs. */
+function released(library: PackLibrary): PackLibrary {
+  return {
+    countries: new Map(
+      [...library.countries].map(([code, pack]) => [
+        code,
+        { ...pack, manifest: { ...pack.manifest, status: 'released' as const } },
+      ]),
+    ),
+    corridors: new Map(
+      [...library.corridors].map(([code, pack]) => [
+        code,
+        { ...pack, manifest: { ...pack.manifest, status: 'released' as const } },
+      ]),
+    ),
+  };
+}
+
+describe('requirementsGrounding', () => {
+  it('names each current pack with its version, review state and review date', () => {
+    const { text } = requirementsGrounding(released(packs), 'AU', '2026-12-09');
+    expect(text).toMatch(/^Documents listed by the country packs np \S+ \(released, next review/);
     expect(text).toContain('- Passport');
   });
 
   it('marks a document required only by a condition as for some files', () => {
-    expect(requirementsText(packs, 'AU', '2026-12-09')).toMatch(/\(for some files only\)/);
+    expect(requirementsGrounding(released(packs), 'AU', '2026-12-09').text).toMatch(
+      /\(for some files only\)/,
+    );
   });
 
-  it('says a pack is past its review date', () => {
-    expect(requirementsText(packs, 'AU', '2099-01-01')).toContain('PAST ITS REVIEW DATE');
+  it('tells the model to name no document when a pack is a draft', () => {
+    const { text } = requirementsGrounding(packs, 'AU', '2026-12-09');
+    expect(text).toBe(PACK_NOT_CURRENT);
+    expect(text).not.toContain('Passport');
+  });
+
+  it('tells the model to name no document when a released pack is past its review date', () => {
+    expect(requirementsGrounding(released(packs), 'AU', '2099-01-01').text).toBe(PACK_NOT_CURRENT);
+  });
+
+  it('returns the packs used with their review state, whether or not they are current', () => {
+    const { packs: used } = requirementsGrounding(packs, 'AU', '2026-12-09');
+    expect(used.map((pack) => pack.code)).toEqual(['np', 'au', 'np-au']);
+    expect(used.every((pack) => pack.status === 'draft' && pack.nextReview.length === 10)).toBe(
+      true,
+    );
   });
 
   it.each([null, 'ZZ'])('tells the model to name no document for destination %s', (destination) => {
-    expect(requirementsText(packs, destination, '2026-12-09')).toBe(NO_DESTINATION);
+    expect(requirementsGrounding(packs, destination, '2026-12-09')).toEqual({
+      text: NO_DESTINATION,
+      packs: [],
+    });
   });
 });
 

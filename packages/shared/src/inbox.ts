@@ -339,6 +339,20 @@ export const SuggestionParamsSchema = z.strictObject({
   suggestionId: ObjectIdSchema,
 });
 
+/**
+ * A country pack a reply draft was grounded in. When any is `draft` or past
+ * `nextReviewOn`, the model was told not to name documents, and the screen
+ * says the pack is not current.
+ */
+export const InboxSuggestionPackSchema = z.object({
+  /** The pack code, for example `np-au`. */
+  id: z.string(),
+  version: z.string(),
+  reviewStatus: z.enum(['draft', 'released']),
+  /** `YYYY-MM-DD`. Null when the pack named none. */
+  nextReviewOn: z.nullable(z.string()),
+});
+
 /** One AI suggestion. Poll while `queued`. Never sent by itself: staff edit it and press send. */
 export const InboxSuggestionSchema = z.object({
   id: z.string(),
@@ -351,6 +365,8 @@ export const InboxSuggestionSchema = z.object({
   /** The conversation held text addressed to an AI; it was not followed. */
   instructionsFound: z.boolean(),
   failure: z.nullable(z.enum(INBOX_SUGGESTION_FAILURES)),
+  /** The packs a reply draft was grounded in. Empty for a summary, or a draft with no destination. */
+  packs: z.array(InboxSuggestionPackSchema),
   /** Always true: the screen marks the text as AI-produced. */
   aiProduced: z.literal(true),
   createdAt: z.string(),

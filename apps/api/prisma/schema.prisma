@@ -3081,6 +3081,9 @@ model InboxSuggestion {
   requestedByMemberId String                @db.ObjectId
   /// classification: internal. How many messages the model read.
   messagesRead        Int                   @default(0)
+  /// classification: internal. The country packs a reply draft was grounded in, with their
+  /// review state when it ran. Empty for a summary.
+  packVersions        PackVersionUsed[]
   createdAt           DateTime              @default(now())
   completedAt         DateTime?
 

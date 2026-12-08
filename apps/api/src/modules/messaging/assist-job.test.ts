@@ -6,6 +6,7 @@ import { loadPackLibrary } from '../../platform/packs/load-packs';
 import { fakeJobRun } from '../../test/fake-job-context';
 import { auditActionsOf, flexibleFakeDatabase } from '../../test/fake-tenant';
 import { DOCUMENTATION_OFFICER_REFERRAL, whatsAppAssistJob } from './assist-job';
+import { PACK_NOT_CURRENT } from './assistance-input';
 
 const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const SUGGESTION = '555555555555555555555555';
@@ -128,6 +129,11 @@ describe('whatsapp.assist', () => {
         instructionsFound: false,
         aiRunId: AI_RUN,
         messagesRead: 2,
+        packVersions: [
+          expect.objectContaining({ code: 'np', status: 'draft' }),
+          expect.objectContaining({ code: 'au', status: 'draft' }),
+          expect.objectContaining({ code: 'np-au', status: 'draft' }),
+        ],
         completedAt: NOW,
       },
     });
@@ -161,6 +167,27 @@ describe('whatsapp.assist', () => {
     const { run } = setUp(deps, { preferredLanguage: 'ne' });
     await run();
     expect(sentText(complete)).toMatch(/field="language"[^>]*>\nen\n/);
+  });
+
+  it('tells the model to name no document while a pack is a draft', async () => {
+    const { deps, complete } = aiDeps({
+      outcome: 'reply',
+      reply: 'A synthetic reply.',
+      declineReason: null,
+      instructionsFound: false,
+    });
+    const { run } = setUp(deps);
+    await run();
+    const sent = sentText(complete);
+    expect(sent).toContain(PACK_NOT_CURRENT);
+    expect(sent).not.toContain('- Passport');
+  });
+
+  it('stores no packs on a summary', async () => {
+    const { deps } = aiDeps({ inputUsable: true, instructionsFound: false, summary: 'Synthetic.' });
+    const { fake, run } = setUp(deps, { kind: 'summary' });
+    await run();
+    expect(stored(fake).data).toMatchObject({ packVersions: [] });
   });
 
   it('answers a visa chances question with the fixed referral, never model text', async () => {
