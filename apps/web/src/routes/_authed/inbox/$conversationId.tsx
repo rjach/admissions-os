@@ -36,7 +36,7 @@ function ThreadError({ error }: { error: unknown }) {
     return (
       <RecordNotFoundState
         title="This conversation is not available"
-        description="It does not exist, or it is not one you can see. Counsellors see the conversations assigned to them, unassigned ones and those of their students and enquiries."
+        description="It does not exist, or it is not one you can see. Counsellors see the conversations assigned to them, unassigned ones and those of their students and enquiries. Documentation officers see those of students in their offices."
         action={
           <Link to="/inbox" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
             Back to the inbox

@@ -1,14 +1,14 @@
 import { type DeliveryState, type InboxMessage } from '@aos/shared';
-import { Badge } from '@aos/ui';
+import { Badge, Button, FormMessage } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Check, CheckCheck, CircleAlert, Clock, FileText } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
+import { Check, CheckCheck, CircleAlert, Clock, FileText, Mic } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { RecordList, RecordRow } from '@/components/record-list';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { formatDateTime } from '@/lib/format';
 import { conversationMessagesQueryOptions } from '@/lib/inbox-api';
 import { DELIVERY_STATE_LABELS, formatFileSize, SEND_FAILURE_TEXT } from '@/lib/inbox-labels';
-import { ConversationListSkeleton } from './inbox-skeletons';
+import { ThreadListSkeleton } from './inbox-skeletons';
 
 const DELIVERY_ICONS: Record<DeliveryState, ReactNode> = {
   queued: <Clock aria-hidden="true" className="size-3.5" />,
@@ -38,6 +38,16 @@ function mediaSize(message: InboxMessage): string | null {
   return size === null || size === undefined ? null : formatFileSize(size);
 }
 
+/** A note in the thread for something the inbox does not show itself. */
+function ThreadNotice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="bg-warning/10 flex items-start gap-2 rounded-md px-3 py-2.5 text-[13px] leading-snug">
+      {icon}
+      <div className="grid gap-0.5">{children}</div>
+    </div>
+  );
+}
+
 /**
  * A file sent in chat. It is never downloaded or shown: documents come in
  * through the portal's upload check (docs/08, W11).
@@ -45,17 +55,12 @@ function mediaSize(message: InboxMessage): string | null {
 function MediaNotice({ message }: { message: InboxMessage }) {
   const size = mediaSize(message);
   return (
-    <div className="bg-warning/10 flex items-start gap-2 rounded-md px-3 py-2.5 text-[13px] leading-snug">
-      <FileText aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />
-      <div className="grid gap-0.5">
-        <p>
-          {message.type === 'image'
-            ? 'A photo arrived in chat. Ask the student to use the upload link.'
-            : 'A document arrived in chat. Ask the student to use the upload link.'}
-        </p>
-        {size ? <p className="text-muted-foreground tabular text-xs">{size}</p> : null}
-      </div>
-    </div>
+    <ThreadNotice
+      icon={<FileText aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />}
+    >
+      <p>A document arrived in chat. Ask them to upload it through the student portal.</p>
+      {size ? <p className="text-muted-foreground tabular text-xs">{size}</p> : null}
+    </ThreadNotice>
   );
 }
 
@@ -63,11 +68,19 @@ function MessageBody({ message }: { message: InboxMessage }) {
   if (message.type === 'document' || message.type === 'image') {
     return <MediaNotice message={message} />;
   }
+  if (message.type === 'audio') {
+    return (
+      <ThreadNotice
+        icon={<Mic aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />}
+      >
+        <p>A voice message arrived. Listen to it on the office WhatsApp phone.</p>
+      </ThreadNotice>
+    );
+  }
   if (message.text === null) {
     return (
       <p className="text-muted-foreground text-sm">
-        A kind of message the inbox does not show, such as a sticker or a location. Check the phone
-        if you need it.
+        This message type cannot be shown here. Open the chat on the office WhatsApp phone.
       </p>
     );
   }
@@ -103,30 +116,85 @@ function MessageRow({ message }: { message: InboxMessage }) {
   );
 }
 
-/** The conversation's messages, newest first, a page at a time. */
-export function MessageList({ conversationId }: { conversationId: string }) {
-  const thread = useInfiniteQuery(conversationMessagesQueryOptions(conversationId));
-  if (thread.isPending) return <ConversationListSkeleton />;
-  if (thread.isError) {
-    return <ErrorState error={thread.error} onRetry={() => void thread.refetch()} />;
-  }
-  const messages = thread.data.pages.flatMap((page) => page.items);
-  if (messages.length === 0) {
-    return (
-      <NoRecordsState
-        title="No messages yet"
-        description="Messages with this contact appear here, newest first."
-      />
-    );
-  }
+type MessagePages = ReturnType<typeof useMessagePages>;
+
+function useMessagePages(conversationId: string) {
+  return useInfiniteQuery(conversationMessagesQueryOptions(conversationId));
+}
+
+/** Loads the page before the oldest shown. It sits above the thread, where older messages go. */
+function ShowEarlier({ thread }: { thread: MessagePages }) {
+  if (!thread.hasNextPage && !thread.isFetchNextPageError) return null;
   return (
-    <>
+    <div className="grid gap-2">
+      {thread.hasNextPage ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-full"
+          onClick={() => void thread.fetchNextPage()}
+          pending={thread.isFetchingNextPage}
+        >
+          {thread.isFetchingNextPage ? 'Loading earlier messages' : 'Show earlier messages'}
+        </Button>
+      ) : null}
+      {thread.isFetchNextPageError ? (
+        <FormMessage>Could not load earlier messages. Try again.</FormMessage>
+      ) : null}
+    </div>
+  );
+}
+
+/** The loaded messages, oldest at the top. Tells the thread once, when first shown. */
+function ThreadMessages({
+  messages,
+  thread,
+  onShown,
+}: {
+  messages: readonly InboxMessage[];
+  thread: MessagePages;
+  onShown: () => void;
+}) {
+  useEffect(() => onShown(), [onShown]);
+  return (
+    <div className="grid gap-4">
+      <ShowEarlier thread={thread} />
       <RecordList label="Messages">
         {messages.map((message) => (
           <MessageRow key={message.id} message={message} />
         ))}
       </RecordList>
-      <ShowMore {...thread} failedText="Could not load earlier messages. Try again." />
-    </>
+    </div>
   );
+}
+
+/**
+ * The conversation's messages, read top to bottom: oldest first, the latest
+ * last, just above the reply box. The API pages newest first, so each page
+ * is reversed and older pages go on top.
+ *
+ * @param onShown - Called when the messages are first on screen, to scroll to the latest
+ */
+export function MessageList({
+  conversationId,
+  onShown,
+}: {
+  conversationId: string;
+  onShown: () => void;
+}) {
+  const thread = useMessagePages(conversationId);
+  if (thread.isPending) return <ThreadListSkeleton label="Loading messages" />;
+  if (thread.isError) {
+    return <ErrorState error={thread.error} onRetry={() => void thread.refetch()} />;
+  }
+  const messages = thread.data.pages.flatMap((page) => page.items).reverse();
+  if (messages.length === 0) {
+    return (
+      <NoRecordsState
+        title="No messages yet"
+        description="Messages with this contact appear here, the latest at the bottom."
+      />
+    );
+  }
+  return <ThreadMessages messages={messages} thread={thread} onShown={onShown} />;
 }

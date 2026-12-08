@@ -8,7 +8,7 @@ import { ErrorState, NoRecordsState } from '@/components/states';
 import { formatDateTime } from '@/lib/format';
 import { addConversationNote } from '@/lib/inbox-actions';
 import { conversationNotesQueryOptions, inboxKeys } from '@/lib/inbox-api';
-import { ConversationListSkeleton } from './inbox-skeletons';
+import { ThreadListSkeleton } from './inbox-skeletons';
 
 /** Its own component, so typing a note does not re-render the list. */
 function AddConversationNote({ conversationId }: { conversationId: string }) {
@@ -72,7 +72,7 @@ export function ConversationNotes({
     <div className="grid gap-4">
       {canWrite ? <AddConversationNote conversationId={conversationId} /> : null}
       {notes.isPending ? (
-        <ConversationListSkeleton />
+        <ThreadListSkeleton label="Loading notes" />
       ) : notes.isError ? (
         <ErrorState error={notes.error} onRetry={() => void notes.refetch()} />
       ) : items.length === 0 ? (

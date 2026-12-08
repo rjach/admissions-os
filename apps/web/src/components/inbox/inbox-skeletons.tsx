@@ -11,6 +11,11 @@ export function ConversationListSkeleton() {
   return <ListSkeleton rows={6} label="Loading conversations" />;
 }
 
+/** A conversation's messages or notes while they load. */
+export function ThreadListSkeleton({ label }: { label: string }) {
+  return <ListSkeleton rows={4} label={label} />;
+}
+
 /** One conversation while it loads: a header, the reply box, then messages. */
 export function ThreadSkeleton() {
   return (

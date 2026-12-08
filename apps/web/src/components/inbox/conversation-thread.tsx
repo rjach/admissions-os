@@ -1,4 +1,10 @@
-import { can, type Conversation, type Role } from '@aos/shared';
+import {
+  can,
+  DOCUMENT_HANDLED_REASONS,
+  type Conversation,
+  type DocumentHandledBody,
+  type Role,
+} from '@aos/shared';
 import {
   Badge,
   Button,
@@ -8,8 +14,10 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Field,
   FormMessage,
   SegmentedControl,
+  Select,
   toast,
 } from '@aos/ui';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
@@ -19,23 +27,25 @@ import {
   ArchiveRestore,
   BellOff,
   BellRing,
+  CircleCheck,
   FileText,
   Link2,
   MoreHorizontal,
   Unlink,
   UserCog,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { formatDate } from '@/lib/format';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatDate, formatDateTime } from '@/lib/format';
 import {
   closeConversation,
   linkConversation,
   markConversationRead,
+  markDocumentHandled,
   recordOptOut,
   reopenConversation,
 } from '@/lib/inbox-actions';
 import { conversationQueryOptions, type ConversationFilters } from '@/lib/inbox-api';
-import { OPT_IN_SOURCE_LABELS } from '@/lib/inbox-labels';
+import { DOCUMENT_HANDLED_REASON_LABELS, OPT_IN_SOURCE_LABELS } from '@/lib/inbox-labels';
 import { BackToConversations, contactNameOf } from './conversation-list';
 import {
   AssignConversationDialog,
@@ -47,7 +57,7 @@ import { MessageList } from './message-list';
 import { ReplyArea } from './reply-area';
 import { useConversationRefresh } from './use-conversation-refresh';
 
-type OpenDialog = 'assign' | 'link' | 'unlink' | 'opt-in' | 'opt-out' | null;
+type OpenDialog = 'assign' | 'link' | 'unlink' | 'opt-in' | 'opt-out' | 'document-handled' | null;
 type ThreadTab = 'messages' | 'notes';
 
 const TAB_OPTIONS = [
@@ -100,6 +110,50 @@ function LinkedRecord({ conversation }: { conversation: Conversation }) {
         {link.name}
       </Link>
     </span>
+  );
+}
+
+/**
+ * The opt-in, when there is one. Its absence only matters once the window
+ * has closed: then a template needs it.
+ */
+function OptInLine({ conversation }: { conversation: Conversation }) {
+  if (conversation.optIn) {
+    return (
+      <span>{`Opt-in: ${OPT_IN_SOURCE_LABELS[conversation.optIn.source]}, ${formatDate(conversation.optIn.agreedAt)}`}</span>
+    );
+  }
+  return conversation.window.open ? null : <span>No opt-in recorded</span>;
+}
+
+function optInEventText(event: Conversation['optInHistory'][number]): string {
+  if (event.kind === 'opt_out') return 'Opted out';
+  const how = event.source ? OPT_IN_SOURCE_LABELS[event.source] : OPT_IN_SOURCE_LABELS.other;
+  return event.agreedAt
+    ? `Opted in: ${how}, agreed on ${formatDate(event.agreedAt)}`
+    : `Opted in: ${how}`;
+}
+
+/** Every opt-in and opt-out staff recorded, newest first: who, how and when. Never changed. */
+function OptInHistory({ conversation }: { conversation: Conversation }) {
+  const history = conversation.optInHistory;
+  if (history.length === 0) return null;
+  return (
+    <details className="group text-[13px]">
+      <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-[3px]">
+        {`Opt-in history (${String(history.length)})`}
+      </summary>
+      <ul aria-label="Opt-in history" className="mt-2 grid gap-2 border-l pl-3">
+        {history.map((event) => (
+          <li key={`${event.kind}-${event.recordedAt}`} className="grid gap-0.5">
+            <span className="font-medium">{optInEventText(event)}</span>
+            <span className="text-muted-foreground tabular">
+              {`Recorded by ${event.recordedBy?.name ?? 'a former colleague'}, ${formatDateTime(event.recordedAt)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -217,11 +271,7 @@ function ThreadHeader({
                 : 'Unassigned'}
             </span>
             <span>{`On ${conversation.channel.displayNumber}`}</span>
-            <span>
-              {conversation.optIn
-                ? `Opt-in: ${OPT_IN_SOURCE_LABELS[conversation.optIn.source]}, ${formatDate(conversation.optIn.agreedAt)}`
-                : 'No opt-in recorded'}
-            </span>
+            <OptInLine conversation={conversation} />
           </div>
         </div>
         <ManageMenu
@@ -231,6 +281,7 @@ function ThreadHeader({
           onToggleStatus={() => toggle.mutate()}
         />
       </div>
+      <OptInHistory conversation={conversation} />
     </div>
   );
 }
@@ -301,6 +352,78 @@ function OptOutDialog({
   );
 }
 
+const HANDLED_REASON_OPTIONS = DOCUMENT_HANDLED_REASONS.map((reason) => ({
+  value: reason,
+  label: DOCUMENT_HANDLED_REASON_LABELS[reason],
+}));
+
+type HandledReason = NonNullable<DocumentHandledBody['reason']>;
+
+/** Clears the "a document arrived" banner without sending the upload link. Audited. */
+function DocumentHandledDialog({
+  conversation,
+  onClose,
+}: {
+  conversation: Conversation;
+  onClose: () => void;
+}) {
+  const refresh = useConversationRefresh(conversation.id);
+  const [reason, setReason] = useState<HandledReason | ''>('');
+  const handled = useMutation({
+    mutationFn: () => markDocumentHandled(conversation.id, reason === '' ? {} : { reason }),
+    onSuccess: async () => {
+      toast.success('Marked as handled');
+      await refresh();
+      onClose();
+    },
+  });
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Mark the document as handled"
+      description="The notice that a document arrived in chat is cleared. Your name and the time are recorded. Nothing is sent to the contact."
+      confirmLabel="Mark as handled"
+      pendingLabel="Saving"
+      pending={handled.isPending}
+      onConfirm={() => handled.mutate()}
+    >
+      <Field label="Reason" hint="Optional.">
+        <Select
+          value={reason}
+          onChange={setReason}
+          options={HANDLED_REASON_OPTIONS}
+          placeholder="No reason given"
+        />
+      </Field>
+      {handled.isError ? (
+        <FormMessage>Could not mark the document as handled. Try again.</FormMessage>
+      ) : null}
+    </ConfirmDialog>
+  );
+}
+
+/** A document arrived in chat: prompt the upload link, or let a person say it is dealt with. */
+function DocumentBanner({ canAct, onMarkHandled }: { canAct: boolean; onMarkHandled: () => void }) {
+  return (
+    <div className="bg-warning/10 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-md px-3 py-2.5 text-[13px] leading-snug">
+      <p className="flex min-w-0 flex-1 basis-64 items-start gap-2">
+        <FileText aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />
+        <span>
+          A document arrived in chat. Ask them to upload it through the student portal, so it goes
+          through the upload check. Files sent in chat are not saved.
+        </span>
+      </p>
+      {canAct ? (
+        <Button size="sm" variant="secondary" onClick={onMarkHandled}>
+          <CircleCheck aria-hidden="true" />
+          Mark as handled
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function Dialogs({
   open,
   conversation,
@@ -323,14 +446,18 @@ function Dialogs({
       return <RecordOptInDialog conversation={conversation} onClose={onClose} />;
     case 'opt-out':
       return <OptOutDialog conversation={conversation} onClose={onClose} />;
+    case 'document-handled':
+      return <DocumentHandledDialog conversation={conversation} onClose={onClose} />;
     case null:
       return null;
   }
 }
 
 /**
- * One WhatsApp conversation: who it is with, the reply box, then the
- * messages or the team's notes. Loaded by the route before it renders.
+ * One WhatsApp conversation: who it is with, then the messages read top to
+ * bottom with the reply box under the latest, or the team's notes. Loaded by
+ * the route before it renders. Controls show only what the person's role may
+ * do; the API decides.
  */
 export function ConversationThread({
   conversationId,
@@ -344,26 +471,23 @@ export function ConversationThread({
   const { data: conversation } = useSuspenseQuery(conversationQueryOptions(conversationId));
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [tab, setTab] = useState<ThreadTab>('messages');
+  const threadEnd = useRef<HTMLDivElement>(null);
   useMarkRead(conversation);
+  // Opens at the latest message and the reply box, as a chat does. Once, so reading older
+  // messages is not interrupted when new ones arrive.
+  const scrolled = useRef(false);
+  const scrollToLatest = useCallback(() => {
+    if (scrolled.current) return;
+    scrolled.current = true;
+    threadEnd.current?.scrollIntoView({ block: 'end' });
+  }, []);
+  const canReply = can(role, 'inbox.reply');
 
   return (
     <div className="grid gap-6">
       <ThreadHeader conversation={conversation} role={role} filters={filters} onOpen={setDialog} />
       {conversation.documentReceived ? (
-        <p className="bg-warning/10 flex items-start gap-2 rounded-md px-3 py-2.5 text-[13px] leading-snug">
-          <FileText aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />
-          <span>
-            A document arrived in chat. Ask the student to use the upload link, so it goes through
-            the upload check. Files sent in chat are not saved.
-          </span>
-        </p>
-      ) : null}
-      {can(role, 'inbox.reply') ? (
-        <ReplyArea
-          conversation={conversation}
-          role={role}
-          onRecordOptIn={() => setDialog('opt-in')}
-        />
+        <DocumentBanner canAct={canReply} onMarkHandled={() => setDialog('document-handled')} />
       ) : null}
       <div className="grid gap-4">
         <SegmentedControl
@@ -375,7 +499,17 @@ export function ConversationThread({
           options={TAB_OPTIONS}
         />
         {tab === 'messages' ? (
-          <MessageList conversationId={conversation.id} />
+          <>
+            <MessageList conversationId={conversation.id} onShown={scrollToLatest} />
+            {canReply ? (
+              <ReplyArea
+                conversation={conversation}
+                role={role}
+                onRecordOptIn={() => setDialog('opt-in')}
+              />
+            ) : null}
+            <div ref={threadEnd} aria-hidden="true" />
+          </>
         ) : (
           <ConversationNotes conversationId={conversation.id} canWrite={can(role, 'inbox.note')} />
         )}
