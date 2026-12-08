@@ -1,8 +1,9 @@
 import { can } from '@aos/shared';
-import { cn, Crumb, Page, PageHeader, SegmentedControl } from '@aos/ui';
+import { cn, Crumb, Page, PageHeader } from '@aos/ui';
 import { createFileRoute, Outlet, useNavigate, useParams } from '@tanstack/react-router';
 import * as z from 'zod/mini';
-import { ConversationList } from '@/components/inbox/conversation-list';
+import { ConversationsPane } from '@/components/inbox/conversation-list';
+import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
 import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
 import {
   conversationListQueryOptions,
@@ -22,17 +23,6 @@ const INBOX_SEARCH = {
   view: z.string().check(z.regex(/^[a-z]{1,12}$/)),
   status: z.string().check(z.regex(/^[a-z]{1,12}$/)),
 };
-
-const VIEW_OPTIONS = [
-  { value: 'mine', label: 'Mine' },
-  { value: 'unassigned', label: 'Unassigned' },
-  { value: 'all', label: 'All' },
-] as const;
-
-const STATUS_OPTIONS = [
-  { value: 'open', label: 'Open' },
-  { value: 'closed', label: 'Closed' },
-] as const;
 
 /**
  * `/inbox`: the shared WhatsApp inbox. The list of conversations sits beside
@@ -77,29 +67,12 @@ function InboxBody() {
         <PageHeader
           title="Inbox"
           description="WhatsApp conversations on your office’s numbers. A message is sent only when a person presses Send."
+          meta={<PhoneAppNotice />}
         />
       </div>
       <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <div className={cn('grid min-w-0 gap-4', inThread && 'max-lg:hidden')}>
-          <div className="grid gap-2">
-            <SegmentedControl
-              aria-label="Conversations to show"
-              size="sm"
-              value={filters.view}
-              onChange={(view) => setFilters({ view })}
-              options={VIEW_OPTIONS}
-            />
-            <SegmentedControl
-              aria-label="Open or closed"
-              size="sm"
-              value={filters.status}
-              onChange={(status) => setFilters({ status })}
-              options={STATUS_OPTIONS}
-            />
-          </div>
-          <div>
-            <ConversationList filters={filters} />
-          </div>
+          <ConversationsPane filters={filters} onFiltersChange={setFilters} />
         </div>
         <div className={cn('min-w-0', !inThread && 'max-lg:hidden')}>
           <Outlet />

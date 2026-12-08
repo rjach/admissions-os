@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
 import { ComingLaterState, NoRecordsState } from '@/components/states';
+import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
 import { ConnectWhatsAppDialog } from '@/components/whatsapp/connect-dialog';
 import { ConnectAttemptNotice, WhatsAppNumberList } from '@/components/whatsapp/whatsapp-numbers';
 import { whatsAppKeys, whatsAppSettingsQueryOptions } from '@/lib/whatsapp-api';
@@ -62,6 +63,7 @@ function WhatsAppSettingsBody({ canManage }: { canManage: boolean }) {
         title="WhatsApp"
         description="Your office’s WhatsApp Business numbers. Messages to them arrive in the Inbox, and replies are sent only when a person presses Send."
         actions={connectButton}
+        meta={<PhoneAppNotice />}
       />
       {settings.available ? null : (
         <ComingLaterState

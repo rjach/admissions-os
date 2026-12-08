@@ -32,6 +32,18 @@ function routes(overrides: Record<string, unknown> = {}) {
 }
 
 describe('WhatsApp settings', () => {
+  it('says replies from the phone app do not appear in the inbox yet', async () => {
+    fakeApi(routes());
+    renderApp('/settings/whatsapp');
+    expect(
+      await screen.findByText(
+        'Replies typed in the WhatsApp Business app on the phone do not appear here yet.',
+        {},
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('shows a skeleton while the settings load', async () => {
     fakeApi(routes({ [SETTINGS_GET]: 'never' }));
     renderApp('/settings/whatsapp');
