@@ -236,7 +236,7 @@ function changeRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       output: ConversationChangeResultSchema,
       audit: { action: 'conversation.opt_out', resource: conversationResource },
       handler: async ({ db, actor, params }) =>
-        recordOptOut(db, await viewerOf(db, actor), params.conversationId),
+        recordOptOut(db, await viewerOf(db, actor), params.conversationId, clock()),
     }),
     statusRoute(`${BASE}/close`, 'closed', 'conversation.close'),
     statusRoute(`${BASE}/reopen`, 'open', 'conversation.reopen'),

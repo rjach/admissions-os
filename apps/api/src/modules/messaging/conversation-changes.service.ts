@@ -146,7 +146,7 @@ async function resolveLink(
 
 /**
  * Records that the contact agreed to template messages: how, and when.
- * Recording again replaces the earlier record; the audit log keeps both.
+ * Recording again replaces the current state; the history keeps every one.
  *
  * @throws AppError not_found outside scope; invalid_input for a time after now
  */
@@ -170,6 +170,15 @@ export async function recordOptIn(
       optInAt: agreedAt,
       optInSource: body.source,
       optInRecordedByMemberId: viewer.memberId,
+      optInHistory: {
+        push: {
+          kind: 'opt_in',
+          source: body.source,
+          agreedAt,
+          recordedByMemberId: viewer.memberId,
+          recordedAt: now,
+        },
+      },
     },
     select: { id: true },
   });
@@ -178,7 +187,8 @@ export async function recordOptIn(
 
 /**
  * Records that the contact no longer wants template messages (Meta asks that
- * opt-outs are honoured). Free replies inside the window still work.
+ * opt-outs are honoured). Free replies inside the window still work. Appended
+ * to the history; the earlier opt-in's source and recorder are kept.
  *
  * @throws AppError not_found outside scope; conflict when no opt-in is recorded
  */
@@ -186,6 +196,7 @@ export async function recordOptOut(
   db: TenantTransaction,
   viewer: InboxViewer,
   conversationId: string,
+  now: Date,
 ): Promise<ConversationChange> {
   const conversation = await loadVisibleConversation(db, viewer, conversationId);
   if (conversation.optInAt === null) {
@@ -195,10 +206,18 @@ export async function recordOptOut(
   }
   await db.conversation.update({
     where: { id: conversation.id },
+    // Only the time is unset, so templates stop. How and by whom it was recorded stay as evidence.
     data: {
       optInAt: { unset: true },
-      optInSource: { unset: true },
-      optInRecordedByMemberId: { unset: true },
+      optInHistory: {
+        push: {
+          kind: 'opt_out',
+          source: null,
+          agreedAt: null,
+          recordedByMemberId: viewer.memberId,
+          recordedAt: now,
+        },
+      },
     },
     select: { id: true },
   });

@@ -27,6 +27,9 @@ import { toInboxMessage, MESSAGE_VIEW_FIELDS } from './message-view';
  * person's scope (inbox-scope.ts).
  */
 
+/** The opt-in history shown on a conversation, newest first. */
+const MAX_OPT_IN_HISTORY_SHOWN = 20;
+
 interface Page<TItem> {
   items: TItem[];
   nextCursor: string | null;
@@ -243,6 +246,7 @@ export async function readConversation(
       optInAt: true,
       optInSource: true,
       optInRecordedByMemberId: true,
+      optInHistory: true,
       createdAt: true,
     },
   });
@@ -251,7 +255,12 @@ export async function readConversation(
     select: { id: true, displayNumber: true, status: true },
   });
   const links = await loadLinkNames(db, [row]);
-  const members = await loadMemberNames(db, [row.assignedMemberId, row.optInRecordedByMemberId]);
+  const history = row.optInHistory.slice(-MAX_OPT_IN_HISTORY_SHOWN).reverse();
+  const members = await loadMemberNames(db, [
+    row.assignedMemberId,
+    row.optInRecordedByMemberId,
+    ...history.map((event) => event.recordedByMemberId),
+  ]);
   const window = replyWindow(row.lastInboundAt, deps.now);
   const connected = channel.status === 'connected';
   const uploadBlock = await uploadLinkBlock(db, row, {
@@ -272,6 +281,18 @@ export async function readConversation(
             recordedBy: memberRef(members, row.optInRecordedByMemberId),
           }
         : null,
+    optInHistory: history.flatMap((event) => {
+      if (event.kind !== 'opt_in' && event.kind !== 'opt_out') return [];
+      return [
+        {
+          kind: event.kind,
+          source: event.source,
+          agreedAt: event.agreedAt?.toISOString() ?? null,
+          recordedBy: memberRef(members, event.recordedByMemberId),
+          recordedAt: event.recordedAt.toISOString(),
+        },
+      ];
+    }),
     textAllowed: connected && window.open,
     templatesAllowed: connected && templatesAllowed(window, row.optInAt),
     uploadLink: { available: uploadBlock === null, blockedBy: uploadBlock },

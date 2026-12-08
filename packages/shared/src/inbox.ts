@@ -94,6 +94,19 @@ export const OptInSchema = z.object({
   recordedBy: z.nullable(MemberRefSchema),
 });
 
+export const OPT_IN_EVENT_KINDS = ['opt_in', 'opt_out'] as const;
+
+/** One opt-in or opt-out as staff recorded it. The history is never changed. */
+export const OptInEventSchema = z.object({
+  kind: z.enum(OPT_IN_EVENT_KINDS),
+  /** Null for an opt-out. */
+  source: z.nullable(z.enum(OPT_IN_SOURCES)),
+  /** When the contact agreed. Null for an opt-out. */
+  agreedAt: z.nullable(z.string()),
+  recordedBy: z.nullable(MemberRefSchema),
+  recordedAt: z.string(),
+});
+
 /** Why the upload link button cannot send now. Null when it can. */
 export const UPLOAD_LINK_BLOCKS = [
   'not_linked_to_student',
@@ -126,6 +139,8 @@ export const ConversationSchema = z.object({
   }),
   lastInboundAt: z.nullable(z.string()),
   optIn: z.nullable(OptInSchema),
+  /** Every opt-in and opt-out, newest first, at most the latest 20. */
+  optInHistory: z.array(OptInEventSchema),
   /** Free text may be sent now: the window is open and the number connected. */
   textAllowed: z.boolean(),
   /** An approved template may be sent now: the window is open or opt-in is recorded. */

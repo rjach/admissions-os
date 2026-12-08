@@ -322,6 +322,18 @@ enum SignatureMethod {
   portal_acceptance
 }
 
+/// One opt-in or opt-out on a conversation, as staff recorded it. Appended, never changed.
+type OptInEvent {
+  /// `opt_in` or `opt_out`.
+  kind               String
+  /// How the contact agreed. Null for an opt-out.
+  source             OptInSource?
+  /// When the contact agreed, as staff recorded it. Null for an opt-out.
+  agreedAt           DateTime?
+  recordedByMemberId String       @db.ObjectId
+  recordedAt         DateTime
+}
+
 /// A country pack a record was built from. Packs change; the record keeps what it used.
 type PackVersionUsed {
   code       String
@@ -2881,12 +2893,16 @@ model Conversation {
   lastInboundAt           DateTime?
   /// classification: internal. Inbox order.
   lastMessageAt           DateTime
-  /// When the contact agreed to template messages, recorded by staff.
+  /// When the contact agreed to template messages, recorded by staff. Unset by an opt-out:
+  /// templates outside the window need it.
   optInAt                 DateTime?
-  /// classification: internal
+  /// classification: internal. Kept after an opt-out.
   optInSource             OptInSource?
-  /// classification: internal
+  /// classification: internal. Kept after an opt-out: the history below says it ended.
   optInRecordedByMemberId String?            @db.ObjectId
+  /// classification: internal. Every opt-in and opt-out, oldest first. Append-only: the
+  /// fields above are the current state, this is the evidence.
+  optInHistory            OptInEvent[]
   /// classification: internal
   status                  ConversationStatus @default(open)
   /// classification: internal. Messages from the contact nobody has opened yet.

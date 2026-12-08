@@ -44,6 +44,7 @@ export const CONVERSATION: Conversation = {
   channel: { id: CHANNEL_ID, displayNumber: '+0000000000999', status: 'connected' },
   lastInboundAt: '2026-12-09T08:00:00.000Z',
   optIn: null,
+  optInHistory: [],
   textAllowed: true,
   templatesAllowed: true,
   uploadLink: { available: true, blockedBy: null },

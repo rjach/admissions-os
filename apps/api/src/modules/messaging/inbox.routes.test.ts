@@ -297,6 +297,22 @@ function withConversation(options: ConversationOptions = {}): Fake {
     lastMessageAt: NOW,
     documentReceived: true,
     lastInboundType: 'audio',
+    optInHistory: [
+      {
+        kind: 'opt_in',
+        source: 'paper_form',
+        agreedAt: NOW,
+        recordedByMemberId: ME,
+        recordedAt: NOW,
+      },
+      {
+        kind: 'opt_out',
+        source: null,
+        agreedAt: null,
+        recordedByMemberId: ME,
+        recordedAt: NOW,
+      },
+    ],
     optInSource: null,
     optInRecordedByMemberId: null,
     createdAt: NOW,
@@ -358,6 +374,10 @@ describe('GET one conversation', () => {
       assistance: { available: false, blockedBy: 'not_linked_to_student' },
       optIn: null,
     });
+    expect(body.optInHistory).toEqual([
+      expect.objectContaining({ kind: 'opt_out', source: null, recordedAt: NOW.toISOString() }),
+      expect.objectContaining({ kind: 'opt_in', source: 'paper_form' }),
+    ]);
     expect(response.body).not.toContain('must-not-leave');
     expect(response.body).not.toContain('0009800000001');
     expect(Object.keys(body)).not.toContain('contactWaId');
@@ -824,6 +844,15 @@ describe('POST opt-in and opt-out', () => {
           optInAt: new Date('2026-12-01T00:00:00.000Z'),
           optInSource: 'paper_form',
           optInRecordedByMemberId: ME,
+          optInHistory: {
+            push: {
+              kind: 'opt_in',
+              source: 'paper_form',
+              agreedAt: new Date('2026-12-01T00:00:00.000Z'),
+              recordedByMemberId: ME,
+              recordedAt: NOW,
+            },
+          },
         },
       }),
     );
@@ -841,13 +870,29 @@ describe('POST opt-in and opt-out', () => {
     });
   });
 
-  it('removes a recorded opt-in, and audits it', async () => {
+  it('ends a recorded opt-in, keeps who recorded it and how, appends to the history, and audits it', async () => {
     const fake = withConversation({ optInAt: NOW });
     const response = await call(routes, fake, actorAs('owner'), {
       method: 'POST',
       url: `${BASE}/opt-out`,
     });
     expect(response.statusCode).toBe(200);
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          optInAt: { unset: true },
+          optInHistory: {
+            push: {
+              kind: 'opt_out',
+              source: null,
+              agreedAt: null,
+              recordedByMemberId: ME,
+              recordedAt: NOW,
+            },
+          },
+        },
+      }),
+    );
     expect(auditActionsOf(fake.tenant)).toEqual(['conversation.opt_out']);
   });
 
