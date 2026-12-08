@@ -1,12 +1,19 @@
 import type {
+  ConversationListItem,
   DeliveryState,
+  DOCUMENT_HANDLED_REASONS,
   INBOX_SUGGESTION_DECLINE_REASONS,
   INBOX_SUGGESTION_FAILURES,
   InboxAssistanceBlock,
+  InboxSuggestion,
+  MessageType,
   OptInSource,
   SEND_FAILURES,
   UploadLinkBlock,
+  WordingCategory,
 } from '@aos/shared';
+import { formatIsoDate } from '@aos/ui';
+import { formatDate, formatTime, localDayOf } from './format';
 
 /**
  * How the WhatsApp inbox names codes from the API (Release 1, area 9). Whole
@@ -30,10 +37,10 @@ export const SEND_FAILURE_TEXT: Record<SendFailure, string> = {
   meta_refused: 'WhatsApp refused this message. It was not sent.',
   meta_unreachable: 'WhatsApp could not be reached, so this message was not sent.',
   meta_invalid_response:
-    'WhatsApp answered in a way we could not read. Check the phone before you send it again.',
+    'WhatsApp answered in a way we could not read. Before you send it again, open this chat on the office WhatsApp phone and look for the message there.',
   number_disconnected: 'Your number was disconnected before this message was sent.',
   send_interrupted:
-    'Sending was cut off. The message may or may not have reached the contact, so it was not sent again. Check before you send it again.',
+    'Sending was cut off. The message may or may not have reached the contact, so it was not sent again. Before you send it again, open this chat on the office WhatsApp phone and look for the message there.',
   delivery_failed: 'WhatsApp accepted this message but could not deliver it to the contact.',
 };
 
@@ -85,7 +92,7 @@ export const DECLINE_REASON_TEXT: Record<DeclineReason, string> = {
     'The contact asked whether a document is genuine. We do not judge that. Your documentation officer reviews documents.',
   out_of_scope: 'The question is outside what the assistant answers. Reply yourself.',
   document_content:
-    'The messages are copied from a document, so no summary was written. Ask the student to upload the document in the portal.',
+    'These messages are document content. Documents are checked through the upload link, not summarised from chat.',
 };
 
 export const OPT_IN_SOURCE_LABELS: Record<OptInSource, string> = {
@@ -123,4 +130,104 @@ export function formatFileSize(bytes: number): string {
   const MEGABYTE = KILOBYTE * KILOBYTE;
   if (bytes >= MEGABYTE) return `${(bytes / MEGABYTE).toFixed(1)} MB`;
   return `${String(Math.max(1, Math.round(bytes / KILOBYTE)))} KB`;
+}
+
+type DocumentHandledReason = (typeof DOCUMENT_HANDLED_REASONS)[number];
+
+/** Why staff cleared the "a document arrived in chat" banner. */
+export const DOCUMENT_HANDLED_REASON_LABELS: Record<DocumentHandledReason, string> = {
+  not_evidence: 'It is not an evidence document',
+  already_uploaded: 'They already uploaded it in the portal',
+  other: 'Another reason',
+};
+
+/** Kinds of wording a template was flagged for, in plain words. */
+export const WORDING_CATEGORY_TEXT: Record<WordingCategory, string> = {
+  promised_outcome: 'A promised visa or admission outcome',
+  outcome_prediction: 'A prediction about a visa or admission outcome',
+  migration_promise: 'A promise about migration or permanent residence',
+  inducement: 'An inducement, such as a gift or cashback',
+  accusation: 'An accusation against a person',
+  authenticity_verdict: 'A verdict on whether a document is genuine',
+};
+
+/** The contact's newest message, when it is something the row should name. */
+export const LAST_INBOUND_TEXT: Partial<Record<MessageType, string>> = {
+  audio: 'Sent a voice message',
+  document: 'Sent a document',
+  image: 'Sent a photo',
+  other: 'Sent a message the inbox cannot show',
+};
+
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', ne: 'Nepali' };
+
+/**
+ * @param code - Meta's template language, such as `en_US` or `ne`
+ * @returns "English" or "Nepali", otherwise the code as Meta gave it
+ */
+export function templateLanguageName(code: string): string {
+  const base = code.split('_')[0] ?? code;
+  return LANGUAGE_NAMES[base] ?? code;
+}
+
+const BLANK_LABELS = [
+  'First blank',
+  'Second blank',
+  'Third blank',
+  'Fourth blank',
+  'Fifth blank',
+  'Sixth blank',
+  'Seventh blank',
+  'Eighth blank',
+  'Ninth blank',
+  'Tenth blank',
+];
+
+/** @returns "First blank" for index 0, and so on */
+export function blankLabel(index: number): string {
+  return BLANK_LABELS[index] ?? `Blank ${String(index + 1)}`;
+}
+
+type SuggestionPack = InboxSuggestion['packs'][number];
+
+/**
+ * @param pack - A pack a reply draft was grounded in
+ * @param today - `YYYY-MM-DD`, passed in so tests can fix it
+ * @returns Whether the pack is reviewed and not past its review date
+ */
+export function packIsCurrent(pack: SuggestionPack, today: string): boolean {
+  if (pack.reviewStatus !== 'released') return false;
+  return pack.nextReviewOn === null || pack.nextReviewOn >= today;
+}
+
+/**
+ * The pack a draft used, its version and review state, as one sentence.
+ *
+ * @param pack - A pack a reply draft was grounded in
+ * @param today - `YYYY-MM-DD`, passed in so tests can fix it
+ */
+export function packLine(pack: SuggestionPack, today: string): string {
+  const name = `${pack.id} ${pack.version}`;
+  if (pack.reviewStatus === 'draft') return `Requirements from pack ${name}, not reviewed`;
+  if (pack.nextReviewOn === null) return `Requirements from pack ${name}, reviewed`;
+  const due = formatIsoDate(pack.nextReviewOn);
+  return pack.nextReviewOn >= today
+    ? `Requirements from pack ${name}, reviewed, next review due ${due}`
+    : `Requirements from pack ${name}, review overdue since ${due}`;
+}
+
+/**
+ * When free replies end, for a row of the list: the time when it is today,
+ * otherwise the date and time.
+ *
+ * @param conversation - The row
+ * @param now - The current time, passed in so tests can fix it
+ */
+export function replyWindowRowText(conversation: ConversationListItem, now: Date): string {
+  const { open, closesAt } = conversation.window;
+  if (!open || closesAt === null) return 'Reply window closed';
+  const time = formatTime(closesAt);
+  return localDayOf(closesAt) === localDayOf(now.toISOString())
+    ? `Replies until ${time}`
+    : `Replies until ${formatDate(closesAt)}, ${time}`;
 }

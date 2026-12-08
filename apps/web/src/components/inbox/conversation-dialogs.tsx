@@ -1,5 +1,6 @@
 import {
   OPT_IN_SOURCES,
+  SearchTextSchema,
   type Conversation,
   type LinkConversationBody,
   type OptInSource,
@@ -21,22 +22,26 @@ import {
   Select,
   todayIso,
   toast,
+  useDebouncedValue,
   type ComboboxOption,
 } from '@aos/ui';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { StudentPicker } from '@/components/applications/record-pickers';
 import { PAST_PRESETS } from '@/components/fees/payment-fields';
 import { MemberPicker } from '@/components/pickers';
 import { endOfLocalDay } from '@/lib/format';
 import { assignConversation, linkConversation, recordOptIn } from '@/lib/inbox-actions';
-import { leadPickerQueryOptions } from '@/lib/inbox-api';
 import { assignFailureText } from '@/lib/inbox-errors';
 import { OPT_IN_SOURCE_LABELS } from '@/lib/inbox-labels';
 import { LEAD_STAGE_LABELS } from '@/lib/labels';
+import { leadListQueryOptions, leadSearchQueryOptions } from '@/lib/leads-api';
 import { useConversationRefresh } from './use-conversation-refresh';
 
-/** Roles that work the inbox (`inbox.read`): the people a conversation can go to. */
+/**
+ * Roles a conversation can be assigned to (`inbox.update`). Documentation
+ * officers read their students' conversations but are not assigned them.
+ */
 const INBOX_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor', 'front_desk'];
 /** Managers assign to anyone; others may only take an unassigned conversation for themselves. */
 const MANAGER_ROLES: readonly Role[] = ['owner', 'branch_manager'];
@@ -109,9 +114,12 @@ export function AssignConversationDialog({
   );
 }
 
+const NO_LEAD_FILTERS = {};
+
 /**
- * Pick an enquiry by name. The API has no lead search yet, so this offers the
- * newest page of enquiries the person may see and filters it as they type.
+ * Pick an enquiry by name. Before anything is typed it offers the first page
+ * of the person's enquiries; typing searches on the server by name, phone or
+ * email. The text travels in a request body, never the address.
  */
 function LeadPicker({
   value,
@@ -124,24 +132,35 @@ function LeadPicker({
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }) {
-  const leads = useQuery(leadPickerQueryOptions);
-  const options: ComboboxOption[] = (leads.data?.items ?? [])
+  const [text, setText] = useState('');
+  const settled = useDebouncedValue(text.trim());
+  const searching = SearchTextSchema.safeParse(settled).success;
+  const listed = useInfiniteQuery({
+    ...leadListQueryOptions(NO_LEAD_FILTERS),
+    enabled: !searching,
+  });
+  const found = useInfiniteQuery({
+    ...leadSearchQueryOptions(NO_LEAD_FILTERS, settled),
+    enabled: searching,
+  });
+  const source = searching ? found : listed;
+  const options: ComboboxOption[] = (source.data?.pages.flatMap((page) => page.items) ?? [])
     .filter((lead) => lead.stage !== 'converted')
     .map((lead) => ({
       value: lead.id,
       label: lead.fullName,
       description: LEAD_STAGE_LABELS[lead.stage],
-      keywords: [lead.phone],
     }));
   return (
     <Combobox
       value={value}
       onChange={onChange}
       options={options}
+      onSearchChange={setText}
       placeholder="Choose an enquiry"
-      searchPlaceholder="Search by name or phone"
-      emptyText={leads.isError ? 'Could not load enquiries' : 'No enquiry matches'}
-      loading={leads.isPending}
+      searchPlaceholder="Search by name, phone or email"
+      emptyText={source.isError ? 'Could not load enquiries' : 'No enquiry matches'}
+      loading={source.isFetching && options.length === 0}
       {...field}
     />
   );

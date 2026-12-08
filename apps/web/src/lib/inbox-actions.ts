@@ -1,5 +1,6 @@
 import {
   ConversationChangeResultSchema,
+  type DocumentHandledBody,
   ConversationNoteSchema,
   RequestSuggestionResultSchema,
   SendMessageResultSchema,
@@ -49,6 +50,11 @@ export function sendUploadLink(conversationId: string) {
     method: 'POST',
     body: NO_INPUT,
   });
+}
+
+/** Clears the "a document arrived in chat" banner without sending the upload link. */
+export function markDocumentHandled(conversationId: string, body: DocumentHandledBody) {
+  return change(conversationId, 'document-handled', body);
 }
 
 /** Gives the conversation to a colleague, or to nobody. */

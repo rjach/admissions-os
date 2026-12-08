@@ -1,11 +1,11 @@
 import {
-  LeadListItemSchema,
   CONVERSATION_STATUSES,
   CONVERSATION_VIEWS,
   ConversationListItemSchema,
   ConversationNoteSchema,
   ConversationSchema,
   ConversationTemplatesSchema,
+  DEFAULT_PAGE_SIZE,
   InboxMessageSchema,
   InboxSuggestionSchema,
   pageOf,
@@ -15,8 +15,6 @@ import {
 } from '@aos/shared';
 import { infiniteQueryOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
-import { leadKeys } from './leads-api';
-import { PICKER_PAGE_SIZE } from './organisation-api';
 import { segment, withQuery } from './query-string';
 
 /*
@@ -28,7 +26,6 @@ import { segment, withQuery } from './query-string';
 const ConversationPageSchema = pageOf(ConversationListItemSchema);
 const MessagePageSchema = pageOf(InboxMessageSchema);
 const NotePageSchema = pageOf(ConversationNoteSchema);
-const LeadPageSchema = pageOf(LeadListItemSchema);
 
 /** While a message of ours waits for the send job, ask often; otherwise now and then for new ones. */
 const QUEUED_POLL_MS = 3000;
@@ -50,6 +47,8 @@ export const inboxKeys = {
   all: () => ['inbox'] as const,
   lists: () => [...inboxKeys.all(), 'list'] as const,
   list: (filters: ConversationFilters) => [...inboxKeys.lists(), filters] as const,
+  /** Under lists, so a change to a conversation refreshes search results too. */
+  search: (text: string) => [...inboxKeys.lists(), 'search', text] as const,
   conversation: (conversationId: string) =>
     [...inboxKeys.all(), 'conversation', conversationId] as const,
   detail: (conversationId: string) =>
@@ -89,6 +88,25 @@ export function conversationListQueryOptions(filters: ConversationFilters) {
   });
 }
 
+/**
+ * Conversations whose contact's name or number matches, open and closed,
+ * latest activity first. The text travels in a request body, never the
+ * address (personal-data.md); the API audits each search.
+ */
+export function conversationSearchQueryOptions(text: string) {
+  return infiniteQueryOptions({
+    queryKey: inboxKeys.search(text),
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest('/inbox/conversations/search', ConversationPageSchema, {
+        method: 'POST',
+        body: { text, limit: DEFAULT_PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) },
+        signal,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
 /** One conversation, with what may be sent now and why not. */
 export function conversationQueryOptions(conversationId: string) {
   return queryOptions({
@@ -111,7 +129,9 @@ function hasQueuedMessage(data: InfiniteData<{ items: InboxMessage[] }> | undefi
   );
 }
 
-/** The messages, newest first. Reading them does not mark them read: see markConversationRead. */
+/**
+ * The messages, a page at a time: the API sends newest first, and each next
+ * page is older. The thread reverses them to read top to bottom. Reading them does not mark them read: see markConversationRead. */
 export function conversationMessagesQueryOptions(conversationId: string) {
   return infiniteQueryOptions({
     queryKey: inboxKeys.messages(conversationId),
@@ -172,16 +192,6 @@ export function suggestionQueryOptions(conversationId: string, suggestionId: str
       query.state.data?.status === 'queued' ? SUGGESTION_POLL_MS : false,
   });
 }
-
-/**
- * The newest enquiries the person may see, for linking a conversation by name.
- * The API has no lead search yet, so the picker filters this page in the browser.
- */
-export const leadPickerQueryOptions = queryOptions({
-  queryKey: [...leadKeys.lists(), 'picker'] as const,
-  queryFn: ({ signal }) =>
-    apiRequest(withQuery('/leads', { limit: PICKER_PAGE_SIZE }), LeadPageSchema, { signal }),
-});
 
 /**
  * The list's filters from the address, with the defaults for anything missing
