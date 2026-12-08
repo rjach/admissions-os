@@ -131,17 +131,25 @@ export function literalPattern(text: string): string {
   return text.replace(PATTERN_CHARACTERS, String.raw`\$&`);
 }
 
-function searchWhere(text: string): StudentWhere {
+/**
+ * The conditions a name, email or phone search matches on, for any record
+ * with `fullName`, `email` and `phoneKey` (students and leads). Combine with OR.
+ *
+ * @param text - What the person typed
+ * @returns One condition per field the text can match
+ */
+export function contactSearchConditions(text: string) {
   const digits = text.replace(NON_DIGITS, '');
-  const literal = literalPattern(text);
-  return {
-    OR: [
-      { fullName: { contains: literal, mode: 'insensitive' } },
-      // Emails are stored lower-cased (EmailSchema).
-      { email: { contains: literalPattern(text.toLowerCase()) } },
-      ...(digits.length >= MIN_PHONE_SEARCH_DIGITS ? [{ phoneKey: { contains: digits } }] : []),
-    ],
-  };
+  return [
+    { fullName: { contains: literalPattern(text), mode: 'insensitive' as const } },
+    // Emails are stored lower-cased (EmailSchema).
+    { email: { contains: literalPattern(text.toLowerCase()) } },
+    ...(digits.length >= MIN_PHONE_SEARCH_DIGITS ? [{ phoneKey: { contains: digits } }] : []),
+  ];
+}
+
+function searchWhere(text: string): StudentWhere {
+  return { OR: contactSearchConditions(text) };
 }
 
 interface StudentPage {

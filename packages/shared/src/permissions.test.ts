@@ -64,6 +64,8 @@ describe('can', () => {
     ['front_desk', 'student.stage_change', false],
     ['counsellor', 'student.reveal_sensitive', true],
     ['finance', 'student.reveal_sensitive', false],
+    ['front_desk', 'lead.search', true],
+    ['finance', 'lead.search', false],
     ['counsellor', 'student.search', true],
     ['front_desk', 'student.search', false],
     ['documentation_officer', 'note.create', true],

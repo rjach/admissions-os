@@ -44,6 +44,8 @@ export const PERMISSIONS = {
   'member.directory': ROLES,
   'audit.read': ['owner'],
   'lead.read': LEAD_STAFF,
+  // Search text is personal data: each search is audited. Record scope as for lead.read.
+  'lead.search': LEAD_STAFF,
   'lead.create': LEAD_STAFF,
   'lead.update': LEAD_STAFF,
   'lead.assign': MANAGERS,

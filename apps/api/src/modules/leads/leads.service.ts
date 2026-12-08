@@ -10,6 +10,7 @@ import {
   type LeadBoard,
   type LeadListItem,
   type LeadListQuery,
+  type LeadSearchBody,
   type LeadStage,
   type Note,
   type PageQuery,
@@ -32,6 +33,7 @@ import { assertUsableBranch } from '../organisation';
 import {
   asDestination,
   assertIdCursor,
+  contactSearchConditions,
   createStudent,
   NOTE_FIELDS,
   phoneKey,
@@ -165,6 +167,33 @@ function filterWhere(filters: {
   };
 }
 
+interface LeadPage {
+  items: LeadListItem[];
+  nextCursor: string | null;
+}
+
+async function pageOfLeads(
+  db: TenantTransaction,
+  where: LeadWhere[],
+  page: { cursor?: string | undefined; limit: number },
+): Promise<LeadPage> {
+  const rows = await db.lead.findMany({
+    where: { AND: [...where, page.cursor ? { id: { lt: page.cursor } } : {}] },
+    orderBy: { id: 'desc' },
+    take: page.limit + 1,
+    select: LEAD_LIST_FIELDS,
+  });
+  const pageRows = rows.slice(0, page.limit);
+  const names = await loadMemberNames(
+    db,
+    pageRows.map((row) => row.ownerMemberId),
+  );
+  return {
+    items: pageRows.map((row) => toLeadListItem(row, names)),
+    nextCursor: rows.length > page.limit ? (pageRows.at(-1)?.id ?? null) : null,
+  };
+}
+
 /**
  * One page of the leads a person may see, newest first.
  *
@@ -175,29 +204,33 @@ export async function listLeads(
   actor: Actor,
   actorMemberId: string,
   query: LeadListQuery,
-): Promise<{ items: LeadListItem[]; nextCursor: string | null }> {
+): Promise<LeadPage> {
   assertIdCursor(query.cursor);
-  const rows = await db.lead.findMany({
-    where: {
-      AND: [
-        leadScope(actor, actorMemberId),
-        filterWhere(query),
-        query.cursor ? { id: { lt: query.cursor } } : {},
-      ],
-    },
-    orderBy: { id: 'desc' },
-    take: query.limit + 1,
-    select: LEAD_LIST_FIELDS,
-  });
-  const pageRows = rows.slice(0, query.limit);
-  const names = await loadMemberNames(
+  return pageOfLeads(db, [leadScope(actor, actorMemberId), filterWhere(query)], query);
+}
+
+/**
+ * Like listLeads, matching the text against name, email and phone. The same
+ * scope: a person finds only leads they could list.
+ *
+ * @throws AppError invalid_input for a bad cursor
+ */
+export async function searchLeads(
+  db: TenantTransaction,
+  actor: Actor,
+  actorMemberId: string,
+  body: LeadSearchBody,
+): Promise<LeadPage> {
+  assertIdCursor(body.cursor, 'body.cursor');
+  return pageOfLeads(
     db,
-    pageRows.map((row) => row.ownerMemberId),
+    [
+      leadScope(actor, actorMemberId),
+      filterWhere(body),
+      { OR: contactSearchConditions(body.text) },
+    ],
+    body,
   );
-  return {
-    items: pageRows.map((row) => toLeadListItem(row, names)),
-    nextCursor: rows.length > query.limit ? (pageRows.at(-1)?.id ?? null) : null,
-  };
 }
 
 /**
