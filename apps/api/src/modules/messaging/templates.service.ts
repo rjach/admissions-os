@@ -1,4 +1,4 @@
-import { WORDING_CATEGORIES, type WordingCategory } from '@aos/shared';
+import { WORDING_CATEGORIES, type ChannelTemplatesQuery, type WordingCategory } from '@aos/shared';
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
@@ -6,6 +6,7 @@ import { enqueueJob, latestJobOn } from '../../platform/jobs';
 import { loadVisibleConversation, type InboxViewer } from './inbox-scope';
 import { WHATSAPP_TEMPLATE_SYNC_JOB } from './messaging-job-kinds';
 import { replyWindow, templatesAllowed } from './reply-window';
+import { decodeTemplateCursor, encodeTemplateCursor } from './template-cursor';
 
 /**
  * Message templates (release plan, area 9, "Template status"): fetched from
@@ -34,6 +35,56 @@ const TEMPLATE_FIELDS = {
   syncedAt: true,
 } as const;
 
+/** A stored template as the client sees it; a warning kind we no longer know is dropped. */
+function toTemplateView<
+  TRow extends { parameterCount: number | null; wordingWarning: string[]; syncedAt: Date },
+>(row: TRow) {
+  return {
+    ...row,
+    parameterCount: row.parameterCount ?? 0,
+    wordingWarning: row.wordingWarning.flatMap((category) =>
+      isWordingCategory(category) ? [category] : [],
+    ),
+    syncedAt: row.syncedAt.toISOString(),
+  };
+}
+
+/**
+ * One page of a number's synced templates, by name then ID, for settings.
+ * The number is loaded through the tenant client first, so another
+ * organisation's number is "not found".
+ *
+ * @param db - The tenant client
+ * @param query - The number, and the page
+ * @returns The page and the cursor for the next, or null at the end
+ * @throws AppError not_found for a number not in this organisation; invalid_input for a bad cursor
+ */
+export async function listChannelTemplates(db: TenantTransaction, query: ChannelTemplatesQuery) {
+  const after = decodeTemplateCursor(query.cursor);
+  const channel = await db.channelAccount.findUnique({
+    where: { id: query.channelAccountId },
+    select: { wabaId: true },
+  });
+  if (!channel) throw notFound('WhatsApp number', { channelAccountId: query.channelAccountId });
+  const rows = await db.messageTemplate.findMany({
+    where: {
+      wabaId: channel.wabaId,
+      ...(after
+        ? { OR: [{ name: { gt: after.name } }, { name: after.name, id: { gt: after.id } }] }
+        : {}),
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: query.limit + 1,
+    select: TEMPLATE_FIELDS,
+  });
+  const page = rows.slice(0, query.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map(toTemplateView),
+    nextCursor: rows.length > query.limit && last ? encodeTemplateCursor(last) : null,
+  };
+}
+
 /**
  * The templates of a conversation's number, by name, and whether one may be
  * sent now (inside the window or with opt-in).
@@ -58,14 +109,7 @@ export async function listConversationTemplates(
     select: TEMPLATE_FIELDS,
   });
   return {
-    items: rows.map((row) => ({
-      ...row,
-      parameterCount: row.parameterCount ?? 0,
-      wordingWarning: row.wordingWarning.flatMap((category) =>
-        isWordingCategory(category) ? [category] : [],
-      ),
-      syncedAt: row.syncedAt.toISOString(),
-    })),
+    items: rows.map(toTemplateView),
     templatesAllowed:
       channel.status === 'connected' &&
       templatesAllowed(replyWindow(conversation.lastInboundAt, now), conversation.optInAt),

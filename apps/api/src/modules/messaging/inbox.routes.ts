@@ -7,6 +7,8 @@ import {
   ConversationParamsSchema,
   ConversationSchema,
   ConversationSearchBodySchema,
+  ChannelTemplatePageSchema,
+  ChannelTemplatesQuerySchema,
   ConversationTemplatesSchema,
   CreateConversationNoteBodySchema,
   DocumentHandledBodySchema,
@@ -52,6 +54,7 @@ import {
 import { sendMessage, sendUploadLink } from './send.service';
 import { assistanceBlock, readSuggestion, requestSuggestion } from './suggestions.service';
 import {
+  listChannelTemplates,
   listConversationTemplates,
   readTemplateSync,
   requestTemplateSync,
@@ -318,6 +321,14 @@ function templateSyncRoutes(dependencies: InboxDependencies): RegisteredRoute[] 
       },
       handler: ({ db, actor, body, requestId }) =>
         requestTemplateSync(db, actor, body.channelAccountId, { now: clock(), requestId }),
+    }),
+    tenantRoute({
+      method: 'GET',
+      url: '/settings/whatsapp/templates',
+      action: 'whatsapp.read',
+      input: { query: ChannelTemplatesQuerySchema },
+      output: ChannelTemplatePageSchema,
+      handler: ({ db, query }) => listChannelTemplates(db, query),
     }),
     tenantRoute({
       method: 'GET',

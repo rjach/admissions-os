@@ -452,6 +452,40 @@ describe('the upload link and AI suggestions on a linked student', () => {
   });
 });
 
+describe('a number’s templates in settings', () => {
+  const listUrl = (channelAccountId: string, extra = '') =>
+    `/settings/whatsapp/templates?channelAccountId=${channelAccountId}${extra}`;
+
+  beforeAll(async () => {
+    for (const [org, channelAccountId] of [
+      [orgA, channelA],
+      [orgB, channelB],
+    ] as const) {
+      await as(org.owner, 'POST', '/settings/whatsapp/templates/sync', { channelAccountId });
+      await session.runJobs(org.orgId);
+    }
+  });
+
+  it('are not found for organisation B’s number when organisation A asks', async () => {
+    const response = await as(orgA.owner, 'GET', listUrl(channelB));
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    const own = await as(orgB.owner, 'GET', listUrl(channelB));
+    expect(own.json<{ items: unknown[] }>().items).toHaveLength(2);
+  });
+
+  it('come a page at a time by name, and a counsellor may read them', async () => {
+    const first = await as(orgA.counsellor, 'GET', listUrl(channelA, '&limit=1'));
+    const firstPage = first.json<{ items: { name: string }[]; nextCursor: string | null }>();
+    expect(firstPage.items.map((item) => item.name)).toEqual(['synthetic_follow_up']);
+    const cursor = encodeURIComponent(firstPage.nextCursor ?? '');
+    const second = await as(orgA.counsellor, 'GET', listUrl(channelA, `&limit=1&cursor=${cursor}`));
+    expect(second.json()).toMatchObject({
+      items: [{ name: 'synthetic_pending', status: 'pending', wordingWarning: [] }],
+      nextCursor: null,
+    });
+  });
+});
+
 describe('logs', () => {
   it('hold no message text, draft, name or number', () => {
     const text = logs.lines.join('\n');

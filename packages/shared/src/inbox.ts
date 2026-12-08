@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { ObjectIdSchema } from './ids';
-import { PageQuerySchema } from './pagination';
+import { pageOf, PageQuerySchema } from './pagination';
 import {
   MemberRefSchema,
   NoteTextSchema,
@@ -306,6 +306,29 @@ export const ConversationTemplatesSchema = z.object({
   items: z.array(MessageTemplateSchema),
   templatesAllowed: z.boolean(),
 });
+
+/**
+ * Longest cursor `GET /settings/whatsapp/templates` issues: a template name of
+ * up to 512 characters (Meta's limit, as the gateway reads it), base64url
+ * encoded at up to three bytes per character, a dot and an ID.
+ */
+const MAX_TEMPLATE_CURSOR_LENGTH = 2100;
+
+/**
+ * `GET /settings/whatsapp/templates`: one number's synced templates, by name.
+ * The cursor is the `nextCursor` of the previous page.
+ */
+export const ChannelTemplatesQuerySchema = z.strictObject({
+  channelAccountId: ObjectIdSchema,
+  cursor: z.optional(z.string().check(z.minLength(1), z.maxLength(MAX_TEMPLATE_CURSOR_LENGTH))),
+  limit: PageLimitSchema,
+});
+
+export type ChannelTemplatesQuery = z.infer<typeof ChannelTemplatesQuerySchema>;
+
+export const ChannelTemplatePageSchema = pageOf(MessageTemplateSchema);
+
+export type ChannelTemplatePage = z.infer<typeof ChannelTemplatePageSchema>;
 
 /** `POST /settings/whatsapp/templates/sync`. */
 export const SyncTemplatesBodySchema = z.strictObject({ channelAccountId: ObjectIdSchema });

@@ -3064,6 +3064,8 @@ model MessageTemplate {
 
   // Sync replaces each template by WABA, name and language.
   @@unique([orgId, wabaId, name, language])
+  // Settings lists a number's templates by name, then ID, a page at a time.
+  @@index([orgId, wabaId, name, id])
   @@map("message_templates")
 }
 
