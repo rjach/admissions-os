@@ -41,6 +41,10 @@ export interface WhatsAppTemplate {
   language: string;
   category: TemplateCategory;
   status: TemplateStatus;
+  /** The body component's text with `{{1}}` placeholders, or null when Meta gave none. */
+  bodyText: string | null;
+  /** How many positional `{{n}}` variables the body has (the highest n). */
+  parameterCount: number;
 }
 
 /** Meta accepted a message for delivery. Delivery states arrive later on the webhook. */
@@ -116,7 +120,7 @@ export interface WhatsAppGateway {
     text: string;
   }): Promise<SentMessage>;
   /**
-   * Sends an approved template with no variables.
+   * Sends an approved template, with its body variables in order (none for a template without).
    *
    * @throws WhatsAppGatewayError
    */
@@ -126,6 +130,7 @@ export interface WhatsAppGateway {
     to: string;
     templateName: string;
     language: string;
+    parameters: readonly string[];
   }): Promise<SentMessage>;
   /**
    * The WABA's templates, first page only (up to 100).

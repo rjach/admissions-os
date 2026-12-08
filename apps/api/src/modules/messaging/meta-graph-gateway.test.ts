@@ -134,6 +134,79 @@ describe('Meta Graph gateway', () => {
     ]);
   });
 
+  it('reads each template’s body text and counts its positional variables', async () => {
+    const { gateway } = gatewayWith(
+      jsonResponse(200, {
+        data: [
+          {
+            name: 'a',
+            language: 'en_US',
+            category: 'UTILITY',
+            status: 'APPROVED',
+            components: [
+              { type: 'HEADER', text: 'Synthetic header {{1}}' },
+              { type: 'BODY', text: 'Hello {{1}}, your {{2}} is due. {{1}} again.' },
+            ],
+          },
+          { name: 'b', language: 'en_US', category: 'UTILITY', status: 'APPROVED' },
+        ],
+      }),
+    );
+    const templates = await gateway.listTemplates({ accessToken: TOKEN, wabaId: '300000000000003' });
+    expect(templates.map((template) => [template.bodyText, template.parameterCount])).toEqual([
+      ['Hello {{1}}, your {{2}} is due. {{1}} again.', 2],
+      [null, 0],
+    ]);
+  });
+
+  it('sends a template’s variables as body text parameters, in order', async () => {
+    const { gateway, fetchMock } = gatewayWith(
+      jsonResponse(200, { messages: [{ id: 'wamid.synthetic' }] }),
+    );
+    await gateway.sendTemplate({
+      accessToken: TOKEN,
+      phoneNumberId: '400000000000004',
+      to: '9770000000000',
+      templateName: 'synthetic_follow_up',
+      language: 'en_US',
+      parameters: ['Synthetic', 'fee'],
+    });
+    const [, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      type: 'template',
+      template: {
+        name: 'synthetic_follow_up',
+        language: { code: 'en_US' },
+        components: [
+          {
+            type: 'body',
+            parameters: [
+              { type: 'text', text: 'Synthetic' },
+              { type: 'text', text: 'fee' },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it('sends a template without variables with no components', async () => {
+    const { gateway, fetchMock } = gatewayWith(
+      jsonResponse(200, { messages: [{ id: 'wamid.synthetic' }] }),
+    );
+    await gateway.sendTemplate({
+      accessToken: TOKEN,
+      phoneNumberId: '400000000000004',
+      to: '9770000000000',
+      templateName: 'synthetic_plain',
+      language: 'en_US',
+      parameters: [],
+    });
+    const [, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    const body = JSON.parse(init.body as string) as { template: Record<string, unknown> };
+    expect(body.template).not.toHaveProperty('components');
+  });
+
   it('reports Meta’s error code and never its message', async () => {
     const { gateway } = gatewayWith(
       jsonResponse(400, { error: { code: 100, message: 'Synthetic detail SYNTHETIC-PHONE-000' } }),

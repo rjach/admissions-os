@@ -27,7 +27,13 @@ export interface FakeWhatsAppGateway extends WhatsAppGateway {
   /** Every subscription made, in order. */
   readonly subscriptions: { wabaId: string; callbackUrl: string }[];
   /** Every message sent, in order. Synthetic data only. */
-  readonly sent: { phoneNumberId: string; to: string; text?: string; templateName?: string }[];
+  readonly sent: {
+    phoneNumberId: string;
+    to: string;
+    text?: string;
+    templateName?: string;
+    parameters?: readonly string[];
+  }[];
   /** Makes the next call fail with this code. */
   failNext(failure: WhatsAppGatewayError['failure']): void;
 }
@@ -52,7 +58,22 @@ export function fakeNumberForCode(code: string): WhatsAppNumber {
 }
 
 const FAKE_TEMPLATES: WhatsAppTemplate[] = [
-  { name: 'synthetic_follow_up', language: 'en_US', category: 'utility', status: 'approved' },
+  {
+    name: 'synthetic_follow_up',
+    language: 'en_US',
+    category: 'utility',
+    status: 'approved',
+    bodyText: 'Hello {{1}}, this is a synthetic follow-up from your counsellor.',
+    parameterCount: 1,
+  },
+  {
+    name: 'synthetic_pending',
+    language: 'en_US',
+    category: 'marketing',
+    status: 'pending',
+    bodyText: 'A synthetic template waiting for review.',
+    parameterCount: 0,
+  },
 ];
 
 /**
@@ -123,10 +144,10 @@ export function createFakeWhatsAppGateway(): FakeWhatsAppGateway {
         sent.push({ phoneNumberId, to, text });
         return accepted();
       }),
-    sendTemplate: ({ accessToken, phoneNumberId, to, templateName }) =>
+    sendTemplate: ({ accessToken, phoneNumberId, to, templateName, parameters }) =>
       attempt(() => {
         codeOf(accessToken);
-        sent.push({ phoneNumberId, to, templateName });
+        sent.push({ phoneNumberId, to, templateName, parameters });
         return accepted();
       }),
     listTemplates: ({ accessToken }) =>

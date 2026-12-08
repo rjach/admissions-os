@@ -29,6 +29,8 @@ const WA_ID_PATTERN = /^\d{5,20}$/;
 /** More WABAs than one consultancy connects in one go; a bound on the calls, not a rule. */
 const MAX_WABAS_PER_TOKEN = 10;
 const TEMPLATE_PAGE_SIZE = 100;
+/** Meta caps a template body at 1,024 characters; anything longer is not a body we understand. */
+const MAX_TEMPLATE_BODY_LENGTH = 1024;
 const MANAGEMENT_SCOPE = 'whatsapp_business_management';
 // To confirm against the real app: the Embedded Signup `extras` for coexistence (keeping
 // the WhatsApp Business app on the number). Meta documents featureType
@@ -78,9 +80,33 @@ const TemplatesSchema = z.object({
       language: z.string().min(1).max(20),
       category: z.string().optional(),
       status: z.string().optional(),
+      components: z
+        .array(z.object({ type: z.string(), text: z.string().max(MAX_TEMPLATE_BODY_LENGTH).optional() }))
+        .optional(),
     }),
   ),
 });
+
+/** Positional variables, `{{1}}`. Named variables are not supported yet (to confirm against the real app). */
+const POSITIONAL_VARIABLE = /\{\{\s*(\d{1,2})\s*\}\}/g;
+
+function bodyOf(components: { type: string; text?: string | undefined }[] | undefined): string | null {
+  return components?.find((component) => component.type.toUpperCase() === 'BODY')?.text ?? null;
+}
+
+/**
+ * The number of positional variables in a template body: the highest `{{n}}`.
+ *
+ * @param bodyText - The body as Meta holds it
+ */
+export function countTemplateParameters(bodyText: string | null): number {
+  if (bodyText === null) return 0;
+  let highest = 0;
+  for (const match of bodyText.matchAll(POSITIONAL_VARIABLE)) {
+    highest = Math.max(highest, Number(match[1]));
+  }
+  return highest;
+}
 
 const KNOWN_CATEGORIES = new Set<string>(['marketing', 'utility', 'authentication']);
 const KNOWN_STATUSES = new Set<string>(['approved', 'pending', 'rejected', 'paused', 'disabled']);
@@ -234,7 +260,7 @@ export function createMetaGraphGateway(settings: MetaGraphSettings): WhatsAppGat
       return { metaMessageId: sent.messages[0]?.id ?? '' };
     },
 
-    sendTemplate: async ({ accessToken, phoneNumberId, to, templateName, language }) => {
+    sendTemplate: async ({ accessToken, phoneNumberId, to, templateName, language, parameters }) => {
       const sent = await call(graph(`${assertMetaId(phoneNumberId)}/messages`), SentSchema, {
         method: 'POST',
         accessToken,
@@ -243,7 +269,21 @@ export function createMetaGraphGateway(settings: MetaGraphSettings): WhatsAppGat
           recipient_type: 'individual',
           to: assertWaId(to),
           type: 'template',
-          template: { name: templateName, language: { code: language } },
+          template: {
+            name: templateName,
+            language: { code: language },
+            // Meta docs read 9 December 2026: body variables as text parameters, in order.
+            ...(parameters.length > 0
+              ? {
+                  components: [
+                    {
+                      type: 'body',
+                      parameters: parameters.map((text) => ({ type: 'text', text })),
+                    },
+                  ],
+                }
+              : {}),
+          },
         },
       });
       return { metaMessageId: sent.messages[0]?.id ?? '' };
@@ -251,7 +291,7 @@ export function createMetaGraphGateway(settings: MetaGraphSettings): WhatsAppGat
 
     listTemplates: async ({ accessToken, wabaId }) => {
       const url = graph(`${assertMetaId(wabaId)}/message_templates`);
-      url.searchParams.set('fields', 'name,language,category,status');
+      url.searchParams.set('fields', 'name,language,category,status,components');
       url.searchParams.set('limit', TEMPLATE_PAGE_SIZE.toString());
       const page = await call(url, TemplatesSchema, { method: 'GET', accessToken });
       return page.data.map((template) => ({
@@ -259,6 +299,8 @@ export function createMetaGraphGateway(settings: MetaGraphSettings): WhatsAppGat
         language: template.language,
         category: categoryOf(template.category),
         status: statusOf(template.status),
+        bodyText: bodyOf(template.components),
+        parameterCount: countTemplateParameters(bodyOf(template.components)),
       }));
     },
   };
