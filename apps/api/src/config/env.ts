@@ -58,6 +58,13 @@ const EnvSchema = z
     // The admin portal's own origin (the admin. subdomain). Admin changes are accepted
     // only from it. Unset: the admin portal is off and its routes are not served.
     ADMIN_ORIGIN: z.url().optional(),
+    // The student portal's own origin. Portal changes are accepted only from it, and portal
+    // invite links point at it. Unset: staff cannot invite students and every portal change is refused.
+    PORTAL_ORIGIN: z.url().optional(),
+    // How portal sign-in codes reach the student. `file`: a development fake that writes them
+    // to aos-portal-codes.jsonl in the temp folder; refused in production. `none`: sign-in
+    // answers `unavailable` (production until an email vendor is added in area 12).
+    PORTAL_CODE_DELIVERY: z.enum(['file', 'none']).optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
     AUTH_ENCRYPTION_KEY: z.string().transform((value, context) => {
@@ -109,6 +116,13 @@ const EnvSchema = z
       });
     }
     if (env.NODE_ENV !== 'production') return;
+    if (env.PORTAL_CODE_DELIVERY === 'file') {
+      context.addIssue({
+        code: 'custom',
+        path: ['PORTAL_CODE_DELIVERY'],
+        message: 'The file fake writes codes to disk and is for development only',
+      });
+    }
     if (env.TRUST_PROXY_HOPS === undefined) {
       context.addIssue({
         code: 'custom',
@@ -154,6 +168,8 @@ const EnvSchema = z
     ...env,
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
     JOB_WORKERS: env.JOB_WORKERS ?? ('on' as const),
+    PORTAL_CODE_DELIVERY:
+      env.PORTAL_CODE_DELIVERY ?? (env.NODE_ENV === 'production' ? 'none' : 'file'),
   }));
 
 export type Env = z.infer<typeof EnvSchema>;

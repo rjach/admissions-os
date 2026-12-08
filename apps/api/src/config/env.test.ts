@@ -135,6 +135,24 @@ describe('loadEnv', () => {
     expect(() => loadEnv(withoutJobs)).toThrow(/JOB_WORKERS: Required in production/);
   });
 
+  it('writes portal codes to the development file by default outside production', () => {
+    expect(loadEnv(validEnv).PORTAL_CODE_DELIVERY).toBe('file');
+  });
+
+  it('has no portal code sender by default in production', () => {
+    expect(loadEnv(production).PORTAL_CODE_DELIVERY).toBe('none');
+  });
+
+  it('refuses the portal code file in production', () => {
+    expect(() => loadEnv({ ...production, PORTAL_CODE_DELIVERY: 'file' })).toThrow(
+      /PORTAL_CODE_DELIVERY/,
+    );
+  });
+
+  it('refuses a portal origin that is not a URL', () => {
+    expect(() => loadEnv({ ...validEnv, PORTAL_ORIGIN: 'portal' })).toThrow(/PORTAL_ORIGIN/);
+  });
+
   it.each(['0', '17', 'many'])('refuses %s jobs at once', (concurrency) => {
     expect(() => loadEnv({ ...validEnv, JOB_CONCURRENCY: concurrency })).toThrow(/JOB_CONCURRENCY/);
   });
