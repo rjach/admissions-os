@@ -4,6 +4,7 @@ import {
   ConfigurationError,
   DEVELOPMENT_COOKIE_SECRET,
   DEVELOPMENT_ENCRYPTION_KEY,
+  DEVELOPMENT_WHATSAPP_APP_SECRET,
   loadAiEnv,
   loadEnv,
 } from './env';
@@ -95,6 +96,72 @@ describe('loadEnv', () => {
     CLAMAV_PORT: '3310',
     JOB_WORKERS: 'on',
   };
+
+  describe('WhatsApp', () => {
+    const metaSettings = {
+      WHATSAPP_MODE: 'meta',
+      WHATSAPP_APP_ID: '1000000000000001',
+      WHATSAPP_APP_SECRET: 'synthetic-app-secret-0000',
+      WHATSAPP_CONFIG_ID: '2000000000000002',
+      WHATSAPP_GRAPH_VERSION: 'v23.0',
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: 'synthetic-verify-token-0000',
+      WHATSAPP_TOKEN_KEY: randomBytes(32).toString('base64'),
+      PUBLIC_API_ORIGIN: 'https://api.synthetic.invalid',
+    };
+
+    it('uses the fake with its placeholders by default outside production', () => {
+      const env = loadEnv(validEnv);
+      expect(env.WHATSAPP_MODE).toBe('fake');
+      expect(env.WHATSAPP_APP_SECRET).toBe(DEVELOPMENT_WHATSAPP_APP_SECRET);
+      expect(env.WHATSAPP_TOKEN_KEY).toHaveLength(32);
+    });
+
+    it('leaves WhatsApp off by default in production', () => {
+      const env = loadEnv(production);
+      expect(env.WHATSAPP_MODE).toBe('off');
+      expect(env.WHATSAPP_APP_SECRET).toBeUndefined();
+    });
+
+    it('refuses the fake in production', () => {
+      expect(() => loadEnv({ ...production, WHATSAPP_MODE: 'fake' })).toThrow(
+        /WHATSAPP_MODE: The WhatsApp fake is for development only/,
+      );
+    });
+
+    it.each(Object.keys(metaSettings).filter((key) => key !== 'WHATSAPP_MODE'))(
+      'stops start-up in meta mode without %s',
+      (key) => {
+        const settings: Record<string, string> = { ...production, ...metaSettings };
+        delete settings[key];
+        expect(() => loadEnv(settings)).toThrow(new RegExp(`${key}: Required when WHATSAPP_MODE`));
+      },
+    );
+
+    it('refuses the fake’s app secret placeholder in production', () => {
+      expect(() =>
+        loadEnv({
+          ...production,
+          ...metaSettings,
+          WHATSAPP_APP_SECRET: DEVELOPMENT_WHATSAPP_APP_SECRET,
+        }),
+      ).toThrow(/WHATSAPP_APP_SECRET: Is the public development placeholder/);
+    });
+
+    it('accepts meta mode with every key in production', () => {
+      expect(loadEnv({ ...production, ...metaSettings }).WHATSAPP_MODE).toBe('meta');
+    });
+
+    it('rejects a token key that is not 32 bytes without printing it', () => {
+      const shortKey = randomBytes(16).toString('base64');
+      try {
+        loadEnv({ ...validEnv, WHATSAPP_TOKEN_KEY: shortKey });
+        expect.unreachable('loadEnv should have thrown');
+      } catch (error) {
+        expect(String(error)).toContain('WHATSAPP_TOKEN_KEY');
+        expect(String(error)).not.toContain(shortKey);
+      }
+    });
+  });
 
   it('accepts real-looking secrets in production', () => {
     expect(loadEnv(production).NODE_ENV).toBe('production');

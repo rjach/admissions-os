@@ -41,6 +41,78 @@ const AiEnvShape = {
   AI_MONTHLY_BUDGET_MINOR_UNITS: z.coerce.number().int().nonnegative().optional(),
 };
 
+/**
+ * Placeholders for the WhatsApp fake (`WHATSAPP_MODE=fake`), so local work needs no Meta app.
+ * Public, and the fake is refused in production, so they never protect real data.
+ */
+export const DEVELOPMENT_WHATSAPP_APP_SECRET = 'local-development-whatsapp-app-secret';
+export const DEVELOPMENT_WHATSAPP_VERIFY_TOKEN = 'local-development-whatsapp-verify-token';
+export const DEVELOPMENT_WHATSAPP_TOKEN_KEY = 'bG9jYWwtZGV2LXdoYXRzYXBwLXRva2VuLWtleS0hISE=';
+const MIN_WHATSAPP_SECRET_LENGTH = 16;
+// Meta's IDs (app, Embedded Signup configuration) are decimal digits.
+const META_ID_PATTERN = /^\d{1,30}$/;
+// Graph API versions look like v23.0. Which version to use is the founder's choice when the app exists.
+const GRAPH_VERSION_PATTERN = /^v\d{1,3}\.\d{1,2}$/;
+
+/** A 32-byte key as base64, the form AUTH_ENCRYPTION_KEY and WHATSAPP_TOKEN_KEY take. */
+const EncryptionKeySchema = z.string().transform((value, context) => {
+  const key = parseEncryptionKey(value);
+  if (key) return key;
+  context.addIssue({ code: 'custom', message: 'Must be 32 bytes, base64 encoded' });
+  return z.NEVER;
+});
+
+/**
+ * WhatsApp (Release 1, area 9). `fake`: an in-memory gateway for development and tests,
+ * refused in production. `meta`: the Graph API; every key below is then required. Unset in
+ * production: WhatsApp is not set up, connecting answers `unavailable` and the webhook refuses
+ * every request.
+ */
+const WhatsAppEnvShape = {
+  WHATSAPP_MODE: z.enum(['fake', 'meta']).optional(),
+  WHATSAPP_APP_ID: z.string().regex(META_ID_PATTERN).optional(),
+  WHATSAPP_APP_SECRET: z.string().min(MIN_WHATSAPP_SECRET_LENGTH).optional(),
+  WHATSAPP_CONFIG_ID: z.string().regex(META_ID_PATTERN).optional(),
+  WHATSAPP_GRAPH_VERSION: z.string().regex(GRAPH_VERSION_PATTERN).optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().min(MIN_WHATSAPP_SECRET_LENGTH).optional(),
+  WHATSAPP_TOKEN_KEY: EncryptionKeySchema.optional(),
+  // Where Meta reaches this API from the internet. Webhook callback URLs are built from it.
+  PUBLIC_API_ORIGIN: z.url().optional(),
+};
+
+const WHATSAPP_META_REQUIRED = [
+  'WHATSAPP_APP_ID',
+  'WHATSAPP_APP_SECRET',
+  'WHATSAPP_CONFIG_ID',
+  'WHATSAPP_GRAPH_VERSION',
+  'WHATSAPP_WEBHOOK_VERIFY_TOKEN',
+  'WHATSAPP_TOKEN_KEY',
+  'PUBLIC_API_ORIGIN',
+] as const;
+
+/**
+ * The WhatsApp mode in effect, and the fake's placeholders. Outside production the fake is
+ * the default, so local work and tests need no Meta app; in production nothing is assumed.
+ */
+function whatsAppDefaults(env: {
+  NODE_ENV: 'development' | 'test' | 'production';
+  WHATSAPP_MODE?: 'fake' | 'meta' | undefined;
+  WHATSAPP_APP_SECRET?: string | undefined;
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN?: string | undefined;
+  WHATSAPP_TOKEN_KEY?: Buffer | undefined;
+}) {
+  const mode = env.WHATSAPP_MODE ?? (env.NODE_ENV === 'production' ? 'off' : 'fake');
+  if (mode !== 'fake') return { WHATSAPP_MODE: mode };
+  return {
+    WHATSAPP_MODE: mode,
+    WHATSAPP_APP_SECRET: env.WHATSAPP_APP_SECRET ?? DEVELOPMENT_WHATSAPP_APP_SECRET,
+    WHATSAPP_WEBHOOK_VERIFY_TOKEN:
+      env.WHATSAPP_WEBHOOK_VERIFY_TOKEN ?? DEVELOPMENT_WHATSAPP_VERIFY_TOKEN,
+    WHATSAPP_TOKEN_KEY:
+      env.WHATSAPP_TOKEN_KEY ?? Buffer.from(DEVELOPMENT_WHATSAPP_TOKEN_KEY, 'base64'),
+  };
+}
+
 const MAX_TCP_PORT = 65_535;
 const MAX_JOB_CONCURRENCY = 16;
 const DEFAULT_JOB_CONCURRENCY = 2;
@@ -67,12 +139,7 @@ const EnvSchema = z
     PORTAL_CODE_DELIVERY: z.enum(['file', 'none']).optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
-    AUTH_ENCRYPTION_KEY: z.string().transform((value, context) => {
-      const key = parseEncryptionKey(value);
-      if (key) return key;
-      context.addIssue({ code: 'custom', message: 'Must be 32 bytes, base64 encoded' });
-      return z.NEVER;
-    }),
+    AUTH_ENCRYPTION_KEY: EncryptionKeySchema,
     // Checks new passwords against the Have I Been Pwned range API. Off only where there is no network.
     PASSWORD_BREACH_CHECK: z.enum(['on', 'off']).default('on'),
     // How many proxies sit in front of the API. The client address is read that
@@ -90,6 +157,7 @@ const EnvSchema = z
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
     ...AiEnvShape,
+    ...WhatsAppEnvShape,
 
     // clamd, the malware scanner. Without it every upload stays in quarantine.
     CLAMAV_HOST: z.string().min(1).optional(),
@@ -115,7 +183,43 @@ const EnvSchema = z
         message: 'Required when ANTHROPIC_API_KEY is set',
       });
     }
+    if (env.WHATSAPP_MODE === 'meta') {
+      // Fail at start-up, not on the first message: a half-configured Meta app would drop events.
+      for (const key of WHATSAPP_META_REQUIRED) {
+        if (env[key] === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when WHATSAPP_MODE is meta',
+          });
+        }
+      }
+    }
     if (env.NODE_ENV !== 'production') return;
+    if (env.WHATSAPP_MODE === 'fake') {
+      context.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_MODE'],
+        message: 'The WhatsApp fake is for development only',
+      });
+    }
+    const whatsAppPlaceholders = [
+      ['WHATSAPP_APP_SECRET', env.WHATSAPP_APP_SECRET === DEVELOPMENT_WHATSAPP_APP_SECRET],
+      [
+        'WHATSAPP_WEBHOOK_VERIFY_TOKEN',
+        env.WHATSAPP_WEBHOOK_VERIFY_TOKEN === DEVELOPMENT_WHATSAPP_VERIFY_TOKEN,
+      ],
+      [
+        'WHATSAPP_TOKEN_KEY',
+        env.WHATSAPP_TOKEN_KEY?.equals(Buffer.from(DEVELOPMENT_WHATSAPP_TOKEN_KEY, 'base64')) ??
+          false,
+      ],
+    ] as const;
+    for (const [key, isPlaceholder] of whatsAppPlaceholders) {
+      if (isPlaceholder) {
+        context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });
+      }
+    }
     if (env.PORTAL_CODE_DELIVERY === 'file') {
       context.addIssue({
         code: 'custom',
@@ -166,6 +270,7 @@ const EnvSchema = z
   })
   .transform((env) => ({
     ...env,
+    ...whatsAppDefaults(env),
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
     JOB_WORKERS: env.JOB_WORKERS ?? ('on' as const),
     PORTAL_CODE_DELIVERY:
