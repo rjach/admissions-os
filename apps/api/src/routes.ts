@@ -157,7 +157,13 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...feeRoutes({ clock, packs: dependencies.packs }),
     ...complianceRoutes({ storage: dependencies.storage, packs: dependencies.packs, clock }),
     ...portalStaffRoutes({ clock, portalOrigin: dependencies.portal?.origin, fieldKey }),
-    ...messagingRoutes({ setup: dependencies.whatsApp ?? { mode: 'off' }, fieldKey, clock }),
+    ...messagingRoutes({
+      setup: dependencies.whatsApp ?? { mode: 'off' },
+      fieldKey,
+      clock,
+      portalOrigin: dependencies.portal?.origin,
+      ai: dependencies.ai,
+    }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];

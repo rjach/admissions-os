@@ -12,7 +12,13 @@ import { deriveFieldKey } from '../platform/field-encryption';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
 import { createLogger } from '../platform/logger';
 import type { Scanner } from '../platform/storage/clamav';
-import { buildAuthApp, FROM_WEB_APP, TestClock, uniqueSuffix } from './auth-harness';
+import {
+  buildAuthApp,
+  documentTestDependencies,
+  FROM_WEB_APP,
+  TestClock,
+  uniqueSuffix,
+} from './auth-harness';
 import { createFakeStorage, fakeScanner, type FakeStorage } from './fake-storage';
 
 /**
@@ -159,6 +165,8 @@ export async function buildSessionApp(
     ...messagingJobs({
       setup: options.whatsApp ?? { mode: 'off' },
       fieldKey: deriveFieldKey(encryptionKey),
+      packs: (await documentTestDependencies(logger)).packs,
+      ...(options.ai ? { ai: options.ai } : {}),
     }),
   ]);
   const runJobs = (...orgIds: string[]) =>

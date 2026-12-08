@@ -1,0 +1,901 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type { Role } from '@aos/shared';
+import { deriveFieldKey } from '../../platform/field-encryption';
+import { auditActionsOf } from '../../test/fake-tenant';
+import {
+  actorAs,
+  call,
+  describeRouteContracts,
+  fakeWithMember,
+  ME,
+  OTHER_MEMBER,
+  RECORD,
+  type Fake,
+} from '../../test/route-contract';
+import { SYNTHETIC } from '../../test/synthetic';
+import { createFakeWhatsAppGateway } from './fake-whatsapp-gateway';
+import { messagingRoutes } from './index';
+import { PENDING_META_ID_PREFIX } from './send.service';
+import { deriveWhatsAppTokenKey } from './whatsapp-token';
+
+const NOW = new Date('2026-12-09T06:00:00.000Z');
+const HOUR_MS = 3_600_000;
+const CHANNEL = '777777777777777777777777';
+const STUDENT = '888888888888888888888888';
+const TEMPLATE = '999999999999999999999999';
+const MESSAGE = '555555555555555555555555';
+const SUGGESTION = '444444444444444444444444';
+const WABA = '300000000000003';
+const PORTAL_ORIGIN = 'http://localhost:5174';
+const BASE = `/inbox/conversations/${RECORD}`;
+
+const routes = messagingRoutes({
+  setup: {
+    mode: 'fake',
+    gateway: createFakeWhatsAppGateway(),
+    appSecret: 'synthetic-app-secret-0000',
+    verifyToken: 'synthetic-verify-token-0000',
+    tokenKey: deriveWhatsAppTokenKey(randomBytes(32)),
+    callbackOrigin: 'http://localhost:4000',
+    redirectUri: 'http://localhost:5173/settings/whatsapp/callback',
+  },
+  fieldKey: deriveFieldKey(randomBytes(32)),
+  clock: () => NOW,
+  portalOrigin: PORTAL_ORIGIN,
+  ai: undefined,
+});
+
+const noPortalRoutes = messagingRoutes({
+  setup: { mode: 'off' },
+  fieldKey: deriveFieldKey(randomBytes(32)),
+  clock: () => NOW,
+});
+
+const PARAMS_ECHO = {
+  url: `/inbox/conversations/${SYNTHETIC.passportNumber}`,
+  echo: SYNTHETIC.passportNumber,
+};
+
+describeRouteContracts(routes, [
+  {
+    name: 'GET /inbox/conversations',
+    method: 'GET',
+    url: '/inbox/conversations',
+    action: 'inbox.read',
+    invalid: {
+      url: `/inbox/conversations?view=${SYNTHETIC.passportNumber}`,
+      echo: SYNTHETIC.passportNumber,
+    },
+  },
+  {
+    name: 'GET one conversation',
+    method: 'GET',
+    url: BASE,
+    action: 'inbox.read',
+    invalid: PARAMS_ECHO,
+    readsRecord: true,
+  },
+  {
+    name: 'GET messages',
+    method: 'GET',
+    url: `${BASE}/messages`,
+    action: 'inbox.read',
+    invalid: {
+      url: `${BASE}/messages?cursor=${SYNTHETIC.passportNumber}`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'GET notes',
+    method: 'GET',
+    url: `${BASE}/notes`,
+    action: 'inbox.read',
+    invalid: {
+      url: `${BASE}/notes?cursor=${SYNTHETIC.passportNumber}`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST read',
+    method: 'POST',
+    url: `${BASE}/read`,
+    action: 'inbox.read',
+    invalid: {
+      url: `/inbox/conversations/${SYNTHETIC.passportNumber}/read`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST messages',
+    method: 'POST',
+    url: `${BASE}/messages`,
+    action: 'inbox.reply',
+    body: { kind: 'text', text: 'Synthetic reply' },
+    invalid: {
+      body: { kind: 'text', text: 'Synthetic reply', extra: SYNTHETIC.passportNumber },
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST upload-link',
+    method: 'POST',
+    url: `${BASE}/upload-link`,
+    action: 'inbox.reply',
+    invalid: {
+      url: `/inbox/conversations/${SYNTHETIC.passportNumber}/upload-link`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'GET templates',
+    method: 'GET',
+    url: `${BASE}/templates`,
+    action: 'inbox.reply',
+    invalid: {
+      url: `/inbox/conversations/${SYNTHETIC.passportNumber}/templates`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST assign',
+    method: 'POST',
+    url: `${BASE}/assign`,
+    action: 'inbox.assign',
+    body: { memberId: null },
+    invalid: { body: { memberId: SYNTHETIC.passportNumber }, echo: SYNTHETIC.passportNumber },
+    readsRecord: true,
+  },
+  {
+    name: 'POST notes',
+    method: 'POST',
+    url: `${BASE}/notes`,
+    action: 'inbox.update',
+    body: { text: 'Synthetic note' },
+    invalid: {
+      body: { text: 'Synthetic note', extra: SYNTHETIC.passportNumber },
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST link',
+    method: 'POST',
+    url: `${BASE}/link`,
+    action: 'inbox.update',
+    body: { kind: 'none' },
+    invalid: {
+      body: { kind: 'student', studentId: SYNTHETIC.passportNumber },
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST opt-in',
+    method: 'POST',
+    url: `${BASE}/opt-in`,
+    action: 'inbox.update',
+    body: { source: 'in_person' },
+    invalid: { body: { source: SYNTHETIC.passportNumber }, echo: SYNTHETIC.passportNumber },
+    readsRecord: true,
+  },
+  {
+    name: 'POST opt-out',
+    method: 'POST',
+    url: `${BASE}/opt-out`,
+    action: 'inbox.update',
+    invalid: {
+      url: `/inbox/conversations/${SYNTHETIC.passportNumber}/opt-out`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST close',
+    method: 'POST',
+    url: `${BASE}/close`,
+    action: 'inbox.update',
+    invalid: {
+      url: `/inbox/conversations/${SYNTHETIC.passportNumber}/close`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST reopen',
+    method: 'POST',
+    url: `${BASE}/reopen`,
+    action: 'inbox.update',
+    invalid: {
+      url: `/inbox/conversations/${SYNTHETIC.passportNumber}/reopen`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST suggestions',
+    method: 'POST',
+    url: `${BASE}/suggestions`,
+    action: 'inbox.suggest',
+    body: { kind: 'reply' },
+    invalid: { body: { kind: SYNTHETIC.passportNumber }, echo: SYNTHETIC.passportNumber },
+    readsRecord: true,
+  },
+  {
+    name: 'GET one suggestion',
+    method: 'GET',
+    url: `${BASE}/suggestions/${SUGGESTION}`,
+    action: 'inbox.suggest',
+    invalid: {
+      url: `${BASE}/suggestions/${SYNTHETIC.passportNumber}`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST template sync',
+    method: 'POST',
+    url: '/settings/whatsapp/templates/sync',
+    action: 'whatsapp.manage',
+    body: { channelAccountId: CHANNEL },
+    invalid: {
+      body: { channelAccountId: SYNTHETIC.passportNumber },
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'GET template sync',
+    method: 'GET',
+    url: `/settings/whatsapp/templates/sync/${CHANNEL}`,
+    action: 'whatsapp.read',
+    invalid: {
+      url: `/settings/whatsapp/templates/sync/${SYNTHETIC.passportNumber}`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+]);
+
+interface ConversationOptions {
+  lastInboundAt?: Date | null;
+  optInAt?: Date | null;
+  studentId?: string | null;
+  assignedMemberId?: string | null;
+  channelStatus?: 'connected' | 'disconnected';
+}
+
+/** A fake holding one visible conversation on a connected number. */
+function withConversation(options: ConversationOptions = {}): Fake {
+  const fake = fakeWithMember();
+  const core = {
+    id: RECORD,
+    channelAccountId: CHANNEL,
+    contactWaId: '0009800000001',
+    leadId: null,
+    studentId: options.studentId === undefined ? null : options.studentId,
+    assignedMemberId: options.assignedMemberId ?? null,
+    lastInboundAt:
+      options.lastInboundAt === undefined
+        ? new Date(NOW.getTime() - HOUR_MS)
+        : options.lastInboundAt,
+    optInAt: options.optInAt ?? null,
+    status: 'open',
+  };
+  fake.tenant.conversation?.findFirst?.mockResolvedValue(core);
+  fake.tenant.conversation?.findUniqueOrThrow?.mockResolvedValue({
+    ...core,
+    contactPhone: SYNTHETIC.phone,
+    profileName: SYNTHETIC.studentName,
+    unreadCount: 2,
+    lastMessageAt: NOW,
+    documentReceived: true,
+    optInSource: null,
+    optInRecordedByMemberId: null,
+    createdAt: NOW,
+    secretInternalField: 'must-not-leave',
+  });
+  const channel = {
+    id: CHANNEL,
+    wabaId: WABA,
+    displayNumber: '+000 0000 0000',
+    status: options.channelStatus ?? 'connected',
+  };
+  fake.tenant.channelAccount?.findUniqueOrThrow?.mockResolvedValue(channel);
+  fake.tenant.channelAccount?.findUnique?.mockResolvedValue(channel);
+  fake.tenant.job?.create?.mockResolvedValue({ id: SUGGESTION });
+  fake.tenant.message?.create?.mockImplementation((args: { data: Record<string, unknown> }) =>
+    Promise.resolve({
+      id: MESSAGE,
+      direction: 'outbound',
+      type: args.data.type,
+      text: args.data.text,
+      templateName: args.data.templateName,
+      templateLanguage: args.data.templateLanguage,
+      sentAt: NOW,
+      deliveryState: 'queued',
+      deliveryErrorCode: null,
+      sendFailureCode: null,
+      sentByMemberId: ME,
+      mediaMimeType: null,
+      mediaSizeBytes: null,
+      metaMessageId: args.data.metaMessageId,
+    }),
+  );
+  return fake;
+}
+
+function createdMessage(fake: Fake) {
+  return fake.tenant.message?.create?.mock.calls[0]?.[0] as { data: Record<string, unknown> };
+}
+
+function queuedJobKinds(fake: Fake): string[] {
+  return (fake.tenant.job?.create?.mock.calls ?? []).map(
+    (args: unknown[]) => (args[0] as { data: { kind: string } }).data.kind,
+  );
+}
+
+describe('GET one conversation', () => {
+  it('returns the window computed now, what can be sent, and only schema fields', async () => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('owner'), { method: 'GET', url: BASE });
+    const body = response.json<Record<string, unknown>>();
+    expect(body).toMatchObject({
+      id: RECORD,
+      window: { open: true, closesAt: '2026-12-10T05:00:00.000Z' },
+      textAllowed: true,
+      templatesAllowed: true,
+      documentReceived: true,
+      uploadLink: { available: false, blockedBy: 'not_linked_to_student' },
+      assistance: { available: false, blockedBy: 'not_linked_to_student' },
+      optIn: null,
+    });
+    expect(response.body).not.toContain('must-not-leave');
+    expect(response.body).not.toContain('0009800000001');
+    expect(Object.keys(body)).not.toContain('contactWaId');
+  });
+
+  it('reports the window closed exactly 24 hours after the contact last wrote', async () => {
+    const fake = withConversation({ lastInboundAt: new Date(NOW.getTime() - 24 * HOUR_MS) });
+    const response = await call(routes, fake, actorAs('owner'), { method: 'GET', url: BASE });
+    expect(response.json()).toMatchObject({
+      window: { open: false },
+      textAllowed: false,
+      templatesAllowed: false,
+    });
+  });
+});
+
+describe('GET /inbox/conversations', () => {
+  it('returns a cursor when there is another page, and names the linked student', async () => {
+    const fake = fakeWithMember();
+    const row = (id: string, minutesAgo: number) => ({
+      id,
+      status: 'open',
+      contactPhone: SYNTHETIC.phone,
+      profileName: null,
+      leadId: null,
+      studentId: STUDENT,
+      assignedMemberId: null,
+      unreadCount: 0,
+      lastMessageAt: new Date(NOW.getTime() - minutesAgo * 60_000),
+      lastInboundAt: null,
+      documentReceived: false,
+    });
+    fake.tenant.conversation?.findMany?.mockResolvedValue([
+      row('111111111111111111111111', 1),
+      row('222222222222222222222222', 2),
+    ]);
+    fake.tenant.student?.findMany?.mockResolvedValue([
+      { id: STUDENT, fullName: SYNTHETIC.studentName },
+    ]);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/inbox/conversations?limit=1',
+    });
+    const body = response.json<{ items: { link: unknown }[]; nextCursor: string }>();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]?.link).toEqual({
+      kind: 'student',
+      id: STUDENT,
+      name: SYNTHETIC.studentName,
+    });
+    expect(body.nextCursor).toBe(`${String(NOW.getTime() - 60_000)}_111111111111111111111111`);
+  });
+
+  it('filters "mine" to conversations assigned to the person', async () => {
+    const fake = fakeWithMember();
+    await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/inbox/conversations?view=mine&status=closed',
+    });
+    const where = (fake.tenant.conversation?.findMany?.mock.calls[0]?.[0] as { where: unknown })
+      .where;
+    expect(where).toEqual({ AND: [{ status: 'closed' }, { assignedMemberId: ME }, {}] });
+  });
+});
+
+describe('POST read', () => {
+  it('sets the unread count to zero and audits it', async () => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('front_desk'), {
+      method: 'POST',
+      url: `${BASE}/read`,
+    });
+    expect(response.json()).toEqual({ conversationId: RECORD });
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { unreadCount: 0 } }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.mark_read']);
+  });
+});
+
+describe('POST messages', () => {
+  it('saves text as queued, queues the send job and audits, without Meta’s placeholder ID', async () => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('counsellor'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply' },
+    });
+    expect(response.json()).toMatchObject({
+      id: MESSAGE,
+      text: 'Synthetic reply',
+      deliveryState: 'queued',
+      failure: null,
+    });
+    expect(response.body).not.toContain(PENDING_META_ID_PREFIX);
+    expect(createdMessage(fake).data).toMatchObject({
+      deliveryState: 'queued',
+      sentByMemberId: ME,
+    });
+    expect(queuedJobKinds(fake)).toEqual(['whatsapp.send']);
+    expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp_message.send']);
+  });
+
+  it('refuses text once the 24-hour window has closed', async () => {
+    const fake = withConversation({ lastInboundAt: new Date(NOW.getTime() - 24 * HOUR_MS) });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'whatsapp_window_closed' } });
+    expect(fake.tenant.message?.create).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('refuses text when the contact has never written', async () => {
+    const fake = withConversation({ lastInboundAt: null });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'whatsapp_window_closed' } });
+  });
+
+  it('refuses any send on a disconnected number', async () => {
+    const fake = withConversation({ channelStatus: 'disconnected' });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  describe('a template', () => {
+    function withTemplate(options: ConversationOptions, template: Record<string, unknown> = {}) {
+      const fake = withConversation(options);
+      fake.tenant.messageTemplate?.findUnique?.mockResolvedValue({
+        id: TEMPLATE,
+        wabaId: WABA,
+        name: 'synthetic_follow_up',
+        language: 'en_US',
+        status: 'approved',
+        bodyText: 'Hello {{1}}, this is a synthetic follow-up.',
+        parameterCount: 1,
+        ...template,
+      });
+      return fake;
+    }
+    const send = (fake: Fake, parameters: string[] = ['Synthetic']) =>
+      call(routes, fake, actorAs('owner'), {
+        method: 'POST',
+        url: `${BASE}/messages`,
+        body: { kind: 'template', templateId: TEMPLATE, parameters },
+      });
+    const closed = { lastInboundAt: new Date(NOW.getTime() - 25 * HOUR_MS) };
+
+    it('sends outside the window with opt-in recorded, with its body filled in', async () => {
+      const fake = withTemplate({ ...closed, optInAt: new Date('2026-12-01T00:00:00.000Z') });
+      const response = await send(fake);
+      expect(response.json()).toMatchObject({
+        text: 'Hello Synthetic, this is a synthetic follow-up.',
+        template: { name: 'synthetic_follow_up', language: 'en_US' },
+      });
+      expect(createdMessage(fake).data).toMatchObject({ templateParameters: ['Synthetic'] });
+    });
+
+    it('sends inside the window without opt-in', async () => {
+      const response = await send(withTemplate({}));
+      expect(response.statusCode).toBe(200);
+    });
+
+    it('refuses outside the window without opt-in', async () => {
+      const response = await send(withTemplate(closed));
+      expect(response.json()).toMatchObject({ error: { code: 'whatsapp_opt_in_missing' } });
+    });
+
+    it('refuses a template Meta has not approved', async () => {
+      const response = await send(withTemplate({}, { status: 'pending' }));
+      expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    });
+
+    it('refuses the wrong number of variables, without echoing them', async () => {
+      const response = await send(withTemplate({}), [SYNTHETIC.studentName, 'Second']);
+      expect(response.json()).toMatchObject({
+        error: { code: 'invalid_input', issues: [{ path: 'body.parameters' }] },
+      });
+      expect(response.body).not.toContain(SYNTHETIC.studentName);
+    });
+
+    it('answers not_found for a template of another number’s account', async () => {
+      const response = await send(withTemplate({}, { wabaId: '300000000000999' }));
+      expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    });
+  });
+});
+
+describe('POST upload-link', () => {
+  const post = (fake: Fake, routeList = routes) =>
+    call(routeList, fake, actorAs('owner'), { method: 'POST', url: `${BASE}/upload-link` });
+
+  it('sends the portal sign-in link, clears the document-received flag and audits', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    fake.tenant.portalAccount?.findFirst?.mockResolvedValue({ id: OTHER_MEMBER });
+    const response = await post(fake);
+    expect(response.json<{ text: string }>().text).toContain(`${PORTAL_ORIGIN}/sign-in/`);
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { documentReceived: false } }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp_message.upload_link']);
+  });
+
+  it.each([
+    ['not linked to a student', {}, true, 'whatsapp_not_linked_to_student'],
+    ['a student with no portal account', { studentId: STUDENT }, false, 'portal_account_missing'],
+    [
+      'a closed window',
+      { studentId: STUDENT, lastInboundAt: new Date(NOW.getTime() - 24 * HOUR_MS) },
+      true,
+      'whatsapp_window_closed',
+    ],
+  ] as const)('refuses for %s', async (_label, options, hasAccount, code) => {
+    const fake = withConversation(options);
+    if (hasAccount) fake.tenant.portalAccount?.findFirst?.mockResolvedValue({ id: OTHER_MEMBER });
+    const response = await post(fake);
+    expect(response.json()).toMatchObject({ error: { code } });
+    expect(fake.tenant.message?.create).not.toHaveBeenCalled();
+  });
+
+  it('answers unavailable when the portal is off', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    const response = await post(fake, noPortalRoutes);
+    expect(response.json()).toMatchObject({ error: { code: 'unavailable' } });
+  });
+});
+
+describe('GET templates', () => {
+  it('lists this number’s templates and whether one may be sent now', async () => {
+    const fake = withConversation();
+    fake.tenant.messageTemplate?.findMany?.mockResolvedValue([
+      {
+        id: TEMPLATE,
+        name: 'synthetic_follow_up',
+        language: 'en_US',
+        category: 'utility',
+        status: 'approved',
+        bodyText: 'Hello {{1}}',
+        parameterCount: 1,
+        syncedAt: NOW,
+      },
+    ]);
+    const response = await call(routes, fake, actorAs('front_desk'), {
+      method: 'GET',
+      url: `${BASE}/templates`,
+    });
+    expect(response.json()).toEqual({
+      items: [
+        {
+          id: TEMPLATE,
+          name: 'synthetic_follow_up',
+          language: 'en_US',
+          category: 'utility',
+          status: 'approved',
+          bodyText: 'Hello {{1}}',
+          parameterCount: 1,
+          syncedAt: NOW.toISOString(),
+        },
+      ],
+      templatesAllowed: true,
+    });
+  });
+});
+
+describe('POST assign', () => {
+  const assign = (fake: Fake, role: Role, memberId: string | null) =>
+    call(routes, fake, actorAs(role), {
+      method: 'POST',
+      url: `${BASE}/assign`,
+      body: { memberId },
+    });
+
+  it('lets a counsellor take an unassigned conversation, and audits it', async () => {
+    const fake = withConversation();
+    const response = await assign(fake, 'counsellor', ME);
+    expect(response.json()).toEqual({ conversationId: RECORD });
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.assign']);
+  });
+
+  it('refuses a counsellor taking a conversation someone holds', async () => {
+    const fake = withConversation({ assignedMemberId: OTHER_MEMBER });
+    const response = await assign(fake, 'counsellor', ME);
+    expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
+  });
+
+  it('refuses a counsellor assigning someone else', async () => {
+    const response = await assign(withConversation(), 'counsellor', OTHER_MEMBER);
+    expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
+  });
+
+  it('answers conflict when another counsellor took it at the same moment', async () => {
+    const fake = withConversation();
+    fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await assign(fake, 'counsellor', ME);
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('lets a branch manager assign an active colleague who works the inbox', async () => {
+    const fake = withConversation({ assignedMemberId: ME });
+    fake.tenant.membership?.findUnique?.mockResolvedValue({
+      id: OTHER_MEMBER,
+      role: 'counsellor',
+      status: 'active',
+      branchIds: [],
+    });
+    const response = await assign(fake, 'branch_manager', OTHER_MEMBER);
+    expect(response.statusCode).toBe(200);
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { assignedMemberId: OTHER_MEMBER } }),
+    );
+  });
+
+  it('refuses a colleague whose role does not work the inbox', async () => {
+    const fake = withConversation();
+    fake.tenant.membership?.findUnique?.mockResolvedValue({
+      id: OTHER_MEMBER,
+      role: 'finance',
+      status: 'active',
+      branchIds: [],
+    });
+    const response = await assign(fake, 'owner', OTHER_MEMBER);
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+  });
+
+  it('answers not_found for a colleague who is not an active member here', async () => {
+    const response = await assign(withConversation(), 'owner', OTHER_MEMBER);
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+describe('POST notes', () => {
+  it('stores the note under the author and audits it', async () => {
+    const fake = withConversation();
+    fake.tenant.conversationNote?.create?.mockResolvedValue({
+      id: OTHER_MEMBER,
+      text: 'Synthetic note',
+      authorMemberId: ME,
+      createdAt: NOW,
+    });
+    const response = await call(routes, fake, actorAs('front_desk'), {
+      method: 'POST',
+      url: `${BASE}/notes`,
+      body: { text: 'Synthetic note' },
+    });
+    expect(response.json()).toMatchObject({ id: OTHER_MEMBER, text: 'Synthetic note' });
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation_note.create']);
+  });
+});
+
+describe('POST link', () => {
+  it('links to a student the person may see, bringing its lead, and audits it', async () => {
+    const fake = withConversation();
+    fake.tenant.student?.findFirst?.mockResolvedValue({ id: STUDENT, leadId: OTHER_MEMBER });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/link`,
+      body: { kind: 'student', studentId: STUDENT },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { studentId: STUDENT, leadId: OTHER_MEMBER } }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.link']);
+  });
+
+  it.each([
+    ['a student', { kind: 'student', studentId: STUDENT }],
+    ['a lead', { kind: 'lead', leadId: STUDENT }],
+  ])('answers not_found for %s it cannot load, as for another organisation', async (_l, body) => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/link`,
+      body,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    expect(fake.tenant.conversation?.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST opt-in and opt-out', () => {
+  it('records the source, the time and who recorded it, and audits it', async () => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('front_desk'), {
+      method: 'POST',
+      url: `${BASE}/opt-in`,
+      body: { source: 'paper_form', agreedAt: '2026-12-01T00:00:00.000Z' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          optInAt: new Date('2026-12-01T00:00:00.000Z'),
+          optInSource: 'paper_form',
+          optInRecordedByMemberId: ME,
+        },
+      }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.opt_in']);
+  });
+
+  it('refuses an opt-in time later than now', async () => {
+    const response = await call(routes, withConversation(), actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/opt-in`,
+      body: { source: 'in_person', agreedAt: '2026-12-09T07:00:00.000Z' },
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.agreedAt' }] },
+    });
+  });
+
+  it('removes a recorded opt-in, and audits it', async () => {
+    const fake = withConversation({ optInAt: NOW });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/opt-out`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.opt_out']);
+  });
+
+  it('answers conflict to an opt-out with no opt-in recorded', async () => {
+    const response = await call(routes, withConversation(), actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/opt-out`,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+});
+
+describe('POST close and reopen', () => {
+  it.each([
+    ['close', 'conversation.close'],
+    ['reopen', 'conversation.reopen'],
+  ])('%s changes the status and audits it', async (path, action) => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('counsellor'), {
+      method: 'POST',
+      url: `${BASE}/${path}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual([action]);
+  });
+
+  it('answers conflict when it is already in that state', async () => {
+    const fake = withConversation();
+    fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/close`,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+});
+
+describe('suggestions', () => {
+  it('refuses a conversation not linked to a student', async () => {
+    const response = await call(routes, withConversation(), actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/suggestions`,
+      body: { kind: 'reply' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'whatsapp_not_linked_to_student' } });
+  });
+
+  it('answers ai_unavailable when the server has no AI', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/suggestions`,
+      body: { kind: 'summary' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'ai_unavailable' } });
+    expect(fake.tenant.inboxSuggestion?.create).not.toHaveBeenCalled();
+  });
+
+  it('returns a stored suggestion marked AI-produced, with only schema fields', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    fake.tenant.inboxSuggestion?.findFirst?.mockResolvedValue({
+      id: SUGGESTION,
+      kind: 'reply',
+      status: 'ready',
+      outcome: 'reply',
+      text: 'A synthetic draft.',
+      declineReason: null,
+      instructionsFound: false,
+      failureCode: null,
+      createdAt: NOW,
+      aiRunId: 'must-not-leave',
+    });
+    const response = await call(routes, fake, actorAs('counsellor'), {
+      method: 'GET',
+      url: `${BASE}/suggestions/${SUGGESTION}`,
+    });
+    expect(response.json()).toEqual({
+      id: SUGGESTION,
+      kind: 'reply',
+      status: 'ready',
+      outcome: 'reply',
+      text: 'A synthetic draft.',
+      declineReason: null,
+      instructionsFound: false,
+      failure: null,
+      aiProduced: true,
+      createdAt: NOW.toISOString(),
+    });
+  });
+});
+
+describe('template sync', () => {
+  it('queues one sync for a connected number and audits the request', async () => {
+    const fake = withConversation();
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: '/settings/whatsapp/templates/sync',
+      body: { channelAccountId: CHANNEL },
+    });
+    expect(response.json()).toMatchObject({ channelAccountId: CHANNEL, templateCount: 0 });
+    expect(queuedJobKinds(fake)).toEqual(['whatsapp.template_sync']);
+    expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp.template_sync_request']);
+  });
+
+  it('answers conflict for a disconnected number', async () => {
+    const fake = withConversation({ channelStatus: 'disconnected' });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: '/settings/whatsapp/templates/sync',
+      body: { channelAccountId: CHANNEL },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+});

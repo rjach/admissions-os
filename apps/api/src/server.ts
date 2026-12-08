@@ -123,7 +123,7 @@ async function main(): Promise<void> {
           ai,
         }),
         ...complianceJobs({ storage, scan, logger }),
-        ...messagingJobs({ setup: whatsApp, fieldKey }),
+        ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
       ]),
       recurring: complianceRecurringJobs,
       logger,
