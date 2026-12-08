@@ -16,6 +16,7 @@ import {
   type RecordLeadContactBody,
   type UpdateLeadBody,
 } from '@aos/shared';
+import { SYSTEM_ACTOR_ID } from '../../platform/audit/audit';
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import type { FieldKey } from '../../platform/field-encryption';
@@ -358,6 +359,99 @@ export async function createLead(
     if (isUniqueViolation(error)) throw new AppError('conflict', DUPLICATE_PHONE);
     throw error;
   }
+}
+
+/** A WhatsApp lead's name when the contact set no profile name. Fixed text, not personal data. */
+export const WHATSAPP_LEAD_FALLBACK_NAME = 'WhatsApp enquiry';
+
+/** A WhatsApp sender, as the inbound job knows them. */
+export interface WhatsAppContact {
+  /** `+` and the WhatsApp ID. */
+  phone: string;
+  /** The name the contact set in WhatsApp, if any. */
+  profileName: string | null;
+}
+
+/** The lead a sender's number belongs to. */
+export interface MatchedLead {
+  leadId: string;
+  /** Set when the lead was converted: the conversation belongs with the student too. */
+  studentId: string | null;
+  created: boolean;
+}
+
+/**
+ * Finds the lead for each WhatsApp sender by phone number, and creates one for
+ * a number no lead has (workflow 1: duplicates merge, never fork). A new lead
+ * is in the connected number's office, source `whatsapp`, stage `new`, with no
+ * owner (routing is Release 2), named as the contact named themselves in
+ * WhatsApp, and created by the system. First and last contact stay empty: they
+ * record a colleague's contact, not the enquiry.
+ *
+ * Two jobs creating the same number at once: the unique phone key index keeps
+ * one lead, and the other job's transaction fails and is retried.
+ *
+ * @param db - The tenant client in the job's transaction
+ * @param orgId - The job's organisation
+ * @param branchId - The connected number's office
+ * @param contacts - The senders; a bounded list from one delivery
+ * @returns The lead for each sender, by phone key
+ */
+export async function matchOrCreateWhatsAppLeads(
+  db: TenantTransaction,
+  orgId: string,
+  branchId: string,
+  contacts: readonly WhatsAppContact[],
+): Promise<Map<string, MatchedLead>> {
+  const byKey = new Map(contacts.map((contact) => [phoneKey(contact.phone), contact]));
+  const keys = [...byKey.keys()];
+  const matched = new Map<string, MatchedLead>();
+  if (keys.length === 0) return matched;
+  const existing = await db.lead.findMany({
+    where: { phoneKey: { in: keys } },
+    select: { id: true, phoneKey: true, studentId: true },
+  });
+  for (const lead of existing) {
+    matched.set(lead.phoneKey, { leadId: lead.id, studentId: lead.studentId, created: false });
+  }
+  const missing = keys.filter((key) => !matched.has(key));
+  if (missing.length === 0) return matched;
+  await db.lead.createMany({
+    data: missing.map((key) => {
+      const contact = byKey.get(key);
+      return {
+        orgId,
+        branchId,
+        fullName: contact?.profileName ?? WHATSAPP_LEAD_FALLBACK_NAME,
+        phone: contact?.phone ?? key,
+        phoneKey: key,
+        email: null,
+        source: 'whatsapp' as const,
+        campaign: null,
+        stage: 'new' as const,
+        ownerMemberId: null,
+        destinationCountry: null,
+        preferredIntake: null,
+        levelSought: null,
+        firstContactAt: null,
+        lastContactAt: null,
+        lastContactChannel: null,
+        nextAction: null,
+        nextActionDueAt: null,
+        studentId: null,
+        // Nobody on staff made it: the contact's message did.
+        createdByMemberId: SYSTEM_ACTOR_ID,
+      };
+    }),
+  });
+  const created = await db.lead.findMany({
+    where: { phoneKey: { in: missing } },
+    select: { id: true, phoneKey: true },
+  });
+  for (const lead of created) {
+    matched.set(lead.phoneKey, { leadId: lead.id, studentId: null, created: true });
+  }
+  return matched;
 }
 
 async function assertPhoneFree(db: TenantTransaction, key: string, leadId: string): Promise<void> {
