@@ -72,7 +72,8 @@ export const FILE_APPROVAL_BLOCKER_LABELS: Record<string, string> = {
 
 /** A stage move refused because a step a named person completes is not done. */
 export const GATE_LABELS: Record<StudentStageGate, string> = {
-  current_consent: 'The student or their guardian must give consent first.',
+  current_consent:
+    'The student or their guardian must give consent first, in the portal or on a paper form you record.',
   signed_agreement: 'The service agreement must be signed first.',
   file_approval: 'The documents file must be approved first.',
   coe_issued: 'An application must have its CoE issued first.',
