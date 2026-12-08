@@ -1,0 +1,124 @@
+import type {
+  DeliveryState,
+  INBOX_SUGGESTION_DECLINE_REASONS,
+  INBOX_SUGGESTION_FAILURES,
+  InboxAssistanceBlock,
+  OptInSource,
+  SEND_FAILURES,
+  UploadLinkBlock,
+} from '@aos/shared';
+
+/**
+ * How the WhatsApp inbox names codes from the API (Release 1, area 9). Whole
+ * sentences, so each can be translated as one (claims-and-wording.md).
+ */
+
+type SendFailure = (typeof SEND_FAILURES)[number];
+type SuggestionFailure = (typeof INBOX_SUGGESTION_FAILURES)[number];
+type DeclineReason = (typeof INBOX_SUGGESTION_DECLINE_REASONS)[number];
+
+/** Said beside every outbound message. A word, never only a colour or an icon. */
+export const DELIVERY_STATE_LABELS: Record<DeliveryState, string> = {
+  queued: 'Sending',
+  sent: 'Sent',
+  delivered: 'Delivered',
+  read: 'Read',
+  failed: 'Not delivered',
+};
+
+export const SEND_FAILURE_TEXT: Record<SendFailure, string> = {
+  meta_refused: 'WhatsApp refused this message. It was not sent.',
+  meta_unreachable: 'WhatsApp could not be reached, so this message was not sent.',
+  meta_invalid_response:
+    'WhatsApp answered in a way we could not read. Check the phone before you send it again.',
+  number_disconnected: 'Your number was disconnected before this message was sent.',
+  send_interrupted:
+    'Sending was cut off. The message may or may not have reached the contact, so it was not sent again. Check before you send it again.',
+  delivery_failed: 'WhatsApp accepted this message but could not deliver it to the contact.',
+};
+
+/** Why the upload link button cannot send now. */
+export const UPLOAD_LINK_BLOCK_TEXT: Record<UploadLinkBlock, string> = {
+  not_linked_to_student:
+    'The upload link goes to a student’s portal. Link this conversation to a student first.',
+  portal_account_missing:
+    'This student has no portal account yet. Invite them from the Portal tab on their record, then send the link.',
+  portal_off: 'The student portal is not set up on this server, so there is no link to send.',
+  window_closed:
+    'The upload link can only be sent while the 24-hour reply window is open. It opens again when the contact writes.',
+  number_disconnected:
+    'Your WhatsApp number is disconnected. The owner can connect it again in WhatsApp settings.',
+};
+
+/** Why AI suggestions are not offered for this conversation. */
+export const ASSISTANCE_BLOCK_TEXT: Record<InboxAssistanceBlock, string> = {
+  not_linked_to_student: 'Suggestions are only for conversations linked to a student.',
+  turned_off: 'AI suggestions are turned off for your organisation.',
+  not_set_up: 'AI is not set up on this server.',
+  switched_off: 'AI suggestions are switched off on this server for now.',
+  consent_missing:
+    'The student has not consented to AI reading their messages. Consent is recorded on the Portal tab of their record.',
+  budget_used: 'Your organisation has used this month’s AI allowance.',
+};
+
+export const SUGGESTION_FAILURE_TEXT: Record<SuggestionFailure, string> = {
+  turned_off: ASSISTANCE_BLOCK_TEXT.turned_off,
+  not_set_up: ASSISTANCE_BLOCK_TEXT.not_set_up,
+  consent_missing: ASSISTANCE_BLOCK_TEXT.consent_missing,
+  budget_used: ASSISTANCE_BLOCK_TEXT.budget_used,
+  ai_did_not_answer: 'The AI service did not answer in time. Try again, or reply yourself.',
+  answer_not_usable: 'The AI answer could not be used, so it was not shown. Reply yourself.',
+  not_linked_to_student: 'The conversation is no longer linked to a student.',
+  nothing_to_read: 'There are no messages to read yet.',
+  interrupted: 'The suggestion was interrupted. Try again.',
+};
+
+/** Why the assistant gave no draft. Says what to do instead. */
+export const DECLINE_REASON_TEXT: Record<DeclineReason, string> = {
+  statement_writing:
+    'The contact asked for a statement, SOP or letter to be written. We do not write these; the student writes their own.',
+  visa_strategy:
+    'The contact asked what to say or submit to get a visa. Refer them to your documentation officer or a registered migration agent.',
+  document_editing:
+    'The contact asked for a document to be made or changed. We do not create or edit evidence documents.',
+  authenticity_verdict:
+    'The contact asked whether a document is genuine. We do not judge that. Your documentation officer reviews documents.',
+  out_of_scope: 'The question is outside what the assistant answers. Reply yourself.',
+};
+
+export const OPT_IN_SOURCE_LABELS: Record<OptInSource, string> = {
+  in_person: 'In person',
+  phone_call: 'Phone call',
+  paper_form: 'Paper form',
+  website_form: 'Website form',
+  whatsapp_message: 'WhatsApp message',
+  other: 'Other',
+};
+
+/** A connect attempt that failed, by the code the job recorded. */
+export const CONNECT_FAILURE_TEXT: Record<string, string> = {
+  meta_refused:
+    'Meta refused the connection. Check that you chose the account that owns your WhatsApp Business number, then try again.',
+  meta_unreachable: 'Meta could not be reached. Try again in a few minutes.',
+  meta_invalid_response: 'Meta answered in a way we could not read. Try again later.',
+  no_numbers:
+    'Meta showed no WhatsApp number for the account you chose. Choose a WhatsApp Business account with a number, then try again.',
+};
+export const CONNECT_FAILURE_FALLBACK = 'The connection did not finish. Try again.';
+
+/** A template sync that failed, by the code the job recorded. */
+export const TEMPLATE_SYNC_FAILURE_TEXT: Record<string, string> = {
+  meta_refused: 'Meta refused the request for templates. Try connecting the number again.',
+  meta_unreachable: 'Meta could not be reached. Try again in a few minutes.',
+  meta_invalid_response: 'Meta answered in a way we could not read. Try again later.',
+  number_disconnected: 'The number is disconnected. Connect it again first.',
+};
+export const TEMPLATE_SYNC_FAILURE_FALLBACK = 'The last sync did not finish. Try again.';
+
+/** A file's size as people read it, such as "240 KB". */
+export function formatFileSize(bytes: number): string {
+  const KILOBYTE = 1024;
+  const MEGABYTE = KILOBYTE * KILOBYTE;
+  if (bytes >= MEGABYTE) return `${(bytes / MEGABYTE).toFixed(1)} MB`;
+  return `${String(Math.max(1, Math.round(bytes / KILOBYTE)))} KB`;
+}
