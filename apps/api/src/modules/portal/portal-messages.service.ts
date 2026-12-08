@@ -4,12 +4,12 @@ import type {
   PortalMessageDirection,
   StaffPortalMessage,
 } from '@aos/shared';
-import { SYSTEM_ACTOR_ID } from '../../platform/audit/audit';
 import type { Actor, StudentActor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { notFound } from '../../platform/errors';
 import { loadMemberNames, memberRef } from '../members';
 import { assertIdCursor, loadVisibleStudent } from '../students';
+import { ensureCounsellorTask } from './counsellor-task';
 
 /**
  * Messages between the student and the consultancy (`/help` in the portal,
@@ -21,8 +21,6 @@ import { assertIdCursor, loadVisibleStudent } from '../students';
 
 /** The reply task's title. Fixed text: the message itself never goes into a task. */
 export const REPLY_TASK_TITLE = 'Reply to a portal message';
-/** When a reply task falls due: one day after the message. */
-const REPLY_TASK_DUE_MS = 24 * 60 * 60 * 1000;
 /** Messages shown on the portal's home page. */
 export const HOME_MESSAGE_COUNT = 3;
 
@@ -144,54 +142,6 @@ export async function readStaffMessageSummary(
 }
 
 /**
- * Gives the student's counsellor one open task to reply. An open reply task
- * already standing for this student and counsellor is kept, not doubled. A
- * student with no active counsellor gets no task: the message still shows on
- * the student record.
- */
-async function ensureReplyTask(
-  db: TenantTransaction,
-  orgId: string,
-  student: { id: string; branchId: string; counsellorMemberId: string | null },
-  now: Date,
-): Promise<void> {
-  if (student.counsellorMemberId === null) return;
-  const counsellor = await db.membership.findUnique({
-    where: { id: student.counsellorMemberId },
-    select: { id: true, status: true },
-  });
-  if (counsellor?.status !== 'active') return;
-  const open = await db.task.findFirst({
-    where: {
-      studentId: student.id,
-      assigneeMemberId: counsellor.id,
-      state: 'open',
-      title: REPLY_TASK_TITLE,
-      createdByMemberId: SYSTEM_ACTOR_ID,
-    },
-    select: { id: true },
-  });
-  if (open) return;
-  await db.task.create({
-    data: {
-      orgId,
-      title: REPLY_TASK_TITLE,
-      dueAt: new Date(now.getTime() + REPLY_TASK_DUE_MS),
-      state: 'open',
-      assigneeMemberId: counsellor.id,
-      // Nobody on staff made it: the student's message did. As for the compliance reminders.
-      createdByMemberId: SYSTEM_ACTOR_ID,
-      studentId: student.id,
-      leadId: null,
-      branchId: student.branchId,
-      completedAt: null,
-      completedByMemberId: null,
-    },
-    select: { id: true },
-  });
-}
-
-/**
  * A message from the student to the consultancy, and a reply task for the counsellor.
  *
  * @param student - From the portal session
@@ -219,7 +169,7 @@ export async function sendOwnMessage(
     },
     select: { id: true },
   });
-  await ensureReplyTask(db, student.orgId, record, now);
+  await ensureCounsellorTask(db, student.orgId, record, REPLY_TASK_TITLE, now);
   return { studentId: record.id, messageId: message.id };
 }
 

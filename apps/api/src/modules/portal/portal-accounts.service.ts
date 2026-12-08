@@ -6,7 +6,8 @@ import { AppError, notFound } from '../../platform/errors';
 import { revokePortalSessions } from '../../platform/portal-auth/portal-session';
 import { formatPortalToken } from '../../platform/portal-auth/portal-token';
 import { currentNoticeVersion, findLatestConsent, isCurrent, recordConsent } from '../consent';
-import { loadVisibleStudent } from '../students';
+import type { FieldKey } from '../../platform/field-encryption';
+import { loadVisibleStudent, readDateOfBirthForCheck } from '../students';
 
 /**
  * What staff do with a student's portal account, on the student record
@@ -242,19 +243,21 @@ export async function disablePortalAccount(
 /**
  * Records a consent given on paper. The member is named on the record.
  *
- * @throws AppError not_found outside scope; conflict for a notice version that is not current
+ * @throws AppError not_found outside scope; conflict for a notice version that is not current;
+ *   invalid_input when given by the student and they are under 18 by the recorded date of birth
  */
 export async function recordPaperConsent(
   db: TenantTransaction,
   staff: StaffMember,
-  studentId: string,
-  body: GiveConsentBody,
+  request: { studentId: string; body: GiveConsentBody; fieldKey: FieldKey },
   now: Date,
 ): Promise<{ studentId: string; consentId: string }> {
-  const student = await loadVisibleStudent(db, staff.actor, staff.memberId, studentId);
+  const { body, fieldKey } = request;
+  const student = await loadVisibleStudent(db, staff.actor, staff.memberId, request.studentId);
+  const self = { orgId: staff.actor.orgId, studentId: student.id };
   const consentId = await recordConsent(
     db,
-    { orgId: staff.actor.orgId, studentId: student.id },
+    { ...self, dateOfBirth: await readDateOfBirthForCheck(db, fieldKey, self) },
     body,
     { channel: 'paper', recordedByMemberId: staff.memberId },
     now,

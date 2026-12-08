@@ -97,13 +97,18 @@ function portalCookieFrom(response: LightMyRequestResponse): string {
   return `${PORTAL_COOKIE_NAME}=${cookie.value}`;
 }
 
-async function createStudent(org: TestOrganisation, email: string | null = uniqueEmail()) {
+async function createStudent(
+  org: TestOrganisation,
+  email: string | null = uniqueEmail(),
+  dateOfBirth?: string,
+) {
   const response = await asStaff(org.owner, 'POST', '/students', {
     fullName: SYNTHETIC.studentName,
     phone: syntheticPhone(),
     branchId: org.branchId,
     counsellorMemberId: org.counsellor.memberId,
     ...(email ? { email } : {}),
+    ...(dateOfBirth ? { dateOfBirth } : {}),
   });
   if (response.statusCode !== 200) throw new Error(`create student: ${response.body}`);
   return response.json<{ studentId: string }>().studentId;
@@ -117,8 +122,8 @@ async function invite(org: TestOrganisation, studentId: string) {
 }
 
 /** Invites a new student and signs them in through the invite, as a browser would. */
-async function signedInStudent(org: TestOrganisation, email = uniqueEmail()) {
-  const studentId = await createStudent(org, email);
+async function signedInStudent(org: TestOrganisation, email = uniqueEmail(), dateOfBirth?: string) {
+  const studentId = await createStudent(org, email, dateOfBirth);
   const invited = await invite(org, studentId);
   const started = await asPortal('POST', '/portal/auth/invite/start', {
     body: { token: invited.token },
@@ -278,6 +283,72 @@ describe('invite, sign in, consent and withdraw', () => {
         'consent.withdraw',
         'consent.record',
       ]),
+    );
+  });
+
+  it('needs a guardian for a student under 18, carries the guardian over on an AI change, and gives the counsellor a task on withdrawal', async () => {
+    // Synthetic: ten years before the test clock, so clearly under 18.
+    const tenYearsAgo = `${String(clock.now().getUTCFullYear() - 10)}-06-15`;
+    const student = await signedInStudent(orgA, uniqueEmail(), tenYearsAgo);
+    const other = await signedInStudent(orgB);
+    await asPortal('POST', '/portal/consent', { cookie: other.cookie, body: consentBody });
+
+    const self = await asPortal('POST', '/portal/consent', {
+      cookie: student.cookie,
+      body: consentBody,
+    });
+    expect(self.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.givenBy' }] },
+    });
+    expect(self.body).not.toContain(tenYearsAgo);
+    const paperSelf = await asStaff(
+      orgA.counsellor,
+      'POST',
+      `/students/${student.studentId}/consents`,
+      consentBody,
+    );
+    expect(paperSelf.json()).toMatchObject({ error: { code: 'invalid_input' } });
+
+    const guardian = await asPortal('POST', '/portal/consent', {
+      cookie: student.cookie,
+      body: { ...consentBody, givenBy: 'guardian', guardianName: 'Synthetic Guardian' },
+    });
+    expect(guardian.statusCode).toBe(200);
+
+    const changed = await asPortal('POST', '/portal/consent/ai-reading', {
+      cookie: student.cookie,
+      body: { aiReadingAccepted: false },
+    });
+    expect(changed.statusCode).toBe(200);
+    const panel = await asStaff(orgA.counsellor, 'GET', `/students/${student.studentId}/portal`);
+    expect(panel.json()).toMatchObject({
+      consent: { givenBy: 'guardian', aiReadingAccepted: false, channel: 'portal' },
+      hasCurrentConsent: true,
+    });
+    // Organisation B's student, consented with AI reading, is untouched.
+    const otherPanel = await asStaff(orgB.owner, 'GET', `/students/${other.studentId}/portal`);
+    expect(otherPanel.json()).toMatchObject({ consent: { aiReadingAccepted: true } });
+
+    const withdrawn = await asPortal('POST', '/portal/consent/withdraw', {
+      cookie: student.cookie,
+    });
+    expect(withdrawn.statusCode).toBe(200);
+    const tasks = await runWithContext({ requestId: 'test', actor: orgA.owner.actor }, () =>
+      db.tenant.task.findMany({
+        where: { studentId: student.studentId, state: 'open' },
+        select: { title: true, assigneeMemberId: true },
+      }),
+    );
+    expect(tasks).toEqual([
+      { title: 'Consent withdrawn: review the file', assigneeMemberId: orgA.counsellor.memberId },
+    ]);
+    const noConsent = await asPortal('POST', '/portal/consent/ai-reading', {
+      cookie: student.cookie,
+      body: { aiReadingAccepted: true },
+    });
+    expect(noConsent.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(await auditActions(orgA, student.studentId)).toEqual(
+      expect.arrayContaining(['consent.give', 'consent.ai_change', 'consent.withdraw']),
     );
   });
 

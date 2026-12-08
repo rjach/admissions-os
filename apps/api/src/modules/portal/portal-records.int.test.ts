@@ -519,6 +519,18 @@ describe('the student’s own work, end to end', () => {
     expect(exported.dataRequests.find((request) => request.id === dataRequestId)).toMatchObject({
       status: 'declined',
     });
+    const privacy = await portalOk<{
+      openRequests: { id: string }[];
+      decidedRequests: { id: string; status: string; decisionNote: string | null }[];
+    }>(second, 'GET', '/portal/privacy');
+    expect(privacy.openRequests.map((request) => request.id)).not.toContain(dataRequestId);
+    expect(privacy.decidedRequests.find((request) => request.id === dataRequestId)).toEqual({
+      id: dataRequestId,
+      kind: 'deletion',
+      status: 'declined',
+      decisionNote: 'Synthetic decision note',
+      decidedAt: expect.any(String) as unknown,
+    });
     expect(await auditActions(orgA, second.studentId)).toContain('privacy.export');
   });
 

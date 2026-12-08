@@ -1,4 +1,5 @@
 import {
+  ChangeAiReadingBodySchema,
   ConsentChangeResultSchema,
   ConsentNoticeSchema,
   GiveConsentBodySchema,
@@ -30,7 +31,12 @@ import {
   readPortalStatus,
   recordPaperConsent,
 } from './portal-accounts.service';
-import { givePortalConsent, readPortalMe, withdrawPortalConsent } from './portal-me.service';
+import {
+  changePortalAiReading,
+  givePortalConsent,
+  readPortalMe,
+  withdrawPortalConsent,
+} from './portal-me.service';
 import { staffRecordRoutes, studentRecordRoutes } from './portal-records.routes';
 import type { DocumentStorage } from '../../platform/storage/storage';
 
@@ -113,8 +119,7 @@ export function portalStaffRoutes(dependencies: PortalStaffDependencies): Regist
         recordPaperConsent(
           db,
           { actor, memberId: await findActorMemberId(db, actor) },
-          params.studentId,
-          body,
+          { studentId: params.studentId, body, fieldKey },
           clock(),
         ),
     }),
@@ -143,13 +148,13 @@ const PORTAL_AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 
 /**
  * The student portal's own routes: sign-in steps, the student's status, the
- * consent notice, and giving or withdrawing consent.
+ * consent notice, and giving, changing or withdrawing consent.
  *
  * @param dependencies - The clock, the portal route declarations and sign-in operations
  * @returns The routes, for routes.ts
  */
 export function studentPortalRoutes(dependencies: StudentPortalDependencies): RegisteredRoute[] {
-  const { clock, auth, portalOrigin } = dependencies;
+  const { clock, auth, portalOrigin, fieldKey } = dependencies;
   const { portalRoute, portalPublicRoute } = dependencies.routes;
   return [
     ...studentRecordRoutes(dependencies),
@@ -228,7 +233,16 @@ export function studentPortalRoutes(dependencies: StudentPortalDependencies): Re
       input: { body: GiveConsentBodySchema },
       output: ConsentChangeResultSchema,
       audit: { action: 'consent.give', resource: studentResource },
-      handler: ({ db, student, body }) => givePortalConsent(db, student, body, clock()),
+      handler: ({ db, student, body }) => givePortalConsent(db, fieldKey, student, body, clock()),
+    }),
+    portalRoute({
+      method: 'POST',
+      url: '/portal/consent/ai-reading',
+      input: { body: ChangeAiReadingBodySchema },
+      output: ConsentChangeResultSchema,
+      audit: { action: 'consent.ai_change', resource: studentResource },
+      handler: ({ db, student, body }) =>
+        changePortalAiReading(db, fieldKey, student, body.aiReadingAccepted, clock()),
     }),
     portalRoute({
       method: 'POST',

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { deriveFieldKey } from '../../platform/field-encryption';
+import { deriveFieldKey, sealField } from '../../platform/field-encryption';
 import { createFakeStorage } from '../../test/fake-storage';
 import type { StudentActor } from '../../platform/context';
 import { buildApp } from '../../platform/http/app';
@@ -23,6 +23,7 @@ import {
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { CONSENT_NOTICE } from '../consent';
+import { CONSENT_WITHDRAWN_TASK_TITLE } from './portal-me.service';
 import { portalStaffRoutes, studentPortalRoutes } from './portal.routes';
 
 const NOW = new Date('2026-12-08T10:00:00.000Z');
@@ -35,6 +36,20 @@ const routes = portalStaffRoutes({
   portalOrigin: PORTAL_ORIGIN,
   fieldKey: FIELD_KEY,
 });
+
+// NOW is 2026-12-08. Synthetic dates of birth: one day short of 18, and 18 on the day.
+const UNDER_18_DOB = '2008-12-09';
+const EXACTLY_18_DOB = '2008-12-08';
+
+/** The student row the under-18 check reads: the date of birth sealed as stored. */
+function sealedBirthRow(dateOfBirth: string | null) {
+  return {
+    dateOfBirthSealed:
+      dateOfBirth === null
+        ? null
+        : sealField(FIELD_KEY, dateOfBirth, { orgId: ORG, model: 'Student', field: 'dateOfBirth' }),
+  };
+}
 
 const consentBody = {
   noticeVersion: CONSENT_NOTICE.version,
@@ -356,6 +371,27 @@ describe('POST /students/:studentId/consents', () => {
     expect(auditActionsOf(fake.tenant)).toEqual(['consent.record']);
   });
 
+  it('refuses the student’s own paper consent at 17 years and 364 days, without the date', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(UNDER_18_DOB));
+    const response = await record(fake, consentBody);
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.givenBy' }] },
+    });
+    expect(response.body).not.toContain(UNDER_18_DOB);
+    expect(fake.tenant.consentRecord?.create).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('records the student’s own paper consent on their 18th birthday', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(EXACTLY_18_DOB));
+    fake.tenant.consentRecord?.create?.mockResolvedValue({ id: CONSENT_ID });
+    const response = await record(fake, consentBody);
+    expect(response.json()).toEqual({ studentId: RECORD, consentId: CONSENT_ID });
+    expect(auditActionsOf(fake.tenant)).toEqual(['consent.record']);
+  });
+
   it('refuses a consent to an older notice', async () => {
     const fake = withStudent(fakeWithMember());
     const response = await record(fake, { ...consentBody, noticeVersion: 'older' });
@@ -445,6 +481,7 @@ describe('portal routes need a portal session', () => {
     ['GET', '/portal/me'],
     ['POST', '/portal/consent'],
     ['POST', '/portal/consent/withdraw'],
+    ['POST', '/portal/consent/ai-reading'],
   ] as const)('%s %s answers unauthenticated with none', async (method, url) => {
     const { send, fake } = await portalApp(null);
     const response = await send(method, url, method === 'POST' ? consentBody : undefined);
@@ -500,6 +537,7 @@ describe('GET /portal/me', () => {
 describe('POST /portal/consent', () => {
   it('records the student’s consent for their own record and audits it as the student', async () => {
     const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(null));
     fake.tenant.consentRecord?.create?.mockResolvedValue({ id: CONSENT_ID });
     const { send } = await portalApp(STUDENT, fake);
     const response = await send('POST', '/portal/consent', {
@@ -536,7 +574,9 @@ describe('POST /portal/consent', () => {
   });
 
   it('refuses a stale notice version', async () => {
-    const { send, fake } = await portalApp(STUDENT);
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(null));
+    const { send } = await portalApp(STUDENT, fake);
     const response = await send('POST', '/portal/consent', {
       ...consentBody,
       noticeVersion: 'older',
@@ -544,30 +584,162 @@ describe('POST /portal/consent', () => {
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(auditActionsOf(fake.tenant)).toEqual([]);
   });
+
+  it('refuses the student’s own consent at 17 years and 364 days, without the date', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(UNDER_18_DOB));
+    const { send } = await portalApp(STUDENT, fake);
+    const response = await send('POST', '/portal/consent', consentBody);
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.givenBy' }] },
+    });
+    expect(response.body).not.toContain(UNDER_18_DOB);
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('records the student’s own consent on their 18th birthday', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(EXACTLY_18_DOB));
+    fake.tenant.consentRecord?.create?.mockResolvedValue({ id: CONSENT_ID });
+    const { send } = await portalApp(STUDENT, fake);
+    const response = await send('POST', '/portal/consent', consentBody);
+    expect(response.json()).toEqual({ studentId: RECORD, consentId: CONSENT_ID });
+  });
+
+  it('records a guardian’s consent for a student under 18', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(UNDER_18_DOB));
+    fake.tenant.consentRecord?.create?.mockResolvedValue({ id: CONSENT_ID });
+    const { send } = await portalApp(STUDENT, fake);
+    const response = await send('POST', '/portal/consent', {
+      ...consentBody,
+      givenBy: 'guardian',
+      guardianName: SYNTHETIC.studentName,
+    });
+    expect(response.json()).toEqual({ studentId: RECORD, consentId: CONSENT_ID });
+  });
+});
+
+const currentConsent = {
+  id: CONSENT_ID,
+  noticeVersion: CONSENT_NOTICE.version,
+  servicePurposeAccepted: true,
+  crossBorderAccepted: true,
+  aiReadingAccepted: true,
+  givenBy: 'student',
+  guardianName: null,
+  channel: 'portal',
+  acceptedAt: NOW,
+  withdrawnAt: null,
+};
+
+describe('POST /portal/consent/ai-reading', () => {
+  const NEW_CONSENT = '333333333333333333333333';
+
+  it('records a new consent with only the AI choice changed, and audits it', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(null));
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(currentConsent);
+    fake.tenant.consentRecord?.create?.mockResolvedValue({ id: NEW_CONSENT });
+    const { send } = await portalApp(STUDENT, fake);
+    const response = await send('POST', '/portal/consent/ai-reading', {
+      aiReadingAccepted: false,
+    });
+    expect(response.json()).toEqual({ studentId: RECORD, consentId: NEW_CONSENT });
+    expect(fake.tenant.consentRecord?.create?.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        studentId: RECORD,
+        noticeVersion: CONSENT_NOTICE.version,
+        aiReadingAccepted: false,
+        givenBy: 'student',
+        channel: 'portal',
+        portalAccountId: ACCOUNT,
+      },
+    });
+    expect(auditActionsOf(fake.tenant)).toEqual(['consent.ai_change']);
+  });
+
+  it('refuses without a current consent', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue(sealedBirthRow(null));
+    const { send } = await portalApp(STUDENT, fake);
+    const response = await send('POST', '/portal/consent/ai-reading', {
+      aiReadingAccepted: true,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it.each([
+    ['a non-boolean choice', { aiReadingAccepted: 'SYNTHETIC-YES' }],
+    ['another field', { aiReadingAccepted: true, givenBy: 'SYNTHETIC-YES' }],
+  ])('refuses %s without echoing it', async (_case, body) => {
+    const { send, fake } = await portalApp(STUDENT);
+    const response = await send('POST', '/portal/consent/ai-reading', body);
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).not.toContain('SYNTHETIC-YES');
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
 });
 
 describe('POST /portal/consent/withdraw', () => {
-  it('withdraws the current consent and audits', async () => {
+  const COUNSELLOR = '444444444444444444444444';
+
+  function withdrawable(counsellorMemberId: string | null = COUNSELLOR) {
     const fake = flexibleFakeDatabase();
-    fake.tenant.consentRecord?.findFirst?.mockResolvedValue({
-      id: CONSENT_ID,
-      noticeVersion: CONSENT_NOTICE.version,
-      servicePurposeAccepted: true,
-      crossBorderAccepted: true,
-      aiReadingAccepted: true,
-      givenBy: 'student',
-      channel: 'portal',
-      acceptedAt: NOW,
-      withdrawnAt: null,
+    fake.tenant.student?.findUnique?.mockResolvedValue({
+      id: RECORD,
+      branchId: BRANCH,
+      counsellorMemberId,
     });
-    const { send } = await portalApp(STUDENT, fake);
+    fake.tenant.membership?.findUnique?.mockResolvedValue({ id: COUNSELLOR, status: 'active' });
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(currentConsent);
+    fake.tenant.consentRecord?.updateMany?.mockResolvedValue({ count: 1 });
+    return fake;
+  }
+
+  it('withdraws the current consent and audits', async () => {
+    const { send, fake } = await portalApp(STUDENT, withdrawable());
     const response = await send('POST', '/portal/consent/withdraw');
     expect(response.json()).toEqual({ studentId: RECORD, consentId: CONSENT_ID });
     expect(auditActionsOf(fake.tenant)).toEqual(['consent.withdraw']);
   });
 
+  it('gives the counsellor one open review task with a fixed title', async () => {
+    const { send, fake } = await portalApp(STUDENT, withdrawable());
+    await send('POST', '/portal/consent/withdraw');
+    expect(fake.tenant.task?.create?.mock.calls).toHaveLength(1);
+    expect(fake.tenant.task?.create?.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        orgId: ORG,
+        title: CONSENT_WITHDRAWN_TASK_TITLE,
+        state: 'open',
+        assigneeMemberId: COUNSELLOR,
+        studentId: RECORD,
+        branchId: BRANCH,
+      },
+    });
+  });
+
+  it('keeps one open review task rather than adding another', async () => {
+    const fake = withdrawable();
+    fake.tenant.task?.findFirst?.mockResolvedValue({ id: CONSENT_ID });
+    const { send } = await portalApp(STUDENT, fake);
+    await send('POST', '/portal/consent/withdraw');
+    expect(fake.tenant.task?.create).not.toHaveBeenCalled();
+  });
+
+  it('makes no task for a student with no counsellor', async () => {
+    const { send, fake } = await portalApp(STUDENT, withdrawable(null));
+    const response = await send('POST', '/portal/consent/withdraw');
+    expect(response.json()).toEqual({ studentId: RECORD, consentId: CONSENT_ID });
+    expect(fake.tenant.task?.create).not.toHaveBeenCalled();
+  });
+
   it('refuses when no consent stands', async () => {
-    const { send, fake } = await portalApp(STUDENT);
+    const fake = withdrawable();
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(null);
+    const { send } = await portalApp(STUDENT, fake);
     const response = await send('POST', '/portal/consent/withdraw');
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(auditActionsOf(fake.tenant)).toEqual([]);

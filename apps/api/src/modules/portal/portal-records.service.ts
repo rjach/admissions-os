@@ -147,7 +147,8 @@ export async function readOwnApplications(
 
 /**
  * What the consultancy holds about the student, by category, the consent
- * record and the requests not yet decided.
+ * record, the requests not yet decided, and the decided ones with the
+ * consultancy's note.
  *
  * @param studentId - From the portal session
  */
@@ -179,7 +180,14 @@ export async function readOwnPrivacy(
       dataRequests: await db.dataRequest.count(byStudent),
     },
     consent: await findLatestConsent(db, studentId),
-    openRequests: (await listOwnDataRequests(db, studentId, { openOnly: true })).items,
+    openRequests: (await listOwnDataRequests(db, studentId, 'open')).items,
+    decidedRequests: (await listOwnDataRequests(db, studentId, 'decided')).items.map((request) => ({
+      id: request.id,
+      kind: request.kind,
+      status: request.status,
+      decisionNote: request.decisionNote,
+      decidedAt: request.decidedAt,
+    })),
   };
 }
 
@@ -209,7 +217,7 @@ export async function exportOwnData(
   const fees = await readOwnFeeRecords(db, studentId);
   const applications = await listOwnApplications(db, studentId);
   const messages = await listOwnMessagesForExport(db, studentId);
-  const requests = await listOwnDataRequests(db, studentId, { openOnly: false });
+  const requests = await listOwnDataRequests(db, studentId, 'all');
   return {
     studentId,
     exportedAt: now.toISOString(),

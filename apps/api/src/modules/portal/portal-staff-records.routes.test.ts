@@ -253,6 +253,27 @@ describe('data requests', () => {
     expect(auditActionsOf(fake.tenant)).toEqual([]);
   });
 
+  it('refuses a note with a verdict on the student, without echoing it', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.dataRequest?.findUnique?.mockResolvedValue({
+      id: REQUEST,
+      studentId: RECORD,
+      status: 'open',
+    });
+    const note = 'Declined because your synthetic document is fake';
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `/data-requests/${REQUEST}/decide`,
+      body: { ...decision, note },
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.note' }] },
+    });
+    expect(response.body).not.toContain(note);
+    expect(fake.tenant.dataRequest?.updateMany).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
   it('answers conflict when another decision landed meanwhile', async () => {
     const fake = fakeWithMember();
     fake.tenant.dataRequest?.findUnique?.mockResolvedValue({

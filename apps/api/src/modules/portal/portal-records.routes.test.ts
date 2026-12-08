@@ -767,6 +767,45 @@ describe('privacy', () => {
       where: { studentId: RECORD },
     });
   });
+
+  it('lists decided requests with the decision and the note, and open ones apart', async () => {
+    const fake = flexibleFakeDatabase();
+    const decided = {
+      id: ITEM,
+      studentId: RECORD,
+      kind: 'deletion',
+      details: 'Synthetic details',
+      status: 'declined',
+      decisionNote: 'Synthetic note from the consultancy',
+      decidedByMemberId: ME,
+      decidedAt: NOW,
+      createdAt: NOW,
+    };
+    fake.tenant.dataRequest?.findMany?.mockImplementation((args: { where: { status: unknown } }) =>
+      Promise.resolve(args.where.status === 'open' ? [] : [decided]),
+    );
+    const send = await portalApp(STUDENT, fake);
+    const response = await send('GET', '/portal/privacy');
+    const body = response.json<{ openRequests: unknown[]; decidedRequests: unknown[] }>();
+    expect(body.openRequests).toEqual([]);
+    expect(body.decidedRequests).toEqual([
+      {
+        id: ITEM,
+        kind: 'deletion',
+        status: 'declined',
+        decisionNote: 'Synthetic note from the consultancy',
+        decidedAt: NOW.toISOString(),
+      },
+    ]);
+    const decidedQuery = fake.tenant.dataRequest?.findMany?.mock.calls[1]?.[0] as {
+      where: unknown;
+    };
+    expect(decidedQuery.where).toEqual({
+      studentId: RECORD,
+      status: { in: ['done', 'declined'] },
+    });
+    expect(response.body).not.toContain(ME);
+  });
 });
 
 describe('home', () => {

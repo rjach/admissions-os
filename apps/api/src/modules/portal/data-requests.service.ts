@@ -1,5 +1,6 @@
 import {
   canMoveDataRequest,
+  DATA_REQUEST_STATUSES,
   type DataRequest,
   type DataRequestListQuery,
   type DataRequestStatus,
@@ -9,6 +10,7 @@ import {
 import type { Actor, StudentActor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
+import { findForbiddenWording } from '../ai';
 import { loadMemberNames, memberRef, type MemberNames } from '../members';
 import { assertIdCursor, loadVisibleStudent } from '../students';
 
@@ -102,18 +104,29 @@ export async function createOwnDataRequest(
   return { studentId: student.studentId, dataRequestId: created.id };
 }
 
+/** Which of the student's requests to list. */
+export type OwnRequestFilter = 'open' | 'decided' | 'all';
+
+const DECIDED_STATUSES = DATA_REQUEST_STATUSES.filter((status) => status !== 'open');
+
+function statusWhere(filter: OwnRequestFilter) {
+  if (filter === 'open') return { status: 'open' as const };
+  if (filter === 'decided') return { status: { in: [...DECIDED_STATUSES] } };
+  return {};
+}
+
 /**
  * The student's own requests, newest first.
  *
- * @param options.openOnly - Only requests not yet decided
+ * @param filter - Open only, decided only, or all
  */
 export async function listOwnDataRequests(
   db: TenantTransaction,
   studentId: string,
-  options: { openOnly: boolean },
+  filter: OwnRequestFilter,
 ): Promise<{ items: PortalDataRequest[]; truncated: boolean }> {
   const rows: RequestRow[] = await db.dataRequest.findMany({
-    where: { studentId, ...(options.openOnly ? { status: 'open' as const } : {}) },
+    where: { studentId, ...statusWhere(filter) },
     orderBy: { id: 'desc' },
     take: MAX_OWN_DATA_REQUESTS + 1,
     select: REQUEST_FIELDS,
@@ -174,11 +187,32 @@ export async function listStudentDataRequests(
 }
 
 /**
+ * Refuses a note to the student with wording we never ship: a promised
+ * outcome, a prediction or a verdict on a document or person.
+ *
+ * @throws AppError invalid_input on `body.note`, never echoing the text
+ */
+function assertPermittedNote(note: string): void {
+  const hit = findForbiddenWording(note);
+  if (!hit) return;
+  throw new AppError('invalid_input', 'The request is not valid', {
+    issues: [
+      {
+        path: 'body.note',
+        message:
+          'Contains wording we never send: a promised outcome, an outcome prediction, or a judgement on whether a document or person is genuine',
+      },
+    ],
+    logContext: { wordingCategory: hit.category },
+  });
+}
+
+/**
  * Records the owner's decision on an open request, with the note the student
  * reads. Nothing is corrected or deleted by this.
  *
  * @throws AppError not_found for a request not in the organisation; conflict when already
- *   decided or decided meanwhile
+ *   decided or decided meanwhile; invalid_input when the note fails the wording filter
  */
 export async function decideDataRequest(
   db: TenantTransaction,
@@ -191,6 +225,7 @@ export async function decideDataRequest(
     select: { id: true, studentId: true, status: true },
   });
   if (!row) throw notFound('Data request', { dataRequestId: request.dataRequestId });
+  assertPermittedNote(request.note);
   const alreadyDecided = new AppError('conflict', 'This request has already been decided', {
     logContext: { dataRequestId: row.id },
   });
