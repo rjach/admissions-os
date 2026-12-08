@@ -143,6 +143,28 @@ const SENSITIVE_FIELDS = [
   'secretHash',
   'maskedEmail',
   'guardianName',
+  // Student portal, part 2: the profile lists the student writes (sponsors, education, work,
+  // tests, travel and the sealed visa history with refusal notes), portal messages, the name
+  // typed to accept an agreement, data requests and their decisions, and the privacy export.
+  'sponsors',
+  'education',
+  'work',
+  'tests',
+  'travel',
+  'visaHistory',
+  'visaHistorySealed',
+  'refusalNote',
+  'relationship',
+  'employer',
+  'score',
+  'body',
+  'typedName',
+  'signedTypedName',
+  'signedName',
+  'details',
+  'profile',
+  'contact',
+  'messages',
 ];
 
 const REDACT_PATHS = [
