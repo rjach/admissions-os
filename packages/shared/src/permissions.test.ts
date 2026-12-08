@@ -191,6 +191,19 @@ describe('can', () => {
     ['front_desk', 'whatsapp.read', true],
     ['documentation_officer', 'whatsapp.read', false],
     ['finance', 'whatsapp.read', false],
+    ['counsellor', 'inbox.read', true],
+    ['front_desk', 'inbox.read', true],
+    ['documentation_officer', 'inbox.read', false],
+    ['finance', 'inbox.read', false],
+    ['front_desk', 'inbox.reply', true],
+    ['finance', 'inbox.reply', false],
+    ['counsellor', 'inbox.update', true],
+    ['documentation_officer', 'inbox.update', false],
+    ['branch_manager', 'inbox.assign', true],
+    ['counsellor', 'inbox.assign', true],
+    ['front_desk', 'inbox.assign', false],
+    ['counsellor', 'inbox.suggest', true],
+    ['finance', 'inbox.suggest', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(can(role, action)).toBe(expected);
   });

@@ -171,6 +171,20 @@ export const PERMISSIONS = {
   // See whether a number is connected, which, and the last connect attempt (never a token): the
   // roles that take enquiries and will work the inbox.
   'whatsapp.read': LEAD_STAFF,
+  // The WhatsApp inbox (`/inbox`, area 9). Record scope is applied in the service: the owner
+  // sees every conversation; branch managers and front desk those on their offices' numbers
+  // and those assigned to them; counsellors those assigned to them, unassigned ones on their
+  // offices' numbers, and ones linked to their students or leads. Mark read is part of reading.
+  'inbox.read': LEAD_STAFF,
+  // Send a reply, a template or the portal upload link. A named person presses send; audited.
+  'inbox.reply': LEAD_STAFF,
+  // Notes, linking to a lead or student, recording opt-in, closing and reopening.
+  'inbox.update': LEAD_STAFF,
+  // Managers assign to anyone who works the inbox; a counsellor may only take an unassigned
+  // conversation for themselves. The service applies that rule.
+  'inbox.assign': COUNSELLING_STAFF,
+  // Ask AI for a suggested reply or a summary. Costs money; audited. Never sent by itself.
+  'inbox.suggest': LEAD_STAFF,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

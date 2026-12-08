@@ -13,6 +13,7 @@ export * from './feature-flags';
 export * from './fees';
 export * from './funds';
 export * from './home';
+export * from './inbox';
 export * from './ids';
 export * from './leads';
 export * from './members';

@@ -11,6 +11,11 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   ai_unavailable: 503,
   ai_output_rejected: 502,
   unavailable: 503,
+  whatsapp_window_closed: 409,
+  whatsapp_opt_in_missing: 409,
+  whatsapp_not_linked_to_student: 409,
+  portal_account_missing: 409,
+  ai_consent_missing: 409,
   internal: 500,
 };
 
