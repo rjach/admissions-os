@@ -165,6 +165,12 @@ export const PERMISSIONS = {
   // Correction and deletion requests from the portal: list them and record the decision.
   // Deciding deletes nothing; the retention service does that once it exists.
   'data_request.manage': ['owner'],
+  // WhatsApp (Release 1, area 9). Connect and disconnect the office's number: it carries every
+  // enquiry, so only the owner.
+  'whatsapp.manage': ['owner'],
+  // See whether a number is connected, which, and the last connect attempt (never a token): the
+  // roles that take enquiries and will work the inbox.
+  'whatsapp.read': LEAD_STAFF,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

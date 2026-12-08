@@ -496,6 +496,30 @@ Portal routes, all through `portalRoute`:
 | `GET /portal/privacy/export` | `privacy.export` |
 | `POST /portal/privacy/requests` | `data_request.create` |
 
+## Built: WhatsApp inbox, part A (Release 1, area 9, 9 December 2026)
+
+Connecting a number, the webhook and the inbound job. Decisions are the area 9 rows of `.rstack/plans/release-1.md`; the threat model is "WhatsApp" in `08-security-soc2.md`. `channel_account` above is `ChannelAccount`; `conversation` and `message` are `Conversation` and `Message`; `message_template` is `MessageTemplate`; the internal note on a conversation is `ConversationNote` (separate from `Note`, which belongs to a student or lead).
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `ChannelAccount` | A connected number: WABA ID, Meta's phone number ID, display number and verified name (the consultancy's own, internal), the office new leads go to, the sealed access token, status (`connected`, `disconnected`), who connected or disconnected it and when | secret: `tokenSealed` (AES-256-GCM under a key derived from `WHATSAPP_TOKEN_KEY`, bound to organisation, `ChannelAccount` and `accessToken`; unset on disconnect) | unique `orgId, phoneNumberId` (the webhook's lookup; reconnecting updates the row) |
+| `WhatsAppConnectAttempt` | One press of Connect: the state's hash, a hash bound to the session that started it, the person, the office, expiry (10 minutes), when used, the sealed code until exchanged, status (`started`, `queued`, `connected`, `failed`), a failure code, numbers connected | secret: `stateHash`, `sessionBinding`, `codeSealed` | unique `orgId, stateHash` (completing); `orgId, id` (latest attempt) |
+| `WhatsAppWebhookEvent` | One accepted delivery for one connected number: the batch (Meta message IDs, sender, type, text, statuses) sealed with the field key until the job has written it, counts, received and processed times | personal: `batchSealed` (unset once processed) | `orgId, receivedAt` (retention) |
+| `Conversation` | One contact on one number: WhatsApp ID, `+` number and profile name, linked lead or student, assigned colleague, last inbound time (the 24-hour window), last message time, opt-in time, source and recorder, status (`open`, `closed`), unread count, a flag that a document or image arrived in chat | personal: `contactWaId`, `contactPhone`, `profileName` | unique `orgId, channelAccountId, contactWaId` (the job's lookup) |
+| `Message` | One message: direction, type (`text`, `template`, `document`, `image`, `other`), text, template name and language, Meta's message ID, sent time, delivery state (`sent`, `delivered`, `read`, `failed`) with Meta's error code, the colleague who sent it, media type and size (no file) | personal: `text` | unique `orgId, metaMessageId` (dedupe; status updates) |
+| `MessageTemplate` | A template as Meta listed it at the last Sync: WABA, name, language, category, status, synced time | none | unique `orgId, wabaId, name, language` (sync) |
+| `ConversationNote` | An internal note on a conversation. Immutable | personal: `text` | `orgId, conversationId, id` |
+| `Student` (changed) | No new field | unchanged | adds `orgId, phoneKey` (linking a WhatsApp sender to a student) |
+
+Rules as built:
+
+- **Organisation from the path.** The webhook URL `/api/webhooks/whatsapp/{orgId}` says where to look, never who is allowed: the signature is checked first, then the work runs in that organisation's tenant scope, and each change's phone number ID must belong to a connected `ChannelAccount` there. No global model.
+- **Matching a sender.** The sender's number (`+` and the WhatsApp ID) becomes a phone key as for leads (digits, last ten). Exactly one student with that key: the conversation is linked to the student. More than one: linked to nobody and no lead is made (staff link it). None: the lead with that key, or a new lead in the number's office with source `whatsapp`, stage `new`, no owner, the profile name (or "WhatsApp enquiry") as its name, created by the system. Duplicates merge, never fork (workflow 1).
+- **Messages.** One row per Meta message ID in an organisation; a replay is skipped. Each new inbound message raises the unread count and sets the last inbound time; a document or image sets `documentReceived`. The file is not downloaded; its type and, when Meta gives it, size are kept.
+- **Delivery states** move forward only: `sent` to `delivered` to `read`; `failed` from `sent` or `delivered`. A replayed or late status changes nothing.
+- **Audit.** The job writes `lead.whatsapp_enquiry` for a lead it creates and `whatsapp_message.receive` for each message, as the system. Delivery status updates are not audited (metadata on our own sends). Connect start, completion, the connect job's result and disconnect are audited.
+- **Opt-in** for templates outside the 24-hour window is recorded by staff (part B); the fields exist.
+
 ## Key relationships
 
 ```
@@ -537,7 +561,13 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Templates and their versions | While the organisation is a customer; a version an agreement used is kept as long as the agreement | Delete with the organisation |
 | Service agreements, including void ones, and the signed copy (a `Document`) | 7 years | Delete |
 | Audit events | 7 years | Archive |
-| WhatsApp message content | 24 months | Delete, keep metadata |
+| WhatsApp message content (`Message.text`) | 24 months | Delete, keep metadata. Not enforced until the retention service exists |
+| WhatsApp message metadata (`Message` without text) | With the conversation | Delete with the conversation |
+| WhatsApp conversations (`Conversation`) and their notes (`ConversationNote`) | With the lead or student they are linked to; unlinked, 24 months after the last message | Delete. Not enforced until the retention service exists |
+| Connected numbers (`ChannelAccount`) | While the organisation is a customer; the sealed token is removed on disconnect | Delete with the organisation |
+| WhatsApp connect attempts (`WhatsAppConnectAttempt`) | 30 days | Delete. Not enforced until the retention service exists |
+| WhatsApp webhook events (`WhatsAppWebhookEvent`) | Sealed batch until processed; the row 30 days | Delete. Not enforced until the retention service exists |
+| WhatsApp templates (`MessageTemplate`) | While the organisation is a customer | Delete with the organisation |
 | AI run metadata | 13 months | Delete |
 | Background jobs (`Job`) | 30 days after the job finished | Delete. Not enforced until the retention service exists |
 | Providers and their registration checks | While the organisation is a customer | Delete with the organisation |

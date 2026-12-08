@@ -28,3 +28,4 @@ export * from './tasks';
 export * from './templates';
 export * from './tools';
 export * from './visa';
+export * from './whatsapp';

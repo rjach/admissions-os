@@ -184,6 +184,13 @@ describe('can', () => {
     ['owner', 'audit.export', true],
     ['branch_manager', 'audit.export', false],
     ['branch_manager', 'audit.read', false],
+    ['owner', 'whatsapp.manage', true],
+    ['branch_manager', 'whatsapp.manage', false],
+    ['counsellor', 'whatsapp.manage', false],
+    ['counsellor', 'whatsapp.read', true],
+    ['front_desk', 'whatsapp.read', true],
+    ['documentation_officer', 'whatsapp.read', false],
+    ['finance', 'whatsapp.read', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(can(role, action)).toBe(expected);
   });
