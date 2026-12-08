@@ -44,6 +44,7 @@ const LIST_FIELDS = {
   lastMessageAt: true,
   lastInboundAt: true,
   documentReceived: true,
+  lastInboundType: true,
 } as const;
 
 interface ListRow {
@@ -58,6 +59,7 @@ interface ListRow {
   lastMessageAt: Date;
   lastInboundAt: Date | null;
   documentReceived: boolean;
+  lastInboundType: ConversationListItem['lastInboundType'];
 }
 
 /** Names on the linked records, by ID, loaded in one query per kind. */
@@ -121,6 +123,7 @@ function toListItem(
     unreadCount: row.unreadCount,
     lastMessageAt: row.lastMessageAt.toISOString(),
     documentReceived: row.documentReceived,
+    lastInboundType: row.lastInboundType,
     window: { open: window.open, closesAt: window.closesAt?.toISOString() ?? null },
   };
 }

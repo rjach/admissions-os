@@ -119,6 +119,7 @@ export interface TranscriptMessage {
 const MEDIA_NOTE: Readonly<Record<string, string>> = {
   document: '[sent a document in chat]',
   image: '[sent an image in chat]',
+  audio: '[sent a voice message]',
 };
 
 /**

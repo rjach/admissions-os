@@ -37,7 +37,7 @@ const UNIX_SECONDS_PATTERN = /^\d{1,12}$/;
 /** The webhook field that carries messages and statuses. Others (templates, account) are not built. */
 const MESSAGES_FIELD = 'messages';
 
-export const INBOUND_MESSAGE_TYPES = ['text', 'document', 'image', 'other'] as const;
+export const INBOUND_MESSAGE_TYPES = ['text', 'document', 'image', 'audio', 'other'] as const;
 export type InboundMessageType = (typeof INBOUND_MESSAGE_TYPES)[number];
 
 const MetaIdSchema = z.string().min(1).max(MAX_META_MESSAGE_ID_LENGTH);
@@ -104,6 +104,8 @@ const MetaMessageSchema = z.object({
   text: z.object({ body: z.string() }).optional(),
   document: MetaMediaSchema.optional(),
   image: MetaMediaSchema.optional(),
+  // Voice notes arrive as `audio` (with `voice: true`); both are stored as audio.
+  audio: MetaMediaSchema.optional(),
 });
 
 const MetaStatusSchema = z.object({
@@ -137,7 +139,14 @@ function profileNames(contacts: readonly unknown[]): Map<string, string> {
 }
 
 function typeOf(metaType: string): InboundMessageType {
-  if (metaType === 'text' || metaType === 'document' || metaType === 'image') return metaType;
+  if (
+    metaType === 'text' ||
+    metaType === 'document' ||
+    metaType === 'image' ||
+    metaType === 'audio'
+  ) {
+    return metaType;
+  }
   return 'other';
 }
 
@@ -146,7 +155,7 @@ function toInboundMessage(
   names: Map<string, string>,
 ): InboundMessage {
   const type = typeOf(message.type);
-  const media = type === 'document' ? message.document : type === 'image' ? message.image : null;
+  const media = type === 'document' || type === 'image' || type === 'audio' ? message[type] : null;
   return {
     metaMessageId: message.id,
     fromWaId: message.from,

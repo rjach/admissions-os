@@ -2893,6 +2893,9 @@ model Conversation {
   unreadCount             Int                @default(0)
   /// classification: internal. A document or image arrived in chat: prompt the upload link.
   documentReceived        Boolean            @default(false)
+  /// classification: internal. The type of the contact's newest message, so the list can say
+  /// a voice message or a document arrived. Unset before the first inbound message.
+  lastInboundType         MessageType?
   createdAt               DateTime           @default(now())
   updatedAt               DateTime           @updatedAt
 
@@ -2919,6 +2922,7 @@ enum MessageType {
   template
   document
   image
+  audio
   other
 }
 

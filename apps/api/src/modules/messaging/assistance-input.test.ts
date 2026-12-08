@@ -111,4 +111,10 @@ describe('transcriptLines', () => {
       { from: 'staff', text: 'Synthetic answer' },
     ]);
   });
+
+  it('notes a voice message without its content', () => {
+    expect(transcriptLines([{ direction: 'inbound', type: 'audio', text: null }])).toEqual([
+      { from: 'contact', text: '[sent a voice message]' },
+    ]);
+  });
 });

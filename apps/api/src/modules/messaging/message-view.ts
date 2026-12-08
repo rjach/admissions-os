@@ -52,7 +52,7 @@ function failureOf(row: MessageViewRow): InboxMessage['failure'] {
   return { code, metaErrorCode: row.deliveryErrorCode };
 }
 
-const MEDIA_TYPES: ReadonlySet<string> = new Set(['document', 'image']);
+const MEDIA_TYPES: ReadonlySet<string> = new Set(['document', 'image', 'audio']);
 
 /**
  * @param row - Selected with MESSAGE_VIEW_FIELDS

@@ -41,7 +41,7 @@ function metaMessage(
   if (message.type === 'text') {
     return { ...base, type: 'text', text: { body: message.text ?? '' } };
   }
-  if (message.type === 'document' || message.type === 'image') {
+  if (message.type === 'document' || message.type === 'image' || message.type === 'audio') {
     return {
       ...base,
       type: message.type,

@@ -28,7 +28,8 @@ export type OptInSource = (typeof OPT_IN_SOURCES)[number];
 export const MESSAGE_DIRECTIONS = ['inbound', 'outbound'] as const;
 export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 
-export const MESSAGE_TYPES = ['text', 'template', 'document', 'image', 'other'] as const;
+/** `audio` includes voice notes: the screen says one arrived. The file is not downloaded. */
+export const MESSAGE_TYPES = ['text', 'template', 'document', 'image', 'audio', 'other'] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
 
 /**

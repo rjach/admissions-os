@@ -198,6 +198,15 @@ async function updateConversations(
     if (own.length === 0) continue;
     const newest = latest(own.map((message) => new Date(message.sentAt)));
     const profileName = own.findLast((message) => message.profileName !== null)?.profileName;
+    const newestOwn = own.reduce<InboundMessage | undefined>(
+      (best, message) => (best === undefined || message.sentAt >= best.sentAt ? message : best),
+      undefined,
+    );
+    // A late, older delivery does not replace the type of a newer message already stored.
+    const isNewest =
+      newestOwn !== undefined &&
+      (conversation.lastInboundAt === null ||
+        new Date(newestOwn.sentAt) >= conversation.lastInboundAt);
     await db.conversation.update({
       where: { id: conversation.id },
       data: {
@@ -209,6 +218,7 @@ async function updateConversations(
           ? { documentReceived: true }
           : {}),
         ...(profileName ? { profileName } : {}),
+        ...(isNewest ? { lastInboundType: newestOwn.type } : {}),
       },
       select: { id: true },
     });

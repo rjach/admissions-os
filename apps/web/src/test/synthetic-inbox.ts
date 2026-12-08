@@ -33,6 +33,7 @@ export const CONVERSATION_ROW: ConversationListItem = {
   unreadCount: 0,
   lastMessageAt: '2026-12-09T08:00:00.000Z',
   documentReceived: false,
+  lastInboundType: 'text',
   window: { open: true, closesAt: '2026-12-10T08:00:00.000Z' },
 };
 

@@ -296,6 +296,7 @@ function withConversation(options: ConversationOptions = {}): Fake {
     unreadCount: 2,
     lastMessageAt: NOW,
     documentReceived: true,
+    lastInboundType: 'audio',
     optInSource: null,
     optInRecordedByMemberId: null,
     createdAt: NOW,
@@ -352,6 +353,7 @@ describe('GET one conversation', () => {
       textAllowed: true,
       templatesAllowed: true,
       documentReceived: true,
+      lastInboundType: 'audio',
       uploadLink: { available: false, blockedBy: 'not_linked_to_student' },
       assistance: { available: false, blockedBy: 'not_linked_to_student' },
       optIn: null,
@@ -387,6 +389,7 @@ describe('GET /inbox/conversations', () => {
       lastMessageAt: new Date(NOW.getTime() - minutesAgo * 60_000),
       lastInboundAt: null,
       documentReceived: false,
+      lastInboundType: null,
     });
     fake.tenant.conversation?.findMany?.mockResolvedValue([
       row('111111111111111111111111', 1),

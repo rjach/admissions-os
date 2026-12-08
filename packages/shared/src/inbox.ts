@@ -80,6 +80,8 @@ export const ConversationListItemSchema = z.object({
   lastMessageAt: z.string(),
   /** A document or image arrived in chat: prompt the upload link. */
   documentReceived: z.boolean(),
+  /** The type of the contact's newest message (`audio`: a voice message). Null before one arrives. */
+  lastInboundType: z.nullable(z.enum(MESSAGE_TYPES)),
   window: ReplyWindowSchema,
 });
 

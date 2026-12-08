@@ -809,13 +809,13 @@ describe('privacy', () => {
         text: 'Synthetic question',
         metaMessageId: 'wamid.must-not-leave',
       },
-      { direction: 'inbound', sentAt: NOW, type: 'document', text: null },
+      { direction: 'inbound', sentAt: NOW, type: 'audio', text: null },
     ]);
     const send = await portalApp(STUDENT, fake);
     const response = await send('GET', '/portal/privacy/export');
     expect(response.json<{ whatsappMessages: unknown }>().whatsappMessages).toEqual([
       { direction: 'inbound', sentAt: NOW.toISOString(), type: 'text', text: 'Synthetic question' },
-      { direction: 'inbound', sentAt: NOW.toISOString(), type: 'document', text: null },
+      { direction: 'inbound', sentAt: NOW.toISOString(), type: 'audio', text: null },
     ]);
     expect(response.body).not.toContain('must-not-leave');
   });

@@ -29,6 +29,7 @@ describe('parseMetaWebhook', () => {
   it.each([
     ['document', 'document', 'application/pdf'],
     ['image', 'image', 'image/jpeg'],
+    ['audio', 'audio', 'audio/ogg; codecs=opus'],
   ] as const)('records a %s by its type only, never its file', (metaType, type, mime) => {
     const { batches } = parseMetaWebhook(
       syntheticDelivery({ messages: [{ id: 'wamid.2', type: metaType, mimeType: mime }] }),
@@ -40,7 +41,7 @@ describe('parseMetaWebhook', () => {
     });
   });
 
-  it.each(['audio', 'sticker', 'location', 'reaction', 'unsupported'])(
+  it.each(['sticker', 'location', 'reaction', 'unsupported'])(
     'records a %s message as other',
     (metaType) => {
       const { batches } = parseMetaWebhook(

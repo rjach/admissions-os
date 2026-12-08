@@ -197,6 +197,31 @@ describe('recordInboundMessages', () => {
     expect(update.data).not.toHaveProperty('documentReceived');
   });
 
+  it('stores a voice message as audio and says so on the conversation, without the document flag', async () => {
+    const { t, db } = setUp({ conversation: { lastInboundAt: null } });
+    await recordInboundMessages(
+      db,
+      ORG,
+      CHANNEL,
+      [message({ type: 'audio', text: null, mediaMimeType: 'audio/ogg' })],
+      NOW,
+    );
+    const created = firstArgument(t.message?.createMany) as { data: { type: string }[] };
+    expect(created.data[0]?.type).toBe('audio');
+    const update = firstArgument(t.conversation?.update) as { data: Record<string, unknown> };
+    expect(update.data.lastInboundType).toBe('audio');
+    expect(update.data).not.toHaveProperty('documentReceived');
+  });
+
+  it('keeps the newer message type when an older delivery arrives late', async () => {
+    const { t, db } = setUp({
+      conversation: { lastInboundAt: new Date('2026-12-09T05:45:00.000Z') },
+    });
+    await recordInboundMessages(db, ORG, CHANNEL, [message({ type: 'audio', text: null })], NOW);
+    const update = firstArgument(t.conversation?.update) as { data: Record<string, unknown> };
+    expect(update.data).not.toHaveProperty('lastInboundType');
+  });
+
   it.each(['document', 'image'] as const)(
     'flags the conversation when a %s arrives',
     async (type) => {
