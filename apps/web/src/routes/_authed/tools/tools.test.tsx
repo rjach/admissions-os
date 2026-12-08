@@ -44,7 +44,7 @@ describe('tools', () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(3);
+    expect(within(list).getAllByRole('link')).toHaveLength(4);
     expect(within(list).getByText('Coming soon')).toBeInTheDocument();
   });
 

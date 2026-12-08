@@ -1,7 +1,7 @@
 import { can } from '@aos/shared';
 import { Badge, cn, Crumb, Page, PageHeader } from '@aos/ui';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { FileCheck, Languages, Link2, Stamp, type LucideIcon } from 'lucide-react';
+import { Calculator, FileCheck, Languages, Link2, Stamp, type LucideIcon } from 'lucide-react';
 import { PageNoAccess } from '@/components/page-states';
 
 const crumbs = <Crumb current>Tools</Crumb>;
@@ -11,7 +11,9 @@ interface Tool {
   description: string;
   icon: LucideIcon;
   /** Absent while the tool is not built. */
-  to?: '/tools/quick-links' | '/tools/noc' | '/tools/visa-charge';
+  to?: '/tools/quick-links' | '/tools/noc' | '/tools/visa-charge' | '/tools/quote';
+  /** Set when the tool reads more than the lookups everyone may read. */
+  action?: 'fee.read';
 }
 
 const TOOLS: readonly Tool[] = [
@@ -34,13 +36,20 @@ const TOOLS: readonly Tool[] = [
     to: '/tools/visa-charge',
   },
   {
+    title: 'Quote builder',
+    description: 'What a student would pay, from your fee schedule and the official charges.',
+    icon: Calculator,
+    to: '/tools/quote',
+    action: 'fee.read',
+  },
+  {
     title: 'English requirement',
     description: 'Test scores accepted for the student visa.',
     icon: Languages,
   },
 ];
 
-/** `/tools`: small lookups that need no student record. */
+/** `/tools`: small lookups and calculators that need no student record. */
 export const Route = createFileRoute('/_authed/tools/')({
   component: ToolsScreen,
 });
@@ -89,7 +98,7 @@ function ToolsScreen() {
         description="Quick answers for the front desk and counsellors. Nothing here is saved to a student."
       />
       <ul aria-label="Tools" className="grid gap-3 sm:grid-cols-2">
-        {TOOLS.map((tool) => (
+        {TOOLS.filter((tool) => !tool.action || can(role, tool.action)).map((tool) => (
           <ToolCard key={tool.title} tool={tool} />
         ))}
       </ul>
