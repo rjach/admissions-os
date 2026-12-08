@@ -47,5 +47,9 @@ export const VISA_HISTORY_OUTCOME_LABELS: Record<(typeof VISA_HISTORY_OUTCOMES)[
 };
 
 /** Said wherever a request can be decided: deciding records a decision and changes no data. */
+/** Shown on a deletion request: the product cannot delete student records yet. */
+export const DELETION_DECISION_WARNING =
+  'The product cannot delete student records yet. Do not choose Done unless the information is gone; tell the student what is kept and why.';
+
 export const DATA_REQUEST_DECISION_NOTE =
   'Deciding records your decision and the note the student reads. Nothing is corrected or deleted automatically: make a correction on the student’s record yourself. Deletion is not done from here.';

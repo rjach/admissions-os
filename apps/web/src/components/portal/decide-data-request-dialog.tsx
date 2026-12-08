@@ -14,11 +14,16 @@ import {
   toast,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TriangleAlert } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { portalKeys } from '@/lib/portal-api';
 import { decideDataRequest } from '@/lib/portal-actions';
-import { DATA_REQUEST_DECISION_NOTE, DATA_REQUEST_KIND_LABELS } from '@/lib/portal-labels';
+import {
+  DATA_REQUEST_DECISION_NOTE,
+  DATA_REQUEST_KIND_LABELS,
+  DELETION_DECISION_WARNING,
+} from '@/lib/portal-labels';
 
 type Decision = 'done' | 'declined';
 
@@ -33,6 +38,9 @@ const NOTE_HINTS: Record<Decision, string> = {
 };
 
 function failureText(error: unknown): string {
+  if (error instanceof ApiError && error.issues?.some((issue) => issue.path === 'body.note')) {
+    return 'The note uses wording we never send to a student: a promised outcome, a prediction, or a judgement on whether a document or a person is genuine.';
+  }
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'Someone decided this request while you were looking. The list has been refreshed.';
   }
@@ -86,6 +94,12 @@ export function DecideDataRequestDialog({
             <DialogTitle>{`Decide: ${DATA_REQUEST_KIND_LABELS[request.kind]}`}</DialogTitle>
             <DialogDescription>{DATA_REQUEST_DECISION_NOTE}</DialogDescription>
           </DialogHeader>
+          {request.kind === 'deletion' ? (
+            <p role="note" className="bg-warning/12 flex gap-2.5 rounded-md px-3 py-2 text-[13px]">
+              <TriangleAlert aria-hidden="true" className="text-warning mt-0.5 size-4 shrink-0" />
+              <span>{DELETION_DECISION_WARNING}</span>
+            </p>
+          ) : null}
           <div className="bg-muted grid gap-1 rounded-md px-3 py-2">
             <span className="text-muted-foreground text-xs">The student wrote</span>
             <p className="max-h-40 overflow-y-auto text-[13px] break-words whitespace-pre-wrap">

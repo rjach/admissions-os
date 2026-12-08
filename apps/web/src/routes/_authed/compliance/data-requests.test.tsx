@@ -104,6 +104,46 @@ describe('data requests in the compliance hub', () => {
     });
   });
 
+  it('warns on a deletion request that the product cannot delete records yet', async () => {
+    fakeApi(routes({ [LIST]: page([dataRequest({ kind: 'deletion' })]) }));
+    renderApp('/compliance/data-requests');
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: /^Decide the deletion request/ },
+        FIRST_RENDER_WAIT,
+      ),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Decide: Deletion request' });
+    expect(within(dialog).getByRole('note')).toHaveTextContent(
+      'The product cannot delete student records yet. Do not choose Done unless the information is gone',
+    );
+  });
+
+  it('says why the API refused the wording of a note', async () => {
+    fakeApi(
+      routes({
+        [DECIDE]: apiError('invalid_input', [{ path: 'body.note', message: 'Synthetic' }]),
+      }),
+    );
+    renderApp('/compliance/data-requests');
+    fireEvent.click(
+      await screen.findByRole(
+        'button',
+        { name: /^Decide the correction request/ },
+        FIRST_RENDER_WAIT,
+      ),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Decide: Correction request' });
+    fireEvent.change(within(dialog).getByLabelText('Note to the student'), {
+      target: { value: 'Synthetic note.' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record decision' }));
+    expect(
+      await within(dialog).findByText(/wording we never send to a student/),
+    ).toBeInTheDocument();
+  });
+
   it('shows a decided request with its decision and no way to decide again', async () => {
     fakeApi(
       routes({

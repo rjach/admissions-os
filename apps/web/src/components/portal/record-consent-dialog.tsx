@@ -1,4 +1,4 @@
-import { PersonNameSchema, type CONSENT_GIVERS } from '@aos/shared';
+import { CONSENT_GIVEN_BY_PATH, PersonNameSchema, type CONSENT_GIVERS } from '@aos/shared';
 import {
   Button,
   CheckboxGroup,
@@ -43,7 +43,7 @@ const TICK_OPTIONS = [
 ] as const;
 
 const GIVER_OPTIONS = [
-  { value: 'student', label: 'The student' },
+  { value: 'student', label: 'The student (18 or older)' },
   { value: 'guardian', label: 'Parent or guardian' },
 ] as const;
 
@@ -53,6 +53,12 @@ interface ConsentErrors {
 }
 
 function failureText(error: unknown): string {
+  if (
+    error instanceof ApiError &&
+    error.issues?.some((issue) => issue.path === CONSENT_GIVEN_BY_PATH)
+  ) {
+    return 'The student is under 18 by the date of birth on their record. A parent or guardian must sign the form. Choose Parent or guardian and enter their name.';
+  }
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'The consent notice changed while you were recording. Check the version on the paper form and try again.';
   }

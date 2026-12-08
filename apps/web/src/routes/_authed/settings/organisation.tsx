@@ -21,6 +21,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { ApiError } from '@/lib/api-client';
 import { organisationKeys, organisationQueryOptions } from '@/lib/organisation-api';
 import { updateOrganisation } from '@/lib/organisation-actions';
 
@@ -96,7 +97,7 @@ interface RegistrationErrors {
 }
 
 const PAYMENT_INSTRUCTIONS_HINT =
-  'Students see this on the payments page of the student portal. Say how to pay your consultancy: the bank, the account name and number, and what to write as the reference. Plain text.';
+  'Students see this on the payments page of the student portal. Say how to pay your consultancy: the bank, the account name and number, and what to write as the reference. Bank or digital channels only. Do not ask for cash. Plain text.';
 
 const VAT_HINT =
   'VAT is added to invoices only when a VAT number is set. Leave it empty if you are not registered for VAT.';
@@ -104,6 +105,17 @@ const VAT_HINT =
 /** Whether the VAT number reads as the API accepts it: letters, digits and hyphens, short. */
 function vatNumberIsValid(vatNumber: string): boolean {
   return UpdateOrganisationBodySchema.shape.vatNumber.safeParse(vatNumber).success;
+}
+
+/** The sentence for a save the API refused. */
+function saveFailureText(error: unknown): string {
+  if (
+    error instanceof ApiError &&
+    error.issues?.some((issue) => issue.path === 'body.paymentInstructions')
+  ) {
+    return 'The payment instructions use wording we never show students: a promised outcome, a prediction, or a judgement on whether a document or a person is genuine. Say only how to pay.';
+  }
+  return 'Could not save. Check your connection and try again.';
 }
 
 function OrganisationForm({ organisation }: { organisation: OrganisationSettings }) {
@@ -206,9 +218,7 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
           onChange={(event) => setPaymentInstructions(event.target.value)}
         />
       </Field>
-      {save.isError ? (
-        <FormMessage>Could not save. Check your connection and try again.</FormMessage>
-      ) : null}
+      {save.isError ? <FormMessage>{saveFailureText(save.error)}</FormMessage> : null}
       <div className="flex justify-end">
         <Button type="submit" pending={save.isPending} disabled={unchanged}>
           {save.isPending ? 'Saving' : 'Save'}

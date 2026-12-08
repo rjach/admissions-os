@@ -146,6 +146,9 @@ describe('organisation settings', () => {
     renderApp('/settings/organisation');
     const field = await screen.findByLabelText('Payment instructions');
     expect(field).toHaveAccessibleDescription(/Students see this on the payments page/);
+    expect(field).toHaveAccessibleDescription(
+      /Bank or digital channels only. Do not ask for cash./,
+    );
     fireEvent.change(field, {
       target: { value: 'Synthetic Bank\nAccount SYNTHETIC-ACCOUNT-000' },
     });
@@ -174,5 +177,24 @@ describe('organisation settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(field).toHaveAccessibleDescription('Keep the instructions under 2000 characters.');
     expect(api.callsTo('PUT /organisation')).toHaveLength(0);
+  });
+
+  it('says why the API refused the wording of the payment instructions', async () => {
+    fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'GET /organisation': ok({
+        ...SETTINGS,
+        legalName: 'Synthetic Consultancy Private Limited',
+        licenceNumber: 'SYNTHETIC-LICENCE-000',
+      }),
+      'PUT /organisation': apiError('invalid_input', [
+        { path: 'body.paymentInstructions', message: 'Synthetic' },
+      ]),
+    });
+    renderApp('/settings/organisation');
+    const field = await screen.findByLabelText('Payment instructions');
+    fireEvent.change(field, { target: { value: 'Synthetic Bank' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/wording we never show students/)).toBeInTheDocument();
   });
 });

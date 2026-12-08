@@ -233,6 +233,28 @@ describe('student portal tab', () => {
     });
   });
 
+  it('offers the student as signer only at 18 or older, and says when the API finds them under 18', async () => {
+    fakeApi(
+      routes({
+        [CONSENTS]: apiError('invalid_input', [{ path: 'body.givenBy', message: 'Synthetic' }]),
+      }),
+    );
+    renderApp(`${PATH}/portal`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Record paper consent' }, FIRST_RENDER_WAIT),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Record paper consent' });
+    expect(within(dialog).getByText('The student (18 or older)')).toBeInTheDocument();
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', { name: /Using their data to provide the service/ }),
+    );
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Sending their data abroad/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record consent' }));
+    expect(
+      await within(dialog).findByText(/under 18 by the date of birth on their record/),
+    ).toBeInTheDocument();
+  });
+
   it('hides portal and consent actions from a documentation officer', async () => {
     const api = fakeApi(routes({}, sessionAs({ role: 'documentation_officer' })));
     renderApp(`${PATH}/portal`);

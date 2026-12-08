@@ -114,6 +114,7 @@ const TIMELINE_ACTION_LABELS: Record<string, string> = {
   'consent.record': 'Recorded a paper consent',
   'consent.give': 'Gave consent in the portal',
   'consent.withdraw': 'Withdrew consent in the portal',
+  'consent.ai_change': 'Changed the AI reading choice in the portal',
   'student_profile.update': 'Saved their profile in the portal',
   'student_profile.read_own': 'Opened their profile in the portal',
   'student_profile.reveal_visa_history': 'Viewed the visa history',
