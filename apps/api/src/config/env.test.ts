@@ -131,8 +131,9 @@ describe('loadEnv', () => {
     it.each(Object.keys(metaSettings).filter((key) => key !== 'WHATSAPP_MODE'))(
       'stops start-up in meta mode without %s',
       (key) => {
-        const settings: Record<string, string> = { ...production, ...metaSettings };
-        delete settings[key];
+        const settings = Object.fromEntries(
+          Object.entries({ ...production, ...metaSettings }).filter(([name]) => name !== key),
+        );
         expect(() => loadEnv(settings)).toThrow(new RegExp(`${key}: Required when WHATSAPP_MODE`));
       },
     );
