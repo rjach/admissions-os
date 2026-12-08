@@ -7,9 +7,9 @@ import { CopyButton } from '@/components/copy-button';
  */
 export function PortalSignInLink({ url }: { url: string }) {
   return (
-    <div className="grid gap-2 border-t p-4">
+    <div className="grid grid-cols-1 gap-2 border-t p-4">
       <p className="text-sm font-medium">Portal sign-in link</p>
-      <div className="bg-muted flex items-center gap-2 rounded-md p-1 pl-3">
+      <div className="bg-muted flex min-w-0 items-center gap-2 rounded-md p-1 pl-3">
         <code className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
           {url}
         </code>

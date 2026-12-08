@@ -67,8 +67,8 @@ function SignInLink() {
       title={t('settings.signInLink.title')}
       description={t('settings.signInLink.description')}
     >
-      <div className="grid gap-3 p-4">
-        <div className="bg-muted flex items-center gap-2 rounded-md p-1 pl-3">
+      <div className="grid grid-cols-1 gap-3 p-4">
+        <div className="bg-muted flex min-w-0 items-center gap-2 rounded-md p-1 pl-3">
           <code className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
             {link}
           </code>
