@@ -34,7 +34,7 @@ export async function readOrganisationSettings(
   });
   if (!organisation) throw notFound('Organisation', { orgId: actor.orgId });
   const profile = await db.organisationProfile.findFirst({
-    select: { legalName: true, licenceNumber: true, vatNumber: true },
+    select: { legalName: true, licenceNumber: true, vatNumber: true, paymentInstructions: true },
   });
   return {
     id: organisation.id,
@@ -42,12 +42,26 @@ export async function readOrganisationSettings(
     legalName: profile?.legalName ?? null,
     licenceNumber: profile?.licenceNumber ?? null,
     vatNumber: profile?.vatNumber ?? null,
+    paymentInstructions: profile?.paymentInstructions ?? null,
   };
 }
 
 /**
- * Sets the legal name and licence number, and the VAT number when it is
- * sent (`null` clears it). One profile per organisation: the first save
+ * How students pay the consultancy, as the owner wrote it in settings, for
+ * the student portal's payments page.
+ *
+ * @returns The text, or null when the owner has not written any
+ */
+export async function readPaymentInstructions(db: TenantTransaction): Promise<string | null> {
+  const profile = await db.organisationProfile.findFirst({
+    select: { paymentInstructions: true },
+  });
+  return profile?.paymentInstructions ?? null;
+}
+
+/**
+ * Sets the legal name and licence number, and the VAT number and payment
+ * instructions when they are sent (`null` clears them). One profile per organisation: the first save
  * creates it. Invoices already issued keep the VAT number they printed.
  */
 export async function updateOrganisationSettings(
@@ -60,6 +74,9 @@ export async function updateOrganisationSettings(
     legalName: body.legalName,
     licenceNumber: body.licenceNumber,
     ...(body.vatNumber === undefined ? {} : { vatNumber: body.vatNumber }),
+    ...(body.paymentInstructions === undefined
+      ? {}
+      : { paymentInstructions: body.paymentInstructions }),
   };
   if (existing) {
     await db.organisationProfile.update({ where: { id: existing.id }, data, select: { id: true } });

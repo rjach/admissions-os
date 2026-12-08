@@ -9,6 +9,7 @@ const SETTINGS = {
   legalName: null,
   licenceNumber: null,
   vatNumber: null,
+  paymentInstructions: null,
 };
 
 describe('organisation settings', () => {

@@ -81,6 +81,7 @@ describe('GET /organisation', () => {
       legalName: null,
       licenceNumber: null,
       vatNumber: null,
+      paymentInstructions: null,
     });
   });
 });
@@ -124,6 +125,38 @@ describe('PUT /organisation', () => {
     expect(fake.tenant.organisationProfile?.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: settings }),
     );
+  });
+
+  it('sets and clears the payment instructions the portal shows students', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: BRANCH });
+    const instructions = 'Pay into Synthetic Bank account 000 and quote your invoice number';
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: instructions },
+    });
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: null },
+    });
+    const updates = fake.tenant.organisationProfile?.update?.mock.calls.map(
+      (args: unknown[]) => (args[0] as { data: unknown }).data,
+    );
+    expect(updates).toEqual([
+      { ...settings, paymentInstructions: instructions },
+      { ...settings, paymentInstructions: null },
+    ]);
+  });
+
+  it('refuses payment instructions longer than 2000 characters', async () => {
+    const response = await call(routes, fakeWithMember(), actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: 'x'.repeat(2001) },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
   });
 
   it('rejects a VAT number with other characters without echoing it', async () => {
