@@ -59,8 +59,8 @@ Universities reject AI-written statements, and Home Affairs wants the applicant'
 
 ### 4. Inbox assistance (R1)
 
-- Suggested reply drafts in the lead's language, grounded in the consultancy's own fee schedule and the country pack. A human edits and sends.
-- Conversation summary when a chat is reassigned.
+- Suggested reply drafts, in English for now, for a conversation linked to a student, grounded in the consultancy's own fee schedule and the country pack. A human edits and sends.
+- Conversation summary on request. There is no automatic summary on reassignment (9 December 2026 review).
 - Detects a document sent in chat and prompts the secure upload link.
 - Never sends on its own. Never answers a question about visa chances; it suggests "Our documentation officer will review your file" instead.
 
@@ -133,7 +133,7 @@ Built 9 December 2026. Code: `modules/ai/inbox-purposes.ts`, prompts `inbox-repl
 - **Visa chances.** The model is asked to refer such a question; the job stores the fixed text "Our documentation officer will review your file.", never model text.
 - **Grounding.** Fees and documents come only from the fee schedule and the packs. With no schedule or no destination, the input says so and tells the model not to state a fee or name a document. A pack past its review date is marked as such.
 - **Marked and filtered.** Every suggestion is returned with `aiProduced: true`. The gateway's wording filter runs on the draft and the summary. Nothing is sent by itself: staff copy the draft into the reply box and press send.
-- **Flag.** `ai.inbox_assistance` (`AI_INBOX_ASSISTANCE_FLAG`) covers both purposes, separate from document reading.
+- **Flag.** `ai.inbox_assistance` (`AI_INBOX_ASSISTANCE_FLAG`) covers both purposes, separate from document reading. It stays off for every tenant until both sets have passed against the real model and a native speaker has reviewed the Nepali cases (9 December 2026 review).
 
 Passing bars, written in each set before the prompt:
 
