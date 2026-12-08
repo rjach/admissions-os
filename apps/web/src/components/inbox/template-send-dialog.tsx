@@ -22,6 +22,8 @@ import { NoRecordsIllustration } from '@/illustrations';
 import { sendConversationMessage } from '@/lib/inbox-actions';
 import { conversationTemplatesQueryOptions } from '@/lib/inbox-api';
 import { sendFailureText } from '@/lib/inbox-errors';
+import { blankLabel, templateLanguageName } from '@/lib/inbox-labels';
+import { TemplateWordingWarning } from './template-wording-warning';
 import { useConversationRefresh } from './use-conversation-refresh';
 
 /** The API's limit on one template value. */
@@ -66,7 +68,7 @@ export function TemplateSendDialog({
         parameters: parameters.map((value) => value.trim()),
       }),
     onSuccess: async () => {
-      toast.success('Template queued to send');
+      toast.success('Sending the template');
       await refresh();
       onClose();
     },
@@ -95,7 +97,7 @@ export function TemplateSendDialog({
           <DialogHeader>
             <DialogTitle>Send a template</DialogTitle>
             <DialogDescription>
-              Only templates Meta approved can be sent. Fill in each value; the contact sees the
+              Only templates Meta approved can be sent. Fill in each blank; the contact sees the
               text below.
             </DialogDescription>
           </DialogHeader>
@@ -126,15 +128,21 @@ export function TemplateSendDialog({
                   options={approved.map((template) => ({
                     value: template.id,
                     label: template.name,
-                    description: template.language,
+                    description:
+                      template.wordingWarning.length > 0
+                        ? `${templateLanguageName(template.language)}. Check its wording.`
+                        : templateLanguageName(template.language),
                   }))}
                 />
               </Field>
+              {chosen && chosen.wordingWarning.length > 0 ? (
+                <TemplateWordingWarning categories={chosen.wordingWarning} />
+              ) : null}
               {parameters.map((value, index) => (
                 <Field
                   key={index}
-                  label={`Value for {{${String(index + 1)}}}`}
-                  error={showErrors && value.trim() === '' ? 'Fill in this value.' : undefined}
+                  label={blankLabel(index)}
+                  error={showErrors && value.trim() === '' ? 'Fill in this blank.' : undefined}
                 >
                   <Input
                     autoComplete="off"

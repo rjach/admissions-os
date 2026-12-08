@@ -35,25 +35,36 @@ function Notice({ children, action }: { children: ReactNode; action?: ReactNode 
   );
 }
 
+/** What "Use this draft" put in the reply box, and which suggestion it came from. */
+interface ReplyDraft {
+  text: string;
+  suggestionId: string | null;
+  /** Bumped on each use, so the box is remounted with the new text. */
+  version: number;
+}
+
 /**
  * Free text, while the window is open. Its own component holding its own
- * text, so typing re-renders only this box and not the thread.
+ * text, so typing re-renders only this box and not the thread. A message
+ * started from an AI draft says so to the API even when edited, so the audit
+ * shows where it came from.
  */
-function TextComposer({
-  conversation,
-  initialText,
-}: {
-  conversation: Conversation;
-  initialText: string;
-}) {
+function TextComposer({ conversation, draft }: { conversation: Conversation; draft: ReplyDraft }) {
   const refresh = useConversationRefresh(conversation.id);
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState(draft.text);
+  const [fromSuggestionId, setFromSuggestionId] = useState(draft.suggestionId);
   const [error, setError] = useState<string | undefined>();
   const send = useMutation({
-    mutationFn: () => sendConversationMessage(conversation.id, { kind: 'text', text: text.trim() }),
+    mutationFn: () =>
+      sendConversationMessage(conversation.id, {
+        kind: 'text',
+        text: text.trim(),
+        ...(fromSuggestionId ? { fromSuggestionId } : {}),
+      }),
     onSuccess: async () => {
-      toast.success('Message queued to send');
+      toast.success('Sending the message');
       setText('');
+      setFromSuggestionId(null);
       await refresh();
     },
     onError: () => refresh(),
@@ -126,7 +137,7 @@ function UploadLinkButton({ conversation }: { conversation: Conversation }) {
   const send = useMutation({
     mutationFn: () => sendUploadLink(conversation.id),
     onSuccess: async () => {
-      toast.success('Upload link queued to send');
+      toast.success('Sending the upload link');
       setConfirming(false);
       await refresh();
     },
@@ -167,7 +178,7 @@ function ComposerFor({
 }: {
   conversation: Conversation;
   role: Role;
-  draft: { text: string; version: number };
+  draft: ReplyDraft;
   onChooseTemplate: () => void;
   onRecordOptIn: () => void;
 }) {
@@ -186,7 +197,7 @@ function ComposerFor({
   if (conversation.textAllowed) {
     return (
       <div className="grid gap-3">
-        <TextComposer key={draft.version} conversation={conversation} initialText={draft.text} />
+        <TextComposer key={draft.version} conversation={conversation} draft={draft} />
         {templateButton ? <div>{templateButton}</div> : null}
       </div>
     );
@@ -227,7 +238,7 @@ export function ReplyArea({
   role: Role;
   onRecordOptIn: () => void;
 }) {
-  const [draft, setDraft] = useState({ text: '', version: 0 });
+  const [draft, setDraft] = useState<ReplyDraft>({ text: '', suggestionId: null, version: 0 });
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   const canSuggest = can(role, 'inbox.suggest');
 
@@ -254,7 +265,9 @@ export function ReplyArea({
         {canSuggest ? (
           <InboxAssistance
             conversation={conversation}
-            onUseDraft={(text) => setDraft((current) => ({ text, version: current.version + 1 }))}
+            onUseDraft={(text, suggestionId) =>
+              setDraft((current) => ({ text, suggestionId, version: current.version + 1 }))
+            }
           />
         ) : null}
       </div>

@@ -1,7 +1,7 @@
 import { type Conversation, type InboxSuggestion, type InboxSuggestionKind } from '@aos/shared';
-import { Button, EmptyState, FormMessage, Skeleton } from '@aos/ui';
+import { Button, EmptyState, FormMessage, Skeleton, todayIso } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Info, Sparkles, TriangleAlert } from 'lucide-react';
+import { BookCheck, Info, Sparkles, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { AiMark } from '@/components/documents/ai-parts';
 import { ErrorIllustration } from '@/illustrations';
@@ -11,6 +11,8 @@ import { suggestionRequestFailureText } from '@/lib/inbox-errors';
 import {
   ASSISTANCE_BLOCK_TEXT,
   DECLINE_REASON_TEXT,
+  packIsCurrent,
+  packLine,
   SUGGESTION_FAILURE_TEXT,
 } from '@/lib/inbox-labels';
 
@@ -37,6 +39,38 @@ function SuggestionText({ text }: { text: string }) {
   );
 }
 
+const PACK_NOT_CURRENT =
+  'A pack this draft used is not reviewed or is past its review date, so the draft names no documents. Check the requirements yourself before replying.';
+
+type UseDraft = (text: string, suggestionId: string) => void;
+
+/** The country packs a reply draft was grounded in, with their review state in words. */
+function PacksUsed({ packs }: { packs: InboxSuggestion['packs'] }) {
+  if (packs.length === 0) return null;
+  const today = todayIso();
+  return (
+    <div className="grid gap-1.5">
+      <ul aria-label="Packs used" className="grid gap-1">
+        {packs.map((pack) => (
+          <li
+            key={`${pack.id}-${pack.version}`}
+            className="text-muted-foreground flex items-start gap-2 text-[13px] leading-snug"
+          >
+            <BookCheck aria-hidden="true" className="mt-px size-4 shrink-0" />
+            <span>{packLine(pack, today)}</span>
+          </li>
+        ))}
+      </ul>
+      {packs.every((pack) => packIsCurrent(pack, today)) ? null : (
+        <p className="flex items-start gap-2 text-[13px] leading-snug">
+          <TriangleAlert aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />
+          <span>{PACK_NOT_CURRENT}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** What a ready suggestion says, by its outcome. */
 function ReadySuggestion({
   suggestion,
@@ -44,7 +78,7 @@ function ReadySuggestion({
 }: {
   suggestion: InboxSuggestion;
   /** Null while free text cannot be sent: the draft has nowhere to go. */
-  onUseDraft: ((text: string) => void) | null;
+  onUseDraft: UseDraft | null;
 }) {
   const draft = suggestion.text;
   const canUse =
@@ -66,6 +100,7 @@ function ReadySuggestion({
         </Note>
       ) : null}
       {draft !== null ? <SuggestionText text={draft} /> : null}
+      <PacksUsed packs={suggestion.packs} />
       {suggestion.instructionsFound ? (
         <p className="flex items-start gap-2 text-[13px] leading-snug">
           <TriangleAlert aria-hidden="true" className="text-warning mt-px size-4 shrink-0" />
@@ -77,7 +112,7 @@ function ReadySuggestion({
       ) : null}
       {canUse && onUseDraft ? (
         <div>
-          <Button size="sm" variant="secondary" onClick={() => onUseDraft(draft)}>
+          <Button size="sm" variant="secondary" onClick={() => onUseDraft(draft, suggestion.id)}>
             Use this draft
           </Button>
         </div>
@@ -94,7 +129,7 @@ function SuggestionResult({
 }: {
   conversationId: string;
   suggestionId: string;
-  onUseDraft: ((text: string) => void) | null;
+  onUseDraft: UseDraft | null;
   onDismiss: () => void;
 }) {
   const suggestion = useQuery(suggestionQueryOptions(conversationId, suggestionId));
@@ -165,7 +200,7 @@ export function InboxAssistance({
   onUseDraft,
 }: {
   conversation: Conversation;
-  onUseDraft: (text: string) => void;
+  onUseDraft: UseDraft;
 }) {
   const queryClient = useQueryClient();
   const [suggestionId, setSuggestionId] = useState<string | null>(null);
