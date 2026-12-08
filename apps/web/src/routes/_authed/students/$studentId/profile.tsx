@@ -7,12 +7,22 @@ import { useState } from 'react';
 import { useBranchNames } from '@/components/pickers';
 import { EditProfileDialog } from '@/components/students/edit-profile-dialog';
 import { SensitiveValue } from '@/components/students/sensitive-field';
+import { StudentProfileLists } from '@/components/portal/student-profile-lists';
 import { formatIntake } from '@/lib/format';
 import { DESTINATION_LABELS, LANGUAGE_LABELS, STUDY_LEVEL_LABELS } from '@/lib/labels';
+import { studentPortalProfileQueryOptions } from '@/lib/portal-api';
+import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { studentQueryOptions } from '@/lib/students-api';
 
 /** Profile: contact, plans and identity. Identity is masked until someone asks to see it. */
 export const Route = createFileRoute('/_authed/students/$studentId/profile')({
+  codeSplitGroupings: [['loader'], ['component']],
+  loader: ({ context, params }) => {
+    // Not waited for: the student's own lists are a region with their own skeleton.
+    void context.queryClient
+      .query(studentPortalProfileQueryOptions(params.studentId))
+      .catch(ignorePrefetchFailure);
+  },
   component: StudentProfile,
 });
 
@@ -103,6 +113,10 @@ function StudentProfile() {
       >
         <DescriptionList items={identityOf(student, role)} />
       </Section>
+      <StudentProfileLists
+        studentId={student.id}
+        canReveal={can(role, 'student.reveal_sensitive')}
+      />
       {editing ? (
         <EditProfileDialog student={student} role={role} onClose={() => setEditing(false)} />
       ) : null}
