@@ -5,7 +5,12 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import type { ApiErrorBody } from '@aos/shared';
-import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
 import type { Env } from '../../config/env';
 import { usesSecureAdminCookies } from '../admin-auth/admin-session';
 import { usesSecureCookies } from '../auth/session-cookie';
@@ -14,6 +19,7 @@ import { AppError } from '../errors';
 import { UNMATCHED_ROUTE } from '../logger';
 import { PORTAL_PATH_PREFIX, PORTAL_PIPELINE } from './portal-route';
 import { ADMIN_PATH_PREFIX, type RegisteredRoute, type RouteDependencies } from './route';
+import { WEBHOOK_PATH_PREFIX } from './webhook-route';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const RATE_LIMIT_MAX_REQUESTS = 300;
@@ -104,6 +110,7 @@ function originOf(value: string | undefined): string | null {
 
 const ADMIN_ROUTE_PREFIX = `${API_PREFIX}${ADMIN_PATH_PREFIX}`;
 const PORTAL_ROUTE_PREFIX = `${API_PREFIX}${PORTAL_PATH_PREFIX}`;
+const WEBHOOK_ROUTE_PREFIX = `${API_PREFIX}${WEBHOOK_PATH_PREFIX}`;
 
 function isUnder(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`);
@@ -127,10 +134,21 @@ function appFor(matchedUrl: string | undefined, rawUrl: string): RequestApp {
  * Refuses at start-up a route under /portal/ that the portal pipeline did not
  * declare, and a portal route anywhere else. So no tenantRoute or publicRoute
  * can sit where the portal's origin is allowed to send changes, and no
- * portal route can sit where the staff web app is.
+ * portal route can sit where the staff web app is. The same for /webhooks/
+ * and the webhook pipeline, whose routes skip the origin check.
  */
 function assertPipelineOwnsPath(app: FastifyInstance): void {
   app.addHook('onRoute', (route) => {
+    const underWebhooks = isUnder(route.url, WEBHOOK_ROUTE_PREFIX);
+    const fromWebhookPipeline = route.config?.aosWebhook === true;
+    if (underWebhooks && !fromWebhookPipeline) {
+      throw new Error(
+        `Route ${String(route.method)} ${route.url} is under ${WEBHOOK_PATH_PREFIX}/, which only the webhook pipeline may use.`,
+      );
+    }
+    if (fromWebhookPipeline && !underWebhooks) {
+      throw new Error(`Webhook route ${route.url} must live under ${WEBHOOK_PATH_PREFIX}/.`);
+    }
     const underPortal = isUnder(route.url, PORTAL_ROUTE_PREFIX);
     const fromPortalPipeline = route.config?.aosPipeline === PORTAL_PIPELINE;
     if (underPortal && !fromPortalPipeline) {
@@ -142,6 +160,21 @@ function assertPipelineOwnsPath(app: FastifyInstance): void {
       throw new Error(`Portal route ${route.url} must live under ${PORTAL_PATH_PREFIX}/.`);
     }
   });
+}
+
+/**
+ * A request the router matched to a webhook route. A vendor's server sends no
+ * Origin; the webhook pipeline checks the vendor's signature instead
+ * (platform/http/webhook-route.ts). Both the matched route's marker and its
+ * path must agree, so no other route can opt out of the origin check.
+ */
+function isSignedWebhook(request: FastifyRequest): boolean {
+  const matched = request.routeOptions.url;
+  return (
+    request.routeOptions.config.aosWebhook === true &&
+    matched !== undefined &&
+    isUnder(matched, WEBHOOK_ROUTE_PREFIX)
+  );
 }
 
 /**
@@ -165,7 +198,7 @@ function refuseCrossSiteChanges(
     portal: origins.portal ? new URL(origins.portal).origin : null,
   };
   app.addHook('onRequest', (request, _reply, done) => {
-    if (SAFE_METHODS.has(request.method)) {
+    if (SAFE_METHODS.has(request.method) || isSignedWebhook(request)) {
       done();
       return;
     }
