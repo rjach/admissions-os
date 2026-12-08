@@ -1,4 +1,5 @@
 import {
+  ChannelTemplatePageSchema,
   CompleteWhatsAppConnectResultSchema,
   DisconnectWhatsAppResultSchema,
   StartWhatsAppConnectResultSchema,
@@ -6,9 +7,9 @@ import {
   WhatsAppSettingsSchema,
   type CompleteWhatsAppConnectBody,
 } from '@aos/shared';
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
-import { segment } from './query-string';
+import { segment, withQuery } from './query-string';
 
 /*
   WhatsApp settings (`/settings/whatsapp`, Release 1 area 9): the connected
@@ -25,6 +26,14 @@ export const whatsAppKeys = {
   settings: () => [...whatsAppKeys.all(), 'settings'] as const,
   templateSync: (channelAccountId: string) =>
     [...whatsAppKeys.all(), 'template-sync', channelAccountId] as const,
+  templates: (channelAccountId: string) =>
+    [...whatsAppKeys.all(), 'templates', channelAccountId] as const,
+  /**
+   * Keyed by the last sync's time, so a sync that finishes gives a new key and
+   * the list is read again without an effect watching for it.
+   */
+  templatesAsOf: (channelAccountId: string, lastSyncedAt: string | null) =>
+    [...whatsAppKeys.templates(channelAccountId), lastSyncedAt ?? 'never'] as const,
 };
 
 /**
@@ -60,6 +69,30 @@ export function templateSyncQueryOptions(channelAccountId: string) {
       const status = query.state.data?.status;
       return status === 'queued' || status === 'running' ? SYNC_POLL_MS : false;
     },
+  });
+}
+
+/**
+ * One number's synced templates, by name, a page at a time. The rows shown
+ * stay on screen while a finished sync's list loads.
+ *
+ * @param lastSyncedAt - From the number's sync status; a change reads the list again
+ */
+export function channelTemplatesQueryOptions(
+  channelAccountId: string,
+  lastSyncedAt: string | null,
+) {
+  return infiniteQueryOptions({
+    queryKey: whatsAppKeys.templatesAsOf(channelAccountId, lastSyncedAt),
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest(
+        withQuery('/settings/whatsapp/templates', { channelAccountId, cursor: pageParam }),
+        ChannelTemplatePageSchema,
+        { signal },
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -6,6 +6,8 @@ import type {
   INBOX_SUGGESTION_FAILURES,
   InboxAssistanceBlock,
   InboxSuggestion,
+  MESSAGE_TEMPLATE_CATEGORIES,
+  MESSAGE_TEMPLATE_STATUSES,
   MessageType,
   OptInSource,
   SEND_FAILURES,
@@ -149,6 +151,27 @@ export const WORDING_CATEGORY_TEXT: Record<WordingCategory, string> = {
   inducement: 'An inducement, such as a gift or cashback',
   accusation: 'An accusation against a person',
   authenticity_verdict: 'A verdict on whether a document is genuine',
+};
+
+type TemplateCategory = (typeof MESSAGE_TEMPLATE_CATEGORIES)[number];
+type TemplateStatus = (typeof MESSAGE_TEMPLATE_STATUSES)[number];
+
+/** Meta's template categories, in plain words. */
+export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
+  marketing: 'Marketing',
+  utility: 'Utility',
+  authentication: 'Authentication',
+  other: 'Other category',
+};
+
+/** Where Meta's review of a template stands. Only approved ones can be sent. */
+export const TEMPLATE_STATUS_LABELS: Record<TemplateStatus, string> = {
+  approved: 'Approved',
+  pending: 'Waiting for Meta’s review',
+  rejected: 'Rejected by Meta',
+  paused: 'Paused by Meta',
+  disabled: 'Disabled by Meta',
+  other: 'Status unknown',
 };
 
 /** The contact's newest message, when it is something the row should name. */

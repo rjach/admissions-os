@@ -30,6 +30,7 @@ import {
   templateSyncQueryOptions,
   whatsAppKeys,
 } from '@/lib/whatsapp-api';
+import { NumberTemplates } from './number-templates';
 
 function templateCountText(count: number): string {
   if (count === 0) return 'No templates fetched';
@@ -165,6 +166,16 @@ function NumberRow({ number, canManage }: { number: WhatsAppNumber; canManage: b
           <span>{connectionText(number)}</span>
           {connected ? <TemplateSyncLine channelAccountId={number.id} /> : null}
         </div>
+        {connected ? (
+          <div className="text-muted-foreground mt-2 grid gap-2 border-t pt-3 text-[13px]">
+            <h3 className="text-foreground text-[13px] font-medium">Templates</h3>
+            <NumberTemplates
+              channelAccountId={number.id}
+              displayNumber={number.displayNumber}
+              canManage={canManage}
+            />
+          </div>
+        ) : null}
       </div>
       {canManage && connected ? (
         <NumberMenu
