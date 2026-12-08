@@ -209,10 +209,15 @@ enum DocumentFileStatus {
   superseded
 }
 
-/// What an uploaded file is for.
+/// What an uploaded file is for. `checklist` and `agreement` belong to a student; the others
+/// are the consultancy's own compliance files (Release 1, area 7) and have no student.
 enum DocumentPurpose {
   checklist
   agreement
+  licence
+  deposit
+  premises
+  staff_qualification
 }
 
 /// Mirrors UPLOAD_REJECTION_REASONS in @aos/shared.
@@ -660,6 +665,10 @@ model AuditEvent {
 
   @@index([orgId, occurredAt])
   @@index([orgId, resourceType, resourceId])
+  // Audit viewer filters (area 7), newest first.
+  @@index([orgId, actorUserId, id])
+  @@index([orgId, action, id])
+  @@index([orgId, resourceType, id])
   @@map("audit_events")
 }
 
@@ -1063,14 +1072,23 @@ model ChecklistItem {
 model Document {
   id                     String             @id @default(auto()) @map("_id") @db.ObjectId
   orgId                  String             @db.ObjectId
-  /// classification: internal
-  studentId              String             @db.ObjectId
+  /// classification: internal. Set for `checklist` and `agreement`; unset for compliance files,
+  /// so every student document query (which filters on it) never sees them.
+  studentId              String?            @db.ObjectId
   /// classification: internal
   purpose                DocumentPurpose
   /// classification: internal. Set when purpose is `checklist`.
   checklistItemId        String?            @db.ObjectId
   /// classification: internal. Set when purpose is `agreement`.
   serviceAgreementId     String?            @db.ObjectId
+  /// classification: internal. Compliance files: the office they belong to (branch scope).
+  complianceBranchId     String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `licence`.
+  branchLicenceId        String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `deposit`.
+  branchDepositId        String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `staff_qualification`.
+  staffQualificationId   String?            @db.ObjectId
   /// classification: internal
   status                 DocumentFileStatus @default(pending_check)
   /// classification: internal. Numbered when the file passes its check.
@@ -1116,6 +1134,11 @@ model Document {
   @@index([orgId, checklistItemId, id])
   @@index([orgId, studentId, id])
   @@index([orgId, serviceAgreementId, id])
+  // Compliance files of one licence, deposit, branch's premises or qualification.
+  @@index([orgId, branchLicenceId, id])
+  @@index([orgId, branchDepositId, id])
+  @@index([orgId, staffQualificationId, id])
+  @@index([orgId, complianceBranchId, purpose, id])
   @@map("documents")
 }
 
@@ -1409,6 +1432,24 @@ model Job {
   @@map("jobs")
 }
 
+/// One row per organisation and recurring job kind, such as `compliance.daily`. Every change to
+/// whether that job is queued (scheduling it, or a run queuing its next one) increments `version`
+/// first, in the same transaction, so two at once conflict and only one job is ever pending.
+/// Holds no tenant content. Retention: while the organisation is a customer.
+model JobSchedule {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String   @db.ObjectId
+  /// classification: internal
+  kind      String
+  /// classification: internal
+  version   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, kind])
+  @@map("job_schedules")
+}
+
 // ---------- Providers and applications (Release 1, area 4) ----------
 
 /// Mirrors PROVIDER_CHANNELS in @aos/shared.
@@ -1700,6 +1741,8 @@ model VisaCase {
   @@index([orgId, stage, studentId])
   @@index([orgId, branchId, stage, studentId])
   @@index([orgId, counsellorMemberId, stage, studentId])
+  // Compliance reports: visas granted in a period (area 7).
+  @@index([orgId, stage, grantedOn])
   @@map("visa_cases")
 }
 
@@ -1926,6 +1969,9 @@ model Invoice {
   @@index([orgId, counsellorMemberId, paymentStatus, id])
   // A student's invoices, the refund owed and keeping the scope copy in step.
   @@index([orgId, studentId, id])
+  // Fee ledger export by issue date, and the board's "outstanding over 30 days" flag (area 7).
+  @@index([orgId, issuedAt, id])
+  @@index([orgId, paymentStatus, issuedAt])
   @@map("invoices")
 }
 
@@ -1979,6 +2025,8 @@ model Receipt {
   // An invoice's receipts, and a student's.
   @@index([orgId, invoiceId, id])
   @@index([orgId, studentId, id])
+  // Fee ledger export by payment date (area 7).
+  @@index([orgId, paidOn, id])
   @@map("receipts")
 }
 
@@ -2034,6 +2082,8 @@ model Refund {
   @@index([orgId, counsellorMemberId, status, id])
   @@index([orgId, studentId, id])
   @@index([orgId, invoiceId, id])
+  // Fee ledger export by payment date (area 7).
+  @@index([orgId, paidOn, id])
   @@map("refunds")
 }
 
@@ -2098,5 +2148,287 @@ model Remittance {
   createdAt          DateTime @default(now())
 
   @@index([orgId, applicationId, id])
+  // Compliance reports and the fee ledger: remittances paid in a period (area 7).
+  @@index([orgId, paidOn, id])
   @@map("remittances")
+}
+
+// ---------- Compliance hub (Release 1, area 7) ----------
+// Retention: docs/04-data-model.md. Branch scope: a branch manager sees the records of their
+// offices only, applied in the compliance service.
+
+/// Mirrors DEPOSIT_FORMS in @aos/shared.
+enum DepositForm {
+  cash_deposit
+  bank_guarantee
+}
+
+/// Mirrors QUALIFICATION_KINDS in @aos/shared.
+enum QualificationKind {
+  degree
+  training
+}
+
+/// Mirrors GRIEVANCE_CHANNELS in @aos/shared.
+enum GrievanceChannel {
+  in_person
+  phone
+  email
+  whatsapp
+  letter
+  other
+}
+
+/// Mirrors GRIEVANCE_STATUSES in @aos/shared. Changes go through GRIEVANCE_STATUS_MACHINE.
+enum GrievanceStatus {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+/// Mirrors GRIEVANCE_STEP_KINDS in @aos/shared.
+enum GrievanceStepKind {
+  note
+  status_change
+  assignment
+  resolution
+}
+
+/// Mirrors COMPLIANCE_REPORT_KINDS in @aos/shared.
+enum ComplianceReportKind {
+  quarterly
+  annual
+}
+
+/// Mirrors LICENCE_REMINDER_THRESHOLDS in @aos/shared.
+enum LicenceReminderThreshold {
+  days_90
+  days_60
+  days_30
+  on_expiry
+}
+
+/// An office's licence from the regulator, as written on it. One current per branch; a renewal
+/// replaces it and the old one stays as history. Retention: while the organisation is a customer.
+model BranchLicence {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String    @db.ObjectId
+  /// classification: internal
+  branchId            String    @db.ObjectId
+  /// classification: internal. The licence number as written.
+  number              String
+  /// classification: internal. The issuing body as written.
+  issuingBody         String
+  /// classification: internal. `YYYY-MM-DD`.
+  issuedOn            String
+  /// classification: internal. `YYYY-MM-DD`.
+  expiresOn           String
+  /// classification: internal. The branch ID while current, the licence's own ID once replaced.
+  /// Unique, so two current licences for one office cannot exist even when two people record one.
+  currentSlot         String
+  replacedAt          DateTime?
+  /// classification: internal
+  replacedByLicenceId String?   @db.ObjectId
+  /// classification: internal
+  recordedByMemberId  String    @db.ObjectId
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([orgId, currentSlot])
+  // A branch's licence history, newest first.
+  @@index([orgId, branchId, id])
+  @@map("branch_licences")
+}
+
+/// An office's security deposit with the regulator. One current per branch, with history.
+/// Retention: while the organisation is a customer.
+model BranchDeposit {
+  id                  String      @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String      @db.ObjectId
+  /// classification: internal
+  branchId            String      @db.ObjectId
+  /// classification: internal
+  form                DepositForm
+  /// classification: internal. The bank's name.
+  bank                String
+  /// classification: internal. The bank's reference for the deposit.
+  reference           String
+  /// classification: internal. Paisa.
+  amountMinor         Int
+  /// classification: internal. `NPR`.
+  currency            String
+  /// classification: internal. `YYYY-MM-DD`.
+  depositedOn         String
+  /// classification: internal. `YYYY-MM-DD`; unset when the deposit does not expire.
+  expiresOn           String?
+  /// classification: internal. As on BranchLicence.
+  currentSlot         String
+  replacedAt          DateTime?
+  /// classification: internal
+  replacedByDepositId String?     @db.ObjectId
+  /// classification: internal
+  recordedByMemberId  String      @db.ObjectId
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([orgId, currentSlot])
+  @@index([orgId, branchId, id])
+  @@map("branch_deposits")
+}
+
+/// A degree or counselling training of one colleague, for the staff register. Removed records
+/// are kept with `removedAt`. Retention: while the person is a member, then 2 years.
+model StaffQualification {
+  id                 String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String            @db.ObjectId
+  /// classification: internal
+  memberId           String            @db.ObjectId
+  /// classification: internal
+  kind               QualificationKind
+  /// classification: personal. The degree or training as written on the certificate.
+  name               String
+  /// classification: personal. For a degree.
+  institution        String?
+  /// classification: personal. For a training.
+  provider           String?
+  /// classification: personal. For a degree.
+  year               Int?
+  /// classification: personal. For a training, `YYYY-MM-DD`.
+  completedOn        String?
+  /// classification: internal
+  recordedByMemberId String            @db.ObjectId
+  /// classification: internal
+  updatedByMemberId  String?           @db.ObjectId
+  removedAt          DateTime?
+  /// classification: internal
+  removedByMemberId  String?           @db.ObjectId
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  // A member's records, and the records of the counsellors on the board and in the picker.
+  @@index([orgId, memberId, id])
+  @@map("staff_qualifications")
+}
+
+/// A complaint received by the consultancy (`np.grievance`). Retention: kept until the period is
+/// set with counsel.
+model Grievance {
+  id                 String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String           @db.ObjectId
+  /// classification: internal. The office that received it.
+  branchId           String           @db.ObjectId
+  /// classification: internal. `YYYY-MM-DD`.
+  receivedOn         String
+  /// classification: internal
+  channel            GrievanceChannel
+  /// classification: internal. When the complainant is a student.
+  studentId          String?          @db.ObjectId
+  /// classification: personal. When the complainant is not a student.
+  complainantName    String?
+  /// classification: personal. Phone or email as given.
+  complainantContact String?
+  /// classification: personal. Free text; can name people.
+  summary            String
+  /// classification: internal
+  assignedMemberId   String?          @db.ObjectId
+  /// classification: internal
+  status             GrievanceStatus
+  statusChangedAt    DateTime
+  /// classification: personal. Free text.
+  resolution         String?
+  /// classification: internal. `YYYY-MM-DD`.
+  resolvedOn         String?
+  /// classification: internal
+  resolvedByMemberId String?          @db.ObjectId
+  /// classification: internal
+  recordedByMemberId String           @db.ObjectId
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  // The register: the owner's, by branch, and the assigned person's, each with the status filter.
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, status, id])
+  @@index([orgId, assignedMemberId, id])
+  @@index([orgId, assignedMemberId, status, id])
+  @@map("grievances")
+}
+
+/// One step on a grievance: a note, a status change, an assignment or the resolution.
+/// Append-only. Retention: with the grievance.
+model GrievanceStep {
+  id               String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId            String            @db.ObjectId
+  /// classification: internal
+  grievanceId      String            @db.ObjectId
+  /// classification: internal
+  kind             GrievanceStepKind
+  /// classification: personal. Free text.
+  text             String?
+  /// classification: internal
+  fromStatus       GrievanceStatus?
+  /// classification: internal
+  toStatus         GrievanceStatus?
+  /// classification: internal. For an assignment.
+  assignedMemberId String?           @db.ObjectId
+  /// classification: internal
+  byMemberId       String            @db.ObjectId
+  createdAt        DateTime          @default(now())
+
+  @@index([orgId, grievanceId, id])
+  @@map("grievance_steps")
+}
+
+/// A quarterly or annual report as the owner saved it: a frozen snapshot of what the builder
+/// found for the period, the income the owner typed, and when and how it was submitted.
+/// Retention: 7 years, with the records it was built from.
+model ComplianceReport {
+  id                  String               @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String               @db.ObjectId
+  /// classification: internal
+  kind                ComplianceReportKind
+  /// classification: internal. `YYYY-MM-DD`, AD.
+  periodStart         String
+  /// classification: internal. `YYYY-MM-DD`, AD.
+  periodEnd           String
+  /// classification: personal. Students' names, institutions, remittance amounts and income.
+  snapshot            Json
+  /// classification: internal
+  studentsSentCount   Int
+  /// classification: internal
+  remittanceCount     Int
+  /// classification: internal
+  createdByMemberId   String               @db.ObjectId
+  /// classification: internal. `YYYY-MM-DD`.
+  submittedOn         String?
+  /// classification: internal. The ministry's reference, as given.
+  submissionReference String?
+  /// classification: internal
+  submittedByMemberId String?              @db.ObjectId
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([orgId, id])
+  @@map("compliance_reports")
+}
+
+/// A renewal reminder task created for one licence, threshold and expiry date. Makes the daily
+/// job idempotent: a rerun finds the row and creates nothing. Retention: with the licence.
+model LicenceReminder {
+  id        String                   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String                   @db.ObjectId
+  /// classification: internal
+  licenceId String                   @db.ObjectId
+  /// classification: internal
+  threshold LicenceReminderThreshold
+  /// classification: internal. The licence's expiry date the reminder was for, `YYYY-MM-DD`.
+  expiresOn String
+  /// classification: internal
+  taskId    String                   @db.ObjectId
+  createdAt DateTime                 @default(now())
+
+  @@unique([orgId, licenceId, threshold, expiresOn])
+  @@map("licence_reminders")
 }

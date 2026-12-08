@@ -313,6 +313,76 @@ Routes (each through `tenantRoute`):
 
 `GET /organisation` now returns `vatNumber`; `PUT /organisation` accepts it (optional: absent leaves it, `null` clears it).
 
+## Built: compliance hub (Release 1, area 7, 7 December 2026)
+
+`licence` is `BranchLicence` plus `BranchDeposit` (the security deposit per office). `staff_qualification` is `StaffQualification`. `grievance` is `Grievance` with append-only `GrievanceStep`. `regulatory_report` is `ComplianceReport`. `LicenceReminder` records each renewal task created, and `JobSchedule` serialises the queuing of recurring jobs (`platform/jobs`). Compliance files are `Document` rows with a compliance purpose. `conflict_declaration` is not built. Pure rules (expiry status, reminder thresholds, the grievance machine) are in `packages/shared/src/compliance.ts`.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `BranchLicence` | Office, number and issuing body as written, issue and expiry dates (`YYYY-MM-DD`), `currentSlot` (the branch ID while current, its own ID once replaced), replaced time and successor, who recorded it | none | unique `orgId, currentSlot` (one current licence per office); `orgId, branchId, id` (history) |
+| `BranchDeposit` | Office, form (`cash_deposit` or `bank_guarantee`), bank, reference, amount (paisa) and currency, deposit date, optional expiry, `currentSlot`, replaced time and successor, who recorded it | none (the consultancy's own money, not a student's) | unique `orgId, currentSlot`; `orgId, branchId, id` |
+| `StaffQualification` | Colleague, kind (`degree` or `training`), name, institution and year or provider and completion date, who recorded and changed it, removed time and person (soft) | personal: `name`, `institution`, `provider`, `year`, `completedOn` | `orgId, memberId, id` |
+| `Grievance` | Office that received it, received date, channel, the complainant (a student ID, or a name and a contact), summary, assignee, status (`open`, `in_progress`, `resolved`, `closed`), resolution, resolved date and person, who recorded it | personal: `complainantName`, `complainantContact`, `summary`, `resolution`, `studentId` | `orgId, id`; `orgId, status, id`; `orgId, branchId, id`; `orgId, branchId, status, id`; `orgId, assignedMemberId, id`; `orgId, assignedMemberId, status, id` |
+| `GrievanceStep` | Grievance, kind (`note`, `status_change`, `assignment`, `resolution`), text, from and to status, assignee, who. Never changed or deleted | personal: `text` | `orgId, grievanceId, id` |
+| `ComplianceReport` | Kind (`quarterly`, `annual`), period start and end (AD), frozen `snapshot` (students sent abroad with name, destination, institution, level, course and grant date; remittances; totals per currency; income typed by the owner), counts, who created it, submitted date, reference and person | personal: `snapshot` (student names), `submissionReference` | `orgId, id` |
+| `LicenceReminder` | Licence, threshold (`days_90`, `days_60`, `days_30`, `on_expiry`), the expiry date it was for, the task created | none | unique `orgId, licenceId, threshold, expiresOn` (a rerun creates nothing twice) |
+| `JobSchedule` | Kind of recurring job and a version counter | none | unique `orgId, kind` |
+| `Document` (changed) | `studentId` is now optional; purposes `licence`, `deposit`, `premises`, `staff_qualification`; links `complianceBranchId`, `branchLicenceId`, `branchDepositId`, `staffQualificationId` | unchanged | adds `orgId, branchLicenceId, id`; `orgId, branchDepositId, id`; `orgId, staffQualificationId, id`; `orgId, complianceBranchId, purpose, id` |
+| `AuditEvent` (changed) | Indexes only | unchanged | adds `orgId, actorUserId, id`; `orgId, action, id`; `orgId, resourceType, id` (audit viewer filters) |
+| `VisaCase`, `Invoice`, `Receipt`, `Refund`, `Remittance` (changed) | Indexes only | unchanged | `VisaCase`: `orgId, stage, grantedOn`; `Invoice`: `orgId, issuedAt, id`, `orgId, paymentStatus, issuedAt`; `Receipt`, `Refund`, `Remittance`: `orgId, paidOn, id` (reports, ledger, board) |
+
+Rules as built:
+
+- **Scope.** The owner sees every office. A branch manager sees the licences, deposits, premises files and board rows of their offices, the staff register of colleagues who share an office, and the grievances of their offices. Anything outside is `not_found`.
+- **Licences and deposits.** Recording one for an office that has one is a renewal: the old record is freed from the slot with a conditional write, the new one takes it, and the old one points at its successor. A replaced record is history and refuses changes (`conflict`). Issue and deposit dates may not be in the future; expiry must be after the start. Status per record from `complianceDateStatus`: `missing`, `valid`, `expiring` (0 to 90 days left), `expired`. The pack's deposit figure `np.deposit.amount` is shown beside the record with its source, confidence and the pack's review date; it is never used as a rule.
+- **Compliance files.** Same pipeline as student files: a signed ticket into `org/{orgId}/quarantine/`, `checkUpload` in the background job `compliance.document_check`, release to `documents`, links of 120 seconds. The release and its record are one write. `studentId` is never set, and every student document query filters on the student and on the `checklist` or `agreement` purpose, so a compliance file is never in a checklist, the review queue, an AI reading, the application pack or a student count. Access follows the record: licence, deposit and premises files need `compliance.read` to read and `licence.manage` to upload; qualification files `staff_register.read` and `staff_register.manage`. A refused permission is `forbidden`; a record outside scope `not_found`.
+- **Grievances.** `GRIEVANCE_STATUS_MACHINE`: open to in progress, resolved or closed; in progress to resolved or closed; resolved to in progress or closed; closed is final. Managers move them. `resolved` needs a resolution and a date not in the future and not before receipt. The person assigned reads the grievance and adds notes (`grievance.work_assigned`); other staff see only grievances assigned to them. A student complainant is returned by ID only.
+- **Reports.** A preview and a saved snapshot read visas granted in the period (`VisaCase.grantedOn`), the application's provider and course and the student's level sought, and remittances paid in the period, with totals per currency. Income from foreign institutions is typed by the owner. A section over 5,000 rows is refused (`report_too_large`). Submission is recorded once, with a date and a reference. The layout follows the pack's draft template; the ministry's form has not been obtained.
+- **CSV.** Report, fee ledger and audit log exports are returned as JSON (`fileName`, `csv`, `rowCount`, `truncated`), audited in the same transaction. A cell starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'`. The ledger and the audit log stop at 10,000 rows and say so.
+- **Daily run.** `compliance.daily`, one per organisation, queued by the job runner for every active organisation that has none pending (new organisations included) and by each run for the next day at 00:15 UTC. It creates an owner task for the tightest threshold a current licence has reached (90, 60, 30 days before expiry, on expiry), at most once per licence, threshold and expiry date. The task goes to the longest-standing active owner, created by the system actor, with its audit event `licence.renewal_reminder`.
+
+Routes (each through `tenantRoute`):
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `GET /compliance/board` | `compliance.read` | none |
+| `GET /compliance/branches` | `compliance.read` | none |
+| `GET /compliance/deposit-requirement` | `compliance.read` | none |
+| `GET /compliance/branches/:branchId/licences` | `compliance.read` | none |
+| `POST /compliance/branches/:branchId/licences` | `licence.manage` | `licence.record` |
+| `PATCH /compliance/licences/:licenceId` | `licence.manage` | `licence.update` |
+| `GET /compliance/branches/:branchId/deposits` | `compliance.read` | none |
+| `POST /compliance/branches/:branchId/deposits` | `licence.manage` | `deposit.record` |
+| `PATCH /compliance/deposits/:depositId` | `licence.manage` | `deposit.update` |
+| `GET /compliance/staff` | `staff_register.read` | none |
+| `POST /compliance/staff/:memberId/qualifications` | `staff_register.manage` | `staff_qualification.add` |
+| `PUT /compliance/qualifications/:qualificationId` | `staff_register.manage` | `staff_qualification.update` |
+| `DELETE /compliance/qualifications/:qualificationId` | `staff_register.manage` | `staff_qualification.remove` |
+| `POST /grievances` | `grievance.create` | `grievance.create` |
+| `GET /grievances` (`status` filter) | `grievance.work_assigned` (service scope) | none |
+| `GET /grievances/:grievanceId` | `grievance.work_assigned` (service scope) | none |
+| `GET /grievances/:grievanceId/steps` | `grievance.work_assigned` (service scope) | none |
+| `POST /grievances/:grievanceId/steps` | `grievance.work_assigned` (service scope) | `grievance.add_note` |
+| `POST /grievances/:grievanceId/assign` | `grievance.manage` | `grievance.assign` |
+| `POST /grievances/:grievanceId/status` | `grievance.manage` | `grievance.change_status` |
+| `POST /grievances/:grievanceId/resolve` | `grievance.manage` | `grievance.resolve` |
+| `GET /compliance/documents` (`purpose`, `subjectId`) | `compliance.read` (+ the record's permission) | none |
+| `POST /compliance/documents/upload-ticket` | `compliance.read` (+ the record's manage permission) | `compliance_document.upload_start` |
+| `POST /compliance/documents/:documentId/complete` | as above | `compliance_document.upload_complete` |
+| `GET /compliance/documents/:documentId/check` | `compliance.read` (+ the record's permission) | none |
+| `POST /compliance/documents/:documentId/download-link` | `compliance.read` (+ the record's permission) | `compliance_document.download` |
+| `GET /compliance/reports/preview` | `compliance_report.manage` | none |
+| `POST /compliance/reports` | `compliance_report.manage` | `compliance_report.create` |
+| `GET /compliance/reports` | `compliance_report.manage` | none |
+| `GET /compliance/reports/:reportId` | `compliance_report.manage` | none |
+| `POST /compliance/reports/:reportId/submitted` | `compliance_report.manage` | `compliance_report.mark_submitted` |
+| `POST /compliance/reports/:reportId/export` | `compliance_report.manage` | `compliance_report.export` |
+| `POST /compliance/fee-ledger/export` | `compliance_report.manage` | `fee_ledger.export` |
+| `GET /audit-events` (now with `from`, `to`, `memberId`, `action`, `resourceType`, and names) | `audit.read` | none |
+| `POST /audit-events/export` | `audit.export` | `audit.export` |
+
+`GET /members/directory` now returns `hasQualificationRecord` per colleague.
+
 ## Key relationships
 
 ```
@@ -368,3 +438,9 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Number series | While the organisation is a customer | Delete with the organisation |
 | Fee accounts | With the student's fee records | Delete with the last of them |
 | Remittances | With the application (the student record) | Keep with the minimal record |
+| Branch licences and deposits, replaced ones included, and their files | While the organisation is a customer, then 7 years after the office closes or the licence is replaced (default; confirm with counsel) | Delete |
+| Licence reminders | With the licence | Delete with the licence |
+| Staff qualifications, removed ones included, and their files | While the person works there, then 7 years (default; confirm with counsel) | Delete |
+| Grievances and their steps | 7 years after closing or resolution (default; confirm with counsel) | Delete |
+| Compliance reports (snapshots) | 7 years after the period ends (default; confirm with counsel) | Delete |
+| Job schedules | While the organisation is a customer | Delete with the organisation |

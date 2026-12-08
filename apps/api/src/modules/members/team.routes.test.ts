@@ -65,12 +65,38 @@ describe('GET /members/directory', () => {
       url: '/members/directory',
     });
     expect(response.json()).toEqual({
-      items: [{ id: ME, name: 'Synthetic Person', role: 'counsellor', branchIds: [BRANCH] }],
+      items: [
+        {
+          id: ME,
+          name: 'Synthetic Person',
+          role: 'counsellor',
+          branchIds: [BRANCH],
+          hasQualificationRecord: false,
+        },
+      ],
       nextCursor: null,
     });
     expect(JSON.stringify(fake.tenant.membership?.findMany?.mock.calls[0]?.[0])).toContain(
       '"status":"active"',
     );
+  });
+
+  it('says which colleagues have a degree or training on the staff register', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.membership?.findMany?.mockResolvedValue([
+      { id: ME, displayName: 'Synthetic Person', role: 'counsellor', branchIds: [BRANCH] },
+      { id: OTHER_MEMBER, displayName: 'Synthetic Other', role: 'counsellor', branchIds: [] },
+    ]);
+    fake.tenant.staffQualification?.findMany?.mockResolvedValue([{ memberId: OTHER_MEMBER }]);
+    const response = await call(routesFor(fake), fake, actorAs('front_desk'), {
+      method: 'GET',
+      url: '/members/directory',
+    });
+    const { items } = response.json<{ items: { id: string; hasQualificationRecord: boolean }[] }>();
+    expect(items.map((item) => [item.id, item.hasQualificationRecord])).toEqual([
+      [ME, false],
+      [OTHER_MEMBER, true],
+    ]);
   });
 });
 

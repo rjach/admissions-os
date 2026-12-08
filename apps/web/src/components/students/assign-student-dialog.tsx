@@ -75,6 +75,7 @@ export function AssignStudentDialog({
                 value={counsellor}
                 onChange={setCounsellor}
                 roles={COUNSELLOR_ROLES}
+                noteMissingQualification
                 placeholder="No counsellor"
                 clearable
                 {...(student.counsellor ? { selectedLabel: student.counsellor.name } : {})}

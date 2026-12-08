@@ -11,7 +11,14 @@ import {
   type JobLogger,
   type RegisteredJob,
 } from './job-definition';
-import { createJobStore, isWriteConflict, type DueJob, type JobStore } from './job-store';
+import { ensureJobQueued, type RecurringJob } from './job-queue';
+import {
+  createJobStore,
+  isScheduleRace,
+  isWriteConflict,
+  type DueJob,
+  type JobStore,
+} from './job-store';
 import { retryDelayMs } from './retry-policy';
 import { systemActor } from './system-actor';
 
@@ -43,6 +50,11 @@ export interface JobRunnerOptions {
   renewEveryMs: number;
   /** How long `stop` waits for running jobs before giving their leases back. */
   shutdownGraceMs: number;
+  /**
+   * How often, per organisation, the runner checks that each recurring job has
+   * a run pending. A new organisation gets its first run within this time.
+   */
+  scheduleEveryMs: number;
 }
 
 export const DEFAULT_JOB_RUNNER_OPTIONS: Omit<JobRunnerOptions, 'workerId'> = {
@@ -53,6 +65,7 @@ export const DEFAULT_JOB_RUNNER_OPTIONS: Omit<JobRunnerOptions, 'workerId'> = {
   leaseMs: 60_000,
   renewEveryMs: 20_000,
   shutdownGraceMs: 25_000,
+  scheduleEveryMs: 60 * 60_000,
 };
 
 export interface JobRunnerDependencies {
@@ -68,6 +81,13 @@ export interface JobRunnerDependencies {
    * shared and never reset.
    */
   organisationIds?: () => Promise<readonly string[]>;
+  /**
+   * Jobs every active organisation always has one run of, such as a daily
+   * check. The runner queues one for an organisation that has none pending,
+   * so existing and new organisations need no manual step; each run queues
+   * the next itself.
+   */
+  recurring?: readonly RecurringJob[];
 }
 
 export interface JobRunner {
@@ -86,6 +106,7 @@ export interface JobRunner {
 
 const ORGANISATION_PAGE = 100;
 const POLL_REQUEST_ID = 'jobs:poll';
+const SCHEDULE_REQUEST_ID = 'jobs:schedule';
 /** Claim tries per organisation per poll, when another worker keeps winning. */
 const CLAIM_TRIES = 3;
 
@@ -194,10 +215,48 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
   }
 
   const listOrganisations = deps.organisationIds ?? activeOrganisations;
+  const recurring = deps.recurring ?? [];
+  /** When each organisation's recurring jobs were last checked, by this process. */
+  const scheduledAt = new Map<string, number>();
+
+  /**
+   * Makes sure each recurring job has a run pending in one organisation, at
+   * most once per `scheduleEveryMs`. A failure is reported and retried at the
+   * next poll; it never stops the organisation's other jobs from running.
+   */
+  async function scheduleRecurring(orgId: string): Promise<void> {
+    if (recurring.length === 0) return;
+    const now = clock();
+    const last = scheduledAt.get(orgId);
+    if (last !== undefined && now.getTime() - last < options.scheduleEveryMs) return;
+    const origin = { orgId, userId: null, requestId: SCHEDULE_REQUEST_ID };
+    for (const job of recurring) {
+      try {
+        await asSystem(orgId, SCHEDULE_REQUEST_ID, () =>
+          db.tenant.$transaction((transaction) =>
+            ensureJobQueued(
+              transaction,
+              origin,
+              job.definition,
+              job.payloadFor(orgId),
+              job.firstRunAt(now),
+            ),
+          ),
+        );
+      } catch (error) {
+        // Another worker scheduled it at the same moment: one run is pending either way.
+        if (isScheduleRace(error)) continue;
+        await deps.reportError(error, job.definition.kind);
+        return;
+      }
+    }
+    scheduledAt.set(orgId, now.getTime());
+  }
 
   async function claimNext(): Promise<Claimed | undefined> {
     for (const orgId of rotated(await listOrganisations())) {
       if (stopping) return undefined;
+      await scheduleRecurring(orgId);
       const claimed = await asSystem(orgId, POLL_REQUEST_ID, () =>
         claimIn(orgId, createJobStore(db.tenant)),
       );

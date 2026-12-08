@@ -29,6 +29,7 @@ export function MemberPicker({
   placeholder = 'Choose a person',
   clearable = false,
   selectedLabel,
+  noteMissingQualification = false,
   ...field
 }: FieldControlProps & {
   value: string | null;
@@ -41,6 +42,11 @@ export function MemberPicker({
   clearable?: boolean;
   /** The name to show for the current value before the directory has loaded. */
   selectedLabel?: string;
+  /**
+   * Says "No qualification record" beside a person the staff register has no
+   * degree or training for, when choosing a counsellor. Nothing is blocked.
+   */
+  noteMissingQualification?: boolean;
 }) {
   const directory = useQuery(directoryQueryOptions);
   const options: ComboboxOption[] = (directory.data?.items ?? [])
@@ -49,7 +55,10 @@ export function MemberPicker({
     .map((member) => ({
       value: member.id,
       label: member.name,
-      description: ROLE_LABELS[member.role],
+      description:
+        noteMissingQualification && member.hasQualificationRecord === false
+          ? `${ROLE_LABELS[member.role]} · No qualification record`
+          : ROLE_LABELS[member.role],
       icon: <Avatar name={member.name} size="sm" />,
     }));
   return (

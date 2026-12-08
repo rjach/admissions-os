@@ -1,0 +1,216 @@
+import type {
+  ComplianceDateStatus,
+  ComplianceDocumentPurpose,
+  ComplianceFlagCode,
+  DepositForm,
+  GrievanceStatus,
+  GRIEVANCE_CHANNELS,
+} from '@aos/shared';
+
+/*
+  How compliance codes are named on screen. Whole phrases, so each can be
+  translated as one. Calm and factual: the board says what the records show,
+  never that the consultancy is "compliant" or "approved".
+*/
+
+type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
+
+export const DATE_STATUS_LABELS: Record<ComplianceDateStatus, string> = {
+  missing: 'Not recorded',
+  valid: 'In date',
+  expiring: 'Expiring soon',
+  expired: 'Expired',
+};
+
+export const DATE_STATUS_TONES: Record<ComplianceDateStatus, BadgeTone> = {
+  missing: 'warning',
+  valid: 'success',
+  expiring: 'warning',
+  expired: 'danger',
+};
+
+export const DEPOSIT_FORM_LABELS: Record<DepositForm, string> = {
+  cash_deposit: 'Cash deposit',
+  bank_guarantee: 'Security issued by a bank',
+};
+
+export const GRIEVANCE_STATUS_LABELS: Record<GrievanceStatus, string> = {
+  open: 'Open',
+  in_progress: 'In progress',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
+
+export const GRIEVANCE_STATUS_TONES: Record<GrievanceStatus, BadgeTone> = {
+  open: 'warning',
+  in_progress: 'primary',
+  resolved: 'success',
+  closed: 'neutral',
+};
+
+export const GRIEVANCE_CHANNEL_LABELS: Record<(typeof GRIEVANCE_CHANNELS)[number], string> = {
+  in_person: 'In person',
+  phone: 'Phone call',
+  email: 'Email',
+  whatsapp: 'WhatsApp',
+  letter: 'Letter',
+  other: 'Other',
+};
+
+export const DOCUMENT_PURPOSE_LABELS: Record<ComplianceDocumentPurpose, string> = {
+  licence: 'Licence file',
+  deposit: 'Deposit file',
+  premises: 'Premises file',
+  staff_qualification: 'Certificate',
+};
+
+export const REPORT_KIND_LABELS: Record<'quarterly' | 'annual', string> = {
+  quarterly: 'Quarterly',
+  annual: 'Annual',
+};
+
+/** One flag on the board: its title, a plain explanation and where to act. */
+export interface FlagText {
+  title: string;
+  explanation: string;
+  /** Said when the count is zero. */
+  clear: string;
+}
+
+export const FLAG_TEXT: Record<ComplianceFlagCode, FlagText> = {
+  licence_missing: {
+    title: 'Offices with no licence recorded',
+    explanation: 'Record each office’s licence as it is written, with its issue and expiry dates.',
+    clear: 'Every office has a licence recorded.',
+  },
+  licence_expiring: {
+    title: 'Licences expiring within 90 days',
+    explanation: 'Renewal reminders go to the owner 90, 60 and 30 days before expiry.',
+    clear: 'No licence expires within 90 days.',
+  },
+  licence_expired: {
+    title: 'Licences past their expiry date',
+    explanation: 'Record the renewed licence when it arrives.',
+    clear: 'No recorded licence is past its expiry date.',
+  },
+  deposit_missing: {
+    title: 'Offices with no security deposit recorded',
+    explanation: 'Record the cash deposit or the bank’s security letter as the bank wrote it.',
+    clear: 'Every office has a deposit recorded.',
+  },
+  deposit_expiring: {
+    title: 'Deposits expiring within 90 days',
+    explanation:
+      'Security issued by a bank usually has an expiry date. Record the new one when it is renewed.',
+    clear: 'No deposit expires within 90 days.',
+  },
+  deposit_expired: {
+    title: 'Deposits past their expiry date',
+    explanation: 'Record the renewed security when the bank issues it.',
+    clear: 'No recorded deposit is past its expiry date.',
+  },
+  students_without_signed_agreement: {
+    title: 'Active students without a signed agreement',
+    explanation: 'Each student needs a signed service agreement on record before work goes on.',
+    clear: 'Every active student has a signed agreement on record.',
+  },
+  invoices_outstanding_over_30_days: {
+    title: 'Invoices outstanding for more than 30 days',
+    explanation: 'Money still owed on invoices issued more than 30 days ago.',
+    clear: 'No invoice has been outstanding for more than 30 days.',
+  },
+  counsellors_without_qualification: {
+    title: 'Counsellors with students and no qualification record',
+    explanation: 'Add their degree or counselling training to the staff register.',
+    clear: 'Everyone counselling students has a qualification record.',
+  },
+  open_grievances: {
+    title: 'Open complaints',
+    explanation: 'Complaints not yet resolved or closed.',
+    clear: 'No complaint is open.',
+  },
+};
+
+/** Record types in the audit log, by the names people use. */
+export const AUDIT_RECORD_TYPE_LABELS: Record<string, string> = {
+  student: 'Student',
+  lead: 'Enquiry',
+  document: 'Document',
+  checklist_item: 'Checklist item',
+  agreement: 'Agreement',
+  application: 'Application',
+  visa_case: 'Visa case',
+  provider: 'Provider',
+  invoice: 'Invoice',
+  receipt: 'Receipt',
+  refund: 'Refund',
+  remittance: 'Remittance',
+  fee_schedule_item: 'Fee schedule item',
+  member: 'Colleague',
+  branch: 'Office',
+  organisation: 'Organisation',
+  template: 'Template',
+  task: 'Task',
+  note: 'Note',
+  grievance: 'Complaint',
+  branch_licence: 'Licence',
+  branch_deposit: 'Deposit',
+  staff_qualification: 'Qualification',
+  compliance_report: 'Compliance report',
+};
+
+/** Actions people look for most in the audit log. Others can be typed as a code. */
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  'auth.sign_in': 'Signed in',
+  'auth.sign_in_failed': 'Sign-in failed',
+  'auth.sign_out': 'Signed out',
+  'member.invite': 'Invited a colleague',
+  'member.role_change': 'Changed a role',
+  'member.deactivate': 'Deactivated a colleague',
+  'student.create': 'Added a student',
+  'student.update': 'Changed a student',
+  'student.assign': 'Assigned a student',
+  'student.reveal_sensitive': 'Viewed a sensitive field',
+  'student.search': 'Searched students',
+  'document.upload_complete': 'Uploaded a document',
+  'document.download': 'Opened a document',
+  'document.review': 'Reviewed a document',
+  'file.approve': 'Approved a file',
+  'agreement.sign': 'Recorded a signed agreement',
+  'application.stage_change': 'Moved an application',
+  'visa_case.stage_change': 'Moved a visa case',
+  'invoice.issue': 'Issued an invoice',
+  'invoice.void': 'Voided an invoice',
+  'receipt.record': 'Recorded a payment',
+  'refund.decide': 'Decided a refund',
+  'remittance.record': 'Recorded a remittance',
+  'licence.record': 'Recorded a licence',
+  'licence.update': 'Corrected a licence',
+  'deposit.record': 'Recorded a deposit',
+  'deposit.update': 'Corrected a deposit',
+  'staff_qualification.add': 'Added a qualification',
+  'staff_qualification.update': 'Changed a qualification',
+  'staff_qualification.remove': 'Removed a qualification',
+  'compliance_document.upload_complete': 'Uploaded a compliance file',
+  'compliance_document.download': 'Opened a compliance file',
+  'grievance.create': 'Recorded a complaint',
+  'grievance.add_note': 'Added a step to a complaint',
+  'grievance.assign': 'Assigned a complaint',
+  'grievance.change_status': 'Changed a complaint’s status',
+  'grievance.resolve': 'Resolved a complaint',
+  'compliance_report.create': 'Saved a report',
+  'compliance_report.mark_submitted': 'Marked a report submitted',
+  'compliance_report.export': 'Exported a report',
+  'fee_ledger.export': 'Exported the fee ledger',
+  'audit.export': 'Exported the audit log',
+};
+
+/** @returns the action's plain name, or its code when it has none yet */
+export function auditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABELS[action] ?? action;
+}
+
+/** @returns the record type's plain name, or its code when it has none yet */
+export function auditRecordTypeLabel(resourceType: string): string {
+  return AUDIT_RECORD_TYPE_LABELS[resourceType] ?? resourceType;
+}

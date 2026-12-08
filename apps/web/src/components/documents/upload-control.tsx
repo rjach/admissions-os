@@ -1,12 +1,11 @@
-import type { UploadCompletion } from '@aos/shared';
 import { Button, FormMessage, Progress, toast } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { RotateCw, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { completeAndCheckUpload, waitForUploadCheck } from '@/lib/documents-actions';
 import { documentFailureMessage } from '@/lib/document-errors';
 import { REJECTION_REASON_LABELS } from '@/lib/document-labels';
 import { uploadDocument, type StorageTicket, type UploadSteps } from '@/lib/storage-upload';
+import type { UploadChecker, UploadOutcome } from '@/lib/upload-polling';
 
 /** The file types the upload check accepts. It decides by the file's bytes; this only narrows the picker. */
 const ACCEPTED_FILES = 'application/pdf,image/jpeg,image/png,image/heic,.pdf,.jpg,.jpeg,.png,.heic';
@@ -19,14 +18,15 @@ const ACCEPTED_FILES = 'application/pdf,image/jpeg,image/png,image/heic,.pdf,.jp
  * "Check again" waits once more, or queues a new check if the last one failed.
  */
 export function UploadControl({
-  studentId,
+  checker,
   name,
   label,
   requestTicket,
   onUploaded,
   send,
 }: {
-  studentId: string;
+  /** Completes the file and waits for its check: a student's documents, or compliance files. */
+  checker: UploadChecker;
   /** What is uploaded, for the progress label: "Passport". */
   name: string;
   /** The button: "Upload" or "Upload a new version". */
@@ -40,12 +40,12 @@ export function UploadControl({
   const input = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
   const [percent, setPercent] = useState<number | undefined>();
-  const [unsettled, setUnsettled] = useState<UploadCompletion | null>(null);
+  const [unsettled, setUnsettled] = useState<UploadOutcome | null>(null);
 
   // Leaving the screen stops an upload in flight.
   useEffect(() => () => controller.current?.abort(), []);
 
-  const settle = async (result: UploadCompletion) => {
+  const settle = async (result: UploadOutcome) => {
     const stillOpen = result.outcome === 'pending' || result.outcome === 'failed';
     setUnsettled(stillOpen ? result : null);
     if (result.outcome === 'clean') toast.success(`${name} uploaded and checked`);
@@ -60,7 +60,7 @@ export function UploadControl({
         {
           requestTicket,
           complete: (documentId) =>
-            completeAndCheckUpload(studentId, documentId, controller.current?.signal),
+            checker.completeAndCheck(documentId, controller.current?.signal),
           ...(send ? { send } : {}),
         },
         file,
@@ -76,10 +76,10 @@ export function UploadControl({
   });
 
   const recheck = useMutation({
-    mutationFn: (last: UploadCompletion) =>
+    mutationFn: (last: UploadOutcome) =>
       last.outcome === 'failed'
-        ? completeAndCheckUpload(studentId, last.documentId)
-        : waitForUploadCheck(studentId, last.documentId),
+        ? checker.completeAndCheck(last.documentId)
+        : checker.waitForCheck(last.documentId),
     onSuccess: settle,
   });
 
@@ -148,7 +148,7 @@ function UploadOutcome({
   outcome,
   failure,
 }: {
-  outcome: UploadCompletion | undefined;
+  outcome: UploadOutcome | undefined;
   failure: unknown;
 }) {
   if (failure) {

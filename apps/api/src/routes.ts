@@ -8,6 +8,7 @@ import { adminTenantRoutes } from './modules/admin-tenants';
 import { applicationRoutes } from './modules/applications';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
+import { complianceRoutes } from './modules/compliance';
 import { agreementRoutes, documentRoutes } from './modules/documents';
 import { feeRoutes } from './modules/fees';
 import { homeRoutes } from './modules/home';
@@ -112,6 +113,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...applicationRoutes({ clock, packs: dependencies.packs }),
     ...visaRoutes({ clock, packs: dependencies.packs, fieldKey }),
     ...feeRoutes({ clock, packs: dependencies.packs }),
+    ...complianceRoutes({ storage: dependencies.storage, packs: dependencies.packs, clock }),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

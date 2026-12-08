@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { runWithContext, type Actor } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import type { AiGatewayDeps } from '../modules/ai';
+import { complianceJobs, complianceRecurringJobs } from '../modules/compliance';
 import { documentJobs } from '../modules/documents';
 import { deriveFieldKey } from '../platform/field-encryption';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
@@ -99,7 +100,7 @@ export interface SessionApp {
   /** Who the next request comes from. Null for no session. */
   signInAs: (member: TestMember | null) => void;
   request: (
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     body?: Record<string, unknown>,
   ) => Promise<LightMyRequestResponse>;
@@ -120,7 +121,13 @@ export interface SessionApp {
 /** The real app and routes on the real database, with the acting person set by the test. */
 export async function buildSessionApp(
   db: Database,
-  options: { logger?: Logger; encryptionKey?: Buffer; ai?: AiGatewayDeps } = {},
+  options: {
+    logger?: Logger;
+    encryptionKey?: Buffer;
+    ai?: AiGatewayDeps;
+    /** Whether the runner starts recurring jobs (the daily compliance run). Off: other tests count jobs. */
+    recurring?: boolean;
+  } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
   const storage = createFakeStorage();
@@ -136,15 +143,16 @@ export async function buildSessionApp(
     encryptionKey,
     ...(options.ai ? { ai: options.ai } : {}),
   });
-  const jobs = createJobRegistry(
-    documentJobs({
+  const jobs = createJobRegistry([
+    ...documentJobs({
       storage: storage.storage,
       scan: (source) => scanner(source),
       logger,
       fieldKey: deriveFieldKey(encryptionKey),
       ...(options.ai ? { ai: options.ai } : {}),
     }),
-  );
+    ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
+  ]);
   const runJobs = (...orgIds: string[]) =>
     createJobRunner(
       {
@@ -157,6 +165,7 @@ export async function buildSessionApp(
         },
         clock: clock.now,
         organisationIds: () => Promise.resolve(orgIds),
+        ...(options.recurring ? { recurring: complianceRecurringJobs } : {}),
       },
       { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'integration-test' },
     ).runDue();

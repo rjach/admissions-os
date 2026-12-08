@@ -21,6 +21,7 @@ import {
   unconfiguredStorage,
 } from './platform/storage/cloudinary-storage';
 import { createAiGatewayDeps } from './modules/ai';
+import { complianceJobs, complianceRecurringJobs } from './modules/compliance';
 import { documentJobs } from './modules/documents';
 import { deriveFieldKey } from './platform/field-encryption';
 import { isOnGloballyAndForTenant } from './platform/flags/feature-flags';
@@ -104,15 +105,17 @@ async function main(): Promise<void> {
   const jobRunner = createJobRunner(
     {
       db,
-      jobs: createJobRegistry(
-        documentJobs({
+      jobs: createJobRegistry([
+        ...documentJobs({
           storage,
           scan,
           logger,
           fieldKey: deriveFieldKey(env.AUTH_ENCRYPTION_KEY),
           ai,
         }),
-      ),
+        ...complianceJobs({ storage, scan, logger }),
+      ]),
+      recurring: complianceRecurringJobs,
       logger,
       reportError: (error, kind) => reportError(logger, error, { route: `job:${kind}` }),
       clock,

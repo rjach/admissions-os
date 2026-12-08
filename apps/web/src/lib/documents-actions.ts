@@ -11,6 +11,7 @@ import {
 } from '@aos/shared';
 import { apiRequest } from './api-client';
 import { segment } from './query-string';
+import { pollUploadCheck, UPLOAD_CHECK_POLL_MS, type UploadChecker } from './upload-polling';
 
 /*
   Changes to a student's file: the checklist, uploads, review decisions and
@@ -95,35 +96,9 @@ export function completeUpload(studentId: string, documentId: string) {
   });
 }
 
-/** How often to ask whether the upload check has finished, and for how long. */
-const UPLOAD_CHECK_POLL_MS = 2000;
-const UPLOAD_CHECK_WAIT_MS = 60_000;
-
 function readUploadCheck(studentId: string, documentId: string, signal?: AbortSignal) {
   return apiRequest(`${documentPath(studentId, documentId)}/check`, UploadCompletionSchema, {
     ...(signal ? { signal } : {}),
-  });
-}
-
-function cancelled(): DOMException {
-  return new DOMException('Stopped waiting for the upload check', 'AbortError');
-}
-
-function pause(milliseconds: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(cancelled());
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', stop);
-      resolve();
-    }, milliseconds);
-    function stop() {
-      clearTimeout(timer);
-      reject(cancelled());
-    }
-    signal?.addEventListener('abort', stop, { once: true });
   });
 }
 
@@ -135,19 +110,17 @@ function pause(milliseconds: number, signal?: AbortSignal): Promise<void> {
  * @param signal - Stops waiting when the person leaves the screen
  * @returns The last outcome: clean, rejected, failed or still pending
  */
-export async function waitForUploadCheck(
+export function waitForUploadCheck(
   studentId: string,
   documentId: string,
   signal?: AbortSignal,
   pollMs = UPLOAD_CHECK_POLL_MS,
 ) {
-  const deadline = Date.now() + UPLOAD_CHECK_WAIT_MS;
-  let check = await readUploadCheck(studentId, documentId, signal);
-  while (check.outcome === 'pending' && Date.now() < deadline) {
-    await pause(pollMs, signal);
-    check = await readUploadCheck(studentId, documentId, signal);
-  }
-  return check;
+  return pollUploadCheck(
+    (readSignal) => readUploadCheck(studentId, documentId, readSignal),
+    signal,
+    pollMs,
+  );
 }
 
 /**
@@ -162,6 +135,14 @@ export async function completeAndCheckUpload(
   const completion = await completeUpload(studentId, documentId);
   if (completion.outcome !== 'pending') return completion;
   return waitForUploadCheck(studentId, documentId, signal);
+}
+
+/** The upload checker for one student's documents and agreements. */
+export function studentUploadChecker(studentId: string): UploadChecker {
+  return {
+    completeAndCheck: (documentId, signal) => completeAndCheckUpload(studentId, documentId, signal),
+    waitForCheck: (documentId) => waitForUploadCheck(studentId, documentId),
+  };
 }
 
 /**
