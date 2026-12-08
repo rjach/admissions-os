@@ -92,6 +92,8 @@ enum AuditActorKind {
   /// A background job of Admissions OS itself, such as the upload check. The person whose
   /// action queued the job is in `onBehalfOfUserId`.
   system
+  /// The student, in the student portal. `actorUserId` is the portal account ID.
+  student
 }
 
 /// How one AI gateway call ended. Mirrors AI_RUN_OUTCOMES in src/modules/ai.
@@ -2431,4 +2433,118 @@ model LicenceReminder {
 
   @@unique([orgId, licenceId, threshold, expiresOn])
   @@map("licence_reminders")
+}
+
+enum PortalAccountStatus {
+  invited
+  active
+  disabled
+}
+
+enum ConsentGivenBy {
+  student
+  guardian
+}
+
+enum ConsentChannel {
+  portal
+  paper
+}
+
+/// A student's sign-in to the student portal (Release 1, area 8). One per student. Sign-in is
+/// by a one-time code sent to `email`; there is no password. Retention: with the student record.
+model PortalAccount {
+  id                       String              @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String              @db.ObjectId
+  /// classification: internal
+  studentId                String              @db.ObjectId
+  /// classification: personal. Copied from the student when invited; codes go only here.
+  /// Proved by the first code the student enters (the account then becomes active).
+  email                    String
+  /// classification: internal
+  status                   PortalAccountStatus @default(invited)
+  /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
+  inviteTokenHash          String?
+  inviteExpiresAt          DateTime?
+  /// classification: internal. Failed tries on the current invite secret, counted up to the
+  /// audit cap only. Never blocks the right secret. Set to 0 when a new secret is issued.
+  inviteFailedAttemptCount Int                 @default(0)
+  /// classification: internal. Invites sent again within the resend window only.
+  inviteResentAt           DateTime[]
+  /// classification: secret. SHA-256 of the current one-time code, bound to this account.
+  /// Cleared when used, after the last allowed wrong try, or when a new code is sent.
+  codeHash                 String?
+  codeExpiresAt            DateTime?
+  /// classification: internal. Tries on the current code. The code is cleared at the limit.
+  codeAttemptCount         Int                 @default(0)
+  /// classification: internal. Codes sent within the last hour only. Bounds how many codes
+  /// one account can be sent, so nobody can flood the student's inbox.
+  codeSentAt               DateTime[]
+  lastSignInAt             DateTime?
+  /// classification: internal
+  invitedByMemberId        String              @db.ObjectId
+  disabledAt               DateTime?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  @@unique([orgId, studentId])
+  // Sign-in by email within one organisation.
+  @@index([orgId, email, status])
+  @@map("portal_accounts")
+}
+
+/// A signed-in portal browser. The cookie is `<orgId>.<sessionId>.<secret>`; only the secret's
+/// SHA-256 is stored. Idle 30 minutes, absolute 7 days. Retention: deleted after it expires
+/// (not enforced until the retention service exists).
+model PortalSession {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId           String    @db.ObjectId
+  /// classification: internal
+  portalAccountId String    @db.ObjectId
+  /// classification: internal
+  studentId       String    @db.ObjectId
+  /// classification: secret
+  secretHash      String
+  lastSeenAt      DateTime
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  // Revoking every session of one account.
+  @@index([orgId, portalAccountId])
+  @@map("portal_sessions")
+}
+
+/// One consent given by a student or guardian, to one version of the notice. Never changed
+/// except to record its withdrawal. The current consent is the latest record, if it is not
+/// withdrawn. Retention: with the student record.
+model ConsentRecord {
+  id                     String         @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String         @db.ObjectId
+  /// classification: internal
+  studentId              String         @db.ObjectId
+  /// classification: internal. The notice version, from modules/consent/consent-notice.ts.
+  noticeVersion          String
+  /// classification: internal. Always true: the service cannot run without it.
+  servicePurposeAccepted Boolean
+  /// classification: internal. Always true: a separate tick for sending data to Australia.
+  crossBorderAccepted    Boolean
+  /// classification: internal. AI reading of documents. Optional for the student.
+  aiReadingAccepted      Boolean
+  /// classification: internal
+  givenBy                ConsentGivenBy
+  /// classification: personal. Only when a guardian gave consent.
+  guardianName           String?
+  /// classification: internal
+  channel                ConsentChannel
+  /// classification: internal. The member who recorded a paper consent.
+  recordedByMemberId     String?        @db.ObjectId
+  /// classification: internal. The portal account that gave a portal consent.
+  portalAccountId        String?        @db.ObjectId
+  acceptedAt             DateTime
+  withdrawnAt            DateTime?
+
+  // The latest record of one student.
+  @@index([orgId, studentId, id])
+  @@map("consent_records")
 }
