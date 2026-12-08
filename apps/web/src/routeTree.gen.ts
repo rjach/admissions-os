@@ -23,6 +23,7 @@ import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/ap
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
 import { Route as AuthedComplianceIndexRouteImport } from './routes/_authed/compliance/index'
 import { Route as AuthedComplianceAuditRouteImport } from './routes/_authed/compliance/audit'
+import { Route as AuthedComplianceDataRequestsRouteImport } from './routes/_authed/compliance/data-requests'
 import { Route as AuthedComplianceLicencesRouteImport } from './routes/_authed/compliance/licences'
 import { Route as AuthedComplianceReportsRouteImport } from './routes/_authed/compliance/reports'
 import { Route as AuthedComplianceStaffRouteImport } from './routes/_authed/compliance/staff'
@@ -59,6 +60,7 @@ import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './route
 import { Route as AuthedStudentsStudentIdDocumentsRouteImport } from './routes/_authed/students/$studentId/documents'
 import { Route as AuthedStudentsStudentIdMessagesRouteImport } from './routes/_authed/students/$studentId/messages'
 import { Route as AuthedStudentsStudentIdMoneyRouteImport } from './routes/_authed/students/$studentId/money'
+import { Route as AuthedStudentsStudentIdPortalRouteImport } from './routes/_authed/students/$studentId/portal'
 import { Route as AuthedStudentsStudentIdProfileRouteImport } from './routes/_authed/students/$studentId/profile'
 import { Route as AuthedStudentsStudentIdTimelineRouteImport } from './routes/_authed/students/$studentId/timeline'
 import { Route as AuthedStudentsStudentIdVisaRouteImport } from './routes/_authed/students/$studentId/visa'
@@ -134,6 +136,12 @@ const AuthedComplianceAuditRoute = AuthedComplianceAuditRouteImport.update({
   path: '/compliance/audit',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedComplianceDataRequestsRoute =
+  AuthedComplianceDataRequestsRouteImport.update({
+    id: '/compliance/data-requests',
+    path: '/compliance/data-requests',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedComplianceLicencesRoute =
   AuthedComplianceLicencesRouteImport.update({
     id: '/compliance/licences',
@@ -329,6 +337,12 @@ const AuthedStudentsStudentIdMoneyRoute =
     path: '/money',
     getParentRoute: () => AuthedStudentsStudentIdRoute,
   } as any)
+const AuthedStudentsStudentIdPortalRoute =
+  AuthedStudentsStudentIdPortalRouteImport.update({
+    id: '/portal',
+    path: '/portal',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
 const AuthedStudentsStudentIdProfileRoute =
   AuthedStudentsStudentIdProfileRouteImport.update({
     id: '/profile',
@@ -366,6 +380,7 @@ export interface FileRoutesByFullPath {
   '/today': typeof AuthedTodayRoute
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/compliance/audit': typeof AuthedComplianceAuditRoute
+  '/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
   '/compliance/licences': typeof AuthedComplianceLicencesRoute
   '/compliance/reports': typeof AuthedComplianceReportsRoute
   '/compliance/staff': typeof AuthedComplianceStaffRoute
@@ -402,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
   '/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/students/$studentId/portal': typeof AuthedStudentsStudentIdPortalRoute
   '/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
   '/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
@@ -421,6 +437,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/compliance/audit': typeof AuthedComplianceAuditRoute
+  '/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
   '/compliance/licences': typeof AuthedComplianceLicencesRoute
   '/compliance/reports': typeof AuthedComplianceReportsRoute
   '/compliance/staff': typeof AuthedComplianceStaffRoute
@@ -456,6 +473,7 @@ export interface FileRoutesByTo {
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
   '/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/students/$studentId/portal': typeof AuthedStudentsStudentIdPortalRoute
   '/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
   '/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
@@ -477,6 +495,7 @@ export interface FileRoutesById {
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/_authed/compliance/audit': typeof AuthedComplianceAuditRoute
+  '/_authed/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
   '/_authed/compliance/licences': typeof AuthedComplianceLicencesRoute
   '/_authed/compliance/reports': typeof AuthedComplianceReportsRoute
   '/_authed/compliance/staff': typeof AuthedComplianceStaffRoute
@@ -513,6 +532,7 @@ export interface FileRoutesById {
   '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/_authed/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
   '/_authed/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/_authed/students/$studentId/portal': typeof AuthedStudentsStudentIdPortalRoute
   '/_authed/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
   '/_authed/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
   '/_authed/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
@@ -534,6 +554,7 @@ export interface FileRouteTypes {
     | '/today'
     | '/applications/$applicationId'
     | '/compliance/audit'
+    | '/compliance/data-requests'
     | '/compliance/licences'
     | '/compliance/reports'
     | '/compliance/staff'
@@ -570,6 +591,7 @@ export interface FileRouteTypes {
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
     | '/students/$studentId/money'
+    | '/students/$studentId/portal'
     | '/students/$studentId/profile'
     | '/students/$studentId/timeline'
     | '/students/$studentId/visa'
@@ -589,6 +611,7 @@ export interface FileRouteTypes {
     | '/'
     | '/applications/$applicationId'
     | '/compliance/audit'
+    | '/compliance/data-requests'
     | '/compliance/licences'
     | '/compliance/reports'
     | '/compliance/staff'
@@ -624,6 +647,7 @@ export interface FileRouteTypes {
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
     | '/students/$studentId/money'
+    | '/students/$studentId/portal'
     | '/students/$studentId/profile'
     | '/students/$studentId/timeline'
     | '/students/$studentId/visa'
@@ -644,6 +668,7 @@ export interface FileRouteTypes {
     | '/_authed/'
     | '/_authed/applications/$applicationId'
     | '/_authed/compliance/audit'
+    | '/_authed/compliance/data-requests'
     | '/_authed/compliance/licences'
     | '/_authed/compliance/reports'
     | '/_authed/compliance/staff'
@@ -680,6 +705,7 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId/documents'
     | '/_authed/students/$studentId/messages'
     | '/_authed/students/$studentId/money'
+    | '/_authed/students/$studentId/portal'
     | '/_authed/students/$studentId/profile'
     | '/_authed/students/$studentId/timeline'
     | '/_authed/students/$studentId/visa'
@@ -794,6 +820,13 @@ declare module '@tanstack/react-router' {
       path: '/compliance/audit'
       fullPath: '/compliance/audit'
       preLoaderRoute: typeof AuthedComplianceAuditRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/data-requests': {
+      id: '/_authed/compliance/data-requests'
+      path: '/compliance/data-requests'
+      fullPath: '/compliance/data-requests'
+      preLoaderRoute: typeof AuthedComplianceDataRequestsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/compliance/licences': {
@@ -1048,6 +1081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStudentsStudentIdMoneyRouteImport
       parentRoute: typeof AuthedStudentsStudentIdRoute
     }
+    '/_authed/students/$studentId/portal': {
+      id: '/_authed/students/$studentId/portal'
+      path: '/portal'
+      fullPath: '/students/$studentId/portal'
+      preLoaderRoute: typeof AuthedStudentsStudentIdPortalRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
     '/_authed/students/$studentId/profile': {
       id: '/_authed/students/$studentId/profile'
       path: '/profile'
@@ -1084,6 +1124,7 @@ interface AuthedStudentsStudentIdRouteChildren {
   AuthedStudentsStudentIdDocumentsRoute: typeof AuthedStudentsStudentIdDocumentsRoute
   AuthedStudentsStudentIdMessagesRoute: typeof AuthedStudentsStudentIdMessagesRoute
   AuthedStudentsStudentIdMoneyRoute: typeof AuthedStudentsStudentIdMoneyRoute
+  AuthedStudentsStudentIdPortalRoute: typeof AuthedStudentsStudentIdPortalRoute
   AuthedStudentsStudentIdProfileRoute: typeof AuthedStudentsStudentIdProfileRoute
   AuthedStudentsStudentIdTimelineRoute: typeof AuthedStudentsStudentIdTimelineRoute
   AuthedStudentsStudentIdVisaRoute: typeof AuthedStudentsStudentIdVisaRoute
@@ -1098,6 +1139,7 @@ const AuthedStudentsStudentIdRouteChildren: AuthedStudentsStudentIdRouteChildren
       AuthedStudentsStudentIdDocumentsRoute,
     AuthedStudentsStudentIdMessagesRoute: AuthedStudentsStudentIdMessagesRoute,
     AuthedStudentsStudentIdMoneyRoute: AuthedStudentsStudentIdMoneyRoute,
+    AuthedStudentsStudentIdPortalRoute: AuthedStudentsStudentIdPortalRoute,
     AuthedStudentsStudentIdProfileRoute: AuthedStudentsStudentIdProfileRoute,
     AuthedStudentsStudentIdTimelineRoute: AuthedStudentsStudentIdTimelineRoute,
     AuthedStudentsStudentIdVisaRoute: AuthedStudentsStudentIdVisaRoute,
@@ -1117,6 +1159,7 @@ interface AuthedRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedApplicationsApplicationIdRoute: typeof AuthedApplicationsApplicationIdRoute
   AuthedComplianceAuditRoute: typeof AuthedComplianceAuditRoute
+  AuthedComplianceDataRequestsRoute: typeof AuthedComplianceDataRequestsRoute
   AuthedComplianceLicencesRoute: typeof AuthedComplianceLicencesRoute
   AuthedComplianceReportsRoute: typeof AuthedComplianceReportsRoute
   AuthedComplianceStaffRoute: typeof AuthedComplianceStaffRoute
@@ -1161,6 +1204,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedApplicationsApplicationIdRoute: AuthedApplicationsApplicationIdRoute,
   AuthedComplianceAuditRoute: AuthedComplianceAuditRoute,
+  AuthedComplianceDataRequestsRoute: AuthedComplianceDataRequestsRoute,
   AuthedComplianceLicencesRoute: AuthedComplianceLicencesRoute,
   AuthedComplianceReportsRoute: AuthedComplianceReportsRoute,
   AuthedComplianceStaffRoute: AuthedComplianceStaffRoute,
