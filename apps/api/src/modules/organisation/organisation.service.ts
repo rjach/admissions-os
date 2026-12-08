@@ -12,6 +12,7 @@ import {
 import type { Actor } from '../../platform/context';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
+import { findForbiddenWording } from '../ai';
 import { OPEN_BRANCH } from '../members';
 
 const PRISMA_UNIQUE_VIOLATION = 'P2002';
@@ -60,15 +61,41 @@ export async function readPaymentInstructions(db: TenantTransaction): Promise<st
 }
 
 /**
+ * Refuses payment instructions with wording we never ship to a student: a
+ * promised outcome, a prediction or a verdict on a document or person.
+ *
+ * @throws AppError invalid_input on `body.paymentInstructions`, never echoing the text
+ */
+function assertPermittedInstructions(text: string): void {
+  const hit = findForbiddenWording(text);
+  if (!hit) return;
+  throw new AppError('invalid_input', 'The request is not valid', {
+    issues: [
+      {
+        path: 'body.paymentInstructions',
+        message:
+          'Contains wording we never send: a promised outcome, an outcome prediction, or a judgement on whether a document or person is genuine',
+      },
+    ],
+    logContext: { wordingCategory: hit.category },
+  });
+}
+
+/**
  * Sets the legal name and licence number, and the VAT number and payment
  * instructions when they are sent (`null` clears them). One profile per organisation: the first save
  * creates it. Invoices already issued keep the VAT number they printed.
+ *
+ * @throws AppError invalid_input when the payment instructions fail the wording filter
  */
 export async function updateOrganisationSettings(
   db: TenantTransaction,
   actor: Actor,
   body: UpdateOrganisationBody,
 ): Promise<{ organisationId: string }> {
+  if (typeof body.paymentInstructions === 'string') {
+    assertPermittedInstructions(body.paymentInstructions);
+  }
   const existing = await db.organisationProfile.findFirst({ select: { id: true } });
   const data = {
     legalName: body.legalName,

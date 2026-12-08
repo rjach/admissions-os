@@ -159,6 +159,22 @@ describe('PUT /organisation', () => {
     expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
   });
 
+  it('refuses payment instructions that promise an outcome, without echoing them', async () => {
+    const fake = fakeWithMember();
+    const instructions = 'Pay Synthetic Bank and your visa is guaranteed';
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: instructions },
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.paymentInstructions' }] },
+    });
+    expect(response.body).not.toContain(instructions);
+    expect(fake.tenant.organisationProfile?.update).not.toHaveBeenCalled();
+    expect(fake.tenant.organisationProfile?.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a VAT number with other characters without echoing it', async () => {
     const response = await call(routes, fakeWithMember(), actorAs('owner'), {
       method: 'PUT',
