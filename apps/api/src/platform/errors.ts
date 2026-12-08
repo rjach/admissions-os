@@ -10,6 +10,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   storage_not_configured: 503,
   ai_unavailable: 503,
   ai_output_rejected: 502,
+  unavailable: 503,
   internal: 500,
 };
 

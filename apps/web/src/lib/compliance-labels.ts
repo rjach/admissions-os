@@ -55,6 +55,7 @@ export const GRIEVANCE_CHANNEL_LABELS: Record<(typeof GRIEVANCE_CHANNELS)[number
   whatsapp: 'WhatsApp',
   letter: 'Letter',
   other: 'Other',
+  portal: 'Student portal',
 };
 
 export const DOCUMENT_PURPOSE_LABELS: Record<ComplianceDocumentPurpose, string> = {
@@ -157,6 +158,9 @@ export const AUDIT_RECORD_TYPE_LABELS: Record<string, string> = {
   branch_deposit: 'Deposit',
   staff_qualification: 'Qualification',
   compliance_report: 'Compliance report',
+  portal_account: 'Portal account',
+  portal_message: 'Portal message',
+  data_request: 'Data request',
 };
 
 /** Actions people look for most in the audit log. Others can be typed as a code. */
@@ -172,11 +176,12 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'student.assign': 'Assigned a student',
   'student.reveal_sensitive': 'Viewed a sensitive field',
   'student.search': 'Searched students',
+  'document.upload_start': 'Started a document upload',
   'document.upload_complete': 'Uploaded a document',
   'document.download': 'Opened a document',
   'document.review': 'Reviewed a document',
   'file.approve': 'Approved a file',
-  'agreement.sign': 'Recorded a signed agreement',
+  'agreement.sign': 'Signed or recorded a signed agreement',
   'application.stage_change': 'Moved an application',
   'visa_case.stage_change': 'Moved a visa case',
   'invoice.issue': 'Issued an invoice',
@@ -203,6 +208,28 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'compliance_report.export': 'Exported a report',
   'fee_ledger.export': 'Exported the fee ledger',
   'audit.export': 'Exported the audit log',
+  // Student portal (area 8). Actions by a student show "Student portal" as the actor.
+  'portal.invite': 'Invited a student to the portal',
+  'portal.disable': 'Disabled a student’s portal access',
+  'portal.invite_accept': 'Accepted a portal invite',
+  'portal.invite_failed': 'Opened a portal invite that did not work',
+  'portal.sign_in': 'Signed in to the portal',
+  'portal.sign_out': 'Signed out of the portal',
+  'portal.code_failed': 'Entered a wrong portal sign-in code',
+  'portal.code_exhausted': 'Used up the tries for a portal sign-in code',
+  'consent.record': 'Recorded a paper consent',
+  'consent.give': 'Gave consent in the portal',
+  'consent.withdraw': 'Withdrew consent in the portal',
+  'consent.ai_change': 'Changed the AI reading choice in the portal',
+  'student_profile.update': 'Saved the portal profile',
+  'student_profile.read_own': 'Opened their own portal profile',
+  'student_profile.reveal_visa_history': 'Viewed a student’s visa history',
+  'student.language_change': 'Changed the portal language',
+  'portal_message.send': 'Sent a message from the portal',
+  'portal_message.reply': 'Replied to a student in the portal',
+  'data_request.create': 'Asked for a data correction or deletion',
+  'data_request.decide': 'Decided a data request',
+  'privacy.export': 'Downloaded their own data',
 };
 
 /** @returns the action's plain name, or its code when it has none yet */

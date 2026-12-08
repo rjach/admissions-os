@@ -32,6 +32,7 @@ type Actor = Extract<TimelineEntry, { kind: 'event' }>['actor'];
 
 function actorName(actor: Actor): string {
   if (actor.kind === 'platform_support') return 'Admissions OS support';
+  if (actor.kind === 'student') return 'Student portal';
   return actor.member?.name ?? 'A former colleague';
 }
 

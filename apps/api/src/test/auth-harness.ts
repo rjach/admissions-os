@@ -10,13 +10,15 @@ import { runWithContext } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
-import { createRoutes } from '../routes';
+import { createRoutes, type StudentPortalSetup } from '../routes';
 import { createFakeStorage, fakeScanner } from './fake-storage';
 import { loadPackLibrary } from '../platform/packs/load-packs';
 import type { DocumentStorage } from '../platform/storage/storage';
 
 export const WEB_ORIGIN = 'http://localhost:5173';
 export const FROM_WEB_APP = { origin: WEB_ORIGIN };
+export const PORTAL_ORIGIN = 'http://localhost:5175';
+export const FROM_PORTAL = { origin: PORTAL_ORIGIN };
 export const SYNTHETIC_PASSWORD = 'synthetic-password-000';
 const TOTP_STEP_MS = 30_000;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -67,11 +69,13 @@ export async function buildAuthApp(
     encryptionKey?: Buffer;
     /** The AI gateway, for tests of AI reading with a fake provider. */
     ai?: AiGatewayDeps;
+    /** The student portal. Default: served at PORTAL_ORIGIN, plain cookies, no code sender. */
+    portal?: StudentPortalSetup;
   } = {},
 ): Promise<FastifyInstance> {
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
   return buildApp({
-    env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
+    env: { WEB_ORIGIN, PORTAL_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger,
     db,
     resolveSession: options.resolveSession ?? createSessionResolver(db, clock.now, false),
@@ -83,6 +87,7 @@ export async function buildAuthApp(
       checkPasswordBreached: () => Promise.resolve(false),
       webOrigin: WEB_ORIGIN,
       ...(options.ai ? { ai: options.ai } : {}),
+      portal: options.portal ?? { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: null },
     }),
   });
 }

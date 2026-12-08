@@ -228,3 +228,32 @@ export async function recordSignedAgreement(
     }),
   );
 }
+
+/**
+ * Records a current consent directly, for tests about what the onboarding
+ * gate unlocks. The real paths (the portal, and paper consent recorded by
+ * staff) are proved in modules/portal/portal.int.test.ts.
+ */
+export async function recordCurrentConsent(
+  db: Database,
+  org: TestOrganisation,
+  studentId: string,
+): Promise<void> {
+  await runWithContext({ requestId: 'harness', actor: org.owner.actor }, () =>
+    db.tenant.consentRecord.create({
+      data: {
+        orgId: org.orgId,
+        studentId,
+        noticeVersion: 'synthetic-notice',
+        servicePurposeAccepted: true,
+        crossBorderAccepted: true,
+        aiReadingAccepted: false,
+        givenBy: 'student',
+        channel: 'paper',
+        recordedByMemberId: org.owner.memberId,
+        acceptedAt: new Date(),
+      },
+      select: { id: true },
+    }),
+  );
+}

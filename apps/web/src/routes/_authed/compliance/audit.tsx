@@ -168,6 +168,7 @@ function AuditList({ filter, onClear }: { filter: AuditFilter; onClear: () => vo
 /** Who acted, in words: a colleague, Admissions OS support, or the system on someone's behalf. */
 function actorText(event: AuditEvent): string {
   if (event.actorKind === 'platform_support') return 'Admissions OS support';
+  if (event.actorKind === 'student') return 'Student portal';
   if (event.actorKind === 'system') {
     return event.onBehalfOf
       ? `Admissions OS (automatic), for ${event.onBehalfOf.name}`

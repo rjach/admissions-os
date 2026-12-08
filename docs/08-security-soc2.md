@@ -67,6 +67,55 @@ Open risks for the founder:
 
 Open risk: a released compliance file is recorded in the same write as its release, so a database failure between the store's move and that write ends `released_unrecorded`, reported for a person, as for student files.
 
+### Student portal sign-in and sessions (Release 1, area 8, 8 December 2026)
+
+**Path.** A counsellor, branch manager or owner invites a student who has an email; the API returns a link once, for staff to pass on. Opening it in the portal (`PORTAL_ORIGIN`) sends a six-digit code to the student's email; entering it activates the account and starts a portal session. Later visits use `/sign-in/<orgId>`, the email and a new code. Portal requests resolve the portal cookie to a student actor (portal account, student, organisation; no staff role) and run through `portalRoute`.
+
+**Data.** `PortalAccount.email`, `ConsentRecord.guardianName`: personal. Invite secret, code and session secret hashes: secret. Codes and secrets are never logged; outside production, codes are written to `aos-portal-codes.jsonl` in the temp folder (account ID, code, time; no email).
+
+| # | Threat | Control | Where | Test |
+|---|---|---|---|---|
+| P1 | A token or cookie from organisation A reaches B's records | Tokens name the organisation and the record; every lookup runs inside that organisation's tenant scope (`runInPortalOrganisation`) and compares the secret's hash in constant time. A token rewritten to name B finds nothing | `platform/portal-auth/portal-session.ts`, `portal-auth.ts` | `portal.int.test.ts`: A's invite token and session cookie rewritten to B are refused; A's email and code do not sign in to B |
+| P2 | A student acts on another student's record | The handler gets the student from the session; no portal input schema has a student or organisation ID. The resolver checks the account is active and belongs to the session's student | `platform/http/portal-route.ts` | `portal.routes.test.ts`: a `studentId` in the body is refused; `portal.int.test.ts`: one student's consent does not show for another |
+| P3 | A student session reaches staff routes, or a staff session reaches portal routes | Separate cookies (`aos_portal` / `__Host-aos_portal`), separate resolvers and models. The staff resolver reads only staff sessions. buildApp refuses at start-up any `/portal/` route not declared by the portal pipeline, and any portal route elsewhere | `platform/http/app.ts` (`assertPipelineOwnsPath`) | `portal-route.test.ts`, `portal.int.test.ts` (portal cookie on a staff route: 401) |
+| P4 | Cross-site changes, or a change from the wrong app | Portal changes are accepted only with Origin `PORTAL_ORIGIN`, staff changes only from `WEB_ORIGIN`; SameSite=Strict cookies | `platform/http/app.ts` | `portal-route.test.ts` (cross-site refusal) |
+| P5 | Guessing a code | Six digits, 10 minutes, 5 tries claimed before comparison with a conditional write bound to the stored code; the fifth wrong try clears it. At most 5 codes per account per hour. 10 requests a minute per address on every sign-in step | `portal-code.ts`, `portal.routes.ts` | `portal-code.test.ts`; `portal.int.test.ts`: 5 wrong then the right code fails; 10 parallel guesses get at most 5 checks |
+| P6 | Learning which emails have accounts | Sign-in start answers the same with or without an account and sends nothing for an unknown email; a wrong email and a wrong code get one message | `portal-auth.ts` | `portal.int.test.ts` |
+| P7 | A forwarded invite link | The link only sends a code to the email on record; the code is what proves the person. The invite is single use, 72 hours, and can be resent 5 times a day | `portal-accounts.service.ts`, `portal-auth.ts` | `portal.int.test.ts`: an invite is used once |
+| P8 | A stolen or left-open session | Idle 30 minutes, absolute 7 days; disabling the account revokes every session and the resolver also checks the account is active | `portal-session.ts` | `portal-session.test.ts`; `portal.int.test.ts`: idle and disable |
+| P9 | Filling an organisation's audit log from outside | Wrong invite secrets are audited at most 5 times per secret; code failures at most 5 per code and 5 codes an hour | `portal-auth.ts` | `portal.int.test.ts` |
+| P10 | Codes in logs or error reports | The code is only in the sender's message; responses carry the masked address; the leak test runs the whole flow at trace level | `portal-code-sender.ts`, logger redaction list | `personal-data-leak.int.test.ts` |
+
+Open risks for the founder:
+
+- **No email vendor.** Production answers `unavailable` until area 12 adds one. The development fake writes codes to a file in the temp folder.
+- **Code hashes are guessable offline.** A six-digit code hashed with SHA-256 can be found from a stolen database in moments. It is useful for at most 10 minutes and only until used; a keyed hash would need a new secret in configuration.
+- **Timing.** Sign-in start does a little more work (a write and a send) when an account exists. A real email sender should be called after the response or through a job, so the difference does not show.
+- **One email per account in an organisation.** Siblings sharing a parent's email cannot both have portal access.
+- **Parallel code sends** can pass the hourly cap by one or two in a race; the cap is a nuisance limit, not a security boundary.
+
+### Student portal records, uploads and export (Release 1, area 8, part 2, 8 December 2026)
+
+**Path.** The signed-in student reads their own checklist, agreement, fees, applications and messages, fills in a profile, uploads files, accepts the agreement, raises complaints and correction or deletion requests, and downloads their own data as JSON. Staff read the profile (visa history masked), reply to messages and the owner decides requests.
+
+**Data.** Profile lists and messages: personal. The visa history: sensitive, sealed with the field key. The export carries everything the student is shown, in one response.
+
+| # | Threat | Control | Where | Test |
+|---|---|---|---|---|
+| P11 | A student reaches another student's item, upload, agreement, message or request by ID | Every portal service takes the student from the session and adds it to each lookup; an ID from a path is checked against that student. Completing and polling an upload also require `uploaderKind` student and `uploadedByStudentId` the session's student | `modules/documents/portal-documents.service.ts`, `modules/portal/*` | `portal-records.routes.test.ts`; `portal-records.int.test.ts`: a second student in the same organisation and a student of another organisation get `not_found` on each |
+| P12 | A student replaces a file a reviewer is looking at or has approved | Student uploads only to items missing, returned or uploaded and not yet opened; checked again on completion | `portal-documents.service.ts` | `portal-records.routes.test.ts` |
+| P13 | The export is used to pull data in bulk or leaks other students | One student per export, read only through that student's filter; lists capped (100 fee records each, 500 messages, 50 requests); audited as `privacy.export`. Date of birth and passport stay masked | `portal-records.service.ts` | `portal-records.routes.test.ts`, `portal-records.int.test.ts` |
+| P14 | Visa refusals read by staff without a trace | Sealed at rest; staff see a count; the reveal is a POST audited in the same transaction. The student's own read is audited too | `portal-profile.service.ts` | `portal-staff-records.routes.test.ts`, `portal-records.int.test.ts` |
+| P15 | Message text in logs or tasks | The reply task has a fixed title; `body`, `details`, profile list names and `typedName` are on the logger's redaction list | `portal-messages.service.ts`, `platform/logger.ts` | `portal-records.routes.test.ts` (task has no message text) |
+
+Open risks for the founder:
+
+- **Upload approved during the check.** The student's upload is checked against the item's state when the ticket is issued and when it is completed. If a reviewer approves the item while the scan is running, the released file still becomes the current version (as for staff uploads).
+- **Message volume.** Messages, complaints and profile saves have no per-student limit beyond the server-wide rate limit. Data requests are capped at 5 open per student.
+- **Two first profile saves at once** collide on the unique `orgId, studentId` index; the second answers `conflict` and the student saves again.
+- **Two messages at once** can each create a reply task for the counsellor.
+- **Deletion requests delete nothing.** They are recorded and decided only, until the retention service exists.
+
 ## Controls the code must implement
 
 Mapped to the SOC 2 common criteria so evidence is easy to find.

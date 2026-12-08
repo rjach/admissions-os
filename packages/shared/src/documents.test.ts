@@ -66,8 +66,11 @@ describe('agreement transitions', () => {
 });
 
 describe('student stage gates', () => {
-  it('gates leaving onboarding on a signed agreement', () => {
-    expect(gatesForMove('onboarding', 'documents')).toEqual(['signed_agreement']);
+  it('gates leaving onboarding on current consent and a signed agreement', () => {
+    expect(gatesForMove('onboarding', 'documents')).toEqual([
+      'current_consent',
+      'signed_agreement',
+    ]);
   });
 
   it('gates applications on the agreement and the file approval', () => {

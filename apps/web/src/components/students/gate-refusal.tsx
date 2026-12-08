@@ -16,6 +16,11 @@ function GateLink({ studentId, gate }: { studentId: string; gate: StudentStageGa
           Open the service agreement
           <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
+      ) : gate === 'current_consent' ? (
+        <Link to="/students/$studentId/portal" params={{ studentId }} className={className}>
+          Open portal and consent
+          <ArrowRight aria-hidden="true" className="size-3.5" />
+        </Link>
       ) : gate === 'coe_issued' ? (
         <Link to="/students/$studentId/applications" params={{ studentId }} className={className}>
           Open the applications

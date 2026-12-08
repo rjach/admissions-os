@@ -16,6 +16,8 @@ export const ERROR_CODES = [
   'ai_unavailable',
   // The model answered, but the answer failed validation or the wording filter and was discarded.
   'ai_output_rejected',
+  // A service the step needs is not set up yet, for example delivery of portal sign-in codes.
+  'unavailable',
   'internal',
 ] as const;
 

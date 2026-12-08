@@ -9,9 +9,12 @@ import {
   enrolFromPending,
   tenantBody,
 } from '../../test/admin-harness';
+import { createCapturingCodeSender } from '../../test/fake-code-sender';
 import {
   buildAuthApp,
+  FROM_PORTAL,
   get,
+  PORTAL_ORIGIN,
   post,
   SYNTHETIC_PASSWORD,
   TestClock,
@@ -19,6 +22,8 @@ import {
 } from '../../test/auth-harness';
 import { captureLogs, type CapturedLogger } from '../../test/log-capture';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
+import { createTestOrganisation, type TestOrganisation } from '../../test/tenant-harness';
+import { PORTAL_COOKIE_NAME } from '../portal-auth/portal-session';
 import type { Actor } from '../context';
 import { createDatabase, type Database } from '../db/database';
 import { createErrorReporter, type ScrubbedError } from '../error-report';
@@ -322,5 +327,91 @@ describe('admin sign-in and create tenant never log personal data', () => {
     expect(findSyntheticData(logged)).toBeUndefined();
     expect(logged).not.toContain(staff.email);
     expect(logged).not.toContain(SYNTHETIC_PASSWORD);
+  });
+});
+
+describe('portal invite, sign-in and consent never log personal data', () => {
+  let portalApp: FastifyInstance;
+  let portalLogs: CapturedLogger;
+  let org: TestOrganisation;
+  const codes = createCapturingCodeSender();
+
+  beforeAll(async () => {
+    org = await createTestOrganisation(db, 'leak-portal');
+    portalLogs = captureLogs('trace');
+    portalApp = await buildAuthApp(db, new TestClock(), {
+      logger: portalLogs.logger,
+      resolveSession: () => Promise.resolve(org.owner.actor),
+      portal: { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: codes.sender },
+    });
+  });
+
+  afterAll(async () => {
+    await portalApp.close();
+  });
+
+  const portalPost = (url: string, payload: Record<string, unknown>, cookie?: string) =>
+    portalApp.inject({
+      method: 'POST',
+      url: `/api${url}`,
+      headers: cookie ? { ...FROM_PORTAL, cookie } : FROM_PORTAL,
+      payload,
+    });
+
+  it('through invite, codes right and wrong, sign-in and consent', async () => {
+    const created = await post(portalApp, '/students', {
+      fullName: SYNTHETIC.studentName,
+      phone: '+977 9800000000',
+      email: SYNTHETIC.email,
+      branchId: org.branchId,
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const studentId = created.json<{ studentId: string }>().studentId;
+    portalLogs.lines.length = 0;
+
+    const invited = await post(portalApp, `/students/${studentId}/portal-invite`, undefined);
+    const { inviteUrl, accountId } = invited.json<{ inviteUrl: string; accountId: string }>();
+    const token = tokenFromInviteUrl(inviteUrl);
+    const started = await portalPost('/portal/auth/invite/start', { token });
+    const code = codes.lastCodeFor(accountId);
+    const wrongCode = code === '000000' ? '111111' : '000000';
+    const wrong = await portalPost('/portal/auth/invite/verify', { token, code: wrongCode });
+    const verified = await portalPost('/portal/auth/invite/verify', { token, code });
+    const portalCookie = verified.cookies.find((cookie) => cookie.name === PORTAL_COOKIE_NAME);
+    const cookie = `${PORTAL_COOKIE_NAME}=${portalCookie?.value ?? ''}`;
+    const signInStart = await portalPost('/portal/auth/sign-in/start', {
+      organisationId: org.orgId,
+      email: SYNTHETIC.email,
+    });
+    const signInWrong = await portalPost('/portal/auth/sign-in/verify', {
+      organisationId: org.orgId,
+      email: SYNTHETIC.email,
+      code: wrongCode,
+    });
+    const consent = await portalPost(
+      '/portal/consent',
+      {
+        noticeVersion: 'not-current',
+        servicePurposeAccepted: true,
+        crossBorderAccepted: true,
+        aiReadingAccepted: false,
+        givenBy: 'guardian',
+        guardianName: SYNTHETIC.studentName,
+      },
+      cookie,
+    );
+
+    expect([started.statusCode, wrong.statusCode, verified.statusCode]).toEqual([200, 401, 200]);
+    expect([signInStart.statusCode, signInWrong.statusCode, consent.statusCode]).toEqual([
+      200, 401, 409,
+    ]);
+    for (const response of [started, wrong, verified, signInStart, signInWrong, consent]) {
+      expect(findSyntheticData(response.body)).toBeUndefined();
+      expect(response.body).not.toContain(code);
+    }
+    const logged = portalLogs.lines.join('\n');
+    expect(portalLogs.lines.length).toBeGreaterThan(0);
+    expect(findSyntheticData(logged)).toBeUndefined();
+    expect(logged).not.toContain(token.split('.').at(-1) ?? token);
   });
 });

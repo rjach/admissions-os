@@ -154,6 +154,17 @@ export const PERMISSIONS = {
   'audit.export': ['owner'],
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
+  // Student portal (Release 1, area 8). Invite a student, send the invite again, or disable
+  // the account. Record scope (own students, own branches) is applied in the service.
+  'portal.invite': COUNSELLING_STAFF,
+  // Record a consent the student or guardian gave on paper. Record scope in the service.
+  'consent.record': COUNSELLING_STAFF,
+  // Read and reply to a student's portal messages on the student record. Record scope in the
+  // service: counsellors their own students, documentation officers their assigned files.
+  'portal.message': STUDENT_STAFF,
+  // Correction and deletion requests from the portal: list them and record the decision.
+  // Deciding deletes nothing; the retention service does that once it exists.
+  'data_request.manage': ['owner'],
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

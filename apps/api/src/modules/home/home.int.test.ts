@@ -4,6 +4,7 @@ import { SYNTHETIC } from '../../test/synthetic';
 import {
   buildSessionApp,
   createTestOrganisation,
+  recordCurrentConsent,
   recordSignedAgreement,
   syntheticPhone,
   type SessionApp,
@@ -26,6 +27,7 @@ async function addStudent(org: TestOrganisation, stage?: string): Promise<string
   });
   const studentId = created.json<{ studentId: string }>().studentId;
   if (stage) {
+    await recordCurrentConsent(db, org, studentId);
     await recordSignedAgreement(db, org, studentId);
     await session.request('POST', `/students/${studentId}/assign`, {
       documentationOfficerMemberId: org.officer.memberId,

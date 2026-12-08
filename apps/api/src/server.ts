@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { ConfigurationError, loadEnv } from './config/env';
 import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
@@ -10,6 +11,9 @@ import { createBreachCheck } from './platform/auth/breach-check';
 import { createSessionResolver } from './platform/auth/session';
 import { usesSecureCookies } from './platform/auth/session-cookie';
 import { createDatabase } from './platform/db/database';
+import { createAiConsentCheck } from './modules/consent';
+import { portalCodeSenderFor } from './platform/portal-auth/portal-code-sender';
+import { usesSecurePortalCookies } from './platform/portal-auth/portal-session';
 import { createErrorReporter, scrubError, type ErrorSink } from './platform/error-report';
 import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
@@ -92,14 +96,14 @@ async function main(): Promise<void> {
     logger,
   );
   // AI is off unless Admissions OS turns its flag on for everyone and for the
-  // organisation (founder, 6 December 2026). Consent is not recorded anywhere yet
-  // (area 8), so every call about a student is refused until it is.
+  // organisation (founder, 6 December 2026). A call about a student also needs the
+  // student's current consent, with AI reading and sending data abroad (area 8).
   const ai = createAiGatewayDeps({
     database: db,
     env,
     fetch,
     isFeatureOn: (flagKey, orgId) => isOnGloballyAndForTenant(db.global, flagKey, orgId),
-    hasAiConsent: () => Promise.resolve(false),
+    hasAiConsent: createAiConsentCheck(db),
     now: clock,
   });
   const jobRunner = createJobRunner(
@@ -139,6 +143,15 @@ async function main(): Promise<void> {
     checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
     ...(adminAccounts ? { adminAccounts } : {}),
+    portal: {
+      origin: env.PORTAL_ORIGIN,
+      secureCookies: usesSecurePortalCookies(env),
+      sendCode: portalCodeSenderFor(env.PORTAL_CODE_DELIVERY, {
+        nodeEnv: env.NODE_ENV,
+        directory: tmpdir(),
+        clock,
+      }),
+    },
   });
   const app = await buildApp({
     env,

@@ -1,4 +1,4 @@
-import { GRIEVANCE_CHANNELS, SearchTextSchema } from '@aos/shared';
+import { SearchTextSchema, STAFF_GRIEVANCE_CHANNELS } from '@aos/shared';
 import {
   Button,
   Combobox,
@@ -31,7 +31,7 @@ import { complianceFailureMessage } from '@/lib/compliance-errors';
 import { GRIEVANCE_CHANNEL_LABELS } from '@/lib/compliance-labels';
 import { optionsOf } from '@/lib/labels';
 
-type Channel = (typeof GRIEVANCE_CHANNELS)[number];
+type Channel = (typeof STAFF_GRIEVANCE_CHANNELS)[number];
 type ComplainantKind = 'student' | 'other';
 
 const SHORT_TEXT_MAX = 120;
@@ -199,7 +199,7 @@ export function RecordComplaintDialog({
                 <Select<Channel>
                   value={draft.channel}
                   onChange={(channel) => set({ channel })}
-                  options={optionsOf(GRIEVANCE_CHANNELS, GRIEVANCE_CHANNEL_LABELS)}
+                  options={optionsOf(STAFF_GRIEVANCE_CHANNELS, GRIEVANCE_CHANNEL_LABELS)}
                   placeholder="Choose how"
                 />
               </Field>

@@ -92,6 +92,8 @@ enum AuditActorKind {
   /// A background job of Admissions OS itself, such as the upload check. The person whose
   /// action queued the job is in `onBehalfOfUserId`.
   system
+  /// The student, in the student portal. `actorUserId` is the portal account ID.
+  student
 }
 
 /// How one AI gateway call ended. Mirrors AI_RUN_OUTCOMES in src/modules/ai.
@@ -602,16 +604,19 @@ model Branch {
 /// The organisation's own settings that are tenant data. The trading name stays on the
 /// global Organisation; what the owner edits lives here. One per organisation.
 model OrganisationProfile {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
-  orgId         String   @db.ObjectId
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String   @db.ObjectId
   /// classification: internal
-  legalName     String?
+  legalName           String?
   /// classification: internal. The licence from the consultancy's regulator.
-  licenceNumber String?
+  licenceNumber       String?
   /// classification: internal. The VAT number (PAN) as registered. VAT is charged only when set.
-  vatNumber     String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  vatNumber           String?
+  /// classification: internal. Plain text the owner writes: how students pay the consultancy
+  /// (bank, account name, reference to quote). Shown to students in the portal. At most 2000.
+  paymentInstructions String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   // One per organisation, written only by the owner's settings route. Not a unique index:
   // the tenancy rules refuse a single-field unique on a tenant model.
@@ -1367,6 +1372,10 @@ model ServiceAgreement {
   signedRecordedByKind     UploaderKind?
   /// classification: internal
   signedRecordedByMemberId String?               @db.ObjectId
+  /// classification: internal. The portal account that accepted the agreement in the portal.
+  signedByPortalAccountId  String?               @db.ObjectId
+  /// classification: personal. The full name the student typed to accept in the portal, as typed.
+  signedTypedName          String?
   voidedAt                 DateTime?
   createdAt                DateTime              @default(now())
   updatedAt                DateTime              @updatedAt
@@ -2177,6 +2186,8 @@ enum GrievanceChannel {
   whatsapp
   letter
   other
+  /// Raised by the student in the student portal (Release 1, area 8).
+  portal
 }
 
 /// Mirrors GRIEVANCE_STATUSES in @aos/shared. Changes go through GRIEVANCE_STATUS_MACHINE.
@@ -2314,37 +2325,39 @@ model StaffQualification {
 /// A complaint received by the consultancy (`np.grievance`). Retention: kept until the period is
 /// set with counsel.
 model Grievance {
-  id                 String           @id @default(auto()) @map("_id") @db.ObjectId
-  orgId              String           @db.ObjectId
+  id                        String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                     String           @db.ObjectId
   /// classification: internal. The office that received it.
-  branchId           String           @db.ObjectId
+  branchId                  String           @db.ObjectId
   /// classification: internal. `YYYY-MM-DD`.
-  receivedOn         String
+  receivedOn                String
   /// classification: internal
-  channel            GrievanceChannel
+  channel                   GrievanceChannel
   /// classification: internal. When the complainant is a student.
-  studentId          String?          @db.ObjectId
+  studentId                 String?          @db.ObjectId
   /// classification: personal. When the complainant is not a student.
-  complainantName    String?
+  complainantName           String?
   /// classification: personal. Phone or email as given.
-  complainantContact String?
+  complainantContact        String?
   /// classification: personal. Free text; can name people.
-  summary            String
+  summary                   String
   /// classification: internal
-  assignedMemberId   String?          @db.ObjectId
+  assignedMemberId          String?          @db.ObjectId
   /// classification: internal
-  status             GrievanceStatus
-  statusChangedAt    DateTime
+  status                    GrievanceStatus
+  statusChangedAt           DateTime
   /// classification: personal. Free text.
-  resolution         String?
+  resolution                String?
   /// classification: internal. `YYYY-MM-DD`.
-  resolvedOn         String?
+  resolvedOn                String?
   /// classification: internal
-  resolvedByMemberId String?          @db.ObjectId
-  /// classification: internal
-  recordedByMemberId String           @db.ObjectId
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  resolvedByMemberId        String?          @db.ObjectId
+  /// classification: internal. Unset when the student raised it in the portal.
+  recordedByMemberId        String?          @db.ObjectId
+  /// classification: internal. The portal account, when the student raised it in the portal.
+  recordedByPortalAccountId String?          @db.ObjectId
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime         @updatedAt
 
   // The register: the owner's, by branch, and the assigned person's, each with the status filter.
   @@index([orgId, id])
@@ -2431,4 +2444,285 @@ model LicenceReminder {
 
   @@unique([orgId, licenceId, threshold, expiresOn])
   @@map("licence_reminders")
+}
+
+enum PortalAccountStatus {
+  invited
+  active
+  disabled
+}
+
+enum ConsentGivenBy {
+  student
+  guardian
+}
+
+enum ConsentChannel {
+  portal
+  paper
+}
+
+/// A student's sign-in to the student portal (Release 1, area 8). One per student. Sign-in is
+/// by a one-time code sent to `email`; there is no password. Retention: with the student record.
+model PortalAccount {
+  id                       String              @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String              @db.ObjectId
+  /// classification: internal
+  studentId                String              @db.ObjectId
+  /// classification: personal. Copied from the student when invited; codes go only here.
+  /// Proved by the first code the student enters (the account then becomes active).
+  email                    String
+  /// classification: internal
+  status                   PortalAccountStatus @default(invited)
+  /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
+  inviteTokenHash          String?
+  inviteExpiresAt          DateTime?
+  /// classification: internal. Failed tries on the current invite secret, counted up to the
+  /// audit cap only. Never blocks the right secret. Set to 0 when a new secret is issued.
+  inviteFailedAttemptCount Int                 @default(0)
+  /// classification: internal. Invites sent again within the resend window only.
+  inviteResentAt           DateTime[]
+  /// classification: secret. SHA-256 of the current one-time code, bound to this account.
+  /// Cleared when used, after the last allowed wrong try, or when a new code is sent.
+  codeHash                 String?
+  codeExpiresAt            DateTime?
+  /// classification: internal. Tries on the current code. The code is cleared at the limit.
+  codeAttemptCount         Int                 @default(0)
+  /// classification: internal. Codes sent within the last hour only. Bounds how many codes
+  /// one account can be sent, so nobody can flood the student's inbox.
+  codeSentAt               DateTime[]
+  lastSignInAt             DateTime?
+  /// classification: internal
+  invitedByMemberId        String              @db.ObjectId
+  disabledAt               DateTime?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  @@unique([orgId, studentId])
+  // Sign-in by email within one organisation.
+  @@index([orgId, email, status])
+  @@map("portal_accounts")
+}
+
+/// A signed-in portal browser. The cookie is `<orgId>.<sessionId>.<secret>`; only the secret's
+/// SHA-256 is stored. Idle 30 minutes, absolute 7 days. Retention: deleted after it expires
+/// (not enforced until the retention service exists).
+model PortalSession {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId           String    @db.ObjectId
+  /// classification: internal
+  portalAccountId String    @db.ObjectId
+  /// classification: internal
+  studentId       String    @db.ObjectId
+  /// classification: secret
+  secretHash      String
+  lastSeenAt      DateTime
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  // Revoking every session of one account.
+  @@index([orgId, portalAccountId])
+  @@map("portal_sessions")
+}
+
+/// One consent given by a student or guardian, to one version of the notice. Never changed
+/// except to record its withdrawal. The current consent is the latest record, if it is not
+/// withdrawn. Retention: with the student record.
+model ConsentRecord {
+  id                     String         @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String         @db.ObjectId
+  /// classification: internal
+  studentId              String         @db.ObjectId
+  /// classification: internal. The notice version, from modules/consent/consent-notice.ts.
+  noticeVersion          String
+  /// classification: internal. Always true: the service cannot run without it.
+  servicePurposeAccepted Boolean
+  /// classification: internal. Always true: a separate tick for sending data to Australia.
+  crossBorderAccepted    Boolean
+  /// classification: internal. AI reading of documents. Optional for the student.
+  aiReadingAccepted      Boolean
+  /// classification: internal
+  givenBy                ConsentGivenBy
+  /// classification: personal. Only when a guardian gave consent.
+  guardianName           String?
+  /// classification: internal
+  channel                ConsentChannel
+  /// classification: internal. The member who recorded a paper consent.
+  recordedByMemberId     String?        @db.ObjectId
+  /// classification: internal. The portal account that gave a portal consent.
+  portalAccountId        String?        @db.ObjectId
+  acceptedAt             DateTime
+  withdrawnAt            DateTime?
+
+  // The latest record of one student.
+  @@index([orgId, studentId, id])
+  @@map("consent_records")
+}
+
+// ---------- Student portal, part 2 (Release 1, area 8) ----------
+
+/// One sponsor as the student gives them.
+type ProfileSponsor {
+  /// classification: personal
+  name         String
+  /// classification: personal. As written: father, mother, uncle.
+  relationship String
+  /// classification: personal. As written.
+  phone        String
+}
+
+/// One completed or current level of education, as the student gives it.
+type ProfileEducation {
+  /// classification: personal. As written: SEE, +2, bachelor.
+  level         String
+  /// classification: personal
+  institution   String
+  /// classification: personal. Null while studying.
+  yearCompleted Int?
+  /// classification: personal. GPA, grade or division as written.
+  result        String?
+}
+
+/// One job, as the student gives it.
+type ProfileWork {
+  /// classification: personal
+  employer String
+  /// classification: personal
+  role     String
+  /// classification: personal. `YYYY-MM`.
+  from     String
+  /// classification: personal. `YYYY-MM`; null while working there.
+  to       String?
+}
+
+/// One English or aptitude test, as the student gives it.
+type ProfileTest {
+  /// classification: personal. As written: IELTS Academic, PTE Academic.
+  testName String
+  /// classification: personal. `YYYY-MM-DD`.
+  takenOn  String
+  /// classification: personal. As written.
+  score    String
+}
+
+/// One trip abroad, as the student gives it.
+type ProfileTravel {
+  /// classification: personal. As written.
+  country String
+  /// classification: personal. As written: tourism, study.
+  purpose String
+  /// classification: personal
+  year    Int
+}
+
+/// What the student tells the consultancy about themselves in the portal: sponsors, education,
+/// work, tests, travel and visa history. One per student; the student replaces the lists. Staff
+/// read it on the student record. Retention: with the student record.
+model StudentProfile {
+  id                       String             @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String             @db.ObjectId
+  /// classification: internal
+  studentId                String             @db.ObjectId
+  /// classification: personal
+  sponsors                 ProfileSponsor[]
+  /// classification: personal
+  education                ProfileEducation[]
+  /// classification: personal
+  work                     ProfileWork[]
+  /// classification: personal
+  tests                    ProfileTest[]
+  /// classification: personal
+  travel                   ProfileTravel[]
+  /// classification: sensitive. The visa history list as JSON (countries, visa types, years,
+  /// outcomes and refusal notes), sealed with the field key. Staff read it in clear only through
+  /// the audited reveal; the student reads their own.
+  visaHistorySealed        String?
+  /// classification: internal. How many visa history entries are sealed, so staff see that some
+  /// are recorded without opening them.
+  visaHistoryCount         Int                @default(0)
+  /// classification: internal. The portal account that last saved it.
+  updatedByPortalAccountId String?            @db.ObjectId
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  @@unique([orgId, studentId])
+  @@map("student_profiles")
+}
+
+/// Mirrors PORTAL_MESSAGE_DIRECTIONS in @aos/shared.
+enum PortalMessageDirection {
+  from_student
+  from_staff
+}
+
+/// A message between the student and the consultancy, in the portal's help page and on the
+/// student record. Never changed except to mark it read. Retention: with the student record.
+model PortalMessage {
+  id              String                 @id @default(auto()) @map("_id") @db.ObjectId
+  orgId           String                 @db.ObjectId
+  /// classification: internal
+  studentId       String                 @db.ObjectId
+  /// classification: internal
+  direction       PortalMessageDirection
+  /// classification: personal. Free text, at most 2000 characters.
+  body            String
+  /// classification: internal. The colleague who wrote a message from staff.
+  authorMemberId  String?                @db.ObjectId
+  /// classification: internal. The portal account that wrote a message from the student.
+  portalAccountId String?                @db.ObjectId
+  /// When the other side first listed it.
+  readAt          DateTime?
+  createdAt       DateTime               @default(now())
+
+  // One student's conversation, newest first.
+  @@index([orgId, studentId, id])
+  // Unread counts and marking read, per side.
+  @@index([orgId, studentId, direction, id])
+  @@map("portal_messages")
+}
+
+/// Mirrors DATA_REQUEST_KINDS in @aos/shared.
+enum DataRequestKind {
+  correction
+  deletion
+}
+
+/// Mirrors DATA_REQUEST_STATUSES in @aos/shared. Changes go through DATA_REQUEST_TRANSITIONS.
+enum DataRequestStatus {
+  open
+  done
+  declined
+}
+
+/// A student's request to correct or delete their data, made in the portal and decided by the
+/// owner. Deciding records the decision only: nothing is deleted automatically (the retention
+/// service does not exist yet). Retention: 7 years, as evidence of how the request was handled.
+model DataRequest {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String            @db.ObjectId
+  /// classification: internal
+  studentId         String            @db.ObjectId
+  /// classification: internal
+  kind              DataRequestKind
+  /// classification: personal. What the student asks for, at most 2000 characters.
+  details           String
+  /// classification: internal
+  status            DataRequestStatus @default(open)
+  /// classification: personal. The owner's note to the student, at most 2000 characters.
+  decisionNote      String?
+  /// classification: internal
+  decidedByMemberId String?           @db.ObjectId
+  decidedAt         DateTime?
+  /// classification: internal. The portal account that made the request.
+  portalAccountId   String            @db.ObjectId
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  // The owner's list, newest first, with the status filter.
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  // One student's requests.
+  @@index([orgId, studentId, id])
+  @@map("data_requests")
 }

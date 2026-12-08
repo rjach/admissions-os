@@ -132,7 +132,7 @@ Rules as built:
 - **Sensitive fields are sealed** with AES-256-GCM under a key derived from `AUTH_ENCRYPTION_KEY` by HKDF with its own label (`platform/field-encryption.ts`), bound to organisation, model and field. Records show only whether each is set. Reading one in clear is a POST that writes `student.reveal_<field>` to the audit log in the same transaction. A separate key from a key management service is still the target (binding rule 7).
 - **Phone key:** digits only, at most the last ten, so `+977 98…` and `98…` match. Two numbers in different countries with the same last ten digits would collide inside one organisation; accepted as unlikely.
 - **Stages** change only through `LEAD_STAGE_MACHINE` and `STUDENT_STAGE_MACHINE` in `packages/shared`, with a conditional write so two people cannot both move one record. `converted` is reached only by converting the lead. There is no `refused` student stage: a visa refusal is sensitive and belongs to the visa case.
-- **Gates:** signed agreement and file approval are enforced since area 2 (below); CoE since area 4. Consent is added when the record it reads exists (area 8).
+- **Gates:** signed agreement and file approval are enforced since area 2 (below); CoE since area 4; current consent since area 8.
 - **Timeline** is read from three append-only sources: audit events whose resource is the student, stage changes, and notes on the student or its lead. Nothing is copied.
 - **Search** text is sent in a POST body, never a URL, escaped before it reaches MongoDB, and each search writes `student.search` (no text stored).
 
@@ -383,6 +383,119 @@ Routes (each through `tenantRoute`):
 
 `GET /members/directory` now returns `hasQualificationRecord` per colleague.
 
+## Built: student portal, part 1 (Release 1, area 8, 8 December 2026)
+
+Sign-in, sessions and consent for the student portal. Decisions are the area 8 rows of `.rstack/plans/release-1.md`. `portal_account` above is `PortalAccount`; sponsor sign-in is not built. `consent_record` is `ConsentRecord`; recipients are listed in the notice the record names by version.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `PortalAccount` | One per student: the email codes go to (copied from the student when invited, proved by the first code), status (`invited`, `active`, `disabled`), the invite secret's hash, expiry, audited failures and recent resends, the current one-time code's hash, expiry and tries, codes sent in the last hour, last sign-in, who invited, when disabled | personal: `email`. secret: `inviteTokenHash`, `codeHash` | unique `orgId, studentId`; `orgId, email, status` (sign-in by email) |
+| `PortalSession` | One signed-in browser: account, student, the secret's hash, last seen, expiry, revocation | secret: `secretHash` | `orgId, portalAccountId` (revoke all of one account). Loads are by ID |
+| `ConsentRecord` | One consent to one notice version: the service tick, the abroad tick, the AI reading tick, given by (`student` or `guardian`), channel (`portal` or `paper`), the account or the member who recorded it, accepted and withdrawn times | personal: `guardianName` | `orgId, studentId, id` (latest record of a student) |
+| `AuditEvent` (changed) | `actorKind` gains `student`: `actorUserId` is then the portal account ID, never a member | none | unchanged |
+
+Rules as built:
+
+- **Tokens.** The invite link is `{PORTAL_ORIGIN}/invite#token=<orgId>.<accountId>.<secret>`, the cookie `<orgId>.<sessionId>.<secret>`. The IDs say where to look, inside that organisation's tenant scope; only the secret's SHA-256 is stored and it is compared in constant time. The invite lasts 72 hours, is single use, and can be sent again 5 times a day; each resend replaces the secret and clears any code.
+- **One email, one account** among invited and active accounts of an organisation, because sign-in finds the account by email. Siblings who share a parent's email cannot both have portal access in Release 1.
+- **Codes.** Six digits from `crypto.randomInt`, stored as SHA-256 of account ID and code, valid 10 minutes, 5 tries, single use. Each try claims a slot with a conditional write bound to the stored hash before it is compared; the fifth wrong try clears the code. At most 5 codes per account per hour; past that, sign-in start sends nothing and answers as usual, and invite start answers `rate_limited`.
+- **Under 18.** The student cannot give consent themselves, in the portal or on a paper form recorded by staff, when their recorded date of birth shows them under 18 on the UTC day of consent: `invalid_input` on `body.givenBy`. The 18th birthday itself counts as 18; a 29 February birthday turns 18 on 1 March in a year without one. No recorded date of birth: allowed. The service opens the sealed date for the check only; it is never returned or logged, and the consent route's own audit event covers the change.
+- **AI reading choice.** The student may change only the AI reading tick from `/privacy`. The API records a new consent to the current notice with the same required ticks, giver and guardian name; the old record stays as evidence. Refused (`conflict`) without a current consent, when the current consent is to an older notice (the student consents to the new notice instead), or when the choice is already the one asked for.
+- **Withdrawal task.** A withdrawal in the portal gives the counsellor one open task titled "Consent withdrawn: review the file" (fixed text), created by the system actor, as for portal messages. No active counsellor: no task.
+- **Current consent** is the latest record, if not withdrawn. A consent to an older notice version still counts; `GET /portal/me` shows the version difference so the portal can ask again. The portal and staff can only record a consent to the current version. Withdrawal sets `withdrawnAt` on that record.
+- **Gate.** Onboarding to documents needs `current_consent` and `signed_agreement`. A student already past onboarding is not moved back by a withdrawal.
+- **AI.** `hasAiConsent` is true only with a current consent that ticks AI reading (and sending data abroad, which every consent ticks). It runs in the caller's tenant context and answers false for any other organisation.
+
+Routes. Staff routes go through `tenantRoute`; record scope is the student's (counsellor: own students; branch manager: own branches; documentation officer: assigned files for the read).
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `POST /students/:studentId/portal-invite` | `portal.invite` | `portal.invite` |
+| `GET /students/:studentId/portal` | `student.read` | none |
+| `POST /students/:studentId/portal/disable` | `portal.invite` | `portal.disable` |
+| `POST /students/:studentId/consents` | `consent.record` | `consent.record` |
+
+Portal routes: sign-in steps and the notice through `portalPublicRoute` (no session; rate limited per address), the rest through `portalRoute` (portal session; the student from the session).
+
+| Method and path | Session | Audit event |
+|---|---|---|
+| `POST /portal/auth/invite/start` | none | `portal.invite_failed` on a wrong secret (at most 5 per secret) |
+| `POST /portal/auth/invite/verify` | none | `portal.invite_accept`; `portal.code_failed`, `portal.code_exhausted` |
+| `POST /portal/auth/sign-in/start` | none | none |
+| `POST /portal/auth/sign-in/verify` | none | `portal.sign_in`; `portal.code_failed`, `portal.code_exhausted` |
+| `POST /portal/auth/sign-out` | none | `portal.sign_out` when a session ended |
+| `GET /portal/consent/notice` | none | none |
+| `GET /portal/me` | portal | none |
+| `POST /portal/consent` | portal | `consent.give` |
+| `POST /portal/consent/ai-reading` | portal | `consent.ai_change` |
+| `POST /portal/consent/withdraw` | portal | `consent.withdraw` |
+
+The consent notice (`modules/consent/consent-notice.ts`, version `2026-12-08.draft-2`) is a plain-language draft **awaiting counsel review**, English only.
+
+## Built: student portal, part 2 (Release 1, area 8, 8 December 2026)
+
+What the signed-in student reads and does about their own record, and what staff see of it. Decisions are the area 8 rows of `.rstack/plans/release-1.md`. `data_request` above is `DataRequest`. Every portal route acts on the session's own student (from the portal actor, never from input); a record of another student or organisation is `not_found`.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `StudentProfile` | One per student: sponsors (name, relationship, phone as written), education (level, institution, year completed, result as written), work (employer, role, from and to as `YYYY-MM`), tests (name, date, score as written), travel (country, purpose, year), the visa history sealed, its entry count, the portal account that last saved it. Lists hold at most 10, 10, 20, 10, 30 and 20 entries | personal: `sponsors`, `education`, `work`, `tests`, `travel`. sensitive: `visaHistorySealed` (country, visa type, year, outcome `granted`/`refused`/`withdrawn`, refusal note; JSON sealed with the field key, bound to organisation, `StudentProfile` and `visaHistory`) | unique `orgId, studentId` |
+| `PortalMessage` | One message: student, direction (`from_student`, `from_staff`), body (at most 2000), the colleague or portal account that wrote it, when the other side first listed it | personal: `body` | `orgId, studentId, id` (a conversation, newest first); `orgId, studentId, direction, id` (unread counts and marking read) |
+| `DataRequest` | A correction or deletion request from the portal: student, kind, details (at most 2000), status (`open`, `done`, `declined`), the owner's note, who decided and when, the portal account that asked | personal: `details`, `decisionNote` | `orgId, id`; `orgId, status, id` (the owner's list and filter); `orgId, studentId, id` (one student's) |
+| `ServiceAgreement` (changed) | `signedByPortalAccountId`, `signedTypedName` for a portal acceptance | personal: `signedTypedName` (as typed, never corrected) | unchanged |
+| `OrganisationProfile` (changed) | `paymentInstructions`: plain text the owner writes, at most 2000, shown to students; passes the wording filter | internal | unchanged |
+| `Grievance` (changed) | Channel `portal`; `recordedByMemberId` is now optional, and `recordedByPortalAccountId` is set when the student raised it | none new | unchanged |
+
+Retention: `StudentProfile` and `PortalMessage` with the student record. `DataRequest` 7 years, as evidence of how the request was handled. None is deleted by the product until the retention service exists.
+
+Rules as built:
+
+- **Profile.** The student replaces every list at once (`PUT`). The student reads their own visa history in clear, and that read is audited. Staff see it masked (whether recorded, how many entries) and read it through the audited reveal with `student.reveal_sensitive`. Date of birth and passport number appear in the portal only as recorded or not. Staff do not edit the profile.
+- **Documents.** The student sees each item the checklist needs now, why (the pack's reasons), its status, and the return reason only while returned. The student may upload to an item that is missing, returned, or uploaded and not yet opened by a reviewer; not while in review, once approved, or when not applicable. Uploads use the same ticket, quarantine and check as staff uploads, with uploader `student`. Completing and polling accept only uploads the student made. No downloads in the portal.
+- **Sponsor list.** The student's current checklist items whose pack `issued_by_en` names a bank or a ward office (matched on the words in the pack text, so "Employer, registrar or ward office" counts), grouped by issuer, with the pack's notes. English only.
+- **Agreement.** The portal shows the latest sent or signed agreement. Accepting it needs the typed name and the read tick; only a `sent` agreement can be accepted, by a conditional write, as `portal_acceptance` with `signedRecordedByKind` `student`. Drafts are not found. The signed-agreement gate counts it like a signed copy.
+- **Payments.** Invoices (lines, totals, received, outstanding), receipts (number, date, amount, channel, reference), the active fee schedule and the payment instructions. No override or void reasons, no colleague names. Nothing is paid through us.
+- **Messages.** Listing marks the other side's messages on that page as read. A message from the student gives the counsellor one open task titled "Reply to a portal message" (no message text), created by the system actor; while one is open no second is made. A student with no active counsellor gets no task.
+- **Complaints.** A grievance with channel `portal`, the student as complainant, received today (UTC), at the student's office, open and unassigned. Staff cannot pick the `portal` channel.
+- **Data requests.** At most 5 open per student. The owner decides each once (`done` or `declined`) with a note the student reads; the note passes the wording filter. The student sees decided requests on `/privacy` with the decision, the date and the note. On a deletion request the staff dialog says the product cannot delete records yet and not to choose Done unless the information is gone. **Deciding deletes nothing**: a correction is made on the record by a person, and a deletion request is recorded and decided only, because the retention service that deletes regulated records does not exist yet.
+- **Export.** JSON of the student's own data: contact (date of birth and passport only as recorded or not), the profile with the visa history opened for the student, every consent record, checklist names and statuses, agreements (metadata, no text), invoices and receipts, applications, messages (newest 500) and requests. Lists are capped; `truncated` says when one was cut. Audited as `privacy.export`.
+
+Routes. Staff routes go through `tenantRoute`; record scope is the student's (counsellor: own students; branch manager: own branches; documentation officer: assigned files).
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `GET /students/:studentId/profile` | `student.read` | none |
+| `POST /students/:studentId/profile/reveal-visa-history` | `student.reveal_sensitive` | `student_profile.reveal_visa_history` |
+| `GET /students/:studentId/messages` | `portal.message` | none |
+| `POST /students/:studentId/messages` | `portal.message` | `portal_message.reply` |
+| `GET /data-requests` | `data_request.manage` | none |
+| `GET /students/:studentId/data-requests` | `data_request.manage` | none |
+| `POST /data-requests/:dataRequestId/decide` | `data_request.manage` | `data_request.decide` |
+| `PUT /organisation` (now with `paymentInstructions`) | `organisation.update` | `organisation.update` |
+
+Portal routes, all through `portalRoute`:
+
+| Method and path | Audit event |
+|---|---|
+| `GET /portal/home` | none |
+| `GET /portal/profile` | `student_profile.read_own` |
+| `PUT /portal/profile` | `student_profile.update` |
+| `PATCH /portal/profile/language` | `student.language_change` |
+| `GET /portal/documents` | none |
+| `POST /portal/documents/:checklistItemId/uploads` | `document.upload_start` |
+| `POST /portal/documents/uploads/:documentId/complete` | `document.upload_complete` |
+| `GET /portal/documents/uploads/:documentId/check` | none |
+| `GET /portal/sponsor-list` | none |
+| `GET /portal/agreement` | none |
+| `POST /portal/agreement/:agreementId/sign` | `agreement.sign` |
+| `GET /portal/payments` | none |
+| `GET /portal/applications` | none |
+| `GET /portal/messages` | none |
+| `POST /portal/messages` | `portal_message.send` |
+| `POST /portal/complaints` | `grievance.create` |
+| `GET /portal/privacy` | none |
+| `GET /portal/privacy/export` | `privacy.export` |
+| `POST /portal/privacy/requests` | `data_request.create` |
+
 ## Key relationships
 
 ```
@@ -444,3 +557,9 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Grievances and their steps | 7 years after closing or resolution (default; confirm with counsel) | Delete |
 | Compliance reports (snapshots) | 7 years after the period ends (default; confirm with counsel) | Delete |
 | Job schedules | While the organisation is a customer | Delete with the organisation |
+| Portal accounts | With the student record | Delete with the student record |
+| Portal sessions | Until they expire (7 days at most) | Delete. Not enforced until the retention service exists |
+| Consent records, withdrawn ones included | With the student record (the evidence of consent) | Keep with the minimal record |
+| Student profiles (`StudentProfile`), with the sealed visa history | With the student record | Delete with the student record. Not enforced until the retention service exists |
+| Portal messages (`PortalMessage`) | With the student record | Delete with the student record. Not enforced until the retention service exists |
+| Correction and deletion requests (`DataRequest`), decided ones included | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |

@@ -35,6 +35,7 @@ import {
   ScrollText,
   SearchCheck,
   ShieldCheck,
+  ShieldUser,
   SquareKanban,
   Stamp,
   UserRoundCheck,
@@ -62,6 +63,7 @@ type Place =
   | '/compliance/staff'
   | '/compliance/grievances'
   | '/compliance/reports'
+  | '/compliance/data-requests'
   | '/compliance/audit'
   | '/tools'
   | '/settings/organisation'
@@ -169,6 +171,12 @@ const COMPLIANCE: NavItem[] = [
     label: 'Reports',
     icon: <FileSpreadsheet aria-hidden="true" />,
     action: 'compliance_report.manage',
+  },
+  {
+    to: '/compliance/data-requests',
+    label: 'Data requests',
+    icon: <ShieldUser aria-hidden="true" />,
+    action: 'data_request.manage',
   },
   {
     to: '/compliance/audit',
