@@ -29,6 +29,8 @@ export interface InboundResult {
 }
 
 const DOCUMENT_TYPES = new Set<InboundMessage['type']>(['document', 'image']);
+/** More students than share one sponsor's phone; past it the sender is ambiguous anyway. */
+const MAX_SPONSOR_MATCHES = 20;
 const OUTBOUND = 'outbound';
 
 /** Who a sender is in this organisation, by their number. */
@@ -48,9 +50,34 @@ function contactPhone(waId: string): string {
   return `+${waId}`;
 }
 
+/** Students whose portal profile lists a sponsor with one of these numbers, by number. */
+async function studentsBySponsorKey(
+  db: TenantTransaction,
+  keys: readonly string[],
+): Promise<Map<string, string[]>> {
+  const byKey = new Map<string, string[]>();
+  if (keys.length === 0) return byKey;
+  const wanted = new Set(keys);
+  const profiles = await db.studentProfile.findMany({
+    where: { sponsors: { some: { phoneKey: { in: [...keys] } } } },
+    take: MAX_SPONSOR_MATCHES,
+    select: { studentId: true, sponsors: true },
+  });
+  for (const profile of profiles) {
+    const matched = new Set(
+      profile.sponsors.flatMap((sponsor) =>
+        sponsor.phoneKey && wanted.has(sponsor.phoneKey) ? [sponsor.phoneKey] : [],
+      ),
+    );
+    for (const key of matched) byKey.set(key, [...(byKey.get(key) ?? []), profile.studentId]);
+  }
+  return byKey;
+}
+
 /**
- * Links each new sender to a student or a lead by number. Exactly one student
- * with the number: that student. More than one (siblings sharing a parent's
+ * Links each new sender to a student or a lead by number: the student's own
+ * number first, then a sponsor's number on a student's portal profile. Exactly
+ * one student: that student. More than one (siblings sharing a parent's
  * phone): nobody, and no lead is made, because any choice could put one
  * student's chat on another's record; staff link it. None: the lead with the
  * number, created if needed.
@@ -73,6 +100,11 @@ async function linkSenders(
       student.id,
     ]);
   }
+  const sponsorsByKey = await studentsBySponsorKey(
+    db,
+    keys.filter((key) => !studentsByKey.has(key)),
+  );
+  for (const [key, studentIds] of sponsorsByKey) studentsByKey.set(key, studentIds);
   const needLead = senders.filter(
     (sender) => !studentsByKey.has(phoneKey(contactPhone(sender.waId))),
   );

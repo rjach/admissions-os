@@ -33,6 +33,8 @@ interface Scenario {
   storedMessageIds?: string[];
   conversation?: { lastInboundAt: Date | null } | null;
   students?: string[];
+  /** Students whose portal profile lists a sponsor with the sender's number. */
+  sponsorOf?: string[];
   lead?: { id: string; studentId: string | null } | null;
 }
 
@@ -89,6 +91,12 @@ function setUp(scenario: Scenario = {}) {
         : [],
     );
   });
+  t.studentProfile?.findMany?.mockResolvedValue(
+    (scenario.sponsorOf ?? []).map((studentId) => ({
+      studentId,
+      sponsors: [{ phoneKey: KEY }, { phoneKey: null }],
+    })),
+  );
   const db = t as unknown as TenantTransaction;
   return { t, db };
 }
@@ -165,6 +173,40 @@ describe('recordInboundMessages', () => {
       data: Record<string, unknown>[];
     };
     expect(data[0]).toMatchObject({ leadId: null, studentId: STUDENT });
+  });
+
+  it('links a sponsor’s number to the one student whose profile lists it, and creates no lead', async () => {
+    const { t, db } = setUp({ sponsorOf: [STUDENT] });
+    const result = await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+    expect(t.lead?.createMany).not.toHaveBeenCalled();
+    expect(t.lead?.findMany).not.toHaveBeenCalled();
+    const { data } = firstArgument(t.conversation?.createMany) as {
+      data: Record<string, unknown>[];
+    };
+    expect(data[0]).toMatchObject({ leadId: null, studentId: STUDENT });
+    expect(result.leadsCreated).toBe(0);
+    expect(t.studentProfile?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { sponsors: { some: { phoneKey: { in: [KEY] } } } } }),
+    );
+  });
+
+  it('links nobody and creates no lead when a sponsor’s number is on two students’ profiles', async () => {
+    const { t, db } = setUp({ sponsorOf: [STUDENT, OTHER_STUDENT] });
+    await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+    expect(t.lead?.createMany).not.toHaveBeenCalled();
+    const { data } = firstArgument(t.conversation?.createMany) as {
+      data: Record<string, unknown>[];
+    };
+    expect(data[0]).toMatchObject({ leadId: null, studentId: null });
+  });
+
+  it('prefers the student’s own number over a sponsor match', async () => {
+    const { t, db } = setUp({ students: [STUDENT], sponsorOf: [OTHER_STUDENT] });
+    await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+    const { data } = firstArgument(t.conversation?.createMany) as {
+      data: Record<string, unknown>[];
+    };
+    expect(data[0]).toMatchObject({ studentId: STUDENT });
   });
 
   it('links nobody and creates no lead when two students share the number', async () => {

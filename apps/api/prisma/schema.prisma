@@ -2584,6 +2584,9 @@ type ProfileSponsor {
   relationship String
   /// classification: personal. As written.
   phone        String
+  /// classification: personal. The last ten digits of `phone`, written on save, so a WhatsApp
+  /// message from a sponsor can be linked to the student. Unset on entries saved before it existed.
+  phoneKey     String?
 }
 
 /// One completed or current level of education, as the student gives it.
@@ -2661,6 +2664,8 @@ model StudentProfile {
   updatedAt                DateTime           @updatedAt
 
   @@unique([orgId, studentId])
+  // The inbound WhatsApp job: a message from a sponsor's number links to their student.
+  @@index([orgId, sponsors.phoneKey])
   @@map("student_profiles")
 }
 

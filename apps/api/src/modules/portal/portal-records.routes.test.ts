@@ -265,6 +265,24 @@ describe('profile', () => {
     });
   });
 
+  it('stores each sponsor’s number key, so a WhatsApp message from them finds the student', async () => {
+    const fake = flexibleFakeDatabase();
+    const send = await portalApp(STUDENT, fake);
+    await send('PUT', '/portal/profile', {
+      ...EMPTY_PROFILE,
+      sponsors: [
+        { name: 'Synthetic Sponsor', relationship: 'Father', phone: '+000 0000-000123' },
+        { name: 'Synthetic Sponsor Two', relationship: 'Uncle', phone: 'none' },
+      ],
+    });
+    const data = (
+      fake.tenant.studentProfile?.create?.mock.calls[0]?.[0] as {
+        data: { sponsors: { phoneKey: string | null }[] };
+      }
+    ).data;
+    expect(data.sponsors.map((sponsor) => sponsor.phoneKey)).toEqual(['0000000123', null]);
+  });
+
   it('replaces the lists of an existing profile', async () => {
     const fake = flexibleFakeDatabase();
     fake.tenant.studentProfile?.findFirst?.mockResolvedValue({ id: NEW_ID });
