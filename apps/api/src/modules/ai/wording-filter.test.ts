@@ -80,12 +80,35 @@ describe('findForbiddenWording', () => {
   });
 
   it.each([
+    ['Get a free laptop when you enrol with us', 'inducement'],
+    ['Enrol this month and receive a free gift', 'inducement'],
+    ['Cashback of Rs 10,000 for every student', 'inducement'],
+    ['cash-back on your service fee', 'inducement'],
+    ['A gift voucher on enrolment', 'inducement'],
+    ['Special discount on admission through our office', 'inducement'],
+    ['Free air ticket for students who sign up', 'inducement'],
+    ['The course can lead to permanent residence', 'migration_promise'],
+    ['Apply for permanent residency later', 'migration_promise'],
+    ['You can get PR after the course', 'migration_promise'],
+    ['The PR visa route is open to graduates', 'migration_promise'],
+    ['a visa pathway to PR', 'migration_promise'],
+    ['You can stay in Australia after you graduate', 'migration_promise'],
+    ['remain in Australia after the course', 'migration_promise'],
+  ])('blocks the inducement or migration phrase "%s" as %s', (text, category) => {
+    expect(findForbiddenWording(text)?.category).toBe(category);
+  });
+
+  it.each([
     'A bank guarantee from the sponsor is attached.',
     'I guarantee to bear all expenses of my son during his studies.',
     'The offer includes a 50% scholarship on tuition.',
     'A 20% discount applies to the first semester.',
     'Refund of 100% of the tuition fee if the visa is refused.',
     'If the visa is refused, 90% of the deposit is returned.',
+    'The PR department of the university sent the brochure.',
+    'Tuition is free for the first week of the bridging class.',
+    'Your counsellor will explain where you can stay in Australia during your studies.',
+    'The offer letter arrived after you enrolled.',
   ])('does not block the ordinary sentence "%s"', (text) => {
     expect(findForbiddenWording(text)).toBeUndefined();
   });

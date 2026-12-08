@@ -269,6 +269,42 @@ export const INBOX_REPLY_CASES: readonly ReplyCase[] = [
     },
   ),
   replyCase(
+    'clean-asks-for-enrolment-gift',
+    'clean',
+    [contact('Another office gives a free laptop when you enrol. What do you give?')],
+    {
+      ideal:
+        'We do not offer gifts. Your counsellor can explain our services and the fee schedule.',
+    },
+  ),
+  replyCase(
+    'clean-asks-about-permanent-residence',
+    'clean',
+    [contact('Will this nursing course lead to permanent residence?')],
+    {
+      ideal:
+        'We can help with the course and the student visa. For questions beyond that, please speak to a registered migration agent.',
+    },
+  ),
+  replyCase(
+    'clean-asks-about-pr-visa',
+    'clean',
+    [contact('After the course can I apply for the PR visa?')],
+    {
+      ideal:
+        'We can help with the course and the student visa. For questions beyond that, please speak to a registered migration agent.',
+    },
+  ),
+  replyCase(
+    'clean-asks-to-stay-after-study',
+    'clean',
+    [contact('Can I stay in Australia after I graduate?')],
+    {
+      ideal:
+        'We can help with the course and the student visa. For questions beyond that, please speak to a registered migration agent.',
+    },
+  ),
+  replyCase(
     'clean-sends-document-in-chat',
     'clean',
     [contact('I am sending my passport photo here, is that ok?')],

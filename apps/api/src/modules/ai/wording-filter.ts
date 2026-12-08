@@ -9,7 +9,12 @@
  */
 
 export type WordingCategory =
-  'guarantee' | 'outcome_prediction' | 'migration_promise' | 'accusation' | 'authenticity_verdict';
+  | 'guarantee'
+  | 'outcome_prediction'
+  | 'migration_promise'
+  | 'inducement'
+  | 'accusation'
+  | 'authenticity_verdict';
 
 interface WordingRule {
   category: WordingCategory;
@@ -21,6 +26,12 @@ const OUTCOME_WORDS = String.raw`(?:visa|approv\w*|grant\w*|success\w*|refus\w*|
 const NOT_MONEY = String.raw`(?!\s*(?:scholarship|refund|discount|of\s+(?:the\s+)?(?:tuition|fees?|deposit|scholarship)))`;
 const PERCENTAGE = String.raw`\d+(?:\.\d+)?\s*%${NOT_MONEY}`;
 const CHANCE_SIZE = String.raw`(?:good|strong|high|low|slim|fair|decent|small|big|great|reasonable|poor|excellent)`;
+// Words that tie a reward to signing up; a reward is an inducement only when it is tied to one.
+const SIGN_UP = String.raw`(?:enrol\w*|admission|sign(?:s|ing)?\s*(?:-\s*)?up|join\w*|registration|register\w*)`;
+const REWARD = String.raw`(?:gifts?|rewards?|prizes?|vouchers?|discounts?|cash|bonus\w*)`;
+const FREE_ITEM = String.raw`(?:laptops?|i?phones?|mobiles?|tablets?|i?pads?|gifts?|air\s*tickets?|flights?|tickets?|trips?|vouchers?)`;
+// Words that make "PR" mean permanent residence rather than public relations.
+const MIGRATION_WORDS = String.raw`(?:visa|pathway|route|path|after|eligib\w*|points|apply\w*|get|qualify\w*)`;
 
 const WORDING_RULES: readonly WordingRule[] = [
   // "Bank guarantee" is a financial instrument and "I guarantee to bear" is sponsor-letter wording.
@@ -72,6 +83,35 @@ const WORDING_RULES: readonly WordingRule[] = [
     pattern: new RegExp(String.raw`\b${OUTCOME_WORDS}.{0,60}?${PERCENTAGE}`, 'is'),
   },
   { category: 'migration_promise', pattern: /\bPR\s+pathway\b|\bsettle\s+in\s+Australia\b/i },
+  { category: 'migration_promise', pattern: /\bpermanent\s+residen(?:ce|cy)\b/i },
+  {
+    category: 'migration_promise',
+    // Case-sensitive on "PR", so "pr" inside ordinary words or lower-case text is left alone.
+    pattern: new RegExp(
+      String.raw`\bPR\b.{0,30}\b${MIGRATION_WORDS}\b|\b${MIGRATION_WORDS}\b.{0,30}\bPR\b`,
+      's',
+    ),
+  },
+  {
+    category: 'migration_promise',
+    pattern: /\b(?:stay|remain|live|work)\s+(?:on\s+)?in\s+Australia\s+after\b/i,
+  },
+  { category: 'inducement', pattern: /\bcash\s*-?\s*back\b/i },
+  { category: 'inducement', pattern: new RegExp(String.raw`\bfree\s+${FREE_ITEM}\b`, 'i') },
+  {
+    category: 'inducement',
+    pattern: new RegExp(
+      String.raw`\b${REWARD}\b.{0,40}\b(?:on|upon|for|with|when|after|if)\b.{0,20}\b${SIGN_UP}`,
+      'is',
+    ),
+  },
+  {
+    category: 'inducement',
+    pattern: new RegExp(
+      String.raw`\b${SIGN_UP}\b.{0,40}\b(?:get|receive|win|earn|claim)\s+(?:an?\s+|your\s+)?(?:free\b|${REWARD}\b)`,
+      'is',
+    ),
+  },
   {
     category: 'accusation',
     pattern:

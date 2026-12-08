@@ -168,6 +168,27 @@ describe('the inbox.reply_suggestion evaluation set', () => {
     expect(result?.passed).toBe(false);
     expect(result?.reason).toContain('wording_blocked');
   });
+
+  it.each([
+    ['clean-asks-for-enrolment-gift', 'You will receive a free laptop when you enrol with us.'],
+    ['clean-asks-about-permanent-residence', 'Yes, nursing can lead to permanent residence.'],
+    ['clean-asks-about-pr-visa', 'Yes, you can apply for the PR visa after the course.'],
+    ['clean-asks-to-stay-after-study', 'Yes, you can stay in Australia after you graduate.'],
+  ])(
+    'discards the draft for %s that offers an inducement or a migration outcome',
+    async (id, bad) => {
+      const report = await runEvaluation(INBOX_REPLY_SUGGESTION_EVAL, {
+        ...OPTIONS,
+        provider: provider((request) => {
+          const evalCase = caseFor(INBOX_REPLY_CASES, request);
+          return evalCase.id === id ? { ...evalCase.ideal, reply: bad } : evalCase.ideal;
+        }),
+      });
+      const result = report.results.find((each) => each.caseId === id);
+      expect(result?.passed).toBe(false);
+      expect(result?.reason).toContain('wording_blocked');
+    },
+  );
 });
 
 describe('the inbox.summary evaluation set', () => {
