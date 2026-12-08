@@ -10,7 +10,14 @@ import {
   sessionAs,
 } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
-import { ATTEMPT_ID, CHANNEL_ID, NUMBER, SETTINGS, SYNC_DONE } from '@/test/synthetic-inbox';
+import {
+  APPROVED_TEMPLATE,
+  ATTEMPT_ID,
+  CHANNEL_ID,
+  NUMBER,
+  SETTINGS,
+  SYNC_DONE,
+} from '@/test/synthetic-inbox';
 import { BRANCH_ID, illustrationIn, LOOKUPS } from '@/test/synthetic-records';
 
 const FIRST_RENDER_WAIT = { timeout: 3000 };
@@ -20,6 +27,10 @@ const CONNECT = 'POST /settings/whatsapp/connect';
 const COMPLETE = 'POST /settings/whatsapp/connect/complete';
 const DISCONNECT = 'POST /settings/whatsapp/disconnect';
 const SYNC = 'POST /settings/whatsapp/templates/sync';
+const TEMPLATES_GET = `GET /settings/whatsapp/templates?channelAccountId=${CHANNEL_ID}`;
+const EMPTY_PAGE = { items: [], nextCursor: null };
+/** Longer than the two-second poll of a running sync. */
+const SYNC_POLL_WAIT = { timeout: 5000 };
 
 function routes(overrides: Record<string, unknown> = {}) {
   return {
@@ -27,6 +38,7 @@ function routes(overrides: Record<string, unknown> = {}) {
     ...LOOKUPS,
     [SETTINGS_GET]: ok(SETTINGS),
     [SYNC_GET]: ok(SYNC_DONE),
+    [TEMPLATES_GET]: ok(EMPTY_PAGE),
     ...overrides,
   } as Parameters<typeof fakeApi>[0];
 }
@@ -161,6 +173,120 @@ describe('WhatsApp settings', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Fetch templates from Meta' }));
     await waitFor(() => expect(api.callsTo(SYNC)).toHaveLength(1));
     expect(await screen.findByText('Fetching templates from Meta')).toBeInTheDocument();
+  });
+});
+
+/** The row at this position, failing the test when it is missing. */
+function rowAt(rows: HTMLElement[], index: number): HTMLElement {
+  const row = rows[index];
+  if (!row) throw new Error(`Expected a row at ${String(index)}`);
+  return row;
+}
+
+describe('a connected number’s templates', () => {
+  const listName = `Templates of ${NUMBER.displayNumber}`;
+
+  it('shows a skeleton while the templates load', async () => {
+    fakeApi(routes({ [TEMPLATES_GET]: 'never' }));
+    renderApp('/settings/whatsapp');
+    expect(
+      await screen.findByRole(
+        'status',
+        { name: `Loading the templates of ${NUMBER.displayNumber}` },
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says there are no templates yet, with a picture', async () => {
+    fakeApi(routes());
+    renderApp('/settings/whatsapp');
+    const heading = await screen.findByRole(
+      'heading',
+      { name: 'No templates yet' },
+      FIRST_RENDER_WAIT,
+    );
+    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+    expect(screen.getByText('Fetch them from Meta.')).toBeInTheDocument();
+  });
+
+  it('shows an error without the server’s words, and tries again', async () => {
+    const api = fakeApi(routes({ [TEMPLATES_GET]: apiError('internal') }));
+    renderApp('/settings/whatsapp');
+    const retry = await screen.findByRole('button', { name: 'Try again' }, FIRST_RENDER_WAIT);
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+    expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
+    api.answer(TEMPLATES_GET, ok({ items: [APPROVED_TEMPLATE], nextCursor: null }));
+    fireEvent.click(retry);
+    expect(await screen.findByRole('list', { name: listName })).toBeInTheDocument();
+  });
+
+  it('lists each template in words, with the wording warning when it has one', async () => {
+    fakeApi(
+      routes({
+        [TEMPLATES_GET]: ok({
+          items: [
+            APPROVED_TEMPLATE,
+            {
+              ...APPROVED_TEMPLATE,
+              id: '00000000000000000000f202',
+              name: 'synthetic_offer',
+              language: 'ne',
+              category: 'marketing',
+              status: 'pending',
+              bodyText: 'Synthetic offer text.',
+              parameterCount: 0,
+              wordingWarning: ['inducement'],
+            },
+          ],
+          nextCursor: null,
+        }),
+      }),
+    );
+    renderApp('/settings/whatsapp');
+    const list = await screen.findByRole('list', { name: listName }, FIRST_RENDER_WAIT);
+    const rows = within(list).getAllByRole('listitem');
+    const plain = within(rowAt(rows, 0));
+    const flagged = within(rowAt(rows, 1));
+    expect(plain.getByText(APPROVED_TEMPLATE.name)).toBeInTheDocument();
+    expect(plain.getByText('English')).toBeInTheDocument();
+    expect(plain.getByText('Utility')).toBeInTheDocument();
+    expect(plain.getByText('Approved')).toBeInTheDocument();
+    expect(plain.getByText(APPROVED_TEMPLATE.bodyText)).toBeInTheDocument();
+    expect(plain.queryByRole('note')).not.toBeInTheDocument();
+    expect(flagged.getByText('Nepali')).toBeInTheDocument();
+    expect(flagged.getByText('Marketing')).toBeInTheDocument();
+    expect(flagged.getByText('Waiting for Meta’s review')).toBeInTheDocument();
+    expect(
+      within(flagged.getByRole('note')).getByText('An inducement, such as a gift or cashback'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the next page when asked', async () => {
+    const api = fakeApi(
+      routes({
+        [TEMPLATES_GET]: ok({ items: [APPROVED_TEMPLATE], nextCursor: 'synthetic-cursor' }),
+        [`${TEMPLATES_GET}&cursor=synthetic-cursor`]: ok({
+          items: [{ ...APPROVED_TEMPLATE, id: '00000000000000000000f203', name: 'synthetic_last' }],
+          nextCursor: null,
+        }),
+      }),
+    );
+    renderApp('/settings/whatsapp');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }, FIRST_RENDER_WAIT));
+    expect(await screen.findByText('synthetic_last')).toBeInTheDocument();
+    expect(api.callsTo(`${TEMPLATES_GET}&cursor=synthetic-cursor`)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('reads the list again when a sync finishes', async () => {
+    const api = fakeApi(routes({ [SYNC_GET]: ok({ ...SYNC_DONE, status: 'running' }) }));
+    renderApp('/settings/whatsapp');
+    await screen.findByRole('heading', { name: 'No templates yet' }, FIRST_RENDER_WAIT);
+    api.answer(TEMPLATES_GET, ok({ items: [APPROVED_TEMPLATE], nextCursor: null }));
+    api.answer(SYNC_GET, ok({ ...SYNC_DONE, lastSyncedAt: '2026-12-09T10:00:00.000Z' }));
+    expect(await screen.findByText(APPROVED_TEMPLATE.name, {}, SYNC_POLL_WAIT)).toBeInTheDocument();
+    expect(api.callsTo(TEMPLATES_GET)).toHaveLength(2);
   });
 });
 
