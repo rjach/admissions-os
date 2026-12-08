@@ -154,6 +154,11 @@ export const PERMISSIONS = {
   'audit.export': ['owner'],
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
+  // Student portal (Release 1, area 8). Invite a student, send the invite again, or disable
+  // the account. Record scope (own students, own branches) is applied in the service.
+  'portal.invite': COUNSELLING_STAFF,
+  // Record a consent the student or guardian gave on paper. Record scope in the service.
+  'consent.record': COUNSELLING_STAFF,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

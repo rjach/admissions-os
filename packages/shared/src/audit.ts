@@ -7,9 +7,11 @@ import { DateOnlySchema, MemberRefSchema } from './records';
  * The organisation's own audit log, as its owner reads it. An event written
  * from the admin portal names no person: it says "Admissions OS support". An
  * event written by a background job (the upload check, an AI reading) says
- * "Admissions OS (automatic)", with the person whose action queued it.
+ * "Admissions OS (automatic)", with the person whose action queued it. An event
+ * written from the student portal says "The student"; `actorUserId` is then the
+ * portal account, never a member.
  */
-export const AUDIT_ACTOR_KINDS = ['member', 'platform_support', 'system'] as const;
+export const AUDIT_ACTOR_KINDS = ['member', 'platform_support', 'system', 'student'] as const;
 
 export const AuditEventSchema = z.object({
   id: z.string(),
@@ -17,7 +19,7 @@ export const AuditEventSchema = z.object({
   resourceType: z.string(),
   resourceId: z.string(),
   actorKind: z.enum(AUDIT_ACTOR_KINDS),
-  /** The member who acted. Null when Admissions OS support or the system acted. */
+  /** The member who acted. Null when Admissions OS support, the system or the student acted. */
   actorUserId: z.nullable(z.string()),
   /** For `system` events: the user whose action queued the work, or null. Absent from older responses. */
   onBehalfOfUserId: z.optional(z.nullable(z.string())),

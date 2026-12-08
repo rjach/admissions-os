@@ -19,6 +19,7 @@ export * from './members';
 export * from './organisation';
 export * from './pagination';
 export * from './permissions';
+export * from './portal';
 export * from './providers';
 export * from './records';
 export * from './stage-machine';
