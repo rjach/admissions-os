@@ -16,6 +16,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
+import { Route as AuthedInboxRouteImport } from './routes/_authed/inbox'
 import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
@@ -28,6 +29,8 @@ import { Route as AuthedComplianceLicencesRouteImport } from './routes/_authed/c
 import { Route as AuthedComplianceReportsRouteImport } from './routes/_authed/compliance/reports'
 import { Route as AuthedComplianceStaffRouteImport } from './routes/_authed/compliance/staff'
 import { Route as AuthedFeesIndexRouteImport } from './routes/_authed/fees/index'
+import { Route as AuthedInboxIndexRouteImport } from './routes/_authed/inbox/index'
+import { Route as AuthedInboxConversationIdRouteImport } from './routes/_authed/inbox/$conversationId'
 import { Route as AuthedLeadsIndexRouteImport } from './routes/_authed/leads/index'
 import { Route as AuthedLeadsLeadIdRouteImport } from './routes/_authed/leads/$leadId'
 import { Route as AuthedLeadsNewRouteImport } from './routes/_authed/leads/new'
@@ -55,6 +58,8 @@ import { Route as AuthedComplianceGrievancesGrievanceIdRouteImport } from './rou
 import { Route as AuthedFeesInvoicesInvoiceIdRouteImport } from './routes/_authed/fees/invoices/$invoiceId'
 import { Route as AuthedFeesReceiptsReceiptIdRouteImport } from './routes/_authed/fees/receipts/$receiptId'
 import { Route as AuthedFeesStudentsStudentIdRouteImport } from './routes/_authed/fees/students/$studentId'
+import { Route as AuthedSettingsWhatsappIndexRouteImport } from './routes/_authed/settings/whatsapp/index'
+import { Route as AuthedSettingsWhatsappCallbackRouteImport } from './routes/_authed/settings/whatsapp/callback'
 import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
 import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './routes/_authed/students/$studentId/applications'
 import { Route as AuthedStudentsStudentIdDocumentsRouteImport } from './routes/_authed/students/$studentId/documents'
@@ -98,6 +103,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
 const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedInboxRoute = AuthedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedTasksRoute = AuthedTasksRouteImport.update({
@@ -163,6 +173,17 @@ const AuthedFeesIndexRoute = AuthedFeesIndexRouteImport.update({
   path: '/fees/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedInboxIndexRoute = AuthedInboxIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedInboxRoute,
+} as any)
+const AuthedInboxConversationIdRoute =
+  AuthedInboxConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AuthedInboxRoute,
+  } as any)
 const AuthedLeadsIndexRoute = AuthedLeadsIndexRouteImport.update({
   id: '/leads/',
   path: '/leads/',
@@ -307,6 +328,18 @@ const AuthedFeesStudentsStudentIdRoute =
     path: '/fees/students/$studentId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedSettingsWhatsappIndexRoute =
+  AuthedSettingsWhatsappIndexRouteImport.update({
+    id: '/settings/whatsapp/',
+    path: '/settings/whatsapp/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedSettingsWhatsappCallbackRoute =
+  AuthedSettingsWhatsappCallbackRouteImport.update({
+    id: '/settings/whatsapp/callback',
+    path: '/settings/whatsapp/callback',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedStudentsStudentIdIndexRoute =
   AuthedStudentsStudentIdIndexRouteImport.update({
     id: '/',
@@ -375,6 +408,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/dashboard': typeof AuthedDashboardRoute
+  '/inbox': typeof AuthedInboxRouteWithChildren
   '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
@@ -384,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/compliance/licences': typeof AuthedComplianceLicencesRoute
   '/compliance/reports': typeof AuthedComplianceReportsRoute
   '/compliance/staff': typeof AuthedComplianceStaffRoute
+  '/inbox/$conversationId': typeof AuthedInboxConversationIdRoute
   '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/leads/new': typeof AuthedLeadsNewRoute
   '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
@@ -401,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/applications/': typeof AuthedApplicationsIndexRoute
   '/compliance/': typeof AuthedComplianceIndexRoute
   '/fees/': typeof AuthedFeesIndexRoute
+  '/inbox/': typeof AuthedInboxIndexRoute
   '/leads/': typeof AuthedLeadsIndexRoute
   '/providers/': typeof AuthedProvidersIndexRoute
   '/review/': typeof AuthedReviewIndexRoute
@@ -413,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
   '/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
   '/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
+  '/settings/whatsapp/callback': typeof AuthedSettingsWhatsappCallbackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -423,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/students/$studentId/agreement': typeof AuthedStudentsStudentIdAgreementRoute
   '/compliance/grievances/': typeof AuthedComplianceGrievancesIndexRoute
+  '/settings/whatsapp/': typeof AuthedSettingsWhatsappIndexRoute
   '/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -441,6 +479,7 @@ export interface FileRoutesByTo {
   '/compliance/licences': typeof AuthedComplianceLicencesRoute
   '/compliance/reports': typeof AuthedComplianceReportsRoute
   '/compliance/staff': typeof AuthedComplianceStaffRoute
+  '/inbox/$conversationId': typeof AuthedInboxConversationIdRoute
   '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/leads/new': typeof AuthedLeadsNewRoute
   '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
@@ -457,6 +496,7 @@ export interface FileRoutesByTo {
   '/applications': typeof AuthedApplicationsIndexRoute
   '/compliance': typeof AuthedComplianceIndexRoute
   '/fees': typeof AuthedFeesIndexRoute
+  '/inbox': typeof AuthedInboxIndexRoute
   '/leads': typeof AuthedLeadsIndexRoute
   '/providers': typeof AuthedProvidersIndexRoute
   '/review': typeof AuthedReviewIndexRoute
@@ -469,6 +509,7 @@ export interface FileRoutesByTo {
   '/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
   '/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
   '/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
+  '/settings/whatsapp/callback': typeof AuthedSettingsWhatsappCallbackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -479,6 +520,7 @@ export interface FileRoutesByTo {
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/students/$studentId/agreement': typeof AuthedStudentsStudentIdAgreementRoute
   '/compliance/grievances': typeof AuthedComplianceGrievancesIndexRoute
+  '/settings/whatsapp': typeof AuthedSettingsWhatsappIndexRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdIndexRoute
 }
 export interface FileRoutesById {
@@ -489,6 +531,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
+  '/_authed/inbox': typeof AuthedInboxRouteWithChildren
   '/_authed/tasks': typeof AuthedTasksRoute
   '/_authed/team': typeof AuthedTeamRoute
   '/_authed/today': typeof AuthedTodayRoute
@@ -499,6 +542,7 @@ export interface FileRoutesById {
   '/_authed/compliance/licences': typeof AuthedComplianceLicencesRoute
   '/_authed/compliance/reports': typeof AuthedComplianceReportsRoute
   '/_authed/compliance/staff': typeof AuthedComplianceStaffRoute
+  '/_authed/inbox/$conversationId': typeof AuthedInboxConversationIdRoute
   '/_authed/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/_authed/leads/new': typeof AuthedLeadsNewRoute
   '/_authed/providers/$providerId': typeof AuthedProvidersProviderIdRoute
@@ -516,6 +560,7 @@ export interface FileRoutesById {
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
   '/_authed/compliance/': typeof AuthedComplianceIndexRoute
   '/_authed/fees/': typeof AuthedFeesIndexRoute
+  '/_authed/inbox/': typeof AuthedInboxIndexRoute
   '/_authed/leads/': typeof AuthedLeadsIndexRoute
   '/_authed/providers/': typeof AuthedProvidersIndexRoute
   '/_authed/review/': typeof AuthedReviewIndexRoute
@@ -528,6 +573,7 @@ export interface FileRoutesById {
   '/_authed/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
   '/_authed/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
   '/_authed/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
+  '/_authed/settings/whatsapp/callback': typeof AuthedSettingsWhatsappCallbackRoute
   '/_authed/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/_authed/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
@@ -538,6 +584,7 @@ export interface FileRoutesById {
   '/_authed/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/_authed/students/$studentId_/agreement': typeof AuthedStudentsStudentIdAgreementRoute
   '/_authed/compliance/grievances/': typeof AuthedComplianceGrievancesIndexRoute
+  '/_authed/settings/whatsapp/': typeof AuthedSettingsWhatsappIndexRoute
   '/_authed/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -549,6 +596,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/dashboard'
+    | '/inbox'
     | '/tasks'
     | '/team'
     | '/today'
@@ -558,6 +606,7 @@ export interface FileRouteTypes {
     | '/compliance/licences'
     | '/compliance/reports'
     | '/compliance/staff'
+    | '/inbox/$conversationId'
     | '/leads/$leadId'
     | '/leads/new'
     | '/providers/$providerId'
@@ -575,6 +624,7 @@ export interface FileRouteTypes {
     | '/applications/'
     | '/compliance/'
     | '/fees/'
+    | '/inbox/'
     | '/leads/'
     | '/providers/'
     | '/review/'
@@ -587,6 +637,7 @@ export interface FileRouteTypes {
     | '/fees/invoices/$invoiceId'
     | '/fees/receipts/$receiptId'
     | '/fees/students/$studentId'
+    | '/settings/whatsapp/callback'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
@@ -597,6 +648,7 @@ export interface FileRouteTypes {
     | '/students/$studentId/visa'
     | '/students/$studentId/agreement'
     | '/compliance/grievances/'
+    | '/settings/whatsapp/'
     | '/students/$studentId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -615,6 +667,7 @@ export interface FileRouteTypes {
     | '/compliance/licences'
     | '/compliance/reports'
     | '/compliance/staff'
+    | '/inbox/$conversationId'
     | '/leads/$leadId'
     | '/leads/new'
     | '/providers/$providerId'
@@ -631,6 +684,7 @@ export interface FileRouteTypes {
     | '/applications'
     | '/compliance'
     | '/fees'
+    | '/inbox'
     | '/leads'
     | '/providers'
     | '/review'
@@ -643,6 +697,7 @@ export interface FileRouteTypes {
     | '/fees/invoices/$invoiceId'
     | '/fees/receipts/$receiptId'
     | '/fees/students/$studentId'
+    | '/settings/whatsapp/callback'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
@@ -653,6 +708,7 @@ export interface FileRouteTypes {
     | '/students/$studentId/visa'
     | '/students/$studentId/agreement'
     | '/compliance/grievances'
+    | '/settings/whatsapp'
     | '/students/$studentId'
   id:
     | '__root__'
@@ -662,6 +718,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/_authed/dashboard'
+    | '/_authed/inbox'
     | '/_authed/tasks'
     | '/_authed/team'
     | '/_authed/today'
@@ -672,6 +729,7 @@ export interface FileRouteTypes {
     | '/_authed/compliance/licences'
     | '/_authed/compliance/reports'
     | '/_authed/compliance/staff'
+    | '/_authed/inbox/$conversationId'
     | '/_authed/leads/$leadId'
     | '/_authed/leads/new'
     | '/_authed/providers/$providerId'
@@ -689,6 +747,7 @@ export interface FileRouteTypes {
     | '/_authed/applications/'
     | '/_authed/compliance/'
     | '/_authed/fees/'
+    | '/_authed/inbox/'
     | '/_authed/leads/'
     | '/_authed/providers/'
     | '/_authed/review/'
@@ -701,6 +760,7 @@ export interface FileRouteTypes {
     | '/_authed/fees/invoices/$invoiceId'
     | '/_authed/fees/receipts/$receiptId'
     | '/_authed/fees/students/$studentId'
+    | '/_authed/settings/whatsapp/callback'
     | '/_authed/students/$studentId/applications'
     | '/_authed/students/$studentId/documents'
     | '/_authed/students/$studentId/messages'
@@ -711,6 +771,7 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId/visa'
     | '/_authed/students/$studentId_/agreement'
     | '/_authed/compliance/grievances/'
+    | '/_authed/settings/whatsapp/'
     | '/_authed/students/$studentId/'
   fileRoutesById: FileRoutesById
 }
@@ -771,6 +832,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthedDashboardRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/inbox': {
+      id: '/_authed/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthedInboxRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/tasks': {
@@ -856,6 +924,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/fees/'
       preLoaderRoute: typeof AuthedFeesIndexRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/_authed/inbox/': {
+      id: '/_authed/inbox/'
+      path: '/'
+      fullPath: '/inbox/'
+      preLoaderRoute: typeof AuthedInboxIndexRouteImport
+      parentRoute: typeof AuthedInboxRoute
+    }
+    '/_authed/inbox/$conversationId': {
+      id: '/_authed/inbox/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/inbox/$conversationId'
+      preLoaderRoute: typeof AuthedInboxConversationIdRouteImport
+      parentRoute: typeof AuthedInboxRoute
     }
     '/_authed/leads/': {
       id: '/_authed/leads/'
@@ -1046,6 +1128,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedFeesStudentsStudentIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/settings/whatsapp/': {
+      id: '/_authed/settings/whatsapp/'
+      path: '/settings/whatsapp'
+      fullPath: '/settings/whatsapp/'
+      preLoaderRoute: typeof AuthedSettingsWhatsappIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/whatsapp/callback': {
+      id: '/_authed/settings/whatsapp/callback'
+      path: '/settings/whatsapp/callback'
+      fullPath: '/settings/whatsapp/callback'
+      preLoaderRoute: typeof AuthedSettingsWhatsappCallbackRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/students/$studentId/': {
       id: '/_authed/students/$studentId/'
       path: '/'
@@ -1119,6 +1215,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthedInboxRouteChildren {
+  AuthedInboxConversationIdRoute: typeof AuthedInboxConversationIdRoute
+  AuthedInboxIndexRoute: typeof AuthedInboxIndexRoute
+}
+
+const AuthedInboxRouteChildren: AuthedInboxRouteChildren = {
+  AuthedInboxConversationIdRoute: AuthedInboxConversationIdRoute,
+  AuthedInboxIndexRoute: AuthedInboxIndexRoute,
+}
+
+const AuthedInboxRouteWithChildren = AuthedInboxRoute._addFileChildren(
+  AuthedInboxRouteChildren,
+)
+
 interface AuthedStudentsStudentIdRouteChildren {
   AuthedStudentsStudentIdApplicationsRoute: typeof AuthedStudentsStudentIdApplicationsRoute
   AuthedStudentsStudentIdDocumentsRoute: typeof AuthedStudentsStudentIdDocumentsRoute
@@ -1153,6 +1263,7 @@ const AuthedStudentsStudentIdRouteWithChildren =
 
 interface AuthedRouteChildren {
   AuthedDashboardRoute: typeof AuthedDashboardRoute
+  AuthedInboxRoute: typeof AuthedInboxRouteWithChildren
   AuthedTasksRoute: typeof AuthedTasksRoute
   AuthedTeamRoute: typeof AuthedTeamRoute
   AuthedTodayRoute: typeof AuthedTodayRoute
@@ -1192,12 +1303,15 @@ interface AuthedRouteChildren {
   AuthedFeesInvoicesInvoiceIdRoute: typeof AuthedFeesInvoicesInvoiceIdRoute
   AuthedFeesReceiptsReceiptIdRoute: typeof AuthedFeesReceiptsReceiptIdRoute
   AuthedFeesStudentsStudentIdRoute: typeof AuthedFeesStudentsStudentIdRoute
+  AuthedSettingsWhatsappCallbackRoute: typeof AuthedSettingsWhatsappCallbackRoute
   AuthedStudentsStudentIdAgreementRoute: typeof AuthedStudentsStudentIdAgreementRoute
   AuthedComplianceGrievancesIndexRoute: typeof AuthedComplianceGrievancesIndexRoute
+  AuthedSettingsWhatsappIndexRoute: typeof AuthedSettingsWhatsappIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDashboardRoute: AuthedDashboardRoute,
+  AuthedInboxRoute: AuthedInboxRouteWithChildren,
   AuthedTasksRoute: AuthedTasksRoute,
   AuthedTeamRoute: AuthedTeamRoute,
   AuthedTodayRoute: AuthedTodayRoute,
@@ -1239,8 +1353,10 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedFeesInvoicesInvoiceIdRoute: AuthedFeesInvoicesInvoiceIdRoute,
   AuthedFeesReceiptsReceiptIdRoute: AuthedFeesReceiptsReceiptIdRoute,
   AuthedFeesStudentsStudentIdRoute: AuthedFeesStudentsStudentIdRoute,
+  AuthedSettingsWhatsappCallbackRoute: AuthedSettingsWhatsappCallbackRoute,
   AuthedStudentsStudentIdAgreementRoute: AuthedStudentsStudentIdAgreementRoute,
   AuthedComplianceGrievancesIndexRoute: AuthedComplianceGrievancesIndexRoute,
+  AuthedSettingsWhatsappIndexRoute: AuthedSettingsWhatsappIndexRoute,
 }
 
 const AuthedRouteWithChildren =
