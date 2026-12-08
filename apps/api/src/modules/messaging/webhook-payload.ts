@@ -1,5 +1,8 @@
-import { DELIVERY_STATES } from '@aos/shared';
+import type { DeliveryState } from '@aos/shared';
 import { z } from 'zod';
+
+/** The states Meta reports. `queued` is ours alone: it never comes from a webhook. */
+const META_DELIVERY_STATES = ['sent', 'delivered', 'read', 'failed'] as const satisfies readonly DeliveryState[];
 
 /**
  * Reading Meta's WhatsApp webhook body (Meta docs, read 9 December 2026), after
@@ -50,7 +53,7 @@ export type InboundMessage = z.infer<typeof InboundMessageSchema>;
 /** One delivery status of a message we sent, as stored in the sealed batch. */
 export const InboundStatusSchema = z.strictObject({
   metaMessageId: MetaIdSchema,
-  state: z.enum(DELIVERY_STATES),
+  state: z.enum(META_DELIVERY_STATES),
   at: z.iso.datetime(),
   errorCode: z.number().int().nullable(),
 });
@@ -100,7 +103,7 @@ const MetaMessageSchema = z.object({
 
 const MetaStatusSchema = z.object({
   id: MetaIdSchema,
-  status: z.enum(DELIVERY_STATES),
+  status: z.enum(META_DELIVERY_STATES),
   timestamp: z.string().regex(UNIX_SECONDS_PATTERN),
   errors: z.array(z.object({ code: z.number().int() })).optional(),
 });

@@ -2898,6 +2898,10 @@ model Conversation {
 
   // The inbound job's lookup: one conversation per contact per number.
   @@unique([orgId, channelAccountId, contactWaId])
+  // The inbox list, newest activity first: everything, or by number for an office.
+  @@index([orgId, status, lastMessageAt, id])
+  // The inbox list: mine, and unassigned.
+  @@index([orgId, assignedMemberId, status, lastMessageAt, id])
   @@map("conversations")
 }
 
@@ -2918,6 +2922,8 @@ enum MessageType {
 
 /// Mirrors DELIVERY_STATES in @aos/shared. Outbound only; moves forward only.
 enum DeliveryState {
+  /// Saved when a person pressed send; the `whatsapp.send` job has not sent it yet.
+  queued
   sent
   delivered
   read
@@ -2927,39 +2933,47 @@ enum DeliveryState {
 /// One WhatsApp message. Retention: text 24 months, then deleted with the metadata kept.
 /// Not enforced until the retention service exists.
 model Message {
-  id                String           @id @default(auto()) @map("_id") @db.ObjectId
-  orgId             String           @db.ObjectId
+  id                 String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String           @db.ObjectId
   /// classification: internal
-  conversationId    String           @db.ObjectId
+  conversationId     String           @db.ObjectId
   /// classification: internal
-  direction         MessageDirection
+  direction          MessageDirection
   /// classification: internal
-  type              MessageType
+  type               MessageType
   /// classification: personal. Retention 24 months.
-  text              String?
+  text               String?
   /// classification: internal
-  templateName      String?
+  templateName       String?
   /// classification: internal
-  templateLanguage  String?
+  templateLanguage   String?
+  /// classification: personal. A template's variables in order, as staff typed them. Kept with the
+  /// text (24 months); the send job reads them.
+  templateParameters String[]
   /// classification: internal. Meta's message ID (`wamid...`). One message per ID: replays are skipped.
-  metaMessageId     String
+  /// An outbound message holds `pending:<random>` until the send job records Meta's ID.
+  metaMessageId      String
   /// When the contact sent it (Meta's time) or when we sent it.
-  sentAt            DateTime
+  sentAt             DateTime
   /// classification: internal. Outbound only.
-  deliveryState     DeliveryState?
+  deliveryState      DeliveryState?
   /// classification: internal. Meta's numeric error code for a failed delivery.
-  deliveryErrorCode Int?
-  deliveryUpdatedAt DateTime?
+  deliveryErrorCode  Int?
+  /// classification: internal. Why the send job could not send it (SEND_FAILURES), never Meta's text.
+  sendFailureCode    String?
+  deliveryUpdatedAt  DateTime?
   /// classification: internal. The colleague who sent an outbound message.
-  sentByMemberId    String?          @db.ObjectId
+  sentByMemberId     String?          @db.ObjectId
   /// classification: internal. Documents and images: the type Meta reported. The file is not downloaded.
-  mediaMimeType     String?
+  mediaMimeType      String?
   /// classification: internal. When Meta gives it.
-  mediaSizeBytes    Int?
-  createdAt         DateTime         @default(now())
+  mediaSizeBytes     Int?
+  createdAt          DateTime         @default(now())
 
   // Dedupe on Meta's ID, and delivery status updates by it.
   @@unique([orgId, metaMessageId])
+  // A conversation's messages, newest first.
+  @@index([orgId, conversationId, sentAt, id])
   @@map("messages")
 }
 
@@ -2984,19 +2998,24 @@ enum MessageTemplateStatus {
 /// A template as Meta listed it when the owner last pressed Sync. Retention: while the
 /// organisation is a customer.
 model MessageTemplate {
-  id       String                  @id @default(auto()) @map("_id") @db.ObjectId
-  orgId    String                  @db.ObjectId
+  id             String                  @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String                  @db.ObjectId
   /// classification: internal
-  wabaId   String
+  wabaId         String
   /// classification: internal
-  name     String
+  name           String
   /// classification: internal. Meta's code, for example en_US.
-  language String
+  language       String
   /// classification: internal
-  category MessageTemplateCategory
+  category       MessageTemplateCategory
   /// classification: internal
-  status   MessageTemplateStatus
-  syncedAt DateTime
+  status         MessageTemplateStatus
+  /// classification: internal. The body with `{{1}}` placeholders: the consultancy's own wording.
+  bodyText       String?
+  /// classification: internal. How many `{{n}}` variables the body has. Unset on rows synced
+  /// before it existed, read as none.
+  parameterCount Int?
+  syncedAt       DateTime
 
   // Sync replaces each template by WABA, name and language.
   @@unique([orgId, wabaId, name, language])
@@ -3019,4 +3038,53 @@ model ConversationNote {
   // A conversation's notes, newest first.
   @@index([orgId, conversationId, id])
   @@map("conversation_notes")
+}
+
+enum InboxSuggestionKind {
+  reply
+  summary
+}
+
+enum InboxSuggestionStatus {
+  queued
+  ready
+  failed
+}
+
+/// One AI suggestion on a conversation: a reply draft or a summary (docs/07-ai-system.md,
+/// feature 4). Never sent by itself: staff copy it into the compose box, edit it and press send.
+model InboxSuggestion {
+  id                  String                @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String                @db.ObjectId
+  /// classification: internal
+  conversationId      String                @db.ObjectId
+  /// classification: internal. The student whose consent covered the call.
+  studentId           String                @db.ObjectId
+  /// classification: internal
+  kind                InboxSuggestionKind
+  /// classification: internal
+  status              InboxSuggestionStatus @default(queued)
+  /// classification: internal. One of INBOX_SUGGESTION_OUTCOMES.
+  outcome             String?
+  /// classification: personal. The draft or summary, AI-produced except the fixed referral
+  /// sentence. Can name people. Retention 30 days.
+  text                String?
+  /// classification: internal. One of INBOX_SUGGESTION_DECLINE_REASONS.
+  declineReason       String?
+  /// classification: internal. The conversation held text addressed to an AI.
+  instructionsFound   Boolean               @default(false)
+  /// classification: internal. One of INBOX_SUGGESTION_FAILURES.
+  failureCode         String?
+  /// classification: internal
+  aiRunId             String?               @db.ObjectId
+  /// classification: internal
+  requestedByMemberId String                @db.ObjectId
+  /// classification: internal. How many messages the model read.
+  messagesRead        Int                   @default(0)
+  createdAt           DateTime              @default(now())
+  completedAt         DateTime?
+
+  // The retention service removes rows 30 days after they were made.
+  @@index([orgId, createdAt])
+  @@map("inbox_suggestions")
 }

@@ -31,8 +31,11 @@ export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 export const MESSAGE_TYPES = ['text', 'template', 'document', 'image', 'other'] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
 
-/** Outbound only. Moves forward: sent, delivered, read; failed from sent or delivered. */
-export const DELIVERY_STATES = ['sent', 'delivered', 'read', 'failed'] as const;
+/**
+ * Outbound only. `queued`: saved when a person pressed send, waiting for the send job.
+ * Moves forward: queued, sent, delivered, read; failed from queued, sent or delivered.
+ */
+export const DELIVERY_STATES = ['queued', 'sent', 'delivered', 'read', 'failed'] as const;
 export type DeliveryState = (typeof DELIVERY_STATES)[number];
 
 /**

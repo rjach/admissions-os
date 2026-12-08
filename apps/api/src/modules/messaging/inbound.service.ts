@@ -292,6 +292,8 @@ export async function recordInboundMessages(
 
 /** The states a message may move to each state from. Forward only; `sent` is where we start. */
 const EARLIER_STATES: Record<DeliveryState, readonly DeliveryState[]> = {
+  // Set by the send job alone, never by a status from Meta.
+  queued: [],
   sent: [],
   delivered: ['sent'],
   read: ['sent', 'delivered'],

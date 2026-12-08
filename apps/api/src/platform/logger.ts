@@ -179,6 +179,13 @@ const SENSITIVE_FIELDS = [
   'codeSealed',
   'stateHash',
   'sessionBinding',
+  // WhatsApp inbox, part B: a template's variables as typed and as stored, and the AI inputs
+  // (the conversation as the model reads it, the fee schedule and the pack requirements).
+  'parameters',
+  'templateParameters',
+  'transcript',
+  'feeSchedule',
+  'requirements',
 ];
 
 const REDACT_PATHS = [
