@@ -219,6 +219,18 @@ describe('whatsapp.assist', () => {
     });
   });
 
+  it('declines a summary of pasted document content with its own reason', async () => {
+    const { deps } = aiDeps({ inputUsable: false, instructionsFound: false, summary: null });
+    const { fake, run } = setUp(deps, { kind: 'summary' });
+    await run();
+    expect(stored(fake).data).toMatchObject({
+      status: 'ready',
+      outcome: 'declined',
+      text: null,
+      declineReason: 'document_content',
+    });
+  });
+
   it.each([
     ['no consent', { hasAiConsent: () => Promise.resolve(false) }, 'consent_missing'],
     ['the kill switch', { isKillSwitchOn: () => Promise.resolve(true) }, 'turned_off'],

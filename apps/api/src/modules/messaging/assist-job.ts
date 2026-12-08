@@ -154,7 +154,7 @@ async function suggest(
           // A summary declines only when the messages are pasted document content.
           outcome: output.inputUsable ? 'summary' : 'declined',
           text: output.summary,
-          declineReason: output.inputUsable ? null : 'out_of_scope',
+          declineReason: output.inputUsable ? null : 'document_content',
           instructionsFound: output.instructionsFound,
           aiRunId: result.aiRunId,
           messagesRead: linesUsed,

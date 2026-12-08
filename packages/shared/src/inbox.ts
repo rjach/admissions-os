@@ -337,12 +337,23 @@ export const INBOX_SUGGESTION_OUTCOMES = [
   'summary',
 ] as const;
 
-export const INBOX_SUGGESTION_DECLINE_REASONS = [
+/** Why the model declined to draft a reply. The reply model chooses one of these. */
+export const INBOX_REPLY_DECLINE_REASONS = [
   'statement_writing',
   'visa_strategy',
   'document_editing',
   'authenticity_verdict',
   'out_of_scope',
+] as const;
+
+/**
+ * Why a ready suggestion has no text. The reply reasons, and `document_content`:
+ * a summary declined because the messages are pasted document content, which is
+ * checked through the upload, not summarised from chat.
+ */
+export const INBOX_SUGGESTION_DECLINE_REASONS = [
+  ...INBOX_REPLY_DECLINE_REASONS,
+  'document_content',
 ] as const;
 
 /** Why a suggestion failed, for the screen to put in words. */

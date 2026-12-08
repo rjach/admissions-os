@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { INBOX_SUGGESTION_DECLINE_REASONS, PREFERRED_LANGUAGES } from '@aos/shared';
+import { INBOX_REPLY_DECLINE_REASONS, PREFERRED_LANGUAGES } from '@aos/shared';
 import { INBOX_REPLY_SUGGESTION_PROMPT_V1 } from './prompts/inbox-reply-suggestion.v1';
 import { INBOX_SUMMARY_PROMPT_V1 } from './prompts/inbox-summary.v1';
 import { definePurpose } from './purpose';
@@ -92,7 +92,7 @@ export const InboxReplyOutputSchema = z
   .strictObject({
     outcome: z.enum(INBOX_REPLY_OUTCOMES),
     reply: z.string().trim().min(1).max(MAX_REPLY_CHARACTERS).nullable(),
-    declineReason: z.enum(INBOX_SUGGESTION_DECLINE_REASONS).nullable(),
+    declineReason: z.enum(INBOX_REPLY_DECLINE_REASONS).nullable(),
     instructionsFound: z.boolean(),
   })
   .refine((output) => (output.outcome === 'reply') === (output.reply !== null), {

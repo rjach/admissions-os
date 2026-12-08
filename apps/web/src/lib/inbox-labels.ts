@@ -84,6 +84,8 @@ export const DECLINE_REASON_TEXT: Record<DeclineReason, string> = {
   authenticity_verdict:
     'The contact asked whether a document is genuine. We do not judge that. Your documentation officer reviews documents.',
   out_of_scope: 'The question is outside what the assistant answers. Reply yourself.',
+  document_content:
+    'The messages are copied from a document, so no summary was written. Ask the student to upload the document in the portal.',
 };
 
 export const OPT_IN_SOURCE_LABELS: Record<OptInSource, string> = {
