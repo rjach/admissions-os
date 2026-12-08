@@ -571,9 +571,10 @@ describe('POST messages', () => {
       url: `${BASE}/messages`,
       body: { kind: 'text', text: 'Synthetic reply' },
     });
-    expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ awaitingReply: false }) }),
+    const updates = (fake.tenant.conversation?.update?.mock.calls ?? []).map(
+      (args: unknown[]) => (args[0] as { data: Record<string, unknown> }).data,
     );
+    expect(updates).toContainEqual(expect.objectContaining({ awaitingReply: false }));
   });
 
   it('saves text as queued, queues the send job and audits, without Meta’s placeholder ID', async () => {
@@ -960,11 +961,10 @@ describe('POST document-handled', () => {
     const fake = withConversation();
     fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 1 });
     await handled(fake, {});
-    expect(fake.tenant.conversation?.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ documentHandledReason: null }),
-      }),
-    );
+    const update = fake.tenant.conversation?.updateMany?.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(update.data.documentHandledReason).toBeNull();
   });
 
   it('lets a documentation officer clear it on their student’s conversation', async () => {
