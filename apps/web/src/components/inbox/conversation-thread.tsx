@@ -377,10 +377,7 @@ export function ConversationThread({
         {tab === 'messages' ? (
           <MessageList conversationId={conversation.id} />
         ) : (
-          <ConversationNotes
-            conversationId={conversation.id}
-            canWrite={can(role, 'inbox.note')}
-          />
+          <ConversationNotes conversationId={conversation.id} canWrite={can(role, 'inbox.note')} />
         )}
       </div>
       <Dialogs
