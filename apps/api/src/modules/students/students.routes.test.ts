@@ -306,7 +306,7 @@ describe('POST /students/:studentId/stage', () => {
 
   const consentRecord = (withdrawnAt: Date | null) => ({
     id: OTHER_MEMBER,
-    noticeVersion: '2026-12-08.draft-1',
+    noticeVersion: '2026-12-08.draft-2',
     servicePurposeAccepted: true,
     crossBorderAccepted: true,
     aiReadingAccepted: false,

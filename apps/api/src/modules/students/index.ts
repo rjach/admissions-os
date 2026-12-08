@@ -7,6 +7,7 @@ export {
   asDestination,
   createStudent,
   literalPattern,
+  readDateOfBirthForCheck,
   STUDENT_LIST_FIELDS,
   toStudentListItem,
 } from './students.service';

@@ -1,4 +1,4 @@
-import type { ConsentSummary, GiveConsentBody } from '@aos/shared';
+import { CONSENT_GIVEN_BY_PATH, type ConsentSummary, type GiveConsentBody } from '@aos/shared';
 import { requireOrgId } from '../../platform/context';
 import type { Database, TenantTransaction } from '../../platform/db/database';
 import { AppError } from '../../platform/errors';
@@ -13,6 +13,15 @@ import { CONSENT_NOTICE } from './consent-notice';
 
 const STALE_NOTICE = 'The notice has changed. Read the new version and consent again';
 const NOTHING_TO_WITHDRAW = 'There is no consent to withdraw';
+const NOTHING_TO_CHANGE = 'There is no consent to change';
+const CHOICE_UNCHANGED = 'The AI reading choice is already this';
+const GUARDIAN_REQUIRED =
+  'The student is under 18 by the recorded date of birth. A parent or guardian gives consent';
+
+/** Below this age on the day of consent, a parent or guardian consents for the student. */
+export const ADULT_AGE_YEARS = 18;
+/** `YYYY-MM-DD`: the length of the day part of an ISO timestamp. */
+const ISO_DAY_LENGTH = 10;
 
 const CONSENT_FIELDS = {
   id: true,
@@ -91,6 +100,53 @@ export async function hasCurrentConsent(
   return isCurrent(await findLatestConsent(db, studentId));
 }
 
+/**
+ * Whether a person born on a date is under 18 on the UTC day of `on`. Dates
+ * compare as `YYYY-MM-DD` strings, so the 18th birthday itself counts as 18. A
+ * birthday on 29 February turns 18 on 1 March in a year without one.
+ *
+ * @param dateOfBirth - AD date `YYYY-MM-DD`, as stored
+ * @param on - The moment of consent
+ * @returns true while the 18th birthday has not been reached
+ */
+export function isUnderAdultAge(dateOfBirth: string, on: Date): boolean {
+  const birthYear = Number(dateOfBirth.slice(0, 4));
+  const adultBirthday = `${String(birthYear + ADULT_AGE_YEARS).padStart(4, '0')}${dateOfBirth.slice(4)}`;
+  return on.toISOString().slice(0, ISO_DAY_LENGTH) < adultBirthday;
+}
+
+/**
+ * Refuses consent given by the student themselves when their recorded date of
+ * birth shows them under 18 on the day. No recorded date: allowed, because the
+ * consultancy has not yet recorded one and the notice tells a minor to ask a
+ * guardian. The date never reaches the error or a log.
+ *
+ * @throws AppError invalid_input on `body.givenBy`
+ */
+function assertMayConsentForThemselves(
+  student: ConsentStudent,
+  givenBy: GiveConsentBody['givenBy'],
+  now: Date,
+): void {
+  if (givenBy !== 'student' || student.dateOfBirth === null) return;
+  if (!isUnderAdultAge(student.dateOfBirth, now)) return;
+  throw new AppError('invalid_input', GUARDIAN_REQUIRED, {
+    issues: [{ path: CONSENT_GIVEN_BY_PATH, message: GUARDIAN_REQUIRED }],
+    logContext: { studentId: student.studentId },
+  });
+}
+
+/**
+ * The student a consent is for: the organisation (from the actor or session),
+ * a student already loaded through the tenant client and within scope, and
+ * their date of birth opened for the age check (null when not recorded).
+ */
+export interface ConsentStudent {
+  orgId: string;
+  studentId: string;
+  dateOfBirth: string | null;
+}
+
 /** Who recorded a consent: the student in the portal, or a member from paper. */
 export type ConsentSource =
   { channel: 'portal'; portalAccountId: string } | { channel: 'paper'; recordedByMemberId: string };
@@ -98,15 +154,15 @@ export type ConsentSource =
 /**
  * Records a consent to the current notice. Call inside the change's transaction.
  *
- * @param student - The organisation (from the actor) and a student already loaded through
- *   the tenant client and within scope
+ * @param student - See ConsentStudent
  * @param body - Validated: both required ticks are true, a guardian's name only for a guardian
  * @returns The new record's ID
- * @throws AppError conflict when the body names another notice version than the current one
+ * @throws AppError conflict when the body names another notice version than the current one;
+ *   invalid_input when the student gives it themselves and is under 18 by the recorded date
  */
 export async function recordConsent(
   db: TenantTransaction,
-  student: { orgId: string; studentId: string },
+  student: ConsentStudent,
   body: GiveConsentBody,
   source: ConsentSource,
   now: Date,
@@ -117,6 +173,7 @@ export async function recordConsent(
       logContext: { studentId: student.studentId },
     });
   }
+  assertMayConsentForThemselves(student, body.givenBy, now);
   const created = await db.consentRecord.create({
     data: {
       orgId: student.orgId,
@@ -136,6 +193,55 @@ export async function recordConsent(
     select: { id: true },
   });
   return created.id;
+}
+
+/**
+ * Changes only the AI reading choice: records a new consent to the current
+ * notice with the same required ticks, giver and guardian name as the
+ * current one. The new record becomes the current consent; the old one stays
+ * as it was, as evidence. A consent to an older notice is not carried over:
+ * the student reads the new notice and consents again instead.
+ *
+ * @param student - See ConsentStudent
+ * @returns The new record's ID
+ * @throws AppError conflict when no consent stands, it is to an older notice, or the choice
+ *   is already this; invalid_input as recordConsent
+ */
+export async function changeAiReadingChoice(
+  db: TenantTransaction,
+  student: ConsentStudent,
+  aiReadingAccepted: boolean,
+  source: ConsentSource,
+  now: Date,
+): Promise<string> {
+  const latest = await db.consentRecord.findFirst({
+    where: { studentId: student.studentId },
+    orderBy: { id: 'desc' },
+    select: { ...CONSENT_FIELDS, guardianName: true },
+  });
+  const refuse = (message: string) =>
+    new AppError('conflict', message, { logContext: { studentId: student.studentId } });
+  if (latest?.withdrawnAt !== null) throw refuse(NOTHING_TO_CHANGE);
+  if (latest.noticeVersion !== currentNoticeVersion()) throw refuse(STALE_NOTICE);
+  if (latest.aiReadingAccepted === aiReadingAccepted) throw refuse(CHOICE_UNCHANGED);
+  // Every stored consent has both required ticks; anything else is not a consent to carry over.
+  if (!latest.servicePurposeAccepted || !latest.crossBorderAccepted) {
+    throw refuse(NOTHING_TO_CHANGE);
+  }
+  return recordConsent(
+    db,
+    student,
+    {
+      noticeVersion: latest.noticeVersion,
+      servicePurposeAccepted: true,
+      crossBorderAccepted: true,
+      aiReadingAccepted,
+      givenBy: latest.givenBy,
+      ...(latest.guardianName === null ? {} : { guardianName: latest.guardianName }),
+    },
+    source,
+    now,
+  );
 }
 
 /**

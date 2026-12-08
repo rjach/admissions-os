@@ -15,7 +15,7 @@ import type { ConsentNotice } from '@aos/shared';
  * (.claude/rules/claims-and-wording.md).
  */
 export const CONSENT_NOTICE: ConsentNotice = {
-  version: '2026-12-08.draft-1',
+  version: '2026-12-08.draft-2',
   language: 'en',
   title: 'How your consultancy uses your information',
   sections: [
@@ -59,7 +59,8 @@ export const CONSENT_NOTICE: ConsentNotice = {
           'are outside Nepal. Your information also goes to Australia when you apply to an ' +
           'Australian education provider or for an Australian visa. This is why we ask you to ' +
           'agree separately to sending your information abroad.',
-        'Ask the consultancy for the list of technology providers and the countries they use.',
+        'The technology providers and the countries they use are listed on the subprocessor ' +
+          'list on the Admissions OS website.',
       ],
     },
     {
@@ -76,10 +77,13 @@ export const CONSENT_NOTICE: ConsentNotice = {
         'You can see the information we hold about you, ask us to correct it, or ask us to ' +
           'delete it, from the Privacy page of this portal.',
         'You can withdraw your consent at any time from the Privacy page. After you withdraw, ' +
-          'AI reading stops and your file does not move to the next step until you consent ' +
-          'again. Records the law requires us to keep are kept.',
-        'AI reading is optional. Saying no does not change the service you receive; staff ' +
-          'check your documents by hand.',
+          'AI reading of your documents stops. If your file has not reached the Documents ' +
+          'step, it will not move on until you consent again. If it has, tell your counsellor ' +
+          'what you want to happen next.',
+        'Withdrawing does not delete information already held. To ask for deletion, send a ' +
+          'request from the Privacy page. Records the law requires us to keep are kept.',
+        'AI reading is optional. Saying no does not stop the service. Staff check your ' +
+          'documents by hand instead.',
         'If you are under 18, a parent or guardian gives this consent for you.',
       ],
     },

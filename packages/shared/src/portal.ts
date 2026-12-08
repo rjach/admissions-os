@@ -121,6 +121,15 @@ export const GiveConsentBodySchema = z
 /** Consent given on paper, recorded by staff. The paper itself stays with the consultancy. */
 export const RecordPaperConsentBodySchema = GiveConsentBodySchema;
 
+/**
+ * The issue path of a consent refused because the student, under 18 by their
+ * recorded date of birth, gave it themselves. A parent or guardian gives it.
+ */
+export const CONSENT_GIVEN_BY_PATH = 'body.givenBy';
+
+/** Changes only the AI reading choice of the current consent, from the portal. */
+export const ChangeAiReadingBodySchema = z.strictObject({ aiReadingAccepted: z.boolean() });
+
 export const ConsentChangeResultSchema = z.object({
   studentId: z.string(),
   consentId: z.string(),
@@ -197,6 +206,7 @@ export type PortalInviteResult = z.infer<typeof PortalInviteResultSchema>;
 export type StudentPortalStatus = z.infer<typeof StudentPortalStatusSchema>;
 export type ConsentSummary = z.infer<typeof ConsentSummarySchema>;
 export type GiveConsentBody = z.infer<typeof GiveConsentBodySchema>;
+export type ChangeAiReadingBody = z.infer<typeof ChangeAiReadingBodySchema>;
 export type PortalMe = z.infer<typeof PortalMeSchema>;
 export type ConsentNotice = z.infer<typeof ConsentNoticeSchema>;
 export type PortalAccountStatus = (typeof PORTAL_ACCOUNT_STATUSES)[number];
@@ -633,6 +643,15 @@ export const PortalDataRequestSchema = z.object({
   decidedAt: z.nullable(z.string()),
 });
 
+/** A decided request on the student's privacy page: what was asked, the decision and the note. */
+export const PortalDecidedRequestSchema = z.object({
+  id: z.string(),
+  kind: z.enum(DATA_REQUEST_KINDS),
+  status: z.enum(DATA_REQUEST_STATUSES),
+  decisionNote: z.nullable(z.string()),
+  decidedAt: z.nullable(z.string()),
+});
+
 /** A request as the owner sees it. */
 export const DataRequestSchema = z.object({
   ...PortalDataRequestSchema.shape,
@@ -663,6 +682,8 @@ export const PortalPrivacySchema = z.object({
   consent: z.nullable(ConsentSummarySchema),
   /** Requests not yet decided. */
   openRequests: z.array(PortalDataRequestSchema),
+  /** Decided requests, newest first, with the consultancy's note to the student. */
+  decidedRequests: z.array(PortalDecidedRequestSchema),
 });
 
 /**
@@ -720,6 +741,7 @@ export type PortalMessageDirection = (typeof PORTAL_MESSAGE_DIRECTIONS)[number];
 export type PortalHome = z.infer<typeof PortalHomeSchema>;
 export type PortalNextStep = (typeof PORTAL_NEXT_STEPS)[number];
 export type PortalDataRequest = z.infer<typeof PortalDataRequestSchema>;
+export type PortalDecidedRequest = z.infer<typeof PortalDecidedRequestSchema>;
 export type DataRequest = z.infer<typeof DataRequestSchema>;
 export type DataRequestListQuery = z.infer<typeof DataRequestListQuerySchema>;
 export type PortalPrivacy = z.infer<typeof PortalPrivacySchema>;
