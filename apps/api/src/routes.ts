@@ -15,6 +15,7 @@ import { homeRoutes } from './modules/home';
 import { leadRoutes } from './modules/leads';
 import { inviteMember, memberRoutes } from './modules/members';
 import { organisationRoutes } from './modules/organisation';
+import { portalStaffRoutes, studentPortalRoutes } from './modules/portal';
 import { providerRoutes } from './modules/providers';
 import { studentRoutes } from './modules/students';
 import { taskRoutes } from './modules/tasks';
@@ -25,6 +26,10 @@ import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { deriveFieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
+import { createPortalRoutes } from './platform/http/portal-route';
+import { createPortalAuth } from './platform/portal-auth/portal-auth';
+import type { PortalCodeSender } from './platform/portal-auth/portal-code-sender';
+import { createPortalSessionResolver } from './platform/portal-auth/portal-session';
 import type { RegisteredRoute } from './platform/http/route';
 import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
 import type { UploadCheckDependencies } from './platform/storage/check-upload';
@@ -46,6 +51,35 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   packs: PackLibrary;
   /** The AI gateway. Absent in tests that need none: AI reading then reports `not_set_up`. */
   ai?: AiGatewayDeps;
+  /**
+   * The student portal. Absent: no /portal/ route is served and staff cannot invite
+   * students; the portal panel and paper consent on the student record still work.
+   */
+  portal?: StudentPortalSetup;
+}
+
+export interface StudentPortalSetup {
+  /** PORTAL_ORIGIN. Invite links point at it. Undefined: staff cannot invite students. */
+  origin: string | undefined;
+  /** Secure, `__Host-` portal cookie, from usesSecurePortalCookies. */
+  secureCookies: boolean;
+  /** How codes reach the student. Null: sign-in steps answer `unavailable`. */
+  sendCode: PortalCodeSender | null;
+}
+
+function portalRoutes(
+  dependencies: RouteListDependencies,
+  portal: StudentPortalSetup,
+): RegisteredRoute[] {
+  const { db, clock } = dependencies;
+  return studentPortalRoutes({
+    clock,
+    routes: createPortalRoutes({
+      resolvePortalSession: createPortalSessionResolver(db, clock, portal.secureCookies),
+      secureCookies: portal.secureCookies,
+    }),
+    auth: createPortalAuth({ db, clock, sendCode: portal.sendCode }),
+  });
 }
 
 function adminPortalRoutes(
@@ -114,6 +148,8 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...visaRoutes({ clock, packs: dependencies.packs, fieldKey }),
     ...feeRoutes({ clock, packs: dependencies.packs }),
     ...complianceRoutes({ storage: dependencies.storage, packs: dependencies.packs, clock }),
+    ...portalStaffRoutes({ clock, portalOrigin: dependencies.portal?.origin }),
+    ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }

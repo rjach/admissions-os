@@ -132,7 +132,7 @@ Rules as built:
 - **Sensitive fields are sealed** with AES-256-GCM under a key derived from `AUTH_ENCRYPTION_KEY` by HKDF with its own label (`platform/field-encryption.ts`), bound to organisation, model and field. Records show only whether each is set. Reading one in clear is a POST that writes `student.reveal_<field>` to the audit log in the same transaction. A separate key from a key management service is still the target (binding rule 7).
 - **Phone key:** digits only, at most the last ten, so `+977 98…` and `98…` match. Two numbers in different countries with the same last ten digits would collide inside one organisation; accepted as unlikely.
 - **Stages** change only through `LEAD_STAGE_MACHINE` and `STUDENT_STAGE_MACHINE` in `packages/shared`, with a conditional write so two people cannot both move one record. `converted` is reached only by converting the lead. There is no `refused` student stage: a visa refusal is sensitive and belongs to the visa case.
-- **Gates:** signed agreement and file approval are enforced since area 2 (below); CoE since area 4. Consent is added when the record it reads exists (area 8).
+- **Gates:** signed agreement and file approval are enforced since area 2 (below); CoE since area 4; current consent since area 8.
 - **Timeline** is read from three append-only sources: audit events whose resource is the student, stage changes, and notes on the student or its lead. Nothing is copied.
 - **Search** text is sent in a POST body, never a URL, escaped before it reaches MongoDB, and each search writes `student.search` (no text stored).
 
@@ -383,6 +383,51 @@ Routes (each through `tenantRoute`):
 
 `GET /members/directory` now returns `hasQualificationRecord` per colleague.
 
+## Built: student portal, part 1 (Release 1, area 8, 8 December 2026)
+
+Sign-in, sessions and consent for the student portal. Decisions are the area 8 rows of `.rstack/plans/release-1.md`. `portal_account` above is `PortalAccount`; sponsor sign-in is not built. `consent_record` is `ConsentRecord`; recipients are listed in the notice the record names by version.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `PortalAccount` | One per student: the email codes go to (copied from the student when invited, proved by the first code), status (`invited`, `active`, `disabled`), the invite secret's hash, expiry, audited failures and recent resends, the current one-time code's hash, expiry and tries, codes sent in the last hour, last sign-in, who invited, when disabled | personal: `email`. secret: `inviteTokenHash`, `codeHash` | unique `orgId, studentId`; `orgId, email, status` (sign-in by email) |
+| `PortalSession` | One signed-in browser: account, student, the secret's hash, last seen, expiry, revocation | secret: `secretHash` | `orgId, portalAccountId` (revoke all of one account). Loads are by ID |
+| `ConsentRecord` | One consent to one notice version: the service tick, the abroad tick, the AI reading tick, given by (`student` or `guardian`), channel (`portal` or `paper`), the account or the member who recorded it, accepted and withdrawn times | personal: `guardianName` | `orgId, studentId, id` (latest record of a student) |
+| `AuditEvent` (changed) | `actorKind` gains `student`: `actorUserId` is then the portal account ID, never a member | none | unchanged |
+
+Rules as built:
+
+- **Tokens.** The invite link is `{PORTAL_ORIGIN}/invite#token=<orgId>.<accountId>.<secret>`, the cookie `<orgId>.<sessionId>.<secret>`. The IDs say where to look, inside that organisation's tenant scope; only the secret's SHA-256 is stored and it is compared in constant time. The invite lasts 72 hours, is single use, and can be sent again 5 times a day; each resend replaces the secret and clears any code.
+- **One email, one account** among invited and active accounts of an organisation, because sign-in finds the account by email. Siblings who share a parent's email cannot both have portal access in Release 1.
+- **Codes.** Six digits from `crypto.randomInt`, stored as SHA-256 of account ID and code, valid 10 minutes, 5 tries, single use. Each try claims a slot with a conditional write bound to the stored hash before it is compared; the fifth wrong try clears the code. At most 5 codes per account per hour; past that, sign-in start sends nothing and answers as usual, and invite start answers `rate_limited`.
+- **Current consent** is the latest record, if not withdrawn. A consent to an older notice version still counts; `GET /portal/me` shows the version difference so the portal can ask again. The portal and staff can only record a consent to the current version. Withdrawal sets `withdrawnAt` on that record.
+- **Gate.** Onboarding to documents needs `current_consent` and `signed_agreement`. A student already past onboarding is not moved back by a withdrawal.
+- **AI.** `hasAiConsent` is true only with a current consent that ticks AI reading (and sending data abroad, which every consent ticks). It runs in the caller's tenant context and answers false for any other organisation.
+
+Routes. Staff routes go through `tenantRoute`; record scope is the student's (counsellor: own students; branch manager: own branches; documentation officer: assigned files for the read).
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `POST /students/:studentId/portal-invite` | `portal.invite` | `portal.invite` |
+| `GET /students/:studentId/portal` | `student.read` | none |
+| `POST /students/:studentId/portal/disable` | `portal.invite` | `portal.disable` |
+| `POST /students/:studentId/consents` | `consent.record` | `consent.record` |
+
+Portal routes: sign-in steps and the notice through `portalPublicRoute` (no session; rate limited per address), the rest through `portalRoute` (portal session; the student from the session).
+
+| Method and path | Session | Audit event |
+|---|---|---|
+| `POST /portal/auth/invite/start` | none | `portal.invite_failed` on a wrong secret (at most 5 per secret) |
+| `POST /portal/auth/invite/verify` | none | `portal.invite_accept`; `portal.code_failed`, `portal.code_exhausted` |
+| `POST /portal/auth/sign-in/start` | none | none |
+| `POST /portal/auth/sign-in/verify` | none | `portal.sign_in`; `portal.code_failed`, `portal.code_exhausted` |
+| `POST /portal/auth/sign-out` | none | `portal.sign_out` when a session ended |
+| `GET /portal/consent/notice` | none | none |
+| `GET /portal/me` | portal | none |
+| `POST /portal/consent` | portal | `consent.give` |
+| `POST /portal/consent/withdraw` | portal | `consent.withdraw` |
+
+The consent notice (`modules/consent/consent-notice.ts`, version `2026-12-08.draft-1`) is a plain-language draft **awaiting counsel review**, English only.
+
 ## Key relationships
 
 ```
@@ -444,3 +489,6 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Grievances and their steps | 7 years after closing or resolution (default; confirm with counsel) | Delete |
 | Compliance reports (snapshots) | 7 years after the period ends (default; confirm with counsel) | Delete |
 | Job schedules | While the organisation is a customer | Delete with the organisation |
+| Portal accounts | With the student record | Delete with the student record |
+| Portal sessions | Until they expire (7 days at most) | Delete. Not enforced until the retention service exists |
+| Consent records, withdrawn ones included | With the student record (the evidence of consent) | Keep with the minimal record |
