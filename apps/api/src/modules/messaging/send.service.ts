@@ -33,11 +33,12 @@ const TEMPLATE_NOT_APPROVED =
   'Only templates Meta has approved can be sent. Sync templates and try again';
 
 /**
- * The sentence the upload link button sends. English only until a native
- * speaker writes the Nepali one (CLAUDE.md, writing style).
+ * The sentence the upload link button sends, usually after a document arrived
+ * in chat. English only until a native speaker writes the Nepali one (recorded
+ * decision, release plan area 9; CLAUDE.md, writing style).
  */
 export function uploadLinkText(signInUrl: string): string {
-  return `Please upload your documents in your student portal, not in this chat: ${signInUrl}`;
+  return `Thank you. Please upload it in your student portal so we can check it: ${signInUrl}`;
 }
 
 /** Outcomes of a reply suggestion that carry text a person may send. */

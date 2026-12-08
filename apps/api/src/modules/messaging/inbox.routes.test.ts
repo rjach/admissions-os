@@ -619,7 +619,11 @@ describe('POST upload-link', () => {
     const fake = withConversation({ studentId: STUDENT });
     fake.tenant.portalAccount?.findFirst?.mockResolvedValue({ id: OTHER_MEMBER });
     const response = await post(fake);
-    expect(response.json<{ text: string }>().text).toContain(`${PORTAL_ORIGIN}/sign-in/`);
+    expect(response.json<{ text: string }>().text).toMatch(
+      new RegExp(
+        `^Thank you\\. Please upload it in your student portal so we can check it: ${PORTAL_ORIGIN}/sign-in/`,
+      ),
+    );
     expect(fake.tenant.conversation?.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { documentReceived: false } }),
     );
