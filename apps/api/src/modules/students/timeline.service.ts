@@ -17,6 +17,7 @@ const STUDENT_RESOURCE = 'student';
 const STAGE_CHANGE_ACTION = 'student.stage_change';
 const PLATFORM_SUPPORT = 'platform_support';
 const SYSTEM = 'system';
+const STUDENT = 'student';
 
 /**
  * Adds a note or an advice record to a student. Notes are never edited.
@@ -81,6 +82,7 @@ function eventActor(
 ) {
   if (event.actorKind === PLATFORM_SUPPORT)
     return { kind: 'platform_support' as const, member: null };
+  if (event.actorKind === STUDENT) return { kind: 'student' as const, member: null };
   if (event.actorKind === SYSTEM) {
     const member = event.onBehalfOfUserId ? (byUserId.get(event.onBehalfOfUserId) ?? null) : null;
     return { kind: 'system' as const, member };
@@ -145,7 +147,10 @@ export async function readStudentTimeline(
     db,
     events.flatMap((event) => {
       if (event.actorKind === SYSTEM) return event.onBehalfOfUserId ? [event.onBehalfOfUserId] : [];
-      return event.actorKind === PLATFORM_SUPPORT ? [] : [event.actorUserId];
+      // Support and the student are never members: their IDs name no colleague.
+      return event.actorKind === PLATFORM_SUPPORT || event.actorKind === STUDENT
+        ? []
+        : [event.actorUserId];
     }),
   );
   const names = await loadMemberNames(db, [

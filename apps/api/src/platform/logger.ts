@@ -137,6 +137,12 @@ const SENSITIVE_FIELDS = [
   'remittances',
   'outstandingMinor',
   'csv',
+  // Student portal (Release 1, area 8): one-time code and session hashes, the masked
+  // address a code went to, and the name of a guardian who gave consent.
+  'codeHash',
+  'secretHash',
+  'maskedEmail',
+  'guardianName',
 ];
 
 const REDACT_PATHS = [

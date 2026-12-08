@@ -1,12 +1,13 @@
-import { runWithContext, type Actor } from '../context';
+import { runWithContext, type Actor, type StudentActor } from '../context';
 import type { Database, TenantTransaction } from '../db/database';
 
 /**
  * Who an audit event names. A member by default; a background job of the
- * system when `kind` is `system`, with the person whose action queued it.
+ * system when `kind` is `system`, with the person whose action queued it; the
+ * student in the portal when `kind` is `student`, with `userId` the portal account.
  */
 export type AuditActor = Pick<Actor, 'userId' | 'orgId'> & {
-  kind?: 'system';
+  kind?: 'system' | 'student';
   /** For a system actor: the user whose action queued the work, or null. */
   onBehalfOfUserId?: string | null;
 };
@@ -27,9 +28,18 @@ export function systemAuditActor(orgId: string, onBehalfOfUserId: string | null)
   return { userId: SYSTEM_ACTOR_ID, orgId, kind: 'system', onBehalfOfUserId };
 }
 
+/**
+ * The audit actor for the student in the portal. The event names the portal
+ * account, never a member, so it cannot be mistaken for a colleague's change.
+ */
+export function studentAuditActor(student: StudentActor): AuditActor {
+  return { userId: student.portalAccountId, orgId: student.orgId, kind: 'student' };
+}
+
 /** The fields that name the actor on an audit event row. */
 function actorFields(actor: AuditActor) {
   const base = { orgId: actor.orgId, actorUserId: actor.userId };
+  if (actor.kind === 'student') return { ...base, actorKind: 'student' as const };
   if (actor.kind !== 'system') return base;
   return {
     ...base,

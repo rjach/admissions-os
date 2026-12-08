@@ -37,7 +37,7 @@ interface EventRow {
   resourceType: string;
   resourceId: string;
   actorUserId: string;
-  actorKind: 'member' | 'platform_support' | 'system' | null;
+  actorKind: 'member' | 'platform_support' | 'system' | 'student' | null;
   onBehalfOfUserId: string | null;
   occurredAt: Date;
 }
@@ -133,6 +133,7 @@ export async function listAuditEvents(db: TenantTransaction, query: PageQuery & 
 const ACTOR_LABEL = {
   platform_support: 'Admissions OS support',
   system: 'Admissions OS (automatic)',
+  student: 'Student portal',
 } as const;
 
 /**
