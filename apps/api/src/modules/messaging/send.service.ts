@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { InboxMessage, SendMessageBody } from '@aos/shared';
+import { recordAudit } from '../../platform/audit/audit';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
 import { enqueueJob } from '../../platform/jobs';
@@ -39,6 +40,51 @@ export function uploadLinkText(signInUrl: string): string {
   return `Please upload your documents in your student portal, not in this chat: ${signInUrl}`;
 }
 
+/** Outcomes of a reply suggestion that carry text a person may send. */
+const SENDABLE_OUTCOMES: ReadonlySet<string> = new Set(['reply', 'refer_to_documentation_officer']);
+const SUGGESTION_NOT_USABLE =
+  'Only a ready reply suggestion with a draft can be the source of a message';
+
+/**
+ * Loads the suggestion a text started from, through the tenant client and only
+ * within this conversation, and writes its audit event in the send's transaction.
+ *
+ * @returns The suggestion's ID, to store on the message
+ * @throws AppError not_found for a suggestion of another conversation or organisation;
+ *   invalid_input for a summary, or a reply that is not ready or has no draft
+ */
+async function useSuggestion(
+  db: TenantTransaction,
+  viewer: InboxViewer,
+  conversationId: string,
+  suggestionId: string,
+  requestId: string,
+): Promise<string> {
+  const suggestion = await db.inboxSuggestion.findFirst({
+    where: { id: suggestionId, conversationId },
+    select: { id: true, kind: true, status: true, outcome: true },
+  });
+  if (!suggestion) throw notFound('Suggestion', { suggestionId });
+  const usable =
+    suggestion.kind === 'reply' &&
+    suggestion.status === 'ready' &&
+    suggestion.outcome !== null &&
+    SENDABLE_OUTCOMES.has(suggestion.outcome);
+  if (!usable) {
+    throw new AppError('invalid_input', 'The request is not valid', {
+      issues: [{ path: 'body.fromSuggestionId', message: SUGGESTION_NOT_USABLE }],
+      logContext: { suggestionId },
+    });
+  }
+  // The route's own event names the message; this one ties the send to the AI draft.
+  await recordAudit(db, viewer.actor, requestId, {
+    action: 'inbox_suggestion.sent_from',
+    resourceType: 'inbox_suggestion',
+    resourceId: suggestion.id,
+  });
+  return suggestion.id;
+}
+
 /** What a send needs to know about the request. */
 export interface SendRequest {
   now: Date;
@@ -51,6 +97,7 @@ interface OutboundContent {
   templateName?: string;
   templateLanguage?: string;
   templateParameters?: readonly string[];
+  fromSuggestionId?: string;
 }
 
 async function loadConnectedChannel(db: TenantTransaction, channelAccountId: string) {
@@ -95,6 +142,9 @@ async function queueOutbound(
       sentAt: request.now,
       deliveryState: 'queued',
       sentByMemberId: viewer.memberId,
+      ...(content.fromSuggestionId === undefined
+        ? {}
+        : { fromSuggestionId: content.fromSuggestionId }),
     },
     select: MESSAGE_VIEW_FIELDS,
   });
@@ -189,8 +239,9 @@ async function templateContent(
  * inside the window or with an opt-in recorded.
  *
  * @returns The message, `queued`
- * @throws AppError not_found outside scope or for a template of another number;
- *   whatsapp_window_closed; whatsapp_opt_in_missing; conflict for a disconnected
+ * @throws AppError not_found outside scope, for a template of another number or a
+ *   suggestion of another conversation; invalid_input for a suggestion that is not a
+ *   ready reply; whatsapp_window_closed; whatsapp_opt_in_missing; conflict for a disconnected
  *   number or a template not approved; invalid_input for the wrong number of variables
  */
 export async function sendMessage(
@@ -206,7 +257,23 @@ export async function sendMessage(
     if (!replyWindow(conversation.lastInboundAt, request.now).open) {
       throw windowClosed(conversation.id);
     }
-    return queueOutbound(db, viewer, conversation, { type: 'text', text: body.text }, request);
+    const fromSuggestionId =
+      body.fromSuggestionId === undefined
+        ? undefined
+        : await useSuggestion(
+            db,
+            viewer,
+            conversation.id,
+            body.fromSuggestionId,
+            request.requestId,
+          );
+    return queueOutbound(
+      db,
+      viewer,
+      conversation,
+      { type: 'text', text: body.text, ...(fromSuggestionId ? { fromSuggestionId } : {}) },
+      request,
+    );
   }
   const content = await templateContent(db, conversation, channel, body, request.now);
   return queueOutbound(db, viewer, conversation, content, request);

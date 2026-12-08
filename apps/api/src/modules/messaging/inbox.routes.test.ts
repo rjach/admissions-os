@@ -459,6 +459,60 @@ describe('POST messages', () => {
     expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp_message.send']);
   });
 
+  it('records the suggestion a text came from, on the message and in the audit log', async () => {
+    const fake = withConversation();
+    fake.tenant.inboxSuggestion?.findFirst?.mockResolvedValue({
+      id: SUGGESTION,
+      kind: 'reply',
+      status: 'ready',
+      outcome: 'reply',
+    });
+    const response = await call(routes, fake, actorAs('counsellor'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic edited draft', fromSuggestionId: SUGGESTION },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(fake.tenant.inboxSuggestion?.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: SUGGESTION, conversationId: RECORD } }),
+    );
+    expect(createdMessage(fake).data).toMatchObject({ fromSuggestionId: SUGGESTION });
+    expect(auditActionsOf(fake.tenant)).toEqual([
+      'inbox_suggestion.sent_from',
+      'whatsapp_message.send',
+    ]);
+  });
+
+  it('answers not_found for a suggestion of another conversation or organisation', async () => {
+    const fake = withConversation();
+    fake.tenant.inboxSuggestion?.findFirst?.mockResolvedValue(null);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply', fromSuggestionId: SUGGESTION },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    expect(fake.tenant.message?.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a summary', { kind: 'summary', status: 'ready', outcome: 'summary' }],
+    ['a reply still queued', { kind: 'reply', status: 'queued', outcome: null }],
+    ['a declined reply', { kind: 'reply', status: 'ready', outcome: 'declined' }],
+  ])('refuses %s as the source of a text', async (_case, row) => {
+    const fake = withConversation();
+    fake.tenant.inboxSuggestion?.findFirst?.mockResolvedValue({ id: SUGGESTION, ...row });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `${BASE}/messages`,
+      body: { kind: 'text', text: 'Synthetic reply', fromSuggestionId: SUGGESTION },
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.fromSuggestionId' }] },
+    });
+    expect(fake.tenant.message?.create).not.toHaveBeenCalled();
+  });
+
   it('refuses text once the 24-hour window has closed', async () => {
     const fake = withConversation({ lastInboundAt: new Date(NOW.getTime() - 24 * HOUR_MS) });
     const response = await call(routes, fake, actorAs('owner'), {

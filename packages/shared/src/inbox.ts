@@ -190,7 +190,16 @@ const TemplateParameterSchema = z
 
 /** `POST /inbox/conversations/:conversationId/messages`. */
 export const SendMessageBodySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('text'), text: WhatsAppTextSchema }),
+  z.strictObject({
+    kind: z.literal('text'),
+    text: WhatsAppTextSchema,
+    /**
+     * The ready reply suggestion of this conversation the text started from, if
+     * any. The text is what the person sends, edited or not; this records where
+     * it came from.
+     */
+    fromSuggestionId: z.optional(ObjectIdSchema),
+  }),
   z.strictObject({
     kind: z.literal('template'),
     templateId: ObjectIdSchema,

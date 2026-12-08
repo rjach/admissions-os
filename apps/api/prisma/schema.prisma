@@ -2964,6 +2964,9 @@ model Message {
   deliveryUpdatedAt  DateTime?
   /// classification: internal. The colleague who sent an outbound message.
   sentByMemberId     String?          @db.ObjectId
+  /// classification: internal. The ready reply suggestion of this conversation an outbound text
+  /// started from, when the sender used one. Checked through the tenant client before it is stored.
+  fromSuggestionId   String?          @db.ObjectId
   /// classification: internal. Documents and images: the type Meta reported. The file is not downloaded.
   mediaMimeType      String?
   /// classification: internal. When Meta gives it.
