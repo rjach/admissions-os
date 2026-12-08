@@ -17,6 +17,8 @@ import {
   StudentParamsSchema,
   StudentPortalStatusSchema,
 } from '@aos/shared';
+import type { PackLibrary } from '@aos/shared/packs';
+import type { FieldKey } from '../../platform/field-encryption';
 import type { PortalRoutes } from '../../platform/http/portal-route';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 import type { PortalAuth } from '../../platform/portal-auth/portal-auth';
@@ -29,11 +31,15 @@ import {
   recordPaperConsent,
 } from './portal-accounts.service';
 import { givePortalConsent, readPortalMe, withdrawPortalConsent } from './portal-me.service';
+import { staffRecordRoutes, studentRecordRoutes } from './portal-records.routes';
+import type { DocumentStorage } from '../../platform/storage/storage';
 
 export interface PortalStaffDependencies {
   clock: () => Date;
   /** Invite links point at the portal. Undefined when the portal is not configured. */
   portalOrigin: string | undefined;
+  /** Opens the sealed visa history for the audited reveal. */
+  fieldKey: FieldKey;
 }
 
 const studentResource = (result: { studentId: string }) => ({
@@ -49,8 +55,9 @@ const studentResource = (result: { studentId: string }) => ({
  * @returns The routes, for routes.ts
  */
 export function portalStaffRoutes(dependencies: PortalStaffDependencies): RegisteredRoute[] {
-  const { clock, portalOrigin } = dependencies;
+  const { clock, portalOrigin, fieldKey } = dependencies;
   return [
+    ...staffRecordRoutes({ clock, fieldKey }),
     tenantRoute({
       method: 'POST',
       url: '/students/:studentId/portal-invite',
@@ -119,6 +126,12 @@ export interface StudentPortalDependencies {
   routes: PortalRoutes;
   /** Portal sign-in operations. The routes never get a client that can read a session or code. */
   auth: PortalAuth;
+  /** Student uploads, through the same signed tickets and checks as staff uploads. */
+  storage: DocumentStorage;
+  /** The country packs, for the sponsor list. */
+  packs: PackLibrary;
+  /** Seals and opens the profile's visa history. */
+  fieldKey: FieldKey;
 }
 
 // Per address, on top of the server-wide limit. The code's own tries and the
@@ -136,6 +149,7 @@ export function studentPortalRoutes(dependencies: StudentPortalDependencies): Re
   const { clock, auth } = dependencies;
   const { portalRoute, portalPublicRoute } = dependencies.routes;
   return [
+    ...studentRecordRoutes(dependencies),
     portalPublicRoute({
       method: 'POST',
       url: '/portal/auth/invite/start',

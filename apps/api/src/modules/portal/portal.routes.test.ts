@@ -1,4 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { deriveFieldKey } from '../../platform/field-encryption';
+import { createFakeStorage } from '../../test/fake-storage';
 import type { StudentActor } from '../../platform/context';
 import { buildApp } from '../../platform/http/app';
 import { createPortalRoutes } from '../../platform/http/portal-route';
@@ -26,7 +29,12 @@ const NOW = new Date('2026-12-08T10:00:00.000Z');
 const PORTAL_ORIGIN = 'http://localhost:5175';
 const ACCOUNT = '111111111111111111111111';
 const CONSENT_ID = '222222222222222222222222';
-const routes = portalStaffRoutes({ clock: () => NOW, portalOrigin: PORTAL_ORIGIN });
+const FIELD_KEY = deriveFieldKey(randomBytes(32));
+const routes = portalStaffRoutes({
+  clock: () => NOW,
+  portalOrigin: PORTAL_ORIGIN,
+  fieldKey: FIELD_KEY,
+});
 
 const consentBody = {
   noticeVersion: CONSENT_NOTICE.version,
@@ -182,7 +190,11 @@ describe('POST /students/:studentId/portal-invite', () => {
 
   it('answers unavailable when the portal is not configured', async () => {
     const fake = withStudent(fakeWithMember());
-    const portalOff = portalStaffRoutes({ clock: () => NOW, portalOrigin: undefined });
+    const portalOff = portalStaffRoutes({
+      clock: () => NOW,
+      portalOrigin: undefined,
+      fieldKey: FIELD_KEY,
+    });
     const response = await call(portalOff, fake, actorAs('owner'), {
       method: 'POST',
       url: `/students/${RECORD}/portal-invite`,
@@ -373,6 +385,10 @@ async function portalApp(
     resolveSession: () => Promise.resolve(null),
     routes: studentPortalRoutes({
       clock: () => NOW,
+      // The sign-in and consent routes tested here use none of these.
+      storage: createFakeStorage().storage,
+      packs: { countries: new Map(), corridors: new Map() },
+      fieldKey: FIELD_KEY,
       routes: createPortalRoutes({
         resolvePortalSession: () => Promise.resolve(student),
         secureCookies: false,

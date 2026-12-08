@@ -428,6 +428,70 @@ Portal routes: sign-in steps and the notice through `portalPublicRoute` (no sess
 
 The consent notice (`modules/consent/consent-notice.ts`, version `2026-12-08.draft-1`) is a plain-language draft **awaiting counsel review**, English only.
 
+## Built: student portal, part 2 (Release 1, area 8, 8 December 2026)
+
+What the signed-in student reads and does about their own record, and what staff see of it. Decisions are the area 8 rows of `.rstack/plans/release-1.md`. `data_request` above is `DataRequest`. Every portal route acts on the session's own student (from the portal actor, never from input); a record of another student or organisation is `not_found`.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `StudentProfile` | One per student: sponsors (name, relationship, phone as written), education (level, institution, year completed, result as written), work (employer, role, from and to as `YYYY-MM`), tests (name, date, score as written), travel (country, purpose, year), the visa history sealed, its entry count, the portal account that last saved it. Lists hold at most 10, 10, 20, 10, 30 and 20 entries | personal: `sponsors`, `education`, `work`, `tests`, `travel`. sensitive: `visaHistorySealed` (country, visa type, year, outcome `granted`/`refused`/`withdrawn`, refusal note; JSON sealed with the field key, bound to organisation, `StudentProfile` and `visaHistory`) | unique `orgId, studentId` |
+| `PortalMessage` | One message: student, direction (`from_student`, `from_staff`), body (at most 2000), the colleague or portal account that wrote it, when the other side first listed it | personal: `body` | `orgId, studentId, id` (a conversation, newest first); `orgId, studentId, direction, id` (unread counts and marking read) |
+| `DataRequest` | A correction or deletion request from the portal: student, kind, details (at most 2000), status (`open`, `done`, `declined`), the owner's note, who decided and when, the portal account that asked | personal: `details`, `decisionNote` | `orgId, id`; `orgId, status, id` (the owner's list and filter); `orgId, studentId, id` (one student's) |
+| `ServiceAgreement` (changed) | `signedByPortalAccountId`, `signedTypedName` for a portal acceptance | personal: `signedTypedName` (as typed, never corrected) | unchanged |
+| `OrganisationProfile` (changed) | `paymentInstructions`: plain text the owner writes, at most 2000, shown to students | internal | unchanged |
+| `Grievance` (changed) | Channel `portal`; `recordedByMemberId` is now optional, and `recordedByPortalAccountId` is set when the student raised it | none new | unchanged |
+
+Retention: `StudentProfile` and `PortalMessage` with the student record. `DataRequest` 7 years, as evidence of how the request was handled. None is deleted by the product until the retention service exists.
+
+Rules as built:
+
+- **Profile.** The student replaces every list at once (`PUT`). The student reads their own visa history in clear, and that read is audited. Staff see it masked (whether recorded, how many entries) and read it through the audited reveal with `student.reveal_sensitive`. Date of birth and passport number appear in the portal only as recorded or not. Staff do not edit the profile.
+- **Documents.** The student sees each item the checklist needs now, why (the pack's reasons), its status, and the return reason only while returned. The student may upload to an item that is missing, returned, or uploaded and not yet opened by a reviewer; not while in review, once approved, or when not applicable. Uploads use the same ticket, quarantine and check as staff uploads, with uploader `student`. Completing and polling accept only uploads the student made. No downloads in the portal.
+- **Sponsor list.** The student's current checklist items whose pack `issued_by_en` names a bank or a ward office (matched on the words in the pack text, so "Employer, registrar or ward office" counts), grouped by issuer, with the pack's notes. English only.
+- **Agreement.** The portal shows the latest sent or signed agreement. Accepting it needs the typed name and the read tick; only a `sent` agreement can be accepted, by a conditional write, as `portal_acceptance` with `signedRecordedByKind` `student`. Drafts are not found. The signed-agreement gate counts it like a signed copy.
+- **Payments.** Invoices (lines, totals, received, outstanding), receipts (number, date, amount, channel, reference), the active fee schedule and the payment instructions. No override or void reasons, no colleague names. Nothing is paid through us.
+- **Messages.** Listing marks the other side's messages on that page as read. A message from the student gives the counsellor one open task titled "Reply to a portal message" (no message text), created by the system actor; while one is open no second is made. A student with no active counsellor gets no task.
+- **Complaints.** A grievance with channel `portal`, the student as complainant, received today (UTC), at the student's office, open and unassigned. Staff cannot pick the `portal` channel.
+- **Data requests.** At most 5 open per student. The owner decides each once (`done` or `declined`) with a note the student reads. **Deciding deletes nothing**: a correction is made on the record by a person, and a deletion request is recorded and decided only, because the retention service that deletes regulated records does not exist yet.
+- **Export.** JSON of the student's own data: contact (date of birth and passport only as recorded or not), the profile with the visa history opened for the student, every consent record, checklist names and statuses, agreements (metadata, no text), invoices and receipts, applications, messages (newest 500) and requests. Lists are capped; `truncated` says when one was cut. Audited as `privacy.export`.
+
+Routes. Staff routes go through `tenantRoute`; record scope is the student's (counsellor: own students; branch manager: own branches; documentation officer: assigned files).
+
+| Method and path | Action | Audit event |
+|---|---|---|
+| `GET /students/:studentId/profile` | `student.read` | none |
+| `POST /students/:studentId/profile/reveal-visa-history` | `student.reveal_sensitive` | `student_profile.reveal_visa_history` |
+| `GET /students/:studentId/messages` | `portal.message` | none |
+| `POST /students/:studentId/messages` | `portal.message` | `portal_message.reply` |
+| `GET /data-requests` | `data_request.manage` | none |
+| `GET /students/:studentId/data-requests` | `data_request.manage` | none |
+| `POST /data-requests/:dataRequestId/decide` | `data_request.manage` | `data_request.decide` |
+| `PUT /organisation` (now with `paymentInstructions`) | `organisation.update` | `organisation.update` |
+
+Portal routes, all through `portalRoute`:
+
+| Method and path | Audit event |
+|---|---|
+| `GET /portal/home` | none |
+| `GET /portal/profile` | `student_profile.read_own` |
+| `PUT /portal/profile` | `student_profile.update` |
+| `PATCH /portal/profile/language` | `student.language_change` |
+| `GET /portal/documents` | none |
+| `POST /portal/documents/:checklistItemId/uploads` | `document.upload_start` |
+| `POST /portal/documents/uploads/:documentId/complete` | `document.upload_complete` |
+| `GET /portal/documents/uploads/:documentId/check` | none |
+| `GET /portal/sponsor-list` | none |
+| `GET /portal/agreement` | none |
+| `POST /portal/agreement/:agreementId/sign` | `agreement.sign` |
+| `GET /portal/payments` | none |
+| `GET /portal/applications` | none |
+| `GET /portal/messages` | none |
+| `POST /portal/messages` | `portal_message.send` |
+| `POST /portal/complaints` | `grievance.create` |
+| `GET /portal/privacy` | none |
+| `GET /portal/privacy/export` | `privacy.export` |
+| `POST /portal/privacy/requests` | `data_request.create` |
+
 ## Key relationships
 
 ```

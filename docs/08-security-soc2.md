@@ -94,6 +94,28 @@ Open risks for the founder:
 - **One email per account in an organisation.** Siblings sharing a parent's email cannot both have portal access.
 - **Parallel code sends** can pass the hourly cap by one or two in a race; the cap is a nuisance limit, not a security boundary.
 
+### Student portal records, uploads and export (Release 1, area 8, part 2, 8 December 2026)
+
+**Path.** The signed-in student reads their own checklist, agreement, fees, applications and messages, fills in a profile, uploads files, accepts the agreement, raises complaints and correction or deletion requests, and downloads their own data as JSON. Staff read the profile (visa history masked), reply to messages and the owner decides requests.
+
+**Data.** Profile lists and messages: personal. The visa history: sensitive, sealed with the field key. The export carries everything the student is shown, in one response.
+
+| # | Threat | Control | Where | Test |
+|---|---|---|---|---|
+| P11 | A student reaches another student's item, upload, agreement, message or request by ID | Every portal service takes the student from the session and adds it to each lookup; an ID from a path is checked against that student. Completing and polling an upload also require `uploaderKind` student and `uploadedByStudentId` the session's student | `modules/documents/portal-documents.service.ts`, `modules/portal/*` | `portal-records.routes.test.ts`; `portal-records.int.test.ts`: a second student in the same organisation and a student of another organisation get `not_found` on each |
+| P12 | A student replaces a file a reviewer is looking at or has approved | Student uploads only to items missing, returned or uploaded and not yet opened; checked again on completion | `portal-documents.service.ts` | `portal-records.routes.test.ts` |
+| P13 | The export is used to pull data in bulk or leaks other students | One student per export, read only through that student's filter; lists capped (100 fee records each, 500 messages, 50 requests); audited as `privacy.export`. Date of birth and passport stay masked | `portal-records.service.ts` | `portal-records.routes.test.ts`, `portal-records.int.test.ts` |
+| P14 | Visa refusals read by staff without a trace | Sealed at rest; staff see a count; the reveal is a POST audited in the same transaction. The student's own read is audited too | `portal-profile.service.ts` | `portal-staff-records.routes.test.ts`, `portal-records.int.test.ts` |
+| P15 | Message text in logs or tasks | The reply task has a fixed title; `body`, `details`, profile list names and `typedName` are on the logger's redaction list | `portal-messages.service.ts`, `platform/logger.ts` | `portal-records.routes.test.ts` (task has no message text) |
+
+Open risks for the founder:
+
+- **Upload approved during the check.** The student's upload is checked against the item's state when the ticket is issued and when it is completed. If a reviewer approves the item while the scan is running, the released file still becomes the current version (as for staff uploads).
+- **Message volume.** Messages, complaints and profile saves have no per-student limit beyond the server-wide rate limit. Data requests are capped at 5 open per student.
+- **Two first profile saves at once** collide on the unique `orgId, studentId` index; the second answers `conflict` and the student saves again.
+- **Two messages at once** can each create a reply task for the counsellor.
+- **Deletion requests delete nothing.** They are recorded and decided only, until the retention service exists.
+
 ## Controls the code must implement
 
 Mapped to the SOC 2 common criteria so evidence is easy to find.

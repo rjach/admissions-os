@@ -24,7 +24,7 @@ import { toolRoutes } from './modules/tools';
 import { visaRoutes } from './modules/visa';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
-import { deriveFieldKey } from './platform/field-encryption';
+import { deriveFieldKey, type FieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
 import { createPortalRoutes } from './platform/http/portal-route';
 import { createPortalAuth } from './platform/portal-auth/portal-auth';
@@ -70,10 +70,14 @@ export interface StudentPortalSetup {
 function portalRoutes(
   dependencies: RouteListDependencies,
   portal: StudentPortalSetup,
+  fieldKey: FieldKey,
 ): RegisteredRoute[] {
   const { db, clock } = dependencies;
   return studentPortalRoutes({
     clock,
+    storage: dependencies.storage,
+    packs: dependencies.packs,
+    fieldKey,
     routes: createPortalRoutes({
       resolvePortalSession: createPortalSessionResolver(db, clock, portal.secureCookies),
       secureCookies: portal.secureCookies,
@@ -148,8 +152,8 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...visaRoutes({ clock, packs: dependencies.packs, fieldKey }),
     ...feeRoutes({ clock, packs: dependencies.packs }),
     ...complianceRoutes({ storage: dependencies.storage, packs: dependencies.packs, clock }),
-    ...portalStaffRoutes({ clock, portalOrigin: dependencies.portal?.origin }),
-    ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal) : []),
+    ...portalStaffRoutes({ clock, portalOrigin: dependencies.portal?.origin, fieldKey }),
+    ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];
 }
