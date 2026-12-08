@@ -26,6 +26,20 @@ describe('sponsor list', () => {
     expect(screen.getByText('Issued by: Synthetic ward office')).toBeInTheDocument();
   });
 
+  it('shows no pack notes, which are written for staff', async () => {
+    const withNotes = {
+      ...syntheticSponsorList,
+      groups: syntheticSponsorList.groups.map((group) => ({
+        ...group,
+        items: group.items.map((item) => ({ ...item, notes: 'Synthetic staff note.' })),
+      })),
+    };
+    signedIn({ 'GET /portal/sponsor-list': ok(withNotes) });
+    renderApp('/sponsor-list');
+    await screen.findByText('Synthetic balance certificate');
+    expect(screen.queryByText('Synthetic staff note.')).not.toBeInTheDocument();
+  });
+
   it('prints from the Print button', async () => {
     const print = vi.fn();
     vi.stubGlobal('print', print);

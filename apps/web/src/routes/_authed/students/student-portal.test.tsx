@@ -1,6 +1,6 @@
 import { chooseSegment } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   apiError,
   fakeApi,
@@ -18,6 +18,7 @@ import {
   NOT_INVITED,
   NOTICE_VERSION,
   SYNTHETIC_INVITE_URL,
+  SYNTHETIC_SIGN_IN_URL,
 } from '@/test/synthetic-portal';
 import { illustrationIn, LOOKUPS, page, STUDENT, STUDENT_ID } from '@/test/synthetic-records';
 
@@ -83,6 +84,57 @@ describe('student portal tab', () => {
     expect(screen.getByText(/Send it to the student yourself/)).toBeInTheDocument();
     expect(screen.getByText(/The link works once, until .*2099/)).toBeInTheDocument();
     expect(api.callsTo(INVITE)).toHaveLength(1);
+  });
+
+  it('shows the sign-in link for an active account, with a copy button and why it is safe to send', async () => {
+    fakeApi(routes({ [STATUS]: ok(ACTIVE_WITH_CONSENT) }));
+    renderApp(`${PATH}/portal`);
+    expect(
+      await screen.findByText(SYNTHETIC_SIGN_IN_URL, {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy sign-in link' })).toBeInTheDocument();
+    expect(screen.getByText(/You can send this to the student at any time/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/every sign-in needs a code sent to the student’s email/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the sign-in link for an invited account too', async () => {
+    const invited = {
+      ...ACTIVE_WITH_CONSENT,
+      account: {
+        ...ACTIVE_WITH_CONSENT.account,
+        status: 'invited',
+        inviteExpiresAt: '2099-01-03T10:00:00.000Z',
+      },
+    };
+    fakeApi(routes({ [STATUS]: ok(invited) }));
+    renderApp(`${PATH}/portal`);
+    expect(
+      await screen.findByText(SYNTHETIC_SIGN_IN_URL, {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no sign-in link for a disabled account', async () => {
+    const disabled = {
+      ...ACTIVE_WITH_CONSENT,
+      account: { ...ACTIVE_WITH_CONSENT.account, status: 'disabled' },
+    };
+    fakeApi(routes({ [STATUS]: ok(disabled) }));
+    renderApp(`${PATH}/portal`);
+    expect(await screen.findByText('Disabled', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(screen.queryByText(SYNTHETIC_SIGN_IN_URL)).not.toBeInTheDocument();
+  });
+
+  it('copies the sign-in link', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    fakeApi(routes({ [STATUS]: ok(ACTIVE_WITH_CONSENT) }));
+    renderApp(`${PATH}/portal`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy sign-in link' }, FIRST_RENDER_WAIT),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(SYNTHETIC_SIGN_IN_URL));
   });
 
   it('asks for an email before an invite when the student has none', async () => {

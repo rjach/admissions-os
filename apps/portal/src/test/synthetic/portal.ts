@@ -20,11 +20,13 @@ export const ACCOUNT_ID = 'b0000000000000000000000b';
 export const STUDENT_ID = 'c0000000000000000000000c';
 export const INVITE_TOKEN = `${ORG_ID}.${ACCOUNT_ID}.synthetic-secret`;
 export const NOTICE_VERSION = 'synthetic-notice-2';
+export const SIGN_IN_ORIGIN = 'https://portal.synthetic.invalid';
 
 export const syntheticMe: PortalMe = {
   firstName: 'Synthetic',
   preferredLanguage: 'en',
   organisationName: 'Synthetic Consultancy',
+  signInUrl: `${SIGN_IN_ORIGIN}/sign-in/${ORG_ID}`,
   stage: 'documents',
   consent: {
     current: true,
@@ -158,7 +160,6 @@ export const syntheticSponsorList: PortalSponsorList = {
           id: 'f00000000000000000000001',
           name: 'Synthetic balance certificate',
           issuedBy: 'Synthetic bank',
-          notes: 'Synthetic note.',
         },
       ],
     },
@@ -169,7 +170,6 @@ export const syntheticSponsorList: PortalSponsorList = {
           id: 'f00000000000000000000002',
           name: 'Synthetic relationship letter',
           issuedBy: 'Synthetic ward office',
-          notes: null,
         },
       ],
     },

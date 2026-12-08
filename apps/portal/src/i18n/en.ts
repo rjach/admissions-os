@@ -96,6 +96,12 @@ export const en = {
   'language.en': 'English',
   'language.ne': 'Nepali',
   'settings.more.title': 'More',
+  'settings.signInLink.title': 'Your sign-in link',
+  'settings.signInLink.description':
+    'Bookmark this link, or keep the message it came in. Use it to sign in again. Each sign-in needs a new code from your email.',
+  'settings.signInLink.copy': 'Copy link',
+  'settings.signInLink.copied': 'Copied',
+  'settings.signInLink.copyFailed': 'Could not copy. Select the link and copy it yourself.',
   'signOut.action': 'Sign out',
   'signOut.title': 'Sign out?',
   'signOut.description':

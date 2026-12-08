@@ -14,10 +14,12 @@ export const MESSAGE_ID = '00000000000000000000ac01';
 export const NOTICE_VERSION = 'synthetic-notice-1';
 export const SYNTHETIC_INVITE_URL =
   'https://portal.synthetic.invalid/invite#token=synthetic-org.synthetic-account.synthetic-secret';
+export const SYNTHETIC_SIGN_IN_URL = 'https://portal.synthetic.invalid/sign-in/synthetic-org';
 
 export const NOT_INVITED: StudentPortalStatus = {
   studentId: STUDENT_ID,
   account: null,
+  signInUrl: null,
   consent: null,
   hasCurrentConsent: false,
   currentNoticeVersion: NOTICE_VERSION,
@@ -31,6 +33,7 @@ export const ACTIVE_WITH_CONSENT: StudentPortalStatus = {
     inviteExpiresAt: null,
     lastSignInAt: '2026-12-05T09:30:00.000Z',
   },
+  signInUrl: SYNTHETIC_SIGN_IN_URL,
   consent: {
     id: '00000000000000000000ad01',
     noticeVersion: NOTICE_VERSION,

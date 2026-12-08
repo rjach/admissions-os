@@ -2,7 +2,7 @@ import { PREFERRED_LANGUAGES } from '@aos/shared';
 import { Button, ConfirmDialog, FormMessage } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ChevronRight, LogOut } from 'lucide-react';
+import { Check, ChevronRight, Copy, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { FormError } from '@/components/form-error';
 import { PortalPage, PortalSection } from '@/components/portal-page';
@@ -15,7 +15,7 @@ type Language = (typeof PREFERRED_LANGUAGES)[number];
 
 /**
  * `/more`: on a phone, the places that do not fit the tab bar; on every
- * screen, the language choice and signing out.
+ * screen, the student's sign-in link, the language choice and signing out.
  */
 export function MoreScreen() {
   return (
@@ -36,9 +36,58 @@ export function MoreScreen() {
           ))}
         </ul>
       </nav>
+      <SignInLink />
       <LanguageChoice />
       <SignOut />
     </PortalPage>
+  );
+}
+
+type CopyState = 'idle' | 'copied' | 'failed';
+
+/**
+ * The student's own way back in after signing out. Not a secret: each
+ * sign-in needs a new code from their email.
+ */
+function SignInLink() {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  // The API sends only the path when it has no portal origin configured.
+  const link = new URL(me.signInUrl, window.location.origin).href;
+
+  function copy() {
+    void navigator.clipboard.writeText(link).then(
+      () => setCopyState('copied'),
+      () => setCopyState('failed'),
+    );
+  }
+
+  return (
+    <PortalSection
+      title={t('settings.signInLink.title')}
+      description={t('settings.signInLink.description')}
+    >
+      <div className="grid gap-3 p-4">
+        <div className="bg-muted flex items-center gap-2 rounded-md p-1 pl-3">
+          <code className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
+            {link}
+          </code>
+          <Button
+            size="sm"
+            variant={copyState === 'copied' ? 'secondary' : 'default'}
+            onClick={copy}
+          >
+            {copyState === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copyState === 'copied'
+              ? t('settings.signInLink.copied')
+              : t('settings.signInLink.copy')}
+          </Button>
+        </div>
+        {copyState === 'failed' ? (
+          <FormMessage>{t('settings.signInLink.copyFailed')}</FormMessage>
+        ) : null}
+      </div>
+    </PortalSection>
   );
 }
 

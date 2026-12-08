@@ -12,6 +12,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MailPlus, PencilLine, UserX } from 'lucide-react';
 import { useState } from 'react';
+import { PortalSignInLink } from '@/components/portal/portal-sign-in-link';
 import { EditProfileDialog } from '@/components/students/edit-profile-dialog';
 import { ApiError } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
@@ -83,16 +84,20 @@ function inviteLabel(account: Account | null): string {
 
 /**
  * The student's portal account: whether they are invited or signing in, the
- * invite link (shown once, for staff to pass on), and disabling access.
+ * invite link (shown once, for staff to pass on), the sign-in link (any
+ * time), and disabling access.
  */
 export function PortalAccess({
   student,
   account,
+  signInUrl,
   role,
   now,
 }: {
   student: Student;
   account: Account | null;
+  /** Null when there is no account or the portal is not configured. */
+  signInUrl: string | null;
   role: Role;
   /** Passed in so the expiry reads the same in tests. */
   now: Date;
@@ -127,6 +132,7 @@ export function PortalAccess({
   const canInvite = canManage && account?.status !== 'active';
   const canDisable = canManage && (account?.status === 'invited' || account?.status === 'active');
   const hasEmail = student.email !== null;
+  const canSignIn = account?.status === 'invited' || account?.status === 'active';
 
   return (
     <Section
@@ -142,6 +148,7 @@ export function PortalAccess({
           </p>
         </div>
       ) : null}
+      {canSignIn && signInUrl ? <PortalSignInLink url={signInUrl} /> : null}
       {canInvite && !hasEmail ? (
         <div className="grid gap-3 border-t p-4">
           <p className="text-[13px] leading-snug">

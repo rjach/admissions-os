@@ -5,6 +5,7 @@ import { signedIn } from '@/test/portal-api';
 import { renderApp } from '@/test/render-app';
 import {
   emptyHome,
+  ORG_ID,
   syntheticApplications,
   syntheticHome,
   syntheticMe,
@@ -88,6 +89,8 @@ describe('the frame', () => {
     expect(
       await screen.findByText('You were signed out. Sign in again to continue.'),
     ).toBeInTheDocument();
+    // Known from the session check alone, as after a reload: nothing was remembered before.
+    expect(router.state.location.pathname).toBe(`/sign-in/${ORG_ID}`);
   });
 
   it('shows the not-found page for an unknown address', async () => {

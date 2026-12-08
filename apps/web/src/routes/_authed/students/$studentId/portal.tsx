@@ -49,6 +49,7 @@ function StudentPortal() {
           <PortalAccess
             student={student}
             account={status.data.account}
+            signInUrl={status.data.signInUrl}
             role={role}
             now={new Date()}
           />

@@ -43,7 +43,6 @@ export function SponsorListScreen() {
                   <p className="text-muted-foreground text-[13px]">
                     {t('sponsorList.issuedBy', { issuer: item.issuedBy })}
                   </p>
-                  {item.notes ? <p className="text-[13px] leading-snug">{item.notes}</p> : null}
                 </li>
               ))}
             </ul>
