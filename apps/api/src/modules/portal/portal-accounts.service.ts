@@ -23,6 +23,8 @@ export const MAX_PORTAL_INVITE_RESENDS = 5;
 export const PORTAL_INVITE_RESEND_WINDOW_MS = 24 * HOUR_MS;
 /** The portal page that opens an invite. The token goes in the fragment, never to a server log. */
 const PORTAL_INVITE_PATH = '/invite';
+/** The portal page where a student signs in again: `/sign-in/<orgId>`. */
+const PORTAL_SIGN_IN_PATH = '/sign-in';
 
 const NO_EMAIL = 'Add the student’s email before inviting them to the portal';
 const ALREADY_ACTIVE = 'This student already uses the portal';
@@ -36,6 +38,29 @@ const PORTAL_OFF = 'The student portal is not set up';
 export interface StaffMember {
   actor: Actor;
   memberId: string;
+}
+
+/**
+ * The path of the organisation's portal sign-in page. The organisation ID is
+ * not secret (invite links carry it too); signing in needs a code sent to the
+ * student's email.
+ *
+ * @param orgId - From the actor or the portal session, never from input
+ */
+export function portalSignInPath(orgId: string): string {
+  return `${PORTAL_SIGN_IN_PATH}/${orgId}`;
+}
+
+/**
+ * The organisation's portal sign-in link, built like the invite link.
+ *
+ * @param portalOrigin - PORTAL_ORIGIN, or undefined when the portal is off
+ * @param orgId - From the actor or the portal session, never from input
+ * @returns The link, or null when the portal is off
+ */
+export function portalSignInUrl(portalOrigin: string | undefined, orgId: string): string | null {
+  if (!portalOrigin) return null;
+  return `${new URL(portalOrigin).origin}${portalSignInPath(orgId)}`;
 }
 
 function recentResends(resentAt: readonly Date[], now: Date): Date[] {
@@ -142,15 +167,17 @@ export async function invitePortalAccount(
 }
 
 /**
- * The portal panel on the student record: the account, the latest consent,
- * and whether it stands.
+ * The portal panel on the student record: the account, the sign-in link,
+ * the latest consent, and whether it stands.
  *
+ * @param portalOrigin - PORTAL_ORIGIN, or undefined when the portal is off
  * @throws AppError not_found outside scope
  */
 export async function readPortalStatus(
   db: TenantTransaction,
   staff: StaffMember,
   studentId: string,
+  portalOrigin: string | undefined,
 ): Promise<StudentPortalStatus> {
   const student = await loadVisibleStudent(db, staff.actor, staff.memberId, studentId);
   const account = await db.portalAccount.findFirst({
@@ -169,6 +196,7 @@ export async function readPortalStatus(
           lastSignInAt: account.lastSignInAt?.toISOString() ?? null,
         }
       : null,
+    signInUrl: account ? portalSignInUrl(portalOrigin, staff.actor.orgId) : null,
     consent,
     hasCurrentConsent: isCurrent(consent),
     currentNoticeVersion: currentNoticeVersion(),

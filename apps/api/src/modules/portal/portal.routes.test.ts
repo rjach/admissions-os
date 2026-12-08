@@ -238,6 +238,7 @@ describe('GET /students/:studentId/portal', () => {
         inviteExpiresAt: null,
         lastSignInAt: NOW.toISOString(),
       },
+      signInUrl: `${PORTAL_ORIGIN}/sign-in/${ORG}`,
       consent: {
         id: CONSENT_ID,
         noticeVersion: CONSENT_NOTICE.version,
@@ -253,6 +254,36 @@ describe('GET /students/:studentId/portal', () => {
       currentNoticeVersion: CONSENT_NOTICE.version,
     });
     expect(response.body).not.toContain(SYNTHETIC.email);
+  });
+
+  it('gives no sign-in link before the student is invited', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.portalAccount?.findFirst?.mockResolvedValue(null);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: `/students/${RECORD}/portal`,
+    });
+    expect(response.json()).toMatchObject({ account: null, signInUrl: null });
+  });
+
+  it('gives no sign-in link when the portal is not configured', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.portalAccount?.findFirst?.mockResolvedValue({
+      id: ACCOUNT,
+      status: 'invited',
+      inviteExpiresAt: NOW,
+      lastSignInAt: null,
+    });
+    const portalOff = portalStaffRoutes({
+      clock: () => NOW,
+      portalOrigin: undefined,
+      fieldKey: FIELD_KEY,
+    });
+    const response = await call(portalOff, fake, actorAs('owner'), {
+      method: 'GET',
+      url: `/students/${RECORD}/portal`,
+    });
+    expect(response.json()).toMatchObject({ account: { status: 'invited' }, signInUrl: null });
   });
 });
 
@@ -372,6 +403,8 @@ async function portalApp(
   student: StudentActor | null,
   fake = flexibleFakeDatabase(),
   auth = fakeAuth(),
+  // Null for a portal origin that is not configured: undefined would take the default.
+  portalOrigin: string | null = PORTAL_ORIGIN,
 ) {
   const app = await buildApp({
     env: {
@@ -389,6 +422,7 @@ async function portalApp(
       storage: createFakeStorage().storage,
       packs: { countries: new Map(), corridors: new Map() },
       fieldKey: FIELD_KEY,
+      portalOrigin: portalOrigin ?? undefined,
       routes: createPortalRoutes({
         resolvePortalSession: () => Promise.resolve(student),
         secureCookies: false,
@@ -435,6 +469,7 @@ describe('GET /portal/me', () => {
       firstName: 'Synthetic',
       preferredLanguage: 'en',
       organisationName: 'Synthetic Consultancy',
+      signInUrl: `${PORTAL_ORIGIN}/sign-in/${ORG}`,
       stage: 'onboarding',
       consent: {
         current: false,
@@ -447,6 +482,18 @@ describe('GET /portal/me', () => {
       where: { id: RECORD },
     });
     expect(response.body).not.toContain(SYNTHETIC.phone);
+  });
+
+  it('gives only the sign-in path when no portal origin is configured', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue({
+      fullName: SYNTHETIC.studentName,
+      preferredLanguage: 'en',
+      stage: 'onboarding',
+    });
+    const { send } = await portalApp(STUDENT, fake, fakeAuth(), null);
+    const response = await send('GET', '/portal/me');
+    expect(response.json()).toMatchObject({ signInUrl: `/sign-in/${ORG}` });
   });
 });
 

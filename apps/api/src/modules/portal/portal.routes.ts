@@ -84,6 +84,7 @@ export function portalStaffRoutes(dependencies: PortalStaffDependencies): Regist
           db,
           { actor, memberId: await findActorMemberId(db, actor) },
           params.studentId,
+          portalOrigin,
         ),
     }),
     tenantRoute({
@@ -132,6 +133,8 @@ export interface StudentPortalDependencies {
   packs: PackLibrary;
   /** Seals and opens the profile's visa history. */
   fieldKey: FieldKey;
+  /** The student's sign-in link points at the portal. Undefined when not configured. */
+  portalOrigin: string | undefined;
 }
 
 // Per address, on top of the server-wide limit. The code's own tries and the
@@ -146,7 +149,7 @@ const PORTAL_AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
  * @returns The routes, for routes.ts
  */
 export function studentPortalRoutes(dependencies: StudentPortalDependencies): RegisteredRoute[] {
-  const { clock, auth } = dependencies;
+  const { clock, auth, portalOrigin } = dependencies;
   const { portalRoute, portalPublicRoute } = dependencies.routes;
   return [
     ...studentRecordRoutes(dependencies),
@@ -217,7 +220,7 @@ export function studentPortalRoutes(dependencies: StudentPortalDependencies): Re
       method: 'GET',
       url: '/portal/me',
       output: PortalMeSchema,
-      handler: ({ db, directory, student }) => readPortalMe(db, directory, student),
+      handler: ({ db, directory, student }) => readPortalMe(db, directory, student, portalOrigin),
     }),
     portalRoute({
       method: 'POST',

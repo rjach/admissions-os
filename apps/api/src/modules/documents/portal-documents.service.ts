@@ -252,7 +252,6 @@ export async function readSponsorList(
         id: item.id,
         name: item.nameEn,
         issuedBy: type?.issued_by_en ?? '',
-        notes: type?.notes_en ?? null,
       });
       groups.set(issuer, group);
     }

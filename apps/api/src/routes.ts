@@ -78,6 +78,7 @@ function portalRoutes(
     storage: dependencies.storage,
     packs: dependencies.packs,
     fieldKey,
+    portalOrigin: portal.origin,
     routes: createPortalRoutes({
       resolvePortalSession: createPortalSessionResolver(db, clock, portal.secureCookies),
       secureCookies: portal.secureCookies,

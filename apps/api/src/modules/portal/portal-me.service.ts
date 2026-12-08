@@ -9,6 +9,7 @@ import {
   recordConsent,
   withdrawConsent,
 } from '../consent';
+import { portalSignInPath, portalSignInUrl } from './portal-accounts.service';
 
 /**
  * What the signed-in student reads and does about their own record. Every
@@ -17,14 +18,16 @@ import {
 
 /**
  * The portal's greeting and status: first name, language, the consultancy's
- * name, the stage and the consent state.
+ * name, the student's sign-in link, the stage and the consent state.
  *
+ * @param portalOrigin - PORTAL_ORIGIN; when unset the link is only the path
  * @throws AppError not_found if the student record has gone
  */
 export async function readPortalMe(
   db: TenantTransaction,
   directory: DirectoryDb,
   student: StudentActor,
+  portalOrigin: string | undefined,
 ): Promise<PortalMe> {
   const record = await db.student.findUnique({
     where: { id: student.studentId },
@@ -41,6 +44,7 @@ export async function readPortalMe(
     firstName: record.fullName.trim().split(/\s+/)[0] ?? '',
     preferredLanguage: record.preferredLanguage,
     organisationName: organisation?.name ?? '',
+    signInUrl: portalSignInUrl(portalOrigin, student.orgId) ?? portalSignInPath(student.orgId),
     stage: record.stage,
     consent: {
       current: current !== null,

@@ -462,6 +462,23 @@ describe('documents', () => {
       ['ward_office', [NEW_ID]],
     ]);
   });
+
+  it('sends each sponsor list item without the pack’s staff notes', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.documentChecklist?.findFirst?.mockResolvedValue({ corridorCode: 'np-au' });
+    fake.tenant.checklistItem?.findMany?.mockResolvedValue([
+      { id: ITEM, documentType: 'np.bank_statement', nameEn: 'Bank statement' },
+    ]);
+    const send = await portalApp(STUDENT, fake);
+    const body = (await send('GET', '/portal/sponsor-list')).json<{
+      groups: { items: Record<string, unknown>[] }[];
+    }>();
+    expect(body.groups[0]?.items[0]).toEqual({
+      id: ITEM,
+      name: 'Bank statement',
+      issuedBy: expect.any(String) as unknown,
+    });
+  });
 });
 
 describe('agreement', () => {

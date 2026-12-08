@@ -71,6 +71,12 @@ export const StudentPortalStatusSchema = z.object({
       lastSignInAt: z.nullable(z.string()),
     }),
   ),
+  /**
+   * The organisation's portal sign-in page, `<portal>/sign-in/<orgId>`. Not a
+   * secret: every sign-in still needs a code sent to the student's email. Null
+   * when there is no account or the portal is not configured.
+   */
+  signInUrl: z.nullable(z.string()),
   /** The latest consent record, withdrawn or not. Null when none is recorded. */
   consent: z.nullable(ConsentSummarySchema),
   /** Whether the latest record stands: the onboarding gate and AI reading need it. */
@@ -162,6 +168,12 @@ export const PortalMeSchema = z.object({
   firstName: z.string(),
   preferredLanguage: z.enum(PREFERRED_LANGUAGES),
   organisationName: z.string(),
+  /**
+   * The student's own way back in: `<portal>/sign-in/<orgId>`. Only the path
+   * when the API has no portal origin configured. Not a secret: sign-in needs
+   * a code sent to the student's email.
+   */
+  signInUrl: z.string(),
   stage: z.enum(STUDENT_STAGES),
   consent: z.object({
     /** Whether a consent stands. Without it the file cannot move on and AI does not read. */
@@ -379,7 +391,11 @@ export const PortalChecklistSchema = z.object({
 /** Who issues the documents on the sponsor list, matched from the pack's `issued_by_en`. */
 export const SPONSOR_LIST_ISSUERS = ['bank', 'ward_office'] as const;
 
-/** What to get from the bank and the ward office. English only until a native speaker reviews Nepali. */
+/**
+ * What to get from the bank and the ward office. English only until a native
+ * speaker reviews Nepali. The pack's notes are written for staff, so they are
+ * not sent here.
+ */
 export const PortalSponsorListSchema = z.object({
   language: z.literal('en'),
   groups: z.array(
@@ -391,7 +407,6 @@ export const PortalSponsorListSchema = z.object({
           name: z.string(),
           /** The issuer as the pack writes it. */
           issuedBy: z.string(),
-          notes: z.nullable(z.string()),
         }),
       ),
     }),

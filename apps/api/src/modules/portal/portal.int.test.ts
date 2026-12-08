@@ -174,7 +174,11 @@ describe('organisation A’s staff cannot reach organisation B’s student', () 
     const response = await asStaff(orgA.owner, method, `/students/${studentOfB}${path}`, body);
     expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
     const panel = await asStaff(orgB.owner, 'GET', `/students/${studentOfB}/portal`);
-    expect(panel.json()).toMatchObject({ account: { status: 'invited' }, consent: null });
+    expect(panel.json()).toMatchObject({
+      account: { status: 'invited' },
+      signInUrl: `${PORTAL_ORIGIN}/sign-in/${orgB.orgId}`,
+      consent: null,
+    });
   });
 });
 
@@ -203,6 +207,7 @@ describe('invite, sign in, consent and withdraw', () => {
     expect(me.json()).toMatchObject({
       firstName: 'Synthetic',
       organisationName: expect.stringContaining('Synthetic portal-a') as unknown,
+      signInUrl: `${PORTAL_ORIGIN}/sign-in/${orgA.orgId}`,
       stage: 'onboarding',
       consent: { current: false },
     });
