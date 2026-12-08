@@ -3,7 +3,7 @@
 #   Daily work:        pnpm db:up   then   pnpm dev      (database in Docker, code on the host)
 #   Full stack check:  docker compose --profile full up --build   then open http://localhost:8080
 #                      (staff app), http://localhost:8081 (platform admin app) and
-#                      http://localhost:8082 (public website)
+#                      http://localhost:8082 (public website) and http://localhost:8083 (student portal)
 #   Malware scanner:   docker compose --profile scan up -d clamav-local   (for pnpm --filter @aos/api test:clamav)
 #
 # This file is for local use. Production secrets and hosting are set up by the founder.
@@ -92,7 +92,7 @@ services:
       COOKIE_SECRET: local-development-only-not-a-real-secret
       # base64 of "local-dev-only-key-not-a-secret!".
       AUTH_ENCRYPTION_KEY: bG9jYWwtZGV2LW9ubHkta2V5LW5vdC1hLXNlY3JldCE=
-      # One proxy: the web or admin container's nginx.
+      # One proxy: the web, admin or portal container's nginx.
       TRUST_PROXY_HOPS: 1
       # Until clamd has loaded its signatures, scans fail and uploads stay in quarantine.
       CLAMAV_HOST: clamav
@@ -127,6 +127,21 @@ services:
       dockerfile: apps/admin/Dockerfile
     ports:
       - '127.0.0.1:8081:8081'
+    depends_on:
+      api:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+
+  # The student portal, on its own origin (PORTAL_ORIGIN above). Mobile first.
+  portal:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: apps/portal/Dockerfile
+    ports:
+      - '127.0.0.1:8083:8080'
     depends_on:
       api:
         condition: service_healthy

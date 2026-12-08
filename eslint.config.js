@@ -258,6 +258,7 @@ export default tseslint.config(
     files: [
       'apps/web/**/*.{ts,tsx}',
       'apps/admin/**/*.{ts,tsx}',
+      'apps/portal/**/*.{ts,tsx}',
       'packages/ui/**/*.{ts,tsx}',
       'packages/shared/**/*.ts',
     ],
@@ -266,7 +267,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
+    files: [
+      'apps/web/**/*.{ts,tsx}',
+      'apps/admin/**/*.{ts,tsx}',
+      'apps/portal/**/*.{ts,tsx}',
+      'packages/ui/**/*.{ts,tsx}',
+    ],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -300,18 +306,24 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/lib/api-client.ts', 'apps/admin/src/lib/api-client.ts'],
+    files: [
+      'apps/web/src/lib/api-client.ts',
+      'apps/admin/src/lib/api-client.ts',
+      'apps/portal/src/lib/api-client.ts',
+    ],
     rules: { 'no-restricted-globals': 'off' },
   },
   {
     files: [
       'apps/web/src/**/*.{ts,tsx}',
       'apps/admin/src/**/*.{ts,tsx}',
+      'apps/portal/src/**/*.{ts,tsx}',
       'packages/ui/src/**/*.{ts,tsx}',
     ],
     ignores: [
       'apps/web/src/lib/api-client.ts',
       'apps/admin/src/lib/api-client.ts',
+      'apps/portal/src/lib/api-client.ts',
       // Appearance preferences only: no personal data (founder's approval, 6 December 2026).
       'packages/ui/src/preferences/store.ts',
       ...TEST_FILES,
@@ -332,7 +344,7 @@ export default tseslint.config(
   },
   {
     // The one place a file is sent to storage, with upload progress, which fetch cannot report.
-    files: ['apps/web/src/lib/storage-upload.ts'],
+    files: ['apps/web/src/lib/storage-upload.ts', 'apps/portal/src/lib/storage-upload.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
