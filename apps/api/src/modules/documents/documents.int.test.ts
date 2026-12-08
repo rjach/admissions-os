@@ -7,6 +7,7 @@ import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
 import {
   buildSessionApp,
   createTestOrganisation,
+  recordCurrentConsent,
   syntheticPhone,
   type SessionApp,
   type TestMember,
@@ -348,6 +349,7 @@ describe('one file from agreement to approval', () => {
   let agreementId = '';
 
   it('blocks the move to documents until the agreement is signed', async () => {
+    await recordCurrentConsent(db, orgA, studentOfA);
     session.signInAs(orgA.owner);
     const response = await session.request('POST', `/students/${studentOfA}/stage`, {
       stage: 'documents',

@@ -1,11 +1,12 @@
 import type { StudentStageGate } from '@aos/shared';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError } from '../../platform/errors';
+import { hasCurrentConsent } from '../consent';
 
 /**
  * Whether one gate is passed, read from the records a named person completes
- * (`docs/03-workflows.md`): a signed service agreement, a file approval
- * that still counts, and an application whose CoE is issued.
+ * (`docs/03-workflows.md`): the student's current consent, a signed service
+ * agreement, a file approval that still counts, and an application whose CoE is issued.
  *
  * @param studentId - A student already loaded through the tenant client
  */
@@ -15,6 +16,9 @@ export async function isGatePassed(
   gate: StudentStageGate,
 ): Promise<boolean> {
   switch (gate) {
+    case 'current_consent':
+      // Given in the portal or recorded from paper, and not withdrawn since.
+      return hasCurrentConsent(db, studentId);
     case 'signed_agreement':
       return (await db.serviceAgreement.count({ where: { studentId, status: 'signed' } })) > 0;
     case 'file_approval':

@@ -304,10 +304,28 @@ describe('POST /students/:studentId/stage', () => {
       body: { stage },
     });
 
-  /** A student with a signed agreement, so the onboarding gate is passed. */
+  const consentRecord = (withdrawnAt: Date | null) => ({
+    id: OTHER_MEMBER,
+    noticeVersion: '2026-12-08.draft-1',
+    servicePurposeAccepted: true,
+    crossBorderAccepted: true,
+    aiReadingAccepted: false,
+    givenBy: 'student',
+    channel: 'portal',
+    acceptedAt: NOW,
+    withdrawnAt,
+  });
+
+  /** A student with current consent. */
+  const withConsent = (fake: Fake): Fake => {
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(consentRecord(null));
+    return fake;
+  };
+
+  /** A student with current consent and a signed agreement, so the onboarding gates are passed. */
   const withSignedAgreement = (fake: Fake): Fake => {
     fake.tenant.serviceAgreement?.count?.mockResolvedValue(1);
-    return fake;
+    return withConsent(fake);
   };
 
   it('moves along the table, records the change and audits', async () => {
@@ -343,8 +361,34 @@ describe('POST /students/:studentId/stage', () => {
     expect(fake.tenant.student?.updateMany).toHaveBeenCalled();
   });
 
-  it('keeps a student in onboarding until an agreement is signed', async () => {
+  it('keeps a student in onboarding until consent is given and an agreement is signed', async () => {
     const fake = withStudent(fakeWithMember());
+    const response = await move(fake, 'counsellor', 'documents');
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        issues: [
+          { path: 'gate', message: 'current_consent' },
+          { path: 'gate', message: 'signed_agreement' },
+        ],
+      },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a student in onboarding when their consent was withdrawn', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.serviceAgreement?.count?.mockResolvedValue(1);
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(consentRecord(NOW));
+    const response = await move(fake, 'counsellor', 'documents');
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'gate', message: 'current_consent' }] },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a student in onboarding until an agreement is signed', async () => {
+    const fake = withConsent(withStudent(fakeWithMember()));
     const response = await move(fake, 'counsellor', 'documents');
     expect(response.json()).toMatchObject({
       error: { code: 'conflict', issues: [{ path: 'gate', message: 'signed_agreement' }] },

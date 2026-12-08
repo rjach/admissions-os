@@ -5,6 +5,7 @@ import { SYNTHETIC } from '../../test/synthetic';
 import {
   buildSessionApp,
   createTestOrganisation,
+  recordCurrentConsent,
   recordSignedAgreement,
   syntheticPhone,
   type SessionApp,
@@ -217,6 +218,7 @@ describe('search, stage and timeline on the real database', () => {
 
   it('records stage changes and shows them with notes and events, newest first', async () => {
     const student = await createStudent(orgA, { counsellorMemberId: orgA.counsellor.memberId });
+    await recordCurrentConsent(db, orgA, student);
     await recordSignedAgreement(db, orgA, student);
     session.signInAs(orgA.counsellor);
     await session.request('POST', `/students/${student}/notes`, {

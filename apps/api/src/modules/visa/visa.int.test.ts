@@ -6,6 +6,7 @@ import { SYNTHETIC } from '../../test/synthetic';
 import {
   buildSessionApp,
   createTestOrganisation,
+  recordCurrentConsent,
   recordSignedAgreement,
   syntheticPhone,
   type SessionApp,
@@ -68,6 +69,7 @@ async function readyStudent(org: TestOrganisation): Promise<string> {
     phone: syntheticPhone(),
     branchId: org.branchId,
   });
+  await recordCurrentConsent(db, org, studentId);
   await recordSignedAgreement(db, org, studentId);
   await runWithContext({ requestId: 'harness', actor: org.owner.actor }, () =>
     db.tenant.fileApproval.create({
