@@ -74,7 +74,11 @@ export const InboxReplyInputSchema = z.strictObject({
   requirements: GroundingSchema,
 });
 
-export const INBOX_REPLY_OUTCOMES = ['reply', 'refer_to_documentation_officer', 'declined'] as const;
+export const INBOX_REPLY_OUTCOMES = [
+  'reply',
+  'refer_to_documentation_officer',
+  'declined',
+] as const;
 
 export const InboxReplyOutputSchema = z
   .strictObject({

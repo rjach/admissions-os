@@ -152,7 +152,10 @@ describe('Meta Graph gateway', () => {
         ],
       }),
     );
-    const templates = await gateway.listTemplates({ accessToken: TOKEN, wabaId: '300000000000003' });
+    const templates = await gateway.listTemplates({
+      accessToken: TOKEN,
+      wabaId: '300000000000003',
+    });
     expect(templates.map((template) => [template.bodyText, template.parameterCount])).toEqual([
       ['Hello {{1}}, your {{2}} is due. {{1}} again.', 2],
       [null, 0],

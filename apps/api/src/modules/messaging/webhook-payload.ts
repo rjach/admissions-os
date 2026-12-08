@@ -2,7 +2,12 @@ import type { DeliveryState } from '@aos/shared';
 import { z } from 'zod';
 
 /** The states Meta reports. `queued` is ours alone: it never comes from a webhook. */
-const META_DELIVERY_STATES = ['sent', 'delivered', 'read', 'failed'] as const satisfies readonly DeliveryState[];
+const META_DELIVERY_STATES = [
+  'sent',
+  'delivered',
+  'read',
+  'failed',
+] as const satisfies readonly DeliveryState[];
 
 /**
  * Reading Meta's WhatsApp webhook body (Meta docs, read 9 December 2026), after

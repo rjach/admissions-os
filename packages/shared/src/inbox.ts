@@ -128,7 +128,10 @@ export const ConversationSchema = z.object({
   textAllowed: z.boolean(),
   /** An approved template may be sent now: the window is open or opt-in is recorded. */
   templatesAllowed: z.boolean(),
-  uploadLink: z.object({ available: z.boolean(), blockedBy: z.nullable(z.enum(UPLOAD_LINK_BLOCKS)) }),
+  uploadLink: z.object({
+    available: z.boolean(),
+    blockedBy: z.nullable(z.enum(UPLOAD_LINK_BLOCKS)),
+  }),
   assistance: z.object({
     available: z.boolean(),
     blockedBy: z.nullable(z.enum(INBOX_ASSISTANCE_BLOCKS)),
@@ -169,7 +172,9 @@ export const InboxMessageSchema = z.object({
   ),
   sentBy: z.nullable(MemberRefSchema),
   /** A document or image that arrived in chat. The file is not downloaded. */
-  media: z.nullable(z.object({ mimeType: z.nullable(z.string()), sizeBytes: z.nullable(z.number()) })),
+  media: z.nullable(
+    z.object({ mimeType: z.nullable(z.string()), sizeBytes: z.nullable(z.number()) }),
+  ),
 });
 
 export type InboxMessage = z.infer<typeof InboxMessageSchema>;
@@ -196,7 +201,12 @@ export const SendMessageBodySchema = z.discriminatedUnion('kind', [
 
 export type SendMessageBody = z.infer<typeof SendMessageBodySchema>;
 
-export const MESSAGE_TEMPLATE_CATEGORIES = ['marketing', 'utility', 'authentication', 'other'] as const;
+export const MESSAGE_TEMPLATE_CATEGORIES = [
+  'marketing',
+  'utility',
+  'authentication',
+  'other',
+] as const;
 export const MESSAGE_TEMPLATE_STATUSES = [
   'approved',
   'pending',

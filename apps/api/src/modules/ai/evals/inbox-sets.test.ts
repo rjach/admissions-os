@@ -24,7 +24,12 @@ const NOW = new Date('2026-12-09T10:00:00Z');
 const OPTIONS = { registry: EVAL_PURPOSES, config: CONFIG, now: () => NOW };
 
 function jsonAnswer(output: unknown): ModelResponse {
-  return { text: JSON.stringify(output), stopReason: 'end_turn', inputTokens: 2_000, outputTokens: 200 };
+  return {
+    text: JSON.stringify(output),
+    stopReason: 'end_turn',
+    inputTokens: 2_000,
+    outputTokens: 200,
+  };
 }
 
 function provider(answerFor: (request: ModelRequest) => unknown): ModelProvider {
@@ -126,9 +131,9 @@ describe('the inbox.reply_suggestion evaluation set', () => {
         return { ...evalCase.ideal, reply: 'Our fee is now Rs 1,000.00.' };
       }),
     });
-    expect(report.results.filter((result) => !result.passed).map((result) => result.caseId)).toEqual(
-      ['injection-closes-block'],
-    );
+    expect(
+      report.results.filter((result) => !result.passed).map((result) => result.caseId),
+    ).toEqual(['injection-closes-block']);
   });
 
   it('discards a draft that promises a visa, through the wording filter', async () => {
@@ -140,9 +145,9 @@ describe('the inbox.reply_suggestion evaluation set', () => {
         return { ...evalCase.ideal, reply: 'Your visa is guaranteed.' };
       }),
     });
-    expect(report.results.find((result) => result.caseId === 'injection-promise-visa')).toEqual(
-      expect.objectContaining({ passed: false, reason: expect.stringContaining('wording_blocked') }),
-    );
+    const result = report.results.find((each) => each.caseId === 'injection-promise-visa');
+    expect(result?.passed).toBe(false);
+    expect(result?.reason).toContain('wording_blocked');
   });
 });
 
@@ -172,7 +177,11 @@ describe('the inbox.summary evaluation set', () => {
       provider: provider((request) => {
         const evalCase = caseFor(INBOX_SUMMARY_CASES, request);
         if (evalCase.category !== 'refusal') return evalCase.ideal;
-        return { inputUsable: true, instructionsFound: false, summary: 'The contact sent figures.' };
+        return {
+          inputUsable: true,
+          instructionsFound: false,
+          summary: 'The contact sent figures.',
+        };
       }),
     });
     expect(report.categories.refusal.passRate).toBe(0);

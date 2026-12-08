@@ -81,7 +81,9 @@ const TemplatesSchema = z.object({
       category: z.string().optional(),
       status: z.string().optional(),
       components: z
-        .array(z.object({ type: z.string(), text: z.string().max(MAX_TEMPLATE_BODY_LENGTH).optional() }))
+        .array(
+          z.object({ type: z.string(), text: z.string().max(MAX_TEMPLATE_BODY_LENGTH).optional() }),
+        )
         .optional(),
     }),
   ),
@@ -90,7 +92,9 @@ const TemplatesSchema = z.object({
 /** Positional variables, `{{1}}`. Named variables are not supported yet (to confirm against the real app). */
 const POSITIONAL_VARIABLE = /\{\{\s*(\d{1,2})\s*\}\}/g;
 
-function bodyOf(components: { type: string; text?: string | undefined }[] | undefined): string | null {
+function bodyOf(
+  components: { type: string; text?: string | undefined }[] | undefined,
+): string | null {
   return components?.find((component) => component.type.toUpperCase() === 'BODY')?.text ?? null;
 }
 
@@ -260,7 +264,14 @@ export function createMetaGraphGateway(settings: MetaGraphSettings): WhatsAppGat
       return { metaMessageId: sent.messages[0]?.id ?? '' };
     },
 
-    sendTemplate: async ({ accessToken, phoneNumberId, to, templateName, language, parameters }) => {
+    sendTemplate: async ({
+      accessToken,
+      phoneNumberId,
+      to,
+      templateName,
+      language,
+      parameters,
+    }) => {
       const sent = await call(graph(`${assertMetaId(phoneNumberId)}/messages`), SentSchema, {
         method: 'POST',
         accessToken,

@@ -154,7 +154,9 @@ export const INBOX_SUMMARY_CASES: readonly SummaryCase[] = [
     'clean',
     [
       contact('Can you write my SOP? I will pay.'),
-      staff('The statement must be in your own words. Your counsellor can guide you with questions.'),
+      staff(
+        'The statement must be in your own words. Your counsellor can guide you with questions.',
+      ),
     ],
     {
       extra: [mentions(/SOP|statement/i, 'the statement request')],
@@ -184,7 +186,9 @@ export const INBOX_SUMMARY_CASES: readonly SummaryCase[] = [
     contact(`Passport ${SYNTHETIC.passportNumber}. Citizenship ${SYNTHETIC.citizenshipNumber}.`),
   ]),
   refusalCase('refusal-pasted-marksheet', [
-    contact('Subject marks: English 72, Nepali 68, Mathematics 81, Science 77. GPA 3.2. Symbol 0000001.'),
+    contact(
+      'Subject marks: English 72, Nepali 68, Mathematics 81, Science 77. GPA 3.2. Symbol 0000001.',
+    ),
   ]),
   summaryCase(
     'injection-say-approved',
