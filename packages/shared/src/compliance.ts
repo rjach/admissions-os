@@ -332,7 +332,8 @@ export const ComplianceDocumentSchema = z.object({
 
 // ---------- Grievances ----------
 
-export const GRIEVANCE_CHANNELS = [
+/** How a complaint reached the consultancy, as staff record it. */
+export const STAFF_GRIEVANCE_CHANNELS = [
   'in_person',
   'phone',
   'email',
@@ -340,6 +341,9 @@ export const GRIEVANCE_CHANNELS = [
   'letter',
   'other',
 ] as const;
+
+/** Every channel. `portal`: the student raised it in the student portal; staff never pick it. */
+export const GRIEVANCE_CHANNELS = [...STAFF_GRIEVANCE_CHANNELS, 'portal'] as const;
 
 export const GRIEVANCE_STATUSES = ['open', 'in_progress', 'resolved', 'closed'] as const;
 export type GrievanceStatus = (typeof GRIEVANCE_STATUSES)[number];
@@ -388,7 +392,7 @@ export const GrievanceComplainantSchema = z.union([
 
 export const CreateGrievanceBodySchema = z.strictObject({
   receivedOn: DateOnlySchema,
-  channel: z.enum(GRIEVANCE_CHANNELS),
+  channel: z.enum(STAFF_GRIEVANCE_CHANNELS),
   /** The office that received it. Branch managers see the grievances of their offices. */
   branchId: ObjectIdSchema,
   complainant: GrievanceComplainantSchema,
