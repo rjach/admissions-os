@@ -35,7 +35,11 @@ interface Scenario {
   students?: string[];
   /** Students whose portal profile lists a sponsor with the sender's number. */
   sponsorOf?: string[];
-  lead?: { id: string; studentId: string | null } | null;
+  lead?: { id: string; studentId: string | null; ownerMemberId?: string | null } | null;
+  /** The counsellor on each matched student. */
+  counsellor?: string | null;
+  /** Memberships that exist, with their role and status. */
+  members?: { id: string; role: string; status: string }[];
 }
 
 function setUp(scenario: Scenario = {}) {
@@ -75,15 +79,36 @@ function setUp(scenario: Scenario = {}) {
         : (scenario.storedMessageIds ?? []).map((metaMessageId) => ({ metaMessageId })),
     ),
   );
-  t.student?.findMany?.mockResolvedValue(
-    (scenario.students ?? []).map((id) => ({ id, phoneKey: KEY })),
+  t.student?.findMany?.mockImplementation((args: { select: Record<string, unknown> }) =>
+    Promise.resolve(
+      'counsellorMemberId' in args.select
+        ? [...(scenario.students ?? []), ...(scenario.sponsorOf ?? []), STUDENT].map((id) => ({
+            id,
+            counsellorMemberId: scenario.counsellor ?? null,
+          }))
+        : (scenario.students ?? []).map((id) => ({ id, phoneKey: KEY })),
+    ),
+  );
+  t.membership?.findMany?.mockImplementation((args: { where: { id: { in: string[] } } }) =>
+    Promise.resolve(
+      (scenario.members ?? []).filter(
+        (member) => args.where.id.in.includes(member.id) && member.status === 'active',
+      ),
+    ),
   );
   let leadCreated = false;
   t.lead?.createMany?.mockImplementation(() => {
     leadCreated = true;
     return Promise.resolve({ count: 1 });
   });
-  t.lead?.findMany?.mockImplementation(() => {
+  t.lead?.findMany?.mockImplementation((args: { select: Record<string, unknown> }) => {
+    if ('ownerMemberId' in args.select) {
+      return Promise.resolve(
+        scenario.lead
+          ? [{ id: scenario.lead.id, ownerMemberId: scenario.lead.ownerMemberId ?? null }]
+          : [{ id: LEAD, ownerMemberId: null }],
+      );
+    }
     if (leadCreated) return Promise.resolve([{ id: LEAD, phoneKey: KEY }]);
     return Promise.resolve(
       scenario.lead
@@ -207,6 +232,51 @@ describe('recordInboundMessages', () => {
       data: Record<string, unknown>[];
     };
     expect(data[0]).toMatchObject({ studentId: STUDENT });
+  });
+
+  describe('assigning a new conversation', () => {
+    const COUNSELLOR = '666666666666666666666666';
+    const OWNER = '777777777777777777777777';
+    const assigned = (t: ReturnType<typeof setUp>['t']) =>
+      (firstArgument(t.conversation?.createMany) as { data: { assignedMemberId: unknown }[] })
+        .data[0]?.assignedMemberId;
+
+    it('assigns it to the linked student’s counsellor', async () => {
+      const { t, db } = setUp({
+        students: [STUDENT],
+        counsellor: COUNSELLOR,
+        members: [{ id: COUNSELLOR, role: 'counsellor', status: 'active' }],
+      });
+      await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+      expect(assigned(t)).toBe(COUNSELLOR);
+    });
+
+    it('assigns it to the owner of an existing lead', async () => {
+      const { t, db } = setUp({
+        lead: { id: LEAD, studentId: null, ownerMemberId: OWNER },
+        members: [{ id: OWNER, role: 'front_desk', status: 'active' }],
+      });
+      await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+      expect(assigned(t)).toBe(OWNER);
+    });
+
+    it.each([
+      ['a counsellor who has left', { id: COUNSELLOR, role: 'counsellor', status: 'deactivated' }],
+      [
+        'a colleague whose role does not work the inbox',
+        { id: COUNSELLOR, role: 'finance', status: 'active' },
+      ],
+    ])('leaves it unassigned for %s', async (_case, member) => {
+      const { t, db } = setUp({ students: [STUDENT], counsellor: COUNSELLOR, members: [member] });
+      await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+      expect(assigned(t)).toBeNull();
+    });
+
+    it('leaves a new lead’s conversation unassigned', async () => {
+      const { t, db } = setUp();
+      await recordInboundMessages(db, ORG, CHANNEL, [message()], NOW);
+      expect(assigned(t)).toBeNull();
+    });
   });
 
   it('links nobody and creates no lead when two students share the number', async () => {

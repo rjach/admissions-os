@@ -1,4 +1,4 @@
-import type { DeliveryState } from '@aos/shared';
+import { can, type DeliveryState } from '@aos/shared';
 import type { AuditedChange } from '../../platform/audit/audit';
 import type { TenantTransaction } from '../../platform/db/database';
 import { matchOrCreateWhatsAppLeads } from '../leads';
@@ -136,6 +136,60 @@ async function linkSenders(
   return links;
 }
 
+/**
+ * Who a new conversation goes to: the counsellor of the linked student, else
+ * the owner of the linked lead, when that person is an active member whose
+ * role is assigned conversations. Anyone else, or nobody: unassigned, so the
+ * office sees it in "unassigned". Three queries whatever the number of senders.
+ */
+async function assigneesFor(
+  db: TenantTransaction,
+  links: ReadonlyMap<string, ContactLink>,
+): Promise<Map<string, string>> {
+  const studentIds = [...new Set([...links.values()].flatMap((link) => link.studentId ?? []))];
+  const leadIds = [
+    ...new Set(
+      [...links.values()].flatMap((link) => (link.studentId === null ? (link.leadId ?? []) : [])),
+    ),
+  ];
+  const students =
+    studentIds.length === 0
+      ? []
+      : await db.student.findMany({
+          where: { id: { in: studentIds } },
+          select: { id: true, counsellorMemberId: true },
+        });
+  const leads =
+    leadIds.length === 0
+      ? []
+      : await db.lead.findMany({
+          where: { id: { in: leadIds } },
+          select: { id: true, ownerMemberId: true },
+        });
+  const counsellorOf = new Map(students.map((row) => [row.id, row.counsellorMemberId]));
+  const ownerOf = new Map(leads.map((row) => [row.id, row.ownerMemberId]));
+  const candidates = new Map<string, string>();
+  for (const [waId, link] of links) {
+    const memberId =
+      link.studentId !== null
+        ? counsellorOf.get(link.studentId)
+        : link.leadId !== null
+          ? ownerOf.get(link.leadId)
+          : null;
+    if (memberId) candidates.set(waId, memberId);
+  }
+  if (candidates.size === 0) return candidates;
+  const members = await db.membership.findMany({
+    where: { id: { in: [...new Set(candidates.values())] }, status: 'active' },
+    select: { id: true, role: true },
+  });
+  // The same rule as assigning by hand: a role that is assigned conversations.
+  const eligible = new Set(
+    members.filter((member) => can(member.role, 'inbox.update')).map((member) => member.id),
+  );
+  return new Map([...candidates].filter(([, memberId]) => eligible.has(memberId)));
+}
+
 interface ConversationRow {
   id: string;
   contactWaId: string;
@@ -171,6 +225,7 @@ async function conversationsFor(
   if (newSenders.length === 0) return { bySender, created: 0, createdLeadIds: [] };
 
   const links = await linkSenders(db, orgId, channel, newSenders);
+  const assignees = await assigneesFor(db, links);
   await db.conversation.createMany({
     data: newSenders.map((sender) => {
       const link = links.get(sender.waId);
@@ -182,7 +237,7 @@ async function conversationsFor(
         profileName: sender.profileName,
         leadId: link?.leadId ?? null,
         studentId: link?.studentId ?? null,
-        assignedMemberId: null,
+        assignedMemberId: assignees.get(sender.waId) ?? null,
         lastMessageAt: now,
         status: 'open' as const,
         unreadCount: 0,
