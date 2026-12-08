@@ -8,6 +8,7 @@ import { PageQuerySchema } from './pagination';
 import { DateOnlySchema, MemberRefSchema, PREFERRED_LANGUAGES } from './records';
 import { STUDENT_STAGES } from './students';
 import { VISA_STAGES } from './visa';
+import { MESSAGE_DIRECTIONS, MESSAGE_TYPES } from './whatsapp';
 
 /**
  * The student portal (Release 1, area 8): invites, one-time code sign-in,
@@ -659,9 +660,38 @@ export const DataRequestSchema = z.object({
   decidedBy: z.nullable(MemberRefSchema),
 });
 
+/** A student's WhatsApp records, by kind. */
+export const WhatsAppHoldingsSchema = z.object({
+  conversations: z.number(),
+  messages: z.number(),
+  /** Internal notes staff wrote on those conversations. */
+  notes: z.number(),
+  /** AI reply drafts and summaries made from those conversations. */
+  suggestions: z.number(),
+});
+
 export const DataRequestChangeResultSchema = z.object({
   studentId: z.string(),
   dataRequestId: z.string(),
+});
+
+/** `POST /data-requests/:dataRequestId/decide`. */
+export const DataRequestDecisionResultSchema = z.object({
+  ...DataRequestChangeResultSchema.shape,
+  /**
+   * For a deletion request: the student's WhatsApp records, so staff know they
+   * exist. Deciding deletes nothing. Null for a correction request.
+   */
+  whatsApp: z.nullable(WhatsAppHoldingsSchema),
+});
+
+/** One WhatsApp message in the student's data download. */
+export const PortalWhatsAppMessageSchema = z.object({
+  direction: z.enum(MESSAGE_DIRECTIONS),
+  sentAt: z.string(),
+  type: z.enum(MESSAGE_TYPES),
+  /** Null for a document, image or other media; the file itself is not held. */
+  text: z.nullable(z.string()),
 });
 
 /** What the consultancy holds about the student, by category, with counts. */
@@ -676,6 +706,9 @@ export const PortalPrivacySchema = z.object({
     receipts: z.number(),
     applications: z.number(),
     messages: z.number(),
+    /** WhatsApp conversations with the consultancy linked to the student. */
+    whatsappConversations: z.number(),
+    whatsappMessages: z.number(),
     dataRequests: z.number(),
   }),
   /** The latest consent record, withdrawn or not. */
@@ -718,6 +751,8 @@ export const PortalPrivacyExportSchema = z.object({
   receipts: z.array(PortalReceiptSchema),
   applications: z.array(PortalApplicationSchema),
   messages: z.array(PortalMessageSchema),
+  /** Newest first. */
+  whatsappMessages: z.array(PortalWhatsAppMessageSchema),
   dataRequests: z.array(PortalDataRequestSchema),
   truncated: z.boolean(),
 });
@@ -743,6 +778,9 @@ export type PortalNextStep = (typeof PORTAL_NEXT_STEPS)[number];
 export type PortalDataRequest = z.infer<typeof PortalDataRequestSchema>;
 export type PortalDecidedRequest = z.infer<typeof PortalDecidedRequestSchema>;
 export type DataRequest = z.infer<typeof DataRequestSchema>;
+export type DataRequestDecision = z.infer<typeof DataRequestDecisionResultSchema>;
+export type WhatsAppHoldings = z.infer<typeof WhatsAppHoldingsSchema>;
+export type PortalWhatsAppMessage = z.infer<typeof PortalWhatsAppMessageSchema>;
 export type DataRequestListQuery = z.infer<typeof DataRequestListQuerySchema>;
 export type PortalPrivacy = z.infer<typeof PortalPrivacySchema>;
 export type PortalPrivacyExport = z.infer<typeof PortalPrivacyExportSchema>;

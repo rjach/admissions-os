@@ -80,6 +80,8 @@ function Held({ held }: { held: PortalPrivacy['held'] }) {
     [t('privacy.held.receipts'), held.receipts],
     [t('privacy.held.applications'), held.applications],
     [t('privacy.held.messages'), held.messages],
+    [t('privacy.held.whatsappConversations'), held.whatsappConversations],
+    [t('privacy.held.whatsappMessages'), held.whatsappMessages],
     [t('privacy.held.dataRequests'), held.dataRequests],
   ] as const;
   return (

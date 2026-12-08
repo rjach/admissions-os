@@ -1,6 +1,6 @@
 import {
   ConsentChangeResultSchema,
-  DataRequestChangeResultSchema,
+  DataRequestDecisionResultSchema,
   PortalAccountChangeResultSchema,
   PortalInviteResultSchema,
   PortalMessageChangeResultSchema,
@@ -72,7 +72,7 @@ export function decideDataRequest(
 ) {
   return apiRequest(
     `/data-requests/${segment(dataRequestId)}/decide`,
-    DataRequestChangeResultSchema,
+    DataRequestDecisionResultSchema,
     { method: 'POST', body: decision },
   );
 }

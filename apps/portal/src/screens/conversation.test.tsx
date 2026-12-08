@@ -100,6 +100,8 @@ describe('privacy', () => {
     renderApp('/privacy');
     expect(await screen.findByText('Documents asked for')).toBeInTheDocument();
     expect(screen.getByText('Filled in')).toBeInTheDocument();
+    expect(screen.getByText('WhatsApp conversations')).toBeInTheDocument();
+    expect(screen.getByText('WhatsApp messages')).toBeInTheDocument();
     expect(screen.getByText(/to notice version synthetic-notice-2/)).toBeInTheDocument();
     expect(screen.getByText('AI reading of documents: not agreed.')).toBeInTheDocument();
     expect(screen.getByText('Synthetic correction details.')).toBeInTheDocument();

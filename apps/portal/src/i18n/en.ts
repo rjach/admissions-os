@@ -455,6 +455,8 @@ export const en = {
   'privacy.held.receipts': 'Receipts',
   'privacy.held.applications': 'Applications',
   'privacy.held.messages': 'Messages',
+  'privacy.held.whatsappConversations': 'WhatsApp conversations',
+  'privacy.held.whatsappMessages': 'WhatsApp messages',
   'privacy.held.dataRequests': 'Requests about your data',
   'privacy.held.yes': 'Held',
   'privacy.download': 'Download my data',

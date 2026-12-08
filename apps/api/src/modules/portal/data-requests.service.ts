@@ -2,6 +2,7 @@ import {
   canMoveDataRequest,
   DATA_REQUEST_STATUSES,
   type DataRequest,
+  type DataRequestDecision,
   type DataRequestListQuery,
   type DataRequestStatus,
   type PageQuery,
@@ -13,6 +14,7 @@ import { AppError, notFound } from '../../platform/errors';
 import { findForbiddenWording } from '../ai';
 import { loadMemberNames, memberRef, type MemberNames } from '../members';
 import { assertIdCursor, loadVisibleStudent } from '../students';
+import { countWhatsAppHoldings } from './whatsapp-records';
 
 /**
  * Correction and deletion requests (`data_request`). The student makes them
@@ -209,7 +211,8 @@ function assertPermittedNote(note: string): void {
 
 /**
  * Records the owner's decision on an open request, with the note the student
- * reads. Nothing is corrected or deleted by this.
+ * reads. Nothing is corrected or deleted by this. For a deletion request the
+ * result lists the student's WhatsApp records, so the owner knows they exist.
  *
  * @throws AppError not_found for a request not in the organisation; conflict when already
  *   decided or decided meanwhile; invalid_input when the note fails the wording filter
@@ -219,10 +222,10 @@ export async function decideDataRequest(
   memberId: string,
   request: { dataRequestId: string; status: 'done' | 'declined'; note: string },
   now: Date,
-): Promise<{ studentId: string; dataRequestId: string }> {
+): Promise<DataRequestDecision> {
   const row = await db.dataRequest.findUnique({
     where: { id: request.dataRequestId },
-    select: { id: true, studentId: true, status: true },
+    select: { id: true, studentId: true, status: true, kind: true },
   });
   if (!row) throw notFound('Data request', { dataRequestId: request.dataRequestId });
   assertPermittedNote(request.note);
@@ -240,5 +243,9 @@ export async function decideDataRequest(
     },
   });
   if (moved.count !== 1) throw alreadyDecided;
-  return { studentId: row.studentId, dataRequestId: row.id };
+  return {
+    studentId: row.studentId,
+    dataRequestId: row.id,
+    whatsApp: row.kind === 'deletion' ? await countWhatsAppHoldings(db, row.studentId) : null,
+  };
 }

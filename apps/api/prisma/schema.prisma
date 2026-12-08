@@ -2902,6 +2902,8 @@ model Conversation {
   @@index([orgId, status, lastMessageAt, id])
   // The inbox list: mine, and unassigned.
   @@index([orgId, assignedMemberId, status, lastMessageAt, id])
+  // A student's conversations: counsellor scope, the privacy page, the data download, deletion.
+  @@index([orgId, studentId])
   @@map("conversations")
 }
 
@@ -3095,5 +3097,7 @@ model InboxSuggestion {
 
   // The retention service removes rows 30 days after they were made.
   @@index([orgId, createdAt])
+  // A student's suggestions, counted for a deletion decision.
+  @@index([orgId, studentId])
   @@map("inbox_suggestions")
 }

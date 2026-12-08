@@ -218,13 +218,14 @@ describe('data requests', () => {
       id: REQUEST,
       studentId: RECORD,
       status: 'open',
+      kind: 'correction',
     });
     const response = await call(routes, fake, actorAs('owner'), {
       method: 'POST',
       url: `/data-requests/${REQUEST}/decide`,
       body: decision,
     });
-    expect(response.json()).toEqual({ studentId: RECORD, dataRequestId: REQUEST });
+    expect(response.json()).toEqual({ studentId: RECORD, dataRequestId: REQUEST, whatsApp: null });
     expect(fake.tenant.dataRequest?.updateMany?.mock.calls[0]?.[0]).toEqual({
       where: { id: REQUEST, status: 'open' },
       data: {
@@ -235,6 +236,33 @@ describe('data requests', () => {
       },
     });
     expect(auditActionsOf(fake.tenant)).toEqual(['data_request.decide']);
+  });
+
+  it('lists the student’s WhatsApp records with a deletion decision, deleting none', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.dataRequest?.findUnique?.mockResolvedValue({
+      id: REQUEST,
+      studentId: RECORD,
+      status: 'open',
+      kind: 'deletion',
+    });
+    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: 'c00000000000000000000001' }]);
+    fake.tenant.message?.count?.mockResolvedValue(12);
+    fake.tenant.conversationNote?.count?.mockResolvedValue(2);
+    fake.tenant.inboxSuggestion?.count?.mockResolvedValue(3);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `/data-requests/${REQUEST}/decide`,
+      body: decision,
+    });
+    expect(response.json()).toMatchObject({
+      whatsApp: { conversations: 1, messages: 12, notes: 2, suggestions: 3 },
+    });
+    expect(fake.tenant.conversation?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { studentId: RECORD } }),
+    );
+    expect(fake.tenant.message?.deleteMany).not.toHaveBeenCalled();
+    expect(fake.tenant.conversation?.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each(['done', 'declined'])('refuses to decide a request already %s', async (status) => {
