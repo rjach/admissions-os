@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DOCUMENT_CONSISTENCY, DOCUMENT_EXTRACT } from '../document-purposes';
+import { INBOX_REPLY_SUGGESTION, INBOX_SUMMARY } from '../inbox-purposes';
 import { RULES_REFUSAL_PROBE_PROMPT_V2 } from '../prompts/rules-refusal-probe.v2';
 import { createPurposeRegistry, definePurpose } from '../purpose';
 
@@ -78,4 +79,6 @@ export const EVAL_PURPOSES = createPurposeRegistry([
   RULES_REFUSAL_PROBE,
   DOCUMENT_EXTRACT,
   DOCUMENT_CONSISTENCY,
+  INBOX_REPLY_SUGGESTION,
+  INBOX_SUMMARY,
 ]);

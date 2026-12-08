@@ -22,6 +22,8 @@ const STUDENT_STAFF = ['owner', 'branch_manager', 'counsellor', 'documentation_o
 /** Roles that take enquiries. Front desk records walk-ins and calls. */
 const LEAD_STAFF = ['owner', 'branch_manager', 'counsellor', 'front_desk'] as const;
 const MANAGERS = ['owner', 'branch_manager'] as const;
+/** Roles that read and answer WhatsApp conversations. Record scope in the service. */
+const INBOX_STAFF = [...LEAD_STAFF, 'documentation_officer'] as const;
 /** Roles that decide on documents and files: the documentation officer and the managers. */
 const FILE_REVIEWERS = ['owner', 'branch_manager', 'documentation_officer'] as const;
 /** Roles that agree terms with a student. */
@@ -42,6 +44,8 @@ export const PERMISSIONS = {
   'member.directory': ROLES,
   'audit.read': ['owner'],
   'lead.read': LEAD_STAFF,
+  // Search text is personal data: each search is audited. Record scope as for lead.read.
+  'lead.search': LEAD_STAFF,
   'lead.create': LEAD_STAFF,
   'lead.update': LEAD_STAFF,
   'lead.assign': MANAGERS,
@@ -165,6 +169,33 @@ export const PERMISSIONS = {
   // Correction and deletion requests from the portal: list them and record the decision.
   // Deciding deletes nothing; the retention service does that once it exists.
   'data_request.manage': ['owner'],
+  // WhatsApp (Release 1, area 9). Connect and disconnect the office's number: it carries every
+  // enquiry, so only the owner.
+  'whatsapp.manage': ['owner'],
+  // See whether a number is connected, which, and the last connect attempt (never a token): the
+  // roles that take enquiries and will work the inbox.
+  'whatsapp.read': LEAD_STAFF,
+  // The WhatsApp inbox (`/inbox`, area 9). Record scope is applied in the service: the owner
+  // sees every conversation; branch managers and front desk those on their offices' numbers
+  // and those assigned to them; counsellors those assigned to them, unassigned ones on their
+  // offices' numbers, and ones linked to their students or leads; documentation officers those
+  // linked to students in their offices. Mark read is part of reading.
+  // Documentation officers see the conversations linked to students in their offices (9 December
+  // 2026 review), so they can answer document questions where the student asks them.
+  'inbox.read': INBOX_STAFF,
+  // Send a reply, a template or the portal upload link. A named person presses send; audited.
+  // Also clears the "a document arrived" banner: whoever may send the link may say it is handled.
+  'inbox.reply': INBOX_STAFF,
+  // Add an internal note to a conversation.
+  'inbox.note': INBOX_STAFF,
+  // Linking to a lead or student, recording opt-in, closing and reopening. Not documentation
+  // officers: they work on files, not enquiries.
+  'inbox.update': LEAD_STAFF,
+  // Managers assign to anyone who works the inbox; a counsellor may only take an unassigned
+  // conversation for themselves. The service applies that rule.
+  'inbox.assign': COUNSELLING_STAFF,
+  // Ask AI for a suggested reply or a summary. Costs money; audited. Never sent by itself.
+  'inbox.suggest': LEAD_STAFF,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

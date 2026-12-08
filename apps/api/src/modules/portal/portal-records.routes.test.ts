@@ -265,6 +265,24 @@ describe('profile', () => {
     });
   });
 
+  it('stores each sponsor’s number key, so a WhatsApp message from them finds the student', async () => {
+    const fake = flexibleFakeDatabase();
+    const send = await portalApp(STUDENT, fake);
+    await send('PUT', '/portal/profile', {
+      ...EMPTY_PROFILE,
+      sponsors: [
+        { name: 'Synthetic Sponsor', relationship: 'Father', phone: '+000 0000-000123' },
+        { name: 'Synthetic Sponsor Two', relationship: 'Uncle', phone: 'none' },
+      ],
+    });
+    const data = (
+      fake.tenant.studentProfile?.create?.mock.calls[0]?.[0] as {
+        data: { sponsors: { phoneKey: string | null }[] };
+      }
+    ).data;
+    expect(data.sponsors.map((sponsor) => sponsor.phoneKey)).toEqual(['0000000123', null]);
+  });
+
   it('replaces the lists of an existing profile', async () => {
     const fake = flexibleFakeDatabase();
     fake.tenant.studentProfile?.findFirst?.mockResolvedValue({ id: NEW_ID });
@@ -766,6 +784,58 @@ describe('privacy', () => {
     expect(fake.tenant.invoice?.count?.mock.calls[0]?.[0]).toEqual({
       where: { studentId: RECORD },
     });
+  });
+
+  it('counts the student’s own WhatsApp conversations and messages', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.conversation?.findMany?.mockResolvedValue([
+      { id: 'c00000000000000000000001' },
+      { id: 'c00000000000000000000002' },
+    ]);
+    fake.tenant.message?.count?.mockResolvedValue(9);
+    const send = await portalApp(STUDENT, fake);
+    const response = await send('GET', '/portal/privacy');
+    expect(response.json()).toMatchObject({
+      held: { whatsappConversations: 2, whatsappMessages: 9 },
+    });
+    expect(fake.tenant.conversation?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { studentId: RECORD } }),
+    );
+    expect(fake.tenant.message?.count).toHaveBeenCalledWith({
+      where: {
+        conversationId: { in: ['c00000000000000000000001', 'c00000000000000000000002'] },
+      },
+    });
+  });
+
+  it('puts the student’s WhatsApp messages in the download: direction, time, type and text only', async () => {
+    const fake = flexibleFakeDatabase();
+    fake.tenant.student?.findUnique?.mockResolvedValue({
+      fullName: SYNTHETIC.studentName,
+      phone: SYNTHETIC.phone,
+      email: null,
+      preferredLanguage: 'en',
+      dateOfBirthSealed: null,
+      passportNumberSealed: null,
+    });
+    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: 'c00000000000000000000001' }]);
+    fake.tenant.message?.findMany?.mockResolvedValue([
+      {
+        direction: 'inbound',
+        sentAt: NOW,
+        type: 'text',
+        text: 'Synthetic question',
+        metaMessageId: 'wamid.must-not-leave',
+      },
+      { direction: 'inbound', sentAt: NOW, type: 'audio', text: null },
+    ]);
+    const send = await portalApp(STUDENT, fake);
+    const response = await send('GET', '/portal/privacy/export');
+    expect(response.json<{ whatsappMessages: unknown }>().whatsappMessages).toEqual([
+      { direction: 'inbound', sentAt: NOW.toISOString(), type: 'text', text: 'Synthetic question' },
+      { direction: 'inbound', sentAt: NOW.toISOString(), type: 'audio', text: null },
+    ]);
+    expect(response.body).not.toContain('must-not-leave');
   });
 
   it('lists decided requests with the decision and the note, and open ones apart', async () => {

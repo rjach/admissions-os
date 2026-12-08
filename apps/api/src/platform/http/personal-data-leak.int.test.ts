@@ -22,7 +22,19 @@ import {
 } from '../../test/auth-harness';
 import { captureLogs, type CapturedLogger } from '../../test/log-capture';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
-import { createTestOrganisation, type TestOrganisation } from '../../test/tenant-harness';
+import {
+  fakeWhatsAppSetup,
+  SYNTHETIC_APP_SECRET,
+  syntheticDelivery,
+  syntheticWaId,
+} from '../../test/synthetic-whatsapp';
+import {
+  buildSessionApp,
+  createTestOrganisation,
+  type SessionApp,
+  type TestOrganisation,
+} from '../../test/tenant-harness';
+import { fakeNumberForCode, signLikeMeta } from '../../modules/messaging';
 import { PORTAL_COOKIE_NAME } from '../portal-auth/portal-session';
 import type { Actor } from '../context';
 import { createDatabase, type Database } from '../db/database';
@@ -413,5 +425,100 @@ describe('portal invite, sign-in and consent never log personal data', () => {
     expect(portalLogs.lines.length).toBeGreaterThan(0);
     expect(findSyntheticData(logged)).toBeUndefined();
     expect(logged).not.toContain(token.split('.').at(-1) ?? token);
+  });
+});
+
+describe('WhatsApp webhooks and the inbound job never log personal data', () => {
+  let whatsAppLogs: CapturedLogger;
+  let session: SessionApp;
+  let org: TestOrganisation;
+  let phoneNumberId: string;
+  const waId = syntheticWaId();
+
+  beforeAll(async () => {
+    org = await createTestOrganisation(db, 'leak-whatsapp');
+    whatsAppLogs = captureLogs('trace');
+    session = await buildSessionApp(db, {
+      logger: whatsAppLogs.logger,
+      whatsApp: fakeWhatsAppSetup(),
+    });
+    session.signInAs(org.owner);
+    const started = await session.request('POST', '/settings/whatsapp/connect', {
+      branchId: org.branchId,
+    });
+    const dialog = new URL(started.json<{ dialogUrl: string }>().dialogUrl);
+    const code = dialog.searchParams.get('code') ?? '';
+    await session.request('POST', '/settings/whatsapp/connect/complete', {
+      code,
+      state: dialog.searchParams.get('state') ?? '',
+    });
+    await session.runJobs(org.orgId);
+    phoneNumberId = fakeNumberForCode(code).phoneNumberId;
+  });
+
+  afterAll(async () => {
+    await session.app.close();
+  });
+
+  const deliver = (body: unknown, secret = SYNTHETIC_APP_SECRET) => {
+    const raw = JSON.stringify(body);
+    return session.app.inject({
+      method: 'POST',
+      url: `/api/webhooks/whatsapp/${org.orgId}`,
+      payload: raw,
+      headers: {
+        'content-type': 'application/json',
+        'x-hub-signature-256': signLikeMeta(raw, secret),
+      },
+    });
+  };
+
+  it('through a signed delivery, a bad signature, a foreign number and the job', async () => {
+    whatsAppLogs.lines.length = 0;
+    const body = syntheticDelivery({
+      phoneNumberId,
+      waId,
+      profileName: SYNTHETIC.studentName,
+      messages: [{ id: `wamid.leak.${waId}`, type: 'text', text: `Passport ${passport}` }],
+    });
+    const responses = [
+      await deliver(body),
+      await deliver(body, 'synthetic-wrong-secret-0000'),
+      await deliver({
+        ...body,
+        entry: [
+          {
+            id: '1',
+            changes: [
+              {
+                field: 'messages',
+                value: {
+                  metadata: { phone_number_id: '199999999999999' },
+                  contacts: [{ wa_id: waId, profile: { name: SYNTHETIC.studentName } }],
+                  messages: [
+                    {
+                      id: 'wamid.foreign',
+                      from: waId,
+                      timestamp: '1',
+                      type: 'text',
+                      text: { body: passport },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    expect(responses.map((response) => response.statusCode)).toEqual([200, 401, 200]);
+    expect(await session.runJobs(org.orgId)).toBe(1);
+    expect(session.jobFaults).toEqual([]);
+
+    const logged = whatsAppLogs.lines.join('\n');
+    expect(whatsAppLogs.lines.length).toBeGreaterThan(0);
+    expect(findSyntheticData(logged)).toBeUndefined();
+    expect(logged).not.toContain(waId);
+    expect(logged).not.toContain(waId.slice(-10));
   });
 });

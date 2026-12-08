@@ -18,6 +18,16 @@ export const ERROR_CODES = [
   'ai_output_rejected',
   // A service the step needs is not set up yet, for example delivery of portal sign-in codes.
   'unavailable',
+  // WhatsApp inbox (area 9). Free text needs the 24-hour window, opened by the contact's last message.
+  'whatsapp_window_closed',
+  // A template outside the 24-hour window needs an opt-in recorded by staff.
+  'whatsapp_opt_in_missing',
+  // The upload link and AI suggestions need the conversation linked to a student.
+  'whatsapp_not_linked_to_student',
+  // The upload link needs the student to have a portal account: invite them from the Portal tab.
+  'portal_account_missing',
+  // AI suggestions need the student's current consent to AI reading and sending data abroad.
+  'ai_consent_missing',
   'internal',
 ] as const;
 

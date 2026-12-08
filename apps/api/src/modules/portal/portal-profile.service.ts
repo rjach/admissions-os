@@ -10,7 +10,7 @@ import type { Actor, StudentActor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
 import { openField, sealField, type FieldKey } from '../../platform/field-encryption';
-import { loadVisibleStudent } from '../students';
+import { loadVisibleStudent, phoneKey } from '../students';
 
 /**
  * The student profile (Release 1, area 8): the lists the student fills in
@@ -93,7 +93,11 @@ export async function loadProfileRow(
 
 function listsOf(row: ProfileLists | null): ProfileLists {
   return {
-    sponsors: row?.sponsors ?? [],
+    sponsors: (row?.sponsors ?? []).map(({ name, relationship, phone }) => ({
+      name,
+      relationship,
+      phone,
+    })),
     education: row?.education ?? [],
     work: row?.work ?? [],
     tests: row?.tests ?? [],
@@ -156,7 +160,11 @@ export async function saveOwnProfile(
   body: UpdatePortalProfileBody,
 ): Promise<{ studentId: string }> {
   const lists = {
-    sponsors: body.sponsors,
+    // The key lets a WhatsApp message from a sponsor's number find this student.
+    sponsors: body.sponsors.map((sponsor) => ({
+      ...sponsor,
+      phoneKey: phoneKey(sponsor.phone) || null,
+    })),
     education: body.education,
     work: body.work,
     tests: body.tests,

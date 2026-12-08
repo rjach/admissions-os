@@ -18,7 +18,7 @@ src/routes.ts   the list of every route served
 
 - `platform/` knows nothing about business areas. `modules/` build on `platform/`.
 - A module is imported only through its `index.ts`. No reaching into another module's files.
-- Vendor SDKs live behind one platform folder each: `@prisma/client` in `platform/db`, `cloudinary` in `platform/storage`, `pino` in `platform/logger`. ESLint enforces this.
+- Vendor SDKs live behind one platform folder each: `@prisma/client` in `platform/db`, `cloudinary` in `platform/storage`, `pino` in `platform/logger`. ESLint enforces this. Meta's Graph API (WhatsApp) is called only from `modules/messaging`; `check-edit.py` enforces that.
 
 ## A module
 

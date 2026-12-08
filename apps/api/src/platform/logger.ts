@@ -165,6 +165,27 @@ const SENSITIVE_FIELDS = [
   'profile',
   'contact',
   'messages',
+  // WhatsApp (Release 1, area 9): the contact's WhatsApp ID, number and profile name, the
+  // sealed webhook batch, the business's access token sealed and in clear, Meta's OAuth code
+  // sealed, and the connect state's hashes.
+  'waId',
+  'contactWaId',
+  'contactPhone',
+  'profileName',
+  'batch',
+  'batchSealed',
+  'accessToken',
+  'tokenSealed',
+  'codeSealed',
+  'stateHash',
+  'sessionBinding',
+  // WhatsApp inbox, part B: a template's variables as typed and as stored, and the AI inputs
+  // (the conversation as the model reads it, the fee schedule and the pack requirements).
+  'parameters',
+  'templateParameters',
+  'transcript',
+  'feeSchedule',
+  'requirements',
 ];
 
 const REDACT_PATHS = [

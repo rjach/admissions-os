@@ -39,7 +39,7 @@ function consentFacts(consent: Consent, status: StudentPortalStatus) {
       value: tick(consent.servicePurposeAccepted),
     },
     { label: 'Sending their data abroad', value: tick(consent.crossBorderAccepted) },
-    { label: 'AI reading of their documents', value: tick(consent.aiReadingAccepted) },
+    { label: 'AI reading', value: tick(consent.aiReadingAccepted) },
     { label: 'Given by', value: CONSENT_GIVER_LABELS[consent.givenBy] },
     { label: 'How', value: CONSENT_CHANNEL_LABELS[consent.channel] },
     {

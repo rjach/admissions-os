@@ -27,6 +27,7 @@ import {
 import { createAiGatewayDeps } from './modules/ai';
 import { complianceJobs, complianceRecurringJobs } from './modules/compliance';
 import { documentJobs } from './modules/documents';
+import { createWhatsAppSetup, messagingJobs } from './modules/messaging';
 import { deriveFieldKey } from './platform/field-encryption';
 import { isOnGloballyAndForTenant } from './platform/flags/feature-flags';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from './platform/jobs';
@@ -106,6 +107,10 @@ async function main(): Promise<void> {
     hasAiConsent: createAiConsentCheck(db),
     now: clock,
   });
+  // WhatsApp: the fake outside production by default; off in production unless set to meta.
+  const whatsApp = createWhatsAppSetup(env, fetch);
+  logger.info({ whatsAppMode: whatsApp.mode }, 'whatsapp configured');
+  const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const jobRunner = createJobRunner(
     {
       db,
@@ -114,10 +119,11 @@ async function main(): Promise<void> {
           storage,
           scan,
           logger,
-          fieldKey: deriveFieldKey(env.AUTH_ENCRYPTION_KEY),
+          fieldKey,
           ai,
         }),
         ...complianceJobs({ storage, scan, logger }),
+        ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
       ]),
       recurring: complianceRecurringJobs,
       logger,
@@ -142,6 +148,7 @@ async function main(): Promise<void> {
     encryptionKey: env.AUTH_ENCRYPTION_KEY,
     checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
+    whatsApp,
     ...(adminAccounts ? { adminAccounts } : {}),
     portal: {
       origin: env.PORTAL_ORIGIN,

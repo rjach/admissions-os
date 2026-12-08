@@ -438,8 +438,13 @@ describe('runAi', () => {
 });
 
 describe('the production registry', () => {
-  it('accepts the document reading and consistency purposes, each with its evaluation set', () => {
-    expect([...AI_PURPOSES.ids()].sort()).toEqual(['document.consistency', 'document.extract']);
+  it('accepts the document and inbox purposes, each with its evaluation set', () => {
+    expect([...AI_PURPOSES.ids()].sort()).toEqual([
+      'document.consistency',
+      'document.extract',
+      'inbox.reply_suggestion',
+      'inbox.summary',
+    ]);
   });
 
   it('refuses the evaluation-only purpose', async () => {

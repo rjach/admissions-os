@@ -102,7 +102,7 @@ export function StudentMessages({ studentId }: { studentId: string }) {
       <ReplyForm studentId={studentId} />
       <Section
         title="Portal messages"
-        description="Newest first. Messages the student sends from the portal’s help page, and replies from your team. WhatsApp conversations are added in a later update."
+        description="Newest first. Messages the student sends from the portal’s help page, and replies from your team. WhatsApp conversations are in the Inbox."
         card={false}
       >
         {thread.isPending ? (

@@ -27,6 +27,20 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-09: The router's scroll restoration undoes a scroll made when a screen first renders
+- **We believed:** a screen can open at a scroll position by calling `scrollIntoView` in an effect when its content first shows (`apps/web/src/components/inbox/conversation-thread.tsx`, area 9).
+- **We learned:** the web app's router runs with `scrollRestoration: true` (`apps/web/src/router.tsx`). TanStack Router restores the window scroll when it emits `onRendered`, after the route's components have mounted and run their effects (`@tanstack/router-core` `scroll-restoration.js`). When the messages were already loaded on hover, the thread scrolled to the latest message and the router then put the page back at the top. At 360px the latest message and the reply box were off screen. The unit test passed because it only counted the scroll calls and never compared them with the router's restore.
+- **Source of correction:** review (browser walk of area 9 on the Docker stack)
+- **Changed:** `apps/web/src/components/inbox/conversation-thread.tsx` (scrolls again after the router's next `onRendered`), `apps/web/src/routes/_authed/inbox/inbox.test.tsx` (asserts the last scroll comes after the last `window.scrollTo`), `.claude/rules/frontend.md`
+- **Rule going forward:** a screen that must open at a scroll position scrolls again after the router's `onRendered` (`router.subscribe`), and its test asserts that scroll comes after `window.scrollTo`.
+
+### 2026-12-09: Meta's client lives in modules/messaging, not a platform folder
+- **We believed:** the WhatsApp gateway would sit in `apps/api/src/platform/whatsapp/`, beside the other vendor folders (area 9 brief).
+- **We learned:** `.claude/hooks/check-edit.py` allows calls to `graph.facebook.com` only under `modules/messaging`. The gateway, its fake and the signature check were built there. `backend.md` listed only the platform vendor folders, so the brief followed the wrong pattern.
+- **Source of correction:** review (the guard hook refused the planned location)
+- **Changed:** `.claude/rules/backend.md`
+- **Rule going forward:** Meta (WhatsApp) code lives in `modules/messaging`. Check `check-edit.py` for a vendor's allowed folder before planning where its client goes.
+
 ### 2026-12-08: A helper at a route file's top level can pull shared schemas into the first download
 - **We believed:** a route costs about 0.35 kB of initial script once its loader and component are split (entries of 6 and 7 December 2026).
 - **We learned:** `/compliance/data-requests` had a `statusIn` helper at the top of the route file, used by both the loader and the component, that read `DATA_REQUEST_STATUSES` from `@aos/shared`. The splitter keeps such a helper in the route's main file, and the import brought part of the shared portal schemas with it (the visa history refinement was in `index-*.js`). The web initial script went from 235.0 kB to 240.8 kB gzip. Moving the helper to `lib/portal-api.ts`, which only the split chunks import, brought it to 235.4 kB.

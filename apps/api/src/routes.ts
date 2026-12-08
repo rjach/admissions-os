@@ -13,6 +13,7 @@ import { agreementRoutes, documentRoutes } from './modules/documents';
 import { feeRoutes } from './modules/fees';
 import { homeRoutes } from './modules/home';
 import { leadRoutes } from './modules/leads';
+import { messagingRoutes, type WhatsAppSetup } from './modules/messaging';
 import { inviteMember, memberRoutes } from './modules/members';
 import { organisationRoutes } from './modules/organisation';
 import { portalStaffRoutes, studentPortalRoutes } from './modules/portal';
@@ -56,6 +57,8 @@ export interface RouteListDependencies extends StaffAuthDependencies {
    * students; the portal panel and paper consent on the student record still work.
    */
   portal?: StudentPortalSetup;
+  /** WhatsApp (area 9). Absent: off, as in production without WHATSAPP_MODE. */
+  whatsApp?: WhatsAppSetup;
 }
 
 export interface StudentPortalSetup {
@@ -154,6 +157,13 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...feeRoutes({ clock, packs: dependencies.packs }),
     ...complianceRoutes({ storage: dependencies.storage, packs: dependencies.packs, clock }),
     ...portalStaffRoutes({ clock, portalOrigin: dependencies.portal?.origin, fieldKey }),
+    ...messagingRoutes({
+      setup: dependencies.whatsApp ?? { mode: 'off' },
+      fieldKey,
+      clock,
+      portalOrigin: dependencies.portal?.origin,
+      ai: dependencies.ai,
+    }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
   ];

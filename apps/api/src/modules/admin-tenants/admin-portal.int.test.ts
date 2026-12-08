@@ -1,4 +1,4 @@
-import { AI_DOCUMENT_READING_FLAG, CreateTenantBodySchema } from '@aos/shared';
+import { CreateTenantBodySchema, KNOWN_FEATURE_FLAGS, AI_DOCUMENT_READING_FLAG } from '@aos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ADMIN_IDLE_TIMEOUT_MS } from '../../platform/admin-auth/admin-session';
@@ -541,9 +541,13 @@ describe('feature flags', () => {
     const url = `/admin/flags/known?organisationId=${tenant.organisationId}`;
     const before = await adminGet(url, owner.cookie);
     expect(before.statusCode, before.body).toBe(200);
-    expect(before.json()).toMatchObject({
-      items: [{ key: AI_DOCUMENT_READING_FLAG, tenant: null, effective: false }],
-    });
+    // One row per known flag, each off for a tenant that has no tenant flag.
+    const listed = before
+      .json<{ items: { key: string; tenant: boolean | null; effective: boolean }[] }>()
+      .items.map(({ key, tenant: own, effective }) => ({ key, tenant: own, effective }));
+    expect(listed).toEqual(
+      KNOWN_FEATURE_FLAGS.map(({ key }) => ({ key, tenant: null, effective: false })),
+    );
 
     const turnOn = await adminPost(
       app,

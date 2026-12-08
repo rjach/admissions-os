@@ -130,7 +130,8 @@ export const en = {
     'I agree to my information being sent and stored outside Nepal, including in Australia.',
   'consent.abroad.description':
     'Required, and asked separately. The notice above says where your information goes and why.',
-  'consent.ai.label': 'I agree to AI reading of my documents, to help staff check them.',
+  'consent.ai.label':
+    'I agree to AI reading of my documents and of my WhatsApp messages with the consultancy, to help staff check documents and draft replies.',
   'consent.ai.description':
     'Optional. Staff check everything it finds and make every decision. Saying no does not stop the service. Staff check your documents by hand instead.',
   'consent.required': 'Tick this to continue.',
@@ -454,6 +455,8 @@ export const en = {
   'privacy.held.receipts': 'Receipts',
   'privacy.held.applications': 'Applications',
   'privacy.held.messages': 'Messages',
+  'privacy.held.whatsappConversations': 'WhatsApp conversations',
+  'privacy.held.whatsappMessages': 'WhatsApp messages',
   'privacy.held.dataRequests': 'Requests about your data',
   'privacy.held.yes': 'Held',
   'privacy.download': 'Download my data',
@@ -471,18 +474,18 @@ export const en = {
   'privacy.withdraw': 'Withdraw consent',
   'privacy.withdraw.title': 'Withdraw your consent?',
   'privacy.withdraw.description':
-    'AI reading of your documents stops. If your file has not reached the Documents step, it will not move on until you consent again. If it has, tell your counsellor what you want to happen next. Withdrawing does not delete information already held: to ask for deletion, send a request on this page.',
+    'AI reading of your documents and messages stops. If your file has not reached the Documents step, it will not move on until you consent again. If it has, tell your counsellor what you want to happen next. Withdrawing does not delete information already held: to ask for deletion, send a request on this page.',
   'privacy.withdraw.pending': 'Withdrawing',
   'privacy.withdraw.done': 'Consent withdrawn.',
   'privacy.withdraw.none': 'There is no consent to withdraw.',
   'privacy.ai.change': 'Change my AI reading choice',
-  'privacy.ai.stop.title': 'Stop AI reading of your documents?',
+  'privacy.ai.stop.title': 'Stop AI reading of your documents and messages?',
   'privacy.ai.stop.description':
-    'AI reading of your documents stops. Staff check your documents by hand instead. Your other choices stay as they are.',
+    'AI reading of your documents and messages stops. Staff check your documents and write their replies by hand instead. Your other choices stay as they are.',
   'privacy.ai.stop.confirm': 'Stop AI reading',
-  'privacy.ai.start.title': 'Agree to AI reading of your documents?',
+  'privacy.ai.start.title': 'Agree to AI reading of your documents and messages?',
   'privacy.ai.start.description':
-    'An AI service reads your documents to help staff find missing or mismatched details. Staff check everything it finds and make every decision. It is not used to train AI models. Your other choices stay as they are.',
+    'An AI service reads your documents to help staff find missing or mismatched details, and reads your WhatsApp messages with the consultancy to give staff reply drafts and summaries. Staff check everything it finds and make every decision. Nothing it drafts is sent automatically. It is not used to train AI models. Your other choices stay as they are.',
   'privacy.ai.start.confirm': 'Agree to AI reading',
   'privacy.ai.pending': 'Saving',
   'privacy.ai.done': 'Your AI reading choice is saved.',

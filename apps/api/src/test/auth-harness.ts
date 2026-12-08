@@ -3,6 +3,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { Logger } from 'pino';
 import type { AiGatewayDeps } from '../modules/ai';
 import { inviteMember } from '../modules/members';
+import type { WhatsAppSetup } from '../modules/messaging';
 import { createSessionResolver, type SessionResolver } from '../platform/auth/session';
 import { SESSION_COOKIE_NAME } from '../platform/auth/session-cookie';
 import { totpAt } from '../platform/auth/totp';
@@ -71,6 +72,8 @@ export async function buildAuthApp(
     ai?: AiGatewayDeps;
     /** The student portal. Default: served at PORTAL_ORIGIN, plain cookies, no code sender. */
     portal?: StudentPortalSetup;
+    /** WhatsApp. Default: off. */
+    whatsApp?: WhatsAppSetup;
   } = {},
 ): Promise<FastifyInstance> {
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
@@ -88,6 +91,7 @@ export async function buildAuthApp(
       webOrigin: WEB_ORIGIN,
       ...(options.ai ? { ai: options.ai } : {}),
       portal: options.portal ?? { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: null },
+      ...(options.whatsApp ? { whatsApp: options.whatsApp } : {}),
     }),
   });
 }

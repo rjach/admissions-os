@@ -71,6 +71,7 @@ Every screen and every data region handles all of these. A screen without them i
 - Fonts are self-hosted variable fonts from `@fontsource-variable`, served from our origin. Never a font CDN.
 - Works at 360px wide. Controls are 36px on a mouse and 44px on touch (`--control-h`).
 - Animate only `opacity` and `transform`. Respect the motion preference (already global).
+- The router restores the page scroll after each navigation renders. A screen that must open at a scroll position (a chat at its latest message) scrolls again after the router's `onRendered`, and its test asserts that scroll comes after `window.scrollTo`.
 - Every screen works in light and dark mode, with each accent, font, density, corner and text size. Check at least light and dark before calling a screen done.
 
 ## Performance budget

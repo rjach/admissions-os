@@ -22,6 +22,7 @@ import { readPaymentInstructions } from '../organisation';
 import { listOwnDataRequests } from './data-requests.service';
 import { listOwnMessagesForExport, readStaffMessageSummary } from './portal-messages.service';
 import { readOwnProfile } from './portal-profile.service';
+import { countWhatsAppHoldings, listWhatsAppMessagesForExport } from './whatsapp-records';
 
 /**
  * What the signed-in student reads about their own record: the home page,
@@ -158,6 +159,7 @@ export async function readOwnPrivacy(
 ): Promise<PortalPrivacy> {
   const byStudent = { where: { studentId } };
   const profile = await db.studentProfile.count(byStudent);
+  const whatsApp = await countWhatsAppHoldings(db, studentId);
   return {
     held: {
       contact: true,
@@ -177,6 +179,8 @@ export async function readOwnPrivacy(
       receipts: await db.receipt.count(byStudent),
       applications: await db.application.count(byStudent),
       messages: await db.portalMessage.count(byStudent),
+      whatsappConversations: whatsApp.conversations,
+      whatsappMessages: whatsApp.messages,
       dataRequests: await db.dataRequest.count(byStudent),
     },
     consent: await findLatestConsent(db, studentId),
@@ -195,7 +199,7 @@ export async function readOwnPrivacy(
  * The student's own data as JSON: contact (date of birth and passport only
  * as recorded or not), the profile with the visa history opened for the
  * student, consents, checklist statuses, agreements (metadata), invoices and
- * receipts, applications, messages and requests. The route audits it as
+ * receipts, applications, portal and WhatsApp messages, and requests. The route audits it as
  * `privacy.export`. Each list is capped; `truncated` says when one was cut.
  *
  * @throws AppError not_found when the student record has gone
@@ -217,6 +221,7 @@ export async function exportOwnData(
   const fees = await readOwnFeeRecords(db, studentId);
   const applications = await listOwnApplications(db, studentId);
   const messages = await listOwnMessagesForExport(db, studentId);
+  const whatsappMessages = await listWhatsAppMessagesForExport(db, studentId);
   const requests = await listOwnDataRequests(db, studentId, 'all');
   return {
     studentId,
@@ -243,7 +248,13 @@ export async function exportOwnData(
     receipts: fees.receipts,
     applications: applications.items,
     messages: messages.items,
+    whatsappMessages: whatsappMessages.items,
     dataRequests: requests.items,
-    truncated: fees.truncated || applications.truncated || messages.truncated || requests.truncated,
+    truncated:
+      fees.truncated ||
+      applications.truncated ||
+      messages.truncated ||
+      whatsappMessages.truncated ||
+      requests.truncated,
   };
 }

@@ -285,6 +285,8 @@ export const syntheticPrivacy: PortalPrivacy = {
     receipts: 1,
     applications: 2,
     messages: 4,
+    whatsappConversations: 1,
+    whatsappMessages: 6,
     dataRequests: 1,
   },
   consent: {
@@ -333,6 +335,7 @@ export const syntheticExport: PortalPrivacyExport = {
   receipts: [],
   applications: [],
   messages: [],
+  whatsappMessages: [],
   dataRequests: [],
   truncated: false,
 };

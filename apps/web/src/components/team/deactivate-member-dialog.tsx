@@ -78,7 +78,7 @@ export function DeactivateMemberDialog({
       <Field
         label="Give their work to"
         aside="Optional"
-        hint="Their students, open leads and open tasks move to this person. You can also do this later from the team list."
+        hint="Their students, open leads, open tasks and assigned WhatsApp conversations move to this person. You can also do this later from the team list."
       >
         <MemberPicker
           value={toMemberId}

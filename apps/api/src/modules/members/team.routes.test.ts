@@ -153,7 +153,13 @@ describe('POST /members/:memberId/reassign', () => {
       url: `/members/${RECORD}/reassign`,
       body: { toMemberId: OTHER_MEMBER },
     });
-    expect(response.json()).toEqual({ memberId: RECORD, students: 1, leads: 1, tasks: 0 });
+    expect(response.json()).toEqual({
+      memberId: RECORD,
+      students: 1,
+      leads: 1,
+      tasks: 0,
+      conversations: 0,
+    });
     expect(fake.tenant.student?.updateMany).toHaveBeenCalledWith({
       where: { id: { in: [STUDENT_A] } },
       data: { counsellorMemberId: OTHER_MEMBER },
@@ -174,6 +180,42 @@ describe('POST /members/:memberId/reassign', () => {
     });
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('moves the leaver’s assigned conversations, with one audit event each', async () => {
+    const CONVERSATION_A = '333333333333333333333333';
+    const fake = withWork(fakeWithMember(), 'counsellor');
+    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: CONVERSATION_A }]);
+    const response = await call(routesFor(fake), fake, actorAs('owner'), {
+      method: 'POST',
+      url: `/members/${RECORD}/reassign`,
+      body: { toMemberId: OTHER_MEMBER },
+    });
+    expect(response.json()).toMatchObject({ conversations: 1 });
+    expect(fake.tenant.conversation?.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [CONVERSATION_A] } },
+      data: { assignedMemberId: OTHER_MEMBER },
+    });
+    expect(auditActionsOf(fake.tenant)).toContain('conversation.assign');
+  });
+
+  it('refuses a target who cannot be assigned conversations when the leaver has some', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.membership?.findUnique?.mockImplementation((args: { where: { id: string } }) =>
+      Promise.resolve(
+        args.where.id === OTHER_MEMBER
+          ? { id: OTHER_MEMBER, role: 'documentation_officer', status: 'active', branchIds: [] }
+          : { id: RECORD },
+      ),
+    );
+    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: '333333333333333333333333' }]);
+    const response = await call(routesFor(fake), fake, actorAs('owner'), {
+      method: 'POST',
+      url: `/members/${RECORD}/reassign`,
+      body: { toMemberId: OTHER_MEMBER },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(fake.tenant.conversation?.updateMany).not.toHaveBeenCalled();
   });
 
   it('refuses moving work to the same person', async () => {

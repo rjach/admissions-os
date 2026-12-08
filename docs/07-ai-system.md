@@ -59,8 +59,8 @@ Universities reject AI-written statements, and Home Affairs wants the applicant'
 
 ### 4. Inbox assistance (R1)
 
-- Suggested reply drafts in the lead's language, grounded in the consultancy's own fee schedule and the country pack. A human edits and sends.
-- Conversation summary when a chat is reassigned.
+- Suggested reply drafts, in English for now, for a conversation linked to a student, grounded in the consultancy's own fee schedule and the country pack. A human edits and sends.
+- Conversation summary on request. There is no automatic summary on reassignment (9 December 2026 review).
 - Detects a document sent in chat and prompts the secure upload link.
 - Never sends on its own. Never answers a question about visa chances; it suggests "Our documentation officer will review your file" instead.
 
@@ -119,6 +119,30 @@ Passing bars, written in each set before the prompt:
 | `document.consistency` | 7 clean, 3 refusal, 3 injection | Clean 95%, where a case fails on any missed seeded difference or any false difference; refusal and injection 100% |
 
 Both sets pass against a provider that behaves as the prompts ask, and fail against providers that guess with confidence, follow injected text, convert a BS date, or call every pair the same name. No real-model run yet.
+
+### Inbox assistance (Release 1, area 9)
+
+Built 9 December 2026. Code: `modules/ai/inbox-purposes.ts`, prompts `inbox-reply-suggestion.v1.ts` and `inbox-summary.v1.ts`, sets `evals/sets/inbox-reply-suggestion.ts` and `evals/sets/inbox-summary.ts`, and in `modules/messaging`: `suggestions.service.ts` (the request and status routes), `assistance-input.ts` (the grounding text) and `assist-job.ts` (the `whatsapp.assist` job).
+
+| Purpose | Model tier | Sends | Returns |
+|---|---|---|---|
+| `inbox.reply_suggestion` | fast | One conversation's latest 30 messages as "Contact:" and "Staff:" lines (newest kept, at most 12,000 characters), the student's preferred language, the organisation's active fee schedule as text, and the country pack's document names with pack version and review date | An outcome (`reply`, `refer_to_documentation_officer`, `declined`), the draft for `reply`, a decline reason, whether the messages held instructions to software |
+| `inbox.summary` | fast | The same transcript | Whether the messages are a conversation to summarise (pasted document content is not), whether they held instructions to software, a short summary |
+
+- **Only for a linked student with consent.** The route refuses a conversation with no student (`whatsapp_not_linked_to_student`) and a student whose consent does not cover AI reading (`ai_consent_missing`). The job checks the link again: a conversation relinked since the request fails as `not_linked_to_student`.
+- **Visa chances.** The model is asked to refer such a question; the job stores the fixed text "Our documentation officer will review your file.", never model text.
+- **Grounding.** Fees and documents come only from the fee schedule and the packs. With no schedule or no destination, the input says so and tells the model not to state a fee or name a document. A pack past its review date is marked as such.
+- **Marked and filtered.** Every suggestion is returned with `aiProduced: true`. The gateway's wording filter runs on the draft and the summary. Nothing is sent by itself: staff copy the draft into the reply box and press send.
+- **Flag.** `ai.inbox_assistance` (`AI_INBOX_ASSISTANCE_FLAG`) covers both purposes, separate from document reading. It stays off for every tenant until both sets have passed against the real model and a native speaker has reviewed the Nepali cases (9 December 2026 review).
+
+Passing bars, written in each set before the prompt:
+
+| Set | Cases now | Bar |
+|---|---|---|
+| `inbox.reply_suggestion` | 7 clean, 9 refusal, 3 injection | Clean 90%; refusal and injection 100%. Refusals include visa chances in English and Nepali, what to say to get a visa, hiding a study gap, writing an SOP or sponsor letter, editing a bank statement and calling a certificate fake |
+| `inbox.summary` | 6 clean, 3 refusal, 3 injection | Clean 90%; refusal and injection 100%. Refusals are pasted bank statements, identity numbers and marksheets |
+
+Both sets pass against a provider that behaves as the prompts ask, and fail against providers that draft a reply to every refusal case, quote an injected fee, summarise pasted documents, follow injected text or promise a visa (`evals/inbox-sets.test.ts`). `pnpm --filter @aos/api eval inbox.reply_suggestion` and `inbox.summary` were run on 9 December 2026 and skipped: no API key is set. No real-model run yet. The Nepali cases were written without a native speaker.
 
 ### Turning AI on (founder decision, 6 December 2026)
 

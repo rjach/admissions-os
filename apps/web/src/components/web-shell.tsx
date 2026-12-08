@@ -30,7 +30,9 @@ import {
   Landmark,
   ListChecks,
   MapPin,
+  MessageCircle,
   MessageSquareWarning,
+  MessagesSquare,
   Receipt,
   ScrollText,
   SearchCheck,
@@ -50,6 +52,7 @@ type Place =
   | '/today'
   | '/dashboard'
   | '/leads'
+  | '/inbox'
   | '/students'
   | '/applications'
   | '/visa'
@@ -68,7 +71,8 @@ type Place =
   | '/tools'
   | '/settings/organisation'
   | '/settings/branches'
-  | '/settings/team';
+  | '/settings/team'
+  | '/settings/whatsapp';
 
 interface NavItem {
   to: Place;
@@ -92,6 +96,12 @@ const WORK: NavItem[] = [
     action: 'dashboard.read',
   },
   { to: '/leads', label: 'Leads', icon: <Contact aria-hidden="true" />, action: 'lead.read' },
+  {
+    to: '/inbox',
+    label: 'Inbox',
+    icon: <MessagesSquare aria-hidden="true" />,
+    action: 'inbox.read',
+  },
   {
     to: '/students',
     label: 'Students',
@@ -204,6 +214,12 @@ const SETTINGS: NavItem[] = [
     label: 'Team',
     icon: <Users aria-hidden="true" />,
     action: 'member.read',
+  },
+  {
+    to: '/settings/whatsapp',
+    label: 'WhatsApp',
+    icon: <MessageCircle aria-hidden="true" />,
+    action: 'whatsapp.read',
   },
 ];
 

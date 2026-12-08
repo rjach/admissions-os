@@ -42,10 +42,10 @@ function fakeConsents(latest: unknown) {
 }
 
 describe('createAiConsentCheck', () => {
-  const ask = (latest: unknown, orgId = ORG_A) => {
+  const ask = (latest: unknown, orgId = ORG_A, purposeId = 'document.extract') => {
     const { db } = fakeConsents(latest);
     return runWithContext({ requestId: 'r', actor: JOB_ACTOR }, () =>
-      createAiConsentCheck(db)({ orgId, studentId: STUDENT }),
+      createAiConsentCheck(db)({ orgId, studentId: STUDENT, purposeId }),
     );
   };
 
@@ -66,10 +66,51 @@ describe('createAiConsentCheck', () => {
     expect(await ask(record(), ORG_B)).toBe(false);
   });
 
+  it.each(['2026-12-08.draft-1', '2026-12-08.draft-2', '2026-12-09.draft-3'])(
+    'still counts a consent to notice %s for reading documents',
+    async (noticeVersion) => {
+      expect(await ask(record({ noticeVersion }))).toBe(true);
+    },
+  );
+
+  it.each([
+    ['inbox.reply_suggestion', '2026-12-08.draft-1'],
+    ['inbox.reply_suggestion', '2026-12-08.draft-2'],
+    ['inbox.summary', '2026-12-08.draft-2'],
+  ])(
+    'refuses %s under notice %s, which did not ask about messages',
+    async (purposeId, noticeVersion) => {
+      expect(await ask(record({ noticeVersion }), ORG_A, purposeId)).toBe(false);
+    },
+  );
+
+  it.each(['inbox.reply_suggestion', 'inbox.summary'])(
+    'allows %s with AI reading ticked under the notice that asked about messages',
+    async (purposeId) => {
+      expect(await ask(record({ noticeVersion: '2026-12-09.draft-3' }), ORG_A, purposeId)).toBe(
+        true,
+      );
+    },
+  );
+
+  it('refuses a message purpose under draft-3 without the AI reading tick', async () => {
+    expect(
+      await ask(
+        record({ noticeVersion: '2026-12-09.draft-3', aiReadingAccepted: false }),
+        ORG_A,
+        'inbox.summary',
+      ),
+    ).toBe(false);
+  });
+
+  it('refuses any purpose under a notice version it does not know', async () => {
+    expect(await ask(record({ noticeVersion: '2099-01-01.unknown' }))).toBe(false);
+  });
+
   it('reads the latest record of that student only', async () => {
     const { db, consentRecord } = fakeConsents(record());
     await runWithContext({ requestId: 'r', actor: JOB_ACTOR }, () =>
-      createAiConsentCheck(db)({ orgId: ORG_A, studentId: STUDENT }),
+      createAiConsentCheck(db)({ orgId: ORG_A, studentId: STUDENT, purposeId: 'document.extract' }),
     );
     expect(consentRecord.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { studentId: STUDENT }, orderBy: { id: 'desc' } }),

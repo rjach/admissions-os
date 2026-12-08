@@ -2,6 +2,7 @@ import {
   ChangePortalLanguageBodySchema,
   CreateDataRequestBodySchema,
   DataRequestChangeResultSchema,
+  DataRequestDecisionResultSchema,
   DataRequestDecisionBodySchema,
   DataRequestListQuerySchema,
   DataRequestParamsSchema,
@@ -400,7 +401,7 @@ export function staffRecordRoutes(dependencies: StaffRecordDependencies): Regist
       url: '/data-requests/:dataRequestId/decide',
       action: 'data_request.manage',
       input: { params: DataRequestParamsSchema, body: DataRequestDecisionBodySchema },
-      output: DataRequestChangeResultSchema,
+      output: DataRequestDecisionResultSchema,
       audit: { action: 'data_request.decide', resource: dataRequestResource },
       handler: async ({ db, actor, params, body }) =>
         decideDataRequest(

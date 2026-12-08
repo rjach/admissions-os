@@ -37,7 +37,7 @@ const TICK_OPTIONS = [
   },
   {
     value: 'ai',
-    label: 'AI reading of their documents',
+    label: 'AI reading of their documents and WhatsApp messages',
     description: 'Optional. Leave it unticked if the form does not have it ticked.',
   },
 ] as const;

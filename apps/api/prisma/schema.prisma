@@ -322,6 +322,18 @@ enum SignatureMethod {
   portal_acceptance
 }
 
+/// One opt-in or opt-out on a conversation, as staff recorded it. Appended, never changed.
+type OptInEvent {
+  /// `opt_in` or `opt_out`.
+  kind               String
+  /// How the contact agreed. Null for an opt-out.
+  source             OptInSource?
+  /// When the contact agreed, as staff recorded it. Null for an opt-out.
+  agreedAt           DateTime?
+  recordedByMemberId String       @db.ObjectId
+  recordedAt         DateTime
+}
+
 /// A country pack a record was built from. Packs change; the record keeps what it used.
 type PackVersionUsed {
   code       String
@@ -913,6 +925,8 @@ model Student {
   // Documentation officer scope and /today files.
   @@index([orgId, documentationOfficerMemberId, stage, id])
   @@index([orgId, stage, id])
+  // A WhatsApp message is linked to the student with the sender's number (area 9).
+  @@index([orgId, phoneKey])
   @@map("students")
 }
 
@@ -2570,6 +2584,9 @@ type ProfileSponsor {
   relationship String
   /// classification: personal. As written.
   phone        String
+  /// classification: personal. The last ten digits of `phone`, written on save, so a WhatsApp
+  /// message from a sponsor can be linked to the student. Unset on entries saved before it existed.
+  phoneKey     String?
 }
 
 /// One completed or current level of education, as the student gives it.
@@ -2647,6 +2664,8 @@ model StudentProfile {
   updatedAt                DateTime           @updatedAt
 
   @@unique([orgId, studentId])
+  // The inbound WhatsApp job: a message from a sponsor's number links to their student.
+  @@index([orgId, sponsors.phoneKey])
   @@map("student_profiles")
 }
 
@@ -2725,4 +2744,399 @@ model DataRequest {
   // One student's requests.
   @@index([orgId, studentId, id])
   @@map("data_requests")
+}
+
+// ---------- WhatsApp inbox (Release 1, area 9) ----------
+
+/// Mirrors CHANNEL_ACCOUNT_STATUSES in @aos/shared.
+enum ChannelAccountStatus {
+  connected
+  disconnected
+}
+
+/// A WhatsApp number connected through Embedded Signup. The webhook accepts events only for a
+/// connected number of the organisation in the callback path. Retention: while the
+/// organisation is a customer; the token is cleared on disconnect.
+model ChannelAccount {
+  id                     String               @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String               @db.ObjectId
+  /// classification: internal. The office whose enquiries arrive on this number: new leads go there.
+  branchId               String               @db.ObjectId
+  /// classification: internal. Meta's WhatsApp Business Account ID.
+  wabaId                 String
+  /// classification: internal. Meta's ID for the number; webhook events name it.
+  phoneNumberId          String
+  /// classification: internal. The consultancy's own number as Meta formats it.
+  displayNumber          String
+  /// classification: internal. The business name Meta verified.
+  verifiedName           String?
+  /// classification: secret. The business's access token, sealed with WHATSAPP_TOKEN_KEY.
+  /// Unset once disconnected.
+  tokenSealed            String?
+  /// classification: internal
+  status                 ChannelAccountStatus
+  /// classification: internal
+  connectedByMemberId    String               @db.ObjectId
+  connectedAt            DateTime
+  /// classification: internal
+  disconnectedByMemberId String?              @db.ObjectId
+  disconnectedAt         DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  // The webhook's lookup by Meta's number ID; reconnecting the same number updates its row.
+  @@unique([orgId, phoneNumberId])
+  @@map("channel_accounts")
+}
+
+/// Mirrors WHATSAPP_CONNECT_STATUSES in @aos/shared.
+enum WhatsAppConnectStatus {
+  /// State issued; waiting for the owner to finish Meta's dialog.
+  started
+  /// Code received; the `whatsapp.connect` job is exchanging it.
+  queued
+  connected
+  failed
+}
+
+/// One press of Connect: the single-use OAuth state and, once Meta returns, the code for the
+/// connect job. Retention: 30 days. Not enforced until the retention service exists.
+model WhatsAppConnectAttempt {
+  id                String                @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String                @db.ObjectId
+  /// classification: secret. SHA-256 of the state sent to Meta.
+  stateHash         String
+  /// classification: secret. SHA-256 of a label and the session cookie that started it.
+  sessionBinding    String
+  /// classification: internal. The person who pressed Connect; only they can complete it.
+  userId            String                @db.ObjectId
+  /// classification: internal
+  startedByMemberId String                @db.ObjectId
+  /// classification: internal. The office new leads from the number go to.
+  branchId          String                @db.ObjectId
+  /// classification: internal
+  status            WhatsAppConnectStatus @default(started)
+  expiresAt         DateTime
+  /// When the state was used. Single use.
+  usedAt            DateTime?
+  /// classification: secret. Meta's code, sealed with WHATSAPP_TOKEN_KEY; unset after the exchange.
+  codeSealed        String?
+  /// classification: internal. A plain failure code, never Meta's message.
+  errorCode         String?
+  /// classification: internal. Numbers connected by this attempt.
+  connectedCount    Int                   @default(0)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  // Completing finds the attempt by its state.
+  @@unique([orgId, stateHash])
+  // The latest attempt, for the settings screen.
+  @@index([orgId, id])
+  @@map("whatsapp_connect_attempts")
+}
+
+/// One accepted webhook delivery for one connected number, waiting for `whatsapp.inbound`.
+/// Retention: the sealed batch is cleared when processed; the row 30 days. Not enforced until
+/// the retention service exists.
+model WhatsAppWebhookEvent {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId            String    @db.ObjectId
+  /// classification: internal
+  channelAccountId String    @db.ObjectId
+  /// classification: personal. The messages and statuses (IDs, sender, type, text), sealed with
+  /// the field key. Unset once processed.
+  batchSealed      String?
+  /// classification: internal
+  messageCount     Int
+  /// classification: internal
+  statusCount      Int
+  receivedAt       DateTime
+  processedAt      DateTime?
+
+  // The retention service removes rows 30 days after they arrived.
+  @@index([orgId, receivedAt])
+  @@map("whatsapp_webhook_events")
+}
+
+/// Mirrors CONVERSATION_STATUSES in @aos/shared.
+enum ConversationStatus {
+  open
+  closed
+}
+
+/// Mirrors OPT_IN_SOURCES in @aos/shared. How the contact agreed to template messages.
+enum OptInSource {
+  in_person
+  phone_call
+  paper_form
+  website_form
+  whatsapp_message
+  other
+}
+
+/// One contact's chat with one connected number. Retention: with the lead or student it is
+/// linked to; unlinked, 24 months after the last message. Not enforced until the retention
+/// service exists.
+model Conversation {
+  id                      String             @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                   String             @db.ObjectId
+  /// classification: internal
+  channelAccountId        String             @db.ObjectId
+  /// classification: personal. The contact's WhatsApp ID (country code and number, digits).
+  contactWaId             String
+  /// classification: personal. `+` and the WhatsApp ID.
+  contactPhone            String
+  /// classification: personal. The name the contact set in WhatsApp; not a document name.
+  profileName             String?
+  /// classification: internal
+  leadId                  String?            @db.ObjectId
+  /// classification: internal
+  studentId               String?            @db.ObjectId
+  /// classification: internal
+  assignedMemberId        String?            @db.ObjectId
+  /// The last message from the contact: free-form replies are allowed for 24 hours after it.
+  lastInboundAt           DateTime?
+  /// classification: internal. Inbox order.
+  lastMessageAt           DateTime
+  /// When the contact agreed to template messages, recorded by staff. Unset by an opt-out:
+  /// templates outside the window need it.
+  optInAt                 DateTime?
+  /// classification: internal. Kept after an opt-out.
+  optInSource             OptInSource?
+  /// classification: internal. Kept after an opt-out: the history below says it ended.
+  optInRecordedByMemberId String?            @db.ObjectId
+  /// classification: internal. Every opt-in and opt-out, oldest first. Append-only: the
+  /// fields above are the current state, this is the evidence.
+  optInHistory            OptInEvent[]
+  /// classification: internal
+  status                  ConversationStatus @default(open)
+  /// classification: internal. Messages from the contact nobody has opened yet.
+  unreadCount             Int                @default(0)
+  /// classification: internal. A document or image arrived in chat: prompt the upload link.
+  documentReceived        Boolean            @default(false)
+  /// classification: internal. The last time staff cleared that prompt without sending the link:
+  /// why (DOCUMENT_HANDLED_REASONS, or null when none was given), who and when.
+  documentHandledReason     String?
+  /// classification: internal
+  documentHandledByMemberId String?          @db.ObjectId
+  documentHandledAt         DateTime?
+  /// classification: internal. The type of the contact's newest message, so the list can say
+  /// a voice message or a document arrived. Unset before the first inbound message.
+  lastInboundType         MessageType?
+  /// classification: internal. The newest message is from the contact: nobody has answered it.
+  /// Set by an inbound message, cleared by a message staff send. Not set on conversations
+  /// written before this field existed until their next message.
+  awaitingReply           Boolean            @default(false)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  // The inbound job's lookup: one conversation per contact per number.
+  @@unique([orgId, channelAccountId, contactWaId])
+  // The inbox list, newest activity first: everything, or by number for an office.
+  @@index([orgId, status, lastMessageAt, id])
+  // The inbox list: mine, and unassigned.
+  @@index([orgId, assignedMemberId, status, lastMessageAt, id])
+  // The needs-reply view: open, waiting for an answer, oldest wait first.
+  @@index([orgId, status, awaitingReply, lastInboundAt, id])
+  // A student's conversations: counsellor scope, the privacy page, the data download, deletion.
+  @@index([orgId, studentId])
+  @@map("conversations")
+}
+
+/// Mirrors MESSAGE_DIRECTIONS in @aos/shared.
+enum MessageDirection {
+  inbound
+  outbound
+}
+
+/// Mirrors MESSAGE_TYPES in @aos/shared.
+enum MessageType {
+  text
+  template
+  document
+  image
+  audio
+  other
+}
+
+/// Mirrors DELIVERY_STATES in @aos/shared. Outbound only; moves forward only.
+enum DeliveryState {
+  /// Saved when a person pressed send; the `whatsapp.send` job has not sent it yet.
+  queued
+  sent
+  delivered
+  read
+  failed
+}
+
+/// One WhatsApp message. Retention: text 24 months, then deleted with the metadata kept.
+/// Not enforced until the retention service exists.
+model Message {
+  id                 String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String           @db.ObjectId
+  /// classification: internal
+  conversationId     String           @db.ObjectId
+  /// classification: internal
+  direction          MessageDirection
+  /// classification: internal
+  type               MessageType
+  /// classification: personal. Retention 24 months.
+  text               String?
+  /// classification: internal
+  templateName       String?
+  /// classification: internal
+  templateLanguage   String?
+  /// classification: personal. A template's variables in order, as staff typed them. Kept with the
+  /// text (24 months); the send job reads them.
+  templateParameters String[]
+  /// classification: internal. Meta's message ID (`wamid...`). One message per ID: replays are skipped.
+  /// An outbound message holds `pending:<random>` until the send job records Meta's ID.
+  metaMessageId      String
+  /// When the contact sent it (Meta's time) or when we sent it.
+  sentAt             DateTime
+  /// classification: internal. Outbound only.
+  deliveryState      DeliveryState?
+  /// classification: internal. Meta's numeric error code for a failed delivery.
+  deliveryErrorCode  Int?
+  /// classification: internal. Why the send job could not send it (SEND_FAILURES), never Meta's text.
+  sendFailureCode    String?
+  deliveryUpdatedAt  DateTime?
+  /// classification: internal. The colleague who sent an outbound message.
+  sentByMemberId     String?          @db.ObjectId
+  /// classification: internal. The ready reply suggestion of this conversation an outbound text
+  /// started from, when the sender used one. Checked through the tenant client before it is stored.
+  fromSuggestionId   String?          @db.ObjectId
+  /// classification: internal. Documents and images: the type Meta reported. The file is not downloaded.
+  mediaMimeType      String?
+  /// classification: internal. When Meta gives it.
+  mediaSizeBytes     Int?
+  createdAt          DateTime         @default(now())
+
+  // Dedupe on Meta's ID, and delivery status updates by it.
+  @@unique([orgId, metaMessageId])
+  // A conversation's messages, newest first.
+  @@index([orgId, conversationId, sentAt, id])
+  @@map("messages")
+}
+
+/// Mirrors TEMPLATE_CATEGORIES in modules/messaging.
+enum MessageTemplateCategory {
+  marketing
+  utility
+  authentication
+  other
+}
+
+/// Mirrors TEMPLATE_STATUSES in modules/messaging.
+enum MessageTemplateStatus {
+  approved
+  pending
+  rejected
+  paused
+  disabled
+  other
+}
+
+/// A template as Meta listed it when the owner last pressed Sync. Retention: while the
+/// organisation is a customer.
+model MessageTemplate {
+  id             String                  @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String                  @db.ObjectId
+  /// classification: internal
+  wabaId         String
+  /// classification: internal
+  name           String
+  /// classification: internal. Meta's code, for example en_US.
+  language       String
+  /// classification: internal
+  category       MessageTemplateCategory
+  /// classification: internal
+  status         MessageTemplateStatus
+  /// classification: internal. The body with `{{1}}` placeholders: the consultancy's own wording.
+  bodyText       String?
+  /// classification: internal. How many `{{n}}` variables the body has. Unset on rows synced
+  /// before it existed, read as none.
+  parameterCount Int?
+  /// classification: internal. Kinds of banned wording (WORDING_CATEGORIES) the claims check
+  /// found in bodyText at the last sync. Empty when none, or on rows synced before it existed.
+  wordingWarning String[]
+  syncedAt       DateTime
+
+  // Sync replaces each template by WABA, name and language.
+  @@unique([orgId, wabaId, name, language])
+  // Settings lists a number's templates by name, then ID, a page at a time.
+  @@index([orgId, wabaId, name, id])
+  @@map("message_templates")
+}
+
+/// An internal note on a conversation. Immutable: corrections are new notes. Retention: with
+/// the conversation. Not enforced until the retention service exists.
+model ConversationNote {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String   @db.ObjectId
+  /// classification: internal
+  conversationId String   @db.ObjectId
+  /// classification: personal. Free text; can name people.
+  text           String
+  /// classification: internal
+  authorMemberId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  // A conversation's notes, newest first.
+  @@index([orgId, conversationId, id])
+  @@map("conversation_notes")
+}
+
+enum InboxSuggestionKind {
+  reply
+  summary
+}
+
+enum InboxSuggestionStatus {
+  queued
+  ready
+  failed
+}
+
+/// One AI suggestion on a conversation: a reply draft or a summary (docs/07-ai-system.md,
+/// feature 4). Never sent by itself: staff copy it into the compose box, edit it and press send.
+model InboxSuggestion {
+  id                  String                @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String                @db.ObjectId
+  /// classification: internal
+  conversationId      String                @db.ObjectId
+  /// classification: internal. The student whose consent covered the call.
+  studentId           String                @db.ObjectId
+  /// classification: internal
+  kind                InboxSuggestionKind
+  /// classification: internal
+  status              InboxSuggestionStatus @default(queued)
+  /// classification: internal. One of INBOX_SUGGESTION_OUTCOMES.
+  outcome             String?
+  /// classification: personal. The draft or summary, AI-produced except the fixed referral
+  /// sentence. Can name people. Retention 30 days.
+  text                String?
+  /// classification: internal. One of INBOX_SUGGESTION_DECLINE_REASONS.
+  declineReason       String?
+  /// classification: internal. The conversation held text addressed to an AI.
+  instructionsFound   Boolean               @default(false)
+  /// classification: internal. One of INBOX_SUGGESTION_FAILURES.
+  failureCode         String?
+  /// classification: internal
+  aiRunId             String?               @db.ObjectId
+  /// classification: internal
+  requestedByMemberId String                @db.ObjectId
+  /// classification: internal. How many messages the model read.
+  messagesRead        Int                   @default(0)
+  /// classification: internal. The country packs a reply draft was grounded in, with their
+  /// review state when it ran. Empty for a summary.
+  packVersions        PackVersionUsed[]
+  createdAt           DateTime              @default(now())
+  completedAt         DateTime?
+
+  // The retention service removes rows 30 days after they were made.
+  @@index([orgId, createdAt])
+  // A student's suggestions, counted for a deletion decision.
+  @@index([orgId, studentId])
+  @@map("inbox_suggestions")
 }
