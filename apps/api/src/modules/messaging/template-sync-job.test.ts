@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fakeJobRun } from '../../test/fake-job-context';
 import { auditActionsOf, flexibleFakeDatabase } from '../../test/fake-tenant';
 import { ORG } from '../../test/route-contract';
@@ -68,6 +68,42 @@ describe('whatsapp.template_sync', () => {
     });
     expect(completeIn).toHaveBeenCalledOnce();
     expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp.template_sync']);
+  });
+
+  it('stores the kinds of banned wording found in each body, and none for a clean body', async () => {
+    const { fake, gateway, run } = setUp();
+    vi.spyOn(gateway, 'listTemplates').mockResolvedValue([
+      {
+        name: 'synthetic_offer',
+        language: 'en_US',
+        category: 'marketing',
+        status: 'approved',
+        bodyText: 'Enrol by Friday and get a free laptop. Your visa is guaranteed.',
+        parameterCount: 0,
+      },
+      {
+        name: 'synthetic_clean',
+        language: 'en_US',
+        category: 'utility',
+        status: 'approved',
+        bodyText: 'Hello {{1}}, your counsellor will call you.',
+        parameterCount: 1,
+      },
+      {
+        name: 'synthetic_no_body',
+        language: 'en_US',
+        category: 'utility',
+        status: 'approved',
+        bodyText: null,
+        parameterCount: 0,
+      },
+    ]);
+    await run();
+    const warnings = (fake.tenant.messageTemplate?.upsert?.mock.calls ?? []).map(
+      (call: unknown[]) =>
+        (call[0] as { update: { wordingWarning: string[] } }).update.wordingWarning,
+    );
+    expect(warnings).toEqual([['promised_outcome', 'inducement'], [], []]);
   });
 
   it('removes this account’s templates Meta no longer lists', async () => {

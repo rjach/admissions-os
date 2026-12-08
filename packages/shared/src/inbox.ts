@@ -216,6 +216,21 @@ export const MESSAGE_TEMPLATE_STATUSES = [
   'other',
 ] as const;
 
+/**
+ * Kinds of wording we never send (`.claude/rules/claims-and-wording.md`). The
+ * API's wording filter reports these; a template whose body has any carries
+ * them as a warning.
+ */
+export const WORDING_CATEGORIES = [
+  'promised_outcome',
+  'outcome_prediction',
+  'migration_promise',
+  'inducement',
+  'accusation',
+  'authenticity_verdict',
+] as const;
+export type WordingCategory = (typeof WORDING_CATEGORIES)[number];
+
 export const MessageTemplateSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -226,6 +241,11 @@ export const MessageTemplateSchema = z.object({
   /** The body as Meta holds it, with `{{1}}` placeholders. Null when Meta gave none. */
   bodyText: z.nullable(z.string()),
   parameterCount: z.number(),
+  /**
+   * Kinds of banned wording found in the body at the last sync. Empty when none.
+   * A warning for the sender: the template is Meta's approved text and still sendable.
+   */
+  wordingWarning: z.array(z.enum(WORDING_CATEGORIES)),
   syncedAt: z.string(),
 });
 

@@ -605,6 +605,7 @@ describe('GET templates', () => {
         status: 'approved',
         bodyText: 'Hello {{1}}',
         parameterCount: 1,
+        wordingWarning: ['inducement', 'not-a-category'],
         syncedAt: NOW,
       },
     ]);
@@ -622,6 +623,7 @@ describe('GET templates', () => {
           status: 'approved',
           bodyText: 'Hello {{1}}',
           parameterCount: 1,
+          wordingWarning: ['inducement'],
           syncedAt: NOW.toISOString(),
         },
       ],

@@ -83,6 +83,7 @@ export const APPROVED_TEMPLATE = {
   status: 'approved',
   bodyText: 'Hello {{1}}, your appointment is on {{2}}.',
   parameterCount: 2,
+  wordingWarning: [],
   syncedAt: '2026-12-08T08:00:00.000Z',
 } as const;
 
@@ -96,6 +97,7 @@ export function suggestion(overrides: Partial<InboxSuggestion> = {}): InboxSugge
     declineReason: null,
     instructionsFound: false,
     failure: null,
+    packs: [],
     aiProduced: true,
     createdAt: '2026-12-09T08:01:00.000Z',
     ...overrides,

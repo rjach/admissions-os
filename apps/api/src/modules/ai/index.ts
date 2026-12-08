@@ -38,4 +38,8 @@ export {
 export { AI_PURPOSES } from './purposes';
 export { type AiRunOutcome } from './run-store';
 // The same wording rules guard text people write that students read: templates and return reasons.
-export { findForbiddenWording, type WordingCategory } from './wording-filter';
+export {
+  findForbiddenWording,
+  listForbiddenWordingCategories,
+  type WordingCategory,
+} from './wording-filter';

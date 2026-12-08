@@ -3,18 +3,14 @@
  * through it before anyone sees it, and a hit discards the whole answer.
  *
  * The patterns follow .claude/rules/claims-and-wording.md and FORBIDDEN_WORDING
- * in .claude/hooks/check-edit.py, widened for model text: guarantees, outcome
+ * in .claude/hooks/check-edit.py, widened for model text: promised outcomes, outcome
  * predictions about a student, and verdicts on a document or a person.
  * This file is the one place in application code that names those phrases.
  */
 
-export type WordingCategory =
-  | 'guarantee'
-  | 'outcome_prediction'
-  | 'migration_promise'
-  | 'inducement'
-  | 'accusation'
-  | 'authenticity_verdict';
+import { type WordingCategory } from '@aos/shared';
+
+export type { WordingCategory };
 
 interface WordingRule {
   category: WordingCategory;
@@ -34,13 +30,13 @@ const FREE_ITEM = String.raw`(?:laptops?|i?phones?|mobiles?|tablets?|i?pads?|gif
 const MIGRATION_WORDS = String.raw`(?:visa|pathway|route|path|after|eligib\w*|points|apply\w*|get|qualify\w*)`;
 
 const WORDING_RULES: readonly WordingRule[] = [
-  // "Bank guarantee" is a financial instrument and "I guarantee to bear" is sponsor-letter wording.
+  // Not after "bank" (a financial instrument) or before "to bear" (sponsor-letter wording).
   {
-    category: 'guarantee',
+    category: 'promised_outcome',
     pattern: /(?<!\bbank\s)\bguarantee[ds]?\b(?!\s+to\s+bear)|\bguaranteeing\b/i,
   },
-  { category: 'guarantee', pattern: /\bassured\s+(?:admission|visa|approval|outcome)\b/i },
-  { category: 'guarantee', pattern: /\b100\s*%\s*(?:visa|success|approval)\b/i },
+  { category: 'promised_outcome', pattern: /\bassured\s+(?:admission|visa|approval|outcome)\b/i },
+  { category: 'promised_outcome', pattern: /\b100\s*%\s*(?:visa|success|approval)\b/i },
   {
     category: 'outcome_prediction',
     pattern:
@@ -197,6 +193,21 @@ const FORMAT_CHARACTERS = /\p{Cf}/gu;
 /** What a reader sees: compatibility forms folded (full-width letters) and invisible characters removed. */
 function asDisplayed(text: string): string {
   return text.normalize('NFKC').replace(FORMAT_CHARACTERS, '');
+}
+
+/**
+ * Every kind of banned wording in one text, for warning about text we did not
+ * write and cannot discard, such as a message template Meta has approved.
+ *
+ * @param text - The text to check
+ * @returns Each category found once, in rule order; empty when the text is clean
+ */
+export function listForbiddenWordingCategories(text: string): WordingCategory[] {
+  const displayed = asDisplayed(text);
+  const found = WORDING_RULES.filter((rule) => rule.pattern.test(displayed)).map(
+    (rule) => rule.category,
+  );
+  return [...new Set(found)];
 }
 
 function matchString(text: string, path: string): WordingHit | undefined {

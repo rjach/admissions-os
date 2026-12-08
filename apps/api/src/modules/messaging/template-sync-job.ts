@@ -1,3 +1,4 @@
+import { listForbiddenWordingCategories } from '../ai';
 import { recordAudit, systemAuditActor } from '../../platform/audit/audit';
 import {
   handleJob,
@@ -16,7 +17,8 @@ import { openAccessToken } from './whatsapp-token';
  * `whatsapp.template_sync`: lists one number's templates at Meta, outside any
  * transaction, then replaces the synced copies of that account's templates in
  * one short transaction with its audit event. Templates Meta no longer lists
- * are removed; sent messages keep the template's name, not a reference.
+ * are removed; sent messages keep the template's name, not a reference. Each
+ * body is scanned for banned claims and the kinds found are stored as a warning.
  */
 
 type SyncContext = JobContext<JobPayload<'channelAccountId'>>;
@@ -58,6 +60,9 @@ async function store(
         status: template.status,
         bodyText: template.bodyText,
         parameterCount: template.parameterCount,
+        // Meta approved this text and staff may still send it; the warning tells them what we found.
+        wordingWarning:
+          template.bodyText === null ? [] : listForbiddenWordingCategories(template.bodyText),
         syncedAt: now,
       };
       await transaction.messageTemplate.upsert({

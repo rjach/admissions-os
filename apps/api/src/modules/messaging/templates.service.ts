@@ -1,3 +1,4 @@
+import { WORDING_CATEGORIES, type WordingCategory } from '@aos/shared';
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
@@ -15,6 +16,11 @@ import { replyWindow, templatesAllowed } from './reply-window';
 /** Meta's first page holds up to 100; this bounds the list and the sync's writes. */
 export const MAX_TEMPLATES_LISTED = 200;
 const PENDING_STATUSES = new Set(['queued', 'running']);
+const KNOWN_WORDING: ReadonlySet<string> = new Set(WORDING_CATEGORIES);
+
+function isWordingCategory(value: string): value is WordingCategory {
+  return KNOWN_WORDING.has(value);
+}
 
 const TEMPLATE_FIELDS = {
   id: true,
@@ -24,6 +30,7 @@ const TEMPLATE_FIELDS = {
   status: true,
   bodyText: true,
   parameterCount: true,
+  wordingWarning: true,
   syncedAt: true,
 } as const;
 
@@ -54,6 +61,9 @@ export async function listConversationTemplates(
     items: rows.map((row) => ({
       ...row,
       parameterCount: row.parameterCount ?? 0,
+      wordingWarning: row.wordingWarning.flatMap((category) =>
+        isWordingCategory(category) ? [category] : [],
+      ),
       syncedAt: row.syncedAt.toISOString(),
     })),
     templatesAllowed:

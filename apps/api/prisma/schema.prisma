@@ -3015,6 +3015,9 @@ model MessageTemplate {
   /// classification: internal. How many `{{n}}` variables the body has. Unset on rows synced
   /// before it existed, read as none.
   parameterCount Int?
+  /// classification: internal. Kinds of banned wording (WORDING_CATEGORIES) the claims check
+  /// found in bodyText at the last sync. Empty when none, or on rows synced before it existed.
+  wordingWarning String[]
   syncedAt       DateTime
 
   // Sync replaces each template by WABA, name and language.
