@@ -331,6 +331,16 @@ export const RecordOptInBodySchema = z.strictObject({
 
 export type RecordOptInBody = z.infer<typeof RecordOptInBodySchema>;
 
+/** Why staff cleared the "a document arrived in chat" banner without sending the upload link. */
+export const DOCUMENT_HANDLED_REASONS = ['not_evidence', 'already_uploaded', 'other'] as const;
+
+/** `POST /inbox/conversations/:conversationId/document-handled`. */
+export const DocumentHandledBodySchema = z.strictObject({
+  reason: z.optional(z.enum(DOCUMENT_HANDLED_REASONS)),
+});
+
+export type DocumentHandledBody = z.infer<typeof DocumentHandledBodySchema>;
+
 export const ConversationChangeResultSchema = z.object({ conversationId: z.string() });
 
 /** `POST .../messages` and `POST .../upload-link`: the message, saved as `queued`. */

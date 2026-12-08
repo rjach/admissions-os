@@ -182,11 +182,12 @@ export const PERMISSIONS = {
   // 2026 review), so they can answer document questions where the student asks them.
   'inbox.read': INBOX_STAFF,
   // Send a reply, a template or the portal upload link. A named person presses send; audited.
+  // Also clears the "a document arrived" banner: whoever may send the link may say it is handled.
   'inbox.reply': INBOX_STAFF,
   // Add an internal note to a conversation.
   'inbox.note': INBOX_STAFF,
-  // Linking to a lead or student, recording opt-in, closing and reopening, marking a document
-  // in chat handled. Not documentation officers: they work on files, not enquiries.
+  // Linking to a lead or student, recording opt-in, closing and reopening. Not documentation
+  // officers: they work on files, not enquiries.
   'inbox.update': LEAD_STAFF,
   // Managers assign to anyone who works the inbox; a counsellor may only take an unassigned
   // conversation for themselves. The service applies that rule.

@@ -153,6 +153,15 @@ describeRouteContracts(routes, [
     readsRecord: true,
   },
   {
+    name: 'POST document-handled',
+    method: 'POST',
+    url: `${BASE}/document-handled`,
+    action: 'inbox.reply',
+    body: { reason: 'already_uploaded' },
+    invalid: { body: { reason: SYNTHETIC.passportNumber }, echo: SYNTHETIC.passportNumber },
+    readsRecord: true,
+  },
+  {
     name: 'POST notes',
     method: 'POST',
     url: `${BASE}/notes`,
@@ -812,6 +821,59 @@ describe('a documentation officer', () => {
     expect(
       refused.map((response) => response.json<{ error: { code: string } }>().error.code),
     ).toEqual(['forbidden', 'forbidden', 'forbidden', 'forbidden']);
+  });
+});
+
+describe('POST document-handled', () => {
+  const handled = (fake: Fake, body: unknown, role: Role = 'counsellor') =>
+    call(routes, fake, actorAs(role), {
+      method: 'POST',
+      url: `${BASE}/document-handled`,
+      body,
+    });
+
+  it('clears the document flag with the reason, who and when, and audits it', async () => {
+    const fake = withConversation();
+    fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 1 });
+    const response = await handled(fake, { reason: 'not_evidence' });
+    expect(response.json()).toEqual({ conversationId: RECORD });
+    expect(fake.tenant.conversation?.updateMany).toHaveBeenCalledWith({
+      where: { id: RECORD, documentReceived: true },
+      data: {
+        documentReceived: false,
+        documentHandledReason: 'not_evidence',
+        documentHandledByMemberId: ME,
+        documentHandledAt: NOW,
+      },
+    });
+    expect(auditActionsOf(fake.tenant)).toEqual(['conversation.document_handled']);
+  });
+
+  it('accepts no reason', async () => {
+    const fake = withConversation();
+    fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 1 });
+    await handled(fake, {});
+    expect(fake.tenant.conversation?.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ documentHandledReason: null }),
+      }),
+    );
+  });
+
+  it('lets a documentation officer clear it on their student’s conversation', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    fake.tenant.student?.findMany?.mockResolvedValue([{ id: STUDENT }]);
+    fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 1 });
+    const response = await handled(fake, {}, 'documentation_officer');
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('answers conflict when no document is waiting', async () => {
+    const fake = withConversation();
+    fake.tenant.conversation?.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await handled(fake, {});
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
   });
 });
 

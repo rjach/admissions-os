@@ -1,4 +1,9 @@
-import { can, type LinkConversationBody, type RecordOptInBody } from '@aos/shared';
+import {
+  can,
+  type DocumentHandledBody,
+  type LinkConversationBody,
+  type RecordOptInBody,
+} from '@aos/shared';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError } from '../../platform/errors';
 import { loadVisibleLead } from '../leads';
@@ -244,6 +249,39 @@ export async function setConversationStatus(
   });
   if (changed.count !== 1) {
     throw new AppError('conflict', `This conversation is already ${status}`, {
+      logContext: { conversationId },
+    });
+  }
+  return { conversationId: conversation.id };
+}
+
+/**
+ * Clears the "a document arrived in chat" prompt without sending the upload
+ * link, with the reason when given: the file was not evidence, or the student
+ * already uploaded it. Conditional, so a second press is a conflict, not a
+ * second record.
+ *
+ * @throws AppError not_found outside scope; conflict when no document is waiting
+ */
+export async function markDocumentHandled(
+  db: TenantTransaction,
+  viewer: InboxViewer,
+  conversationId: string,
+  body: DocumentHandledBody,
+  now: Date,
+): Promise<ConversationChange> {
+  const conversation = await loadVisibleConversation(db, viewer, conversationId);
+  const cleared = await db.conversation.updateMany({
+    where: { id: conversation.id, documentReceived: true },
+    data: {
+      documentReceived: false,
+      documentHandledReason: body.reason ?? null,
+      documentHandledByMemberId: viewer.memberId,
+      documentHandledAt: now,
+    },
+  });
+  if (cleared.count !== 1) {
+    throw new AppError('conflict', 'No document from this contact is waiting', {
       logContext: { conversationId },
     });
   }

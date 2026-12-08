@@ -8,6 +8,7 @@ import {
   ConversationSchema,
   ConversationTemplatesSchema,
   CreateConversationNoteBodySchema,
+  DocumentHandledBodySchema,
   InboxMessageSchema,
   InboxPageQuerySchema,
   InboxSuggestionSchema,
@@ -33,6 +34,7 @@ import {
   addConversationNote,
   assignConversation,
   linkConversation,
+  markDocumentHandled,
   recordOptIn,
   recordOptOut,
   setConversationStatus,
@@ -158,6 +160,16 @@ function sendRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
           requestId,
           portalOrigin,
         }),
+    }),
+    tenantRoute({
+      method: 'POST',
+      url: `${BASE}/document-handled`,
+      action: 'inbox.reply',
+      input: { params: ConversationParamsSchema, body: DocumentHandledBodySchema },
+      output: ConversationChangeResultSchema,
+      audit: { action: 'conversation.document_handled', resource: conversationResource },
+      handler: async ({ db, actor, params, body }) =>
+        markDocumentHandled(db, await viewerOf(db, actor), params.conversationId, body, clock()),
     }),
     tenantRoute({
       method: 'GET',
