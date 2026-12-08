@@ -309,6 +309,15 @@ export const syntheticPrivacy: PortalPrivacy = {
       decidedAt: null,
     },
   ],
+  decidedRequests: [
+    {
+      id: 'f0000000000000000000000b',
+      kind: 'deletion',
+      status: 'declined',
+      decisionNote: 'Synthetic note: these records are kept by law for now.',
+      decidedAt: '2026-11-27T09:00:00.000Z',
+    },
+  ],
 };
 
 export const syntheticExport: PortalPrivacyExport = {

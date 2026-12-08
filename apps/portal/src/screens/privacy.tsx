@@ -1,4 +1,9 @@
-import { PORTAL_TEXT_MAX_LENGTH, type DATA_REQUEST_KINDS, type PortalPrivacy } from '@aos/shared';
+import {
+  CONSENT_GIVEN_BY_PATH,
+  PORTAL_TEXT_MAX_LENGTH,
+  type DATA_REQUEST_KINDS,
+  type PortalPrivacy,
+} from '@aos/shared';
 import {
   Button,
   buttonVariants,
@@ -10,15 +15,30 @@ import {
 } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Download, ShieldOff } from 'lucide-react';
+import { Download, ScanText, ShieldOff } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { FormError, failedWith } from '@/components/form-error';
+import { FormError, failedWith, refusedOn } from '@/components/form-error';
 import { PortalPage, PortalSection } from '@/components/portal-page';
-import { t } from '@/i18n/t';
+import { t, type MessageKey } from '@/i18n/t';
 import { formatDate } from '@/lib/format';
+import { meQuery } from '@/lib/me-query';
 import { portalChanges, portalKeys, privacyQuery } from '@/lib/portal-api';
 
 type RequestKind = (typeof DATA_REQUEST_KINDS)[number];
+type Consent = NonNullable<PortalPrivacy['consent']>;
+type DecidedRequest = PortalPrivacy['decidedRequests'][number];
+
+/** One whole sentence per kind and decision, so a translation never joins fragments. */
+const DECIDED_TITLES = {
+  correction: {
+    done: 'privacy.decided.correction.done',
+    declined: 'privacy.decided.correction.declined',
+  },
+  deletion: {
+    done: 'privacy.decided.deletion.done',
+    declined: 'privacy.decided.deletion.declined',
+  },
+} as const satisfies Record<RequestKind, Record<'done' | 'declined', MessageKey>>;
 
 const KIND_OPTIONS: readonly { value: RequestKind; label: string }[] = [
   { value: 'correction', label: t('privacy.request.kind.correction') },
@@ -30,8 +50,9 @@ const EXPORT_FILE_PREFIX = 'student-portal-data-';
 const DAY_LENGTH = 10;
 
 /**
- * `/privacy`: what the consultancy holds, a copy of it to download, requests
- * to correct or delete, and withdrawing consent with what that stops.
+ * `/privacy`: what the consultancy holds, a copy of it to download, the
+ * consent with a change of the AI reading choice and withdrawal, requests to
+ * correct or delete, and the decisions on earlier requests.
  */
 export function PrivacyScreen() {
   const { data: privacy } = useSuspenseQuery(privacyQuery);
@@ -40,7 +61,7 @@ export function PrivacyScreen() {
       <Held held={privacy.held} />
       <DownloadData />
       <ConsentBlock consent={privacy.consent} />
-      <RequestForm openRequests={privacy.openRequests} />
+      <RequestForm openRequests={privacy.openRequests} decidedRequests={privacy.decidedRequests} />
     </PortalPage>
   );
 }
@@ -153,6 +174,7 @@ function ConsentBlock({ consent }: { consent: PortalPrivacy['consent'] }) {
         {withdraw.isSuccess ? (
           <FormMessage tone="success">{t('privacy.withdraw.done')}</FormMessage>
         ) : null}
+        {standing ? <AiReadingChoice consent={consent} /> : null}
         {standing ? (
           <Button
             variant="destructive-ghost"
@@ -196,7 +218,106 @@ function ConsentBlock({ consent }: { consent: PortalPrivacy['consent'] }) {
   );
 }
 
-function RequestForm({ openRequests }: { openRequests: PortalPrivacy['openRequests'] }) {
+/**
+ * Changes only the AI reading choice. The API records a new consent to the
+ * current notice with the same required ticks and giver, so it is offered
+ * only while the standing consent is to that notice.
+ */
+function AiReadingChoice({ consent }: { consent: Consent }) {
+  const queryClient = useQueryClient();
+  const { data: me } = useSuspenseQuery(meQuery);
+  const [confirming, setConfirming] = useState(false);
+  const turningOn = !consent.aiReadingAccepted;
+  const change = useMutation({
+    mutationFn: () => portalChanges.changeAiReading(turningOn),
+    onSuccess: () => setConfirming(false),
+    onSettled: () =>
+      Promise.all(
+        [portalKeys.privacy, portalKeys.me].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+
+  if (consent.noticeVersion !== me.consent.currentNoticeVersion) {
+    return <p className="text-muted-foreground">{t('privacy.ai.renewFirst')}</p>;
+  }
+
+  function failureText(): string | undefined {
+    if (failedWith(change.error, 'conflict')) return t('privacy.ai.conflict');
+    if (refusedOn(change.error, CONSENT_GIVEN_BY_PATH)) return t('privacy.ai.guardianRequired');
+    return undefined;
+  }
+
+  return (
+    <>
+      {change.isSuccess ? <FormMessage tone="success">{t('privacy.ai.done')}</FormMessage> : null}
+      <Button
+        variant="secondary"
+        className="justify-self-start"
+        onClick={() => {
+          change.reset();
+          setConfirming(true);
+        }}
+      >
+        <ScanText aria-hidden="true" />
+        {t('privacy.ai.change')}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        icon={<ScanText />}
+        title={turningOn ? t('privacy.ai.start.title') : t('privacy.ai.stop.title')}
+        description={
+          turningOn ? t('privacy.ai.start.description') : t('privacy.ai.stop.description')
+        }
+        confirmLabel={turningOn ? t('privacy.ai.start.confirm') : t('privacy.ai.stop.confirm')}
+        pendingLabel={t('privacy.ai.pending')}
+        cancelLabel={t('action.cancel')}
+        pending={change.isPending}
+        onConfirm={() => change.mutate()}
+      >
+        <FormError error={change.error} message={failureText()} />
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function DecidedRequests({ requests }: { requests: readonly DecidedRequest[] }) {
+  const decided = requests.flatMap((request) =>
+    request.status === 'open' ? [] : [{ ...request, status: request.status }],
+  );
+  if (decided.length === 0) return null;
+  return (
+    <div className="grid gap-2">
+      <h3 className="text-[13px] font-medium">{t('privacy.decided')}</h3>
+      <ul className="grid gap-2">
+        {decided.map((request) => (
+          <li key={request.id} className="bg-muted/60 grid gap-1 rounded-md px-3 py-2 text-[13px]">
+            <p className="font-medium">
+              {t(DECIDED_TITLES[request.kind][request.status], {
+                date: request.decidedAt ? formatDate(request.decidedAt) : '',
+              })}
+            </p>
+            {request.decisionNote ? (
+              <p className="text-muted-foreground break-words whitespace-pre-wrap">
+                {t('privacy.decided.note', { note: request.decisionNote })}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function RequestForm({
+  openRequests,
+  decidedRequests,
+}: {
+  openRequests: PortalPrivacy['openRequests'];
+  decidedRequests: PortalPrivacy['decidedRequests'];
+}) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<RequestKind | ''>('');
   const [details, setDetails] = useState('');
@@ -248,6 +369,7 @@ function RequestForm({ openRequests }: { openRequests: PortalPrivacy['openReques
             </ul>
           </div>
         ) : null}
+        <DecidedRequests requests={decidedRequests} />
         <form noValidate onSubmit={submit} className="grid gap-4">
           <Field label={t('privacy.request.kind')} error={errors.kind}>
             <Select

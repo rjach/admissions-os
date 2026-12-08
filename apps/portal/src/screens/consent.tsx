@@ -1,9 +1,14 @@
-import { PersonNameSchema, type ConsentNotice, type GiveConsentBody } from '@aos/shared';
+import {
+  CONSENT_GIVEN_BY_PATH,
+  PersonNameSchema,
+  type ConsentNotice,
+  type GiveConsentBody,
+} from '@aos/shared';
 import { Badge, Button, buttonVariants, Field, FormMessage, Input, Select } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
-import { FormError, failedWith } from '@/components/form-error';
+import { FormError, failedWith, refusedOn } from '@/components/form-error';
 import { PortalPage, PortalSection } from '@/components/portal-page';
 import { AllDoneState } from '@/components/states';
 import { Tick } from '@/components/tick';
@@ -41,7 +46,7 @@ export function ConsentScreen() {
             </Link>
           }
         />
-        <NoticeText notice={notice} />
+        <NoticeText notice={notice} organisationName={me.organisationName} />
       </PortalPage>
     );
   }
@@ -51,17 +56,27 @@ export function ConsentScreen() {
       title={renewing ? t('consent.renew.title') : t('consent.title')}
       description={renewing ? t('consent.renew.description') : t('consent.description')}
     >
-      <NoticeText notice={notice} />
+      <NoticeText notice={notice} organisationName={me.organisationName} />
       <ConsentForm noticeVersion={notice.version} />
     </PortalPage>
   );
 }
 
-function NoticeText({ notice }: { notice: ConsentNotice }) {
+/** The notice, titled with the consultancy's name so the student knows whose notice it is. */
+function NoticeText({
+  notice,
+  organisationName,
+}: {
+  notice: ConsentNotice;
+  organisationName: string;
+}) {
+  const title = organisationName
+    ? t('consent.notice.title', { organisation: organisationName })
+    : notice.title;
   return (
     <article className="bg-card shadow-raised grid gap-5 rounded-lg p-4 sm:p-6">
       <div className="grid gap-2">
-        <h2 className="text-[17px] leading-snug font-semibold">{notice.title}</h2>
+        <h2 className="text-[17px] leading-snug font-semibold">{title}</h2>
         <div className="flex flex-wrap gap-2">
           <Badge>{t('consent.version', { version: notice.version })}</Badge>
         </div>
@@ -185,7 +200,14 @@ function ConsentForm({ noticeVersion }: { noticeVersion: string }) {
         {failedWith(give.error, 'conflict') ? (
           <FormMessage>{t('consent.stale')}</FormMessage>
         ) : (
-          <FormError error={give.error} />
+          <FormError
+            error={give.error}
+            message={
+              refusedOn(give.error, CONSENT_GIVEN_BY_PATH)
+                ? t('consent.guardianRequired')
+                : undefined
+            }
+          />
         )}
         <Button type="submit" size="lg" pending={give.isPending}>
           {give.isPending ? t('consent.submitting') : t('consent.submit')}

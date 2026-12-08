@@ -47,7 +47,9 @@ describe('consent', () => {
     withoutConsent();
     renderApp('/consent');
     expect(
-      await screen.findByRole('heading', { name: 'Synthetic notice title' }),
+      await screen.findByRole('heading', {
+        name: 'How Synthetic Consultancy uses your information',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Synthetic heading two' })).toBeInTheDocument();
     expect(screen.getByText(`Notice version ${NOTICE_VERSION}`)).toBeInTheDocument();
@@ -73,7 +75,10 @@ describe('consent', () => {
     });
     renderApp('/consent');
     await tickRequired();
-    await chooseOption(screen.getByLabelText('Who is giving consent'), 'Me, the student');
+    await chooseOption(
+      screen.getByLabelText('Who is giving consent'),
+      'Me, the student (I am 18 or older)',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Give consent' }));
     expect(await screen.findByRole('heading', { name: 'Hello Synthetic' })).toBeInTheDocument();
     expect(api.callsTo('POST /portal/consent')[0]?.body).toEqual({
@@ -113,10 +118,31 @@ describe('consent', () => {
     withoutConsent({ 'POST /portal/consent': apiError('conflict') });
     renderApp('/consent');
     await tickRequired();
-    await chooseOption(screen.getByLabelText('Who is giving consent'), 'Me, the student');
+    await chooseOption(
+      screen.getByLabelText('Who is giving consent'),
+      'Me, the student (I am 18 or older)',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Give consent' }));
     expect(
       await screen.findByText(/The notice changed while you were reading/),
+    ).toBeInTheDocument();
+  });
+
+  it('says a guardian must consent when the API finds the student under 18', async () => {
+    withoutConsent({
+      'POST /portal/consent': apiError('invalid_input', [
+        { path: 'body.givenBy', message: 'Synthetic' },
+      ]),
+    });
+    renderApp('/consent');
+    await tickRequired();
+    await chooseOption(
+      screen.getByLabelText('Who is giving consent'),
+      'Me, the student (I am 18 or older)',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Give consent' }));
+    expect(
+      await screen.findByText(/A parent or guardian must give this consent/),
     ).toBeInTheDocument();
   });
 

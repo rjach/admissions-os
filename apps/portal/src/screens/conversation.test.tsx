@@ -5,6 +5,7 @@ import { apiError, ok } from '@/test/fake-api';
 import { signedIn } from '@/test/portal-api';
 import { renderApp } from '@/test/render-app';
 import {
+  meWithOldConsent,
   page,
   STUDENT_ID,
   staffMessage,
@@ -88,6 +89,11 @@ describe('help', () => {
   });
 });
 
+const oldConsent = syntheticPrivacy.consent && {
+  ...syntheticPrivacy.consent,
+  noticeVersion: meWithOldConsent.consent.noticeVersion ?? '',
+};
+
 describe('privacy', () => {
   it('lists what is held and the consent', async () => {
     signedIn({ 'GET /portal/privacy': ok(syntheticPrivacy) });
@@ -97,6 +103,64 @@ describe('privacy', () => {
     expect(screen.getByText(/to notice version synthetic-notice-2/)).toBeInTheDocument();
     expect(screen.getByText('AI reading of documents: not agreed.')).toBeInTheDocument();
     expect(screen.getByText('Synthetic correction details.')).toBeInTheDocument();
+  });
+
+  it('lists decided requests with the decision and the consultancy’s note', async () => {
+    signedIn({ 'GET /portal/privacy': ok(syntheticPrivacy) });
+    renderApp('/privacy');
+    expect(await screen.findByRole('heading', { name: 'Decided requests' })).toBeInTheDocument();
+    expect(screen.getByText(/^Deletion request: declined on /)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Note from your consultancy: Synthetic note: these records are kept by law for now.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('changes only the AI reading choice after a confirmation', async () => {
+    const api = signedIn({
+      'GET /portal/privacy': ok(syntheticPrivacy),
+      'POST /portal/consent/ai-reading': ok({
+        studentId: STUDENT_ID,
+        consentId: 'f0000000000000000000000c',
+      }),
+    });
+    renderApp('/privacy');
+    fireEvent.click(await screen.findByRole('button', { name: 'Change my AI reading choice' }));
+    await screen.findByRole('alertdialog', { name: 'Agree to AI reading of your documents?' });
+    expect(api.callsTo('POST /portal/consent/ai-reading')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Agree to AI reading' }));
+    expect(await screen.findByText('Your AI reading choice is saved.')).toBeInTheDocument();
+    expect(api.callsTo('POST /portal/consent/ai-reading')[0]?.body).toEqual({
+      aiReadingAccepted: true,
+    });
+  });
+
+  it('says a guardian must consent when the API finds the student under 18', async () => {
+    signedIn({
+      'GET /portal/privacy': ok(syntheticPrivacy),
+      'POST /portal/consent/ai-reading': apiError('invalid_input', [
+        { path: 'body.givenBy', message: 'Synthetic' },
+      ]),
+    });
+    renderApp('/privacy');
+    fireEvent.click(await screen.findByRole('button', { name: 'Change my AI reading choice' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Agree to AI reading' }));
+    expect(await screen.findByText(/recorded that you are under 18/)).toBeInTheDocument();
+  });
+
+  it('asks for consent to the new notice before an AI choice change', async () => {
+    signedIn({
+      'GET /portal/privacy': ok({ ...syntheticPrivacy, consent: oldConsent }),
+      'GET /portal/me': ok(meWithOldConsent),
+    });
+    renderApp('/privacy');
+    expect(
+      await screen.findByText(/Give your consent to the new notice to change your AI reading/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Change my AI reading choice' }),
+    ).not.toBeInTheDocument();
   });
 
   it('downloads the data as a JSON file with no personal detail in its name', async () => {
@@ -159,6 +223,9 @@ describe('privacy', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw consent' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Withdraw your consent?' });
     expect(dialog).toHaveTextContent('AI reading of your documents stops');
+    expect(dialog).toHaveTextContent(
+      'If it has, tell your counsellor what you want to happen next',
+    );
     expect(api.callsTo('POST /portal/consent/withdraw')).toHaveLength(0);
     const confirm = screen.getAllByRole('button', { name: 'Withdraw consent' }).at(-1);
     if (!confirm) throw new Error('No confirm button');

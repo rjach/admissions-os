@@ -133,6 +133,8 @@ export const portalAuth = {
 export const portalChanges = {
   giveConsent: (body: GiveConsentBody) => post('/portal/consent', ConsentChangeResultSchema, body),
   withdrawConsent: () => post('/portal/consent/withdraw', ConsentChangeResultSchema),
+  changeAiReading: (aiReadingAccepted: boolean) =>
+    post('/portal/consent/ai-reading', ConsentChangeResultSchema, { aiReadingAccepted }),
   saveProfile: (body: UpdatePortalProfileBody) =>
     apiRequest('/portal/profile', PortalProfileChangeResultSchema, { method: 'PUT', body }),
   changeLanguage: (preferredLanguage: 'en' | 'ne') =>

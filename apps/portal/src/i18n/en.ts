@@ -132,13 +132,16 @@ export const en = {
     'Required, and asked separately. The notice above says where your information goes and why.',
   'consent.ai.label': 'I agree to AI reading of my documents, to help staff check them.',
   'consent.ai.description':
-    'Optional. Staff check everything it finds and make every decision. Saying no does not change the service you receive.',
+    'Optional. Staff check everything it finds and make every decision. Saying no does not stop the service. Staff check your documents by hand instead.',
   'consent.required': 'Tick this to continue.',
   'consent.givenBy.label': 'Who is giving consent',
-  'consent.givenBy.student': 'Me, the student',
+  'consent.givenBy.student': 'Me, the student (I am 18 or older)',
   'consent.givenBy.guardian': 'My parent or guardian',
   'consent.guardianName.label': 'Parent or guardian’s full name',
   'consent.guardianName.required': 'Enter the full name of the parent or guardian.',
+  'consent.guardianRequired':
+    'Your consultancy has recorded that you are under 18. A parent or guardian must give this consent. Choose “My parent or guardian” and enter their full name.',
+  'consent.notice.title': 'How {organisation} uses your information',
   'consent.submit': 'Give consent',
   'consent.submitting': 'Saving your consent',
   'consent.stale':
@@ -341,7 +344,7 @@ export const en = {
   'agreement.text': 'Agreement text',
   'agreement.sign.title': 'Sign the agreement',
   'agreement.sign.description':
-    'Type your full name and tick the box. This counts as your signature.',
+    'Type your full name and tick the box to sign. Your consultancy records this as your signature.',
   'agreement.sign.name': 'Your full name',
   'agreement.sign.read': 'I have read the whole agreement.',
   'agreement.sign.submit': 'Sign agreement',
@@ -455,7 +458,7 @@ export const en = {
   'privacy.held.yes': 'Held',
   'privacy.download': 'Download my data',
   'privacy.download.description':
-    'A file with everything above, in a format a computer can read (JSON). Each download is recorded.',
+    'A file with the records listed above, in a format a computer can read (JSON). It does not include copies of your documents, your date of birth or passport number, or staff working notes. Ask your counsellor for those. Each download is recorded.',
   'privacy.download.pending': 'Preparing the file',
   'privacy.download.done': 'The file has been downloaded.',
   'privacy.consent': 'Consent',
@@ -468,10 +471,26 @@ export const en = {
   'privacy.withdraw': 'Withdraw consent',
   'privacy.withdraw.title': 'Withdraw your consent?',
   'privacy.withdraw.description':
-    'Your file will not move to the next step until you consent again, and AI reading of your documents stops. Information already held is not deleted by this: to ask for deletion, send a request on this page.',
+    'AI reading of your documents stops. If your file has not reached the Documents step, it will not move on until you consent again. If it has, tell your counsellor what you want to happen next. Withdrawing does not delete information already held: to ask for deletion, send a request on this page.',
   'privacy.withdraw.pending': 'Withdrawing',
   'privacy.withdraw.done': 'Consent withdrawn.',
   'privacy.withdraw.none': 'There is no consent to withdraw.',
+  'privacy.ai.change': 'Change my AI reading choice',
+  'privacy.ai.stop.title': 'Stop AI reading of your documents?',
+  'privacy.ai.stop.description':
+    'AI reading of your documents stops. Staff check your documents by hand instead. Your other choices stay as they are.',
+  'privacy.ai.stop.confirm': 'Stop AI reading',
+  'privacy.ai.start.title': 'Agree to AI reading of your documents?',
+  'privacy.ai.start.description':
+    'An AI service reads your documents to help staff find missing or mismatched details. Staff check everything it finds and make every decision. It is not used to train AI models. Your other choices stay as they are.',
+  'privacy.ai.start.confirm': 'Agree to AI reading',
+  'privacy.ai.pending': 'Saving',
+  'privacy.ai.done': 'Your AI reading choice is saved.',
+  'privacy.ai.conflict': 'Your consent changed meanwhile. The page has been refreshed. Try again.',
+  'privacy.ai.guardianRequired':
+    'Your consultancy has recorded that you are under 18. Ask your counsellor to record your parent or guardian’s consent.',
+  'privacy.ai.renewFirst':
+    'The notice has changed. Give your consent to the new notice to change your AI reading choice.',
   'privacy.request': 'Ask for a correction or deletion',
   'privacy.request.description':
     'Your consultancy’s owner reads each request and records a decision.',
@@ -487,4 +506,10 @@ export const en = {
   'privacy.request.tooMany': 'You have several requests waiting. Wait for a decision first.',
   'privacy.open': 'Requests waiting for a decision',
   'privacy.open.item': '{kind}, sent {date}',
+  'privacy.decided': 'Decided requests',
+  'privacy.decided.correction.done': 'Correction request: done on {date}',
+  'privacy.decided.correction.declined': 'Correction request: declined on {date}',
+  'privacy.decided.deletion.done': 'Deletion request: done on {date}',
+  'privacy.decided.deletion.declined': 'Deletion request: declined on {date}',
+  'privacy.decided.note': 'Note from your consultancy: {note}',
 } as const;

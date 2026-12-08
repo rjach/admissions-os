@@ -25,3 +25,8 @@ export function FormError({ error, message }: { error: unknown; message?: string
 export function failedWith(error: unknown, code: ApiError['code']): boolean {
   return error instanceof ApiError && error.code === code;
 }
+
+/** Whether a change was refused with an issue on this input path, such as `body.givenBy`. */
+export function refusedOn(error: unknown, path: string): boolean {
+  return error instanceof ApiError && (error.issues ?? []).some((issue) => issue.path === path);
+}
