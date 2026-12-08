@@ -410,9 +410,23 @@ describe('reading a conversation', () => {
     const reply = screen.getByLabelText('Reply');
     expect(first.compareDocumentPosition(latest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(latest.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
-    const target = scroll.mock.contexts[0] as HTMLElement;
-    expect(reply.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    for (const target of scroll.mock.contexts as HTMLElement[]) {
+      expect(reply.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('scrolls to the latest message after the router has restored the page scroll', async () => {
+    const restore = vi.spyOn(window, 'scrollTo');
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    fakeApi(threadRoutes({ [MESSAGES]: page([NEWER, OLDER]) }));
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    await screen.findByRole('list', { name: 'Messages' }, FIRST_RENDER_WAIT);
+    await waitFor(() => expect(restore).toHaveBeenCalled());
+    await waitFor(() => {
+      const lastRestore = Math.max(...restore.mock.invocationCallOrder);
+      expect(Math.max(...scroll.mock.invocationCallOrder)).toBeGreaterThan(lastRestore);
+    });
   });
 
   it('puts earlier messages above when I ask for them', async () => {

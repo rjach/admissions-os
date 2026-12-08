@@ -21,7 +21,7 @@ import {
   toast,
 } from '@aos/ui';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import {
   Archive,
   ArchiveRestore,
@@ -481,6 +481,16 @@ export function ConversationThread({
     scrolled.current = true;
     threadEnd.current?.scrollIntoView({ block: 'end' });
   }, []);
+  // The router restores the window's scroll once a navigation has rendered, which is
+  // after the messages appear when they were loaded on hover. Scroll again then, once.
+  const router = useRouter();
+  useEffect(() => {
+    const stopListening = router.subscribe('onRendered', () => {
+      stopListening();
+      if (scrolled.current) threadEnd.current?.scrollIntoView({ block: 'end' });
+    });
+    return stopListening;
+  }, [router]);
   const canReply = can(role, 'inbox.reply');
 
   return (
