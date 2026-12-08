@@ -1,4 +1,9 @@
-import { can, UpdateOrganisationBodySchema, type OrganisationSettings } from '@aos/shared';
+import {
+  can,
+  PAYMENT_INSTRUCTIONS_MAX_LENGTH,
+  UpdateOrganisationBodySchema,
+  type OrganisationSettings,
+} from '@aos/shared';
 import {
   Button,
   Crumb,
@@ -9,6 +14,7 @@ import {
   Page,
   PageHeader,
   Section,
+  Textarea,
   toast,
 } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
@@ -50,7 +56,7 @@ function OrganisationBody({ canUpdate }: { canUpdate: boolean }) {
     <Page crumbs={crumbs} width="narrow">
       <PageHeader
         title="Organisation"
-        description="How your consultancy is registered with its regulator. Only the owner can change it."
+        description="How your consultancy is registered with its regulator, and how students pay you. Only the owner can change it."
       />
       {canUpdate ? (
         <OrganisationForm organisation={organisation} />
@@ -71,6 +77,14 @@ function factsOf(organisation: OrganisationSettings) {
     { label: 'Legal name', value: organisation.legalName ?? NOT_SET },
     { label: 'Licence number', value: organisation.licenceNumber ?? NOT_SET },
     { label: 'VAT number (PAN)', value: organisation.vatNumber ?? NOT_SET },
+    {
+      label: 'Payment instructions',
+      value: organisation.paymentInstructions ? (
+        <span className="font-normal whitespace-pre-wrap">{organisation.paymentInstructions}</span>
+      ) : (
+        NOT_SET
+      ),
+    },
   ];
 }
 
@@ -78,7 +92,11 @@ interface RegistrationErrors {
   legalName?: string;
   licenceNumber?: string;
   vatNumber?: string;
+  paymentInstructions?: string;
 }
+
+const PAYMENT_INSTRUCTIONS_HINT =
+  'Students see this on the payments page of the student portal. Say how to pay your consultancy: the bank, the account name and number, and what to write as the reference. Plain text.';
 
 const VAT_HINT =
   'VAT is added to invoices only when a VAT number is set. Leave it empty if you are not registered for VAT.';
@@ -95,20 +113,28 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
   const [vatNumber, setVatNumber] = useState(organisation.vatNumber ?? '');
   // Sent only when it changed: an empty field clears it with null.
   const vatChanged = vatNumber.trim() !== (organisation.vatNumber ?? '');
+  const [paymentInstructions, setPaymentInstructions] = useState(
+    organisation.paymentInstructions ?? '',
+  );
+  // Like the VAT number: sent only when it changed, and an empty field clears it with null.
+  const instructionsChanged =
+    paymentInstructions.trim() !== (organisation.paymentInstructions ?? '');
   const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
   const unchanged =
     legalName.trim() === (organisation.legalName ?? '') &&
     licenceNumber.trim() === (organisation.licenceNumber ?? '') &&
-    !vatChanged;
+    !vatChanged &&
+    !instructionsChanged;
   const save = useMutation({
     mutationFn: () =>
       updateOrganisation({
         legalName: legalName.trim(),
         licenceNumber: licenceNumber.trim(),
         ...(vatChanged ? { vatNumber: vatNumber.trim() || null } : {}),
+        ...(instructionsChanged ? { paymentInstructions: paymentInstructions.trim() || null } : {}),
       }),
     onSuccess: async () => {
-      toast.success('Registration saved');
+      toast.success('Organisation saved');
       await queryClient.invalidateQueries({ queryKey: organisationKeys.settings() });
     },
   });
@@ -122,8 +148,11 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
     if (vatNumber.trim() && !vatNumberIsValid(vatNumber)) {
       errors.vatNumber = 'Use letters, digits and hyphens only, as registered.';
     }
+    if (paymentInstructions.trim().length > PAYMENT_INSTRUCTIONS_MAX_LENGTH) {
+      errors.paymentInstructions = `Keep the instructions under ${String(PAYMENT_INSTRUCTIONS_MAX_LENGTH)} characters.`;
+    }
     setFieldErrors(errors);
-    if (errors.legalName || errors.licenceNumber || errors.vatNumber) return;
+    if (Object.values(errors).some(Boolean)) return;
     save.mutate();
   }
 
@@ -164,6 +193,17 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
           spellCheck={false}
           value={vatNumber}
           onChange={(event) => setVatNumber(event.target.value)}
+        />
+      </Field>
+      <Field
+        label="Payment instructions"
+        hint={PAYMENT_INSTRUCTIONS_HINT}
+        error={fieldErrors.paymentInstructions}
+      >
+        <Textarea
+          rows={5}
+          value={paymentInstructions}
+          onChange={(event) => setPaymentInstructions(event.target.value)}
         />
       </Field>
       {save.isError ? (
