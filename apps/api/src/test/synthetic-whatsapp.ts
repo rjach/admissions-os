@@ -32,8 +32,12 @@ interface SyntheticStatus {
   errorCode?: number;
 }
 
-function metaMessage(message: SyntheticMessage, from: string): Record<string, unknown> {
-  const base = { id: message.id, from: message.from ?? from, timestamp: SYNTHETIC_TIMESTAMP };
+function metaMessage(
+  message: SyntheticMessage,
+  from: string,
+  timestamp: string,
+): Record<string, unknown> {
+  const base = { id: message.id, from: message.from ?? from, timestamp };
   if (message.type === 'text') {
     return { ...base, type: 'text', text: { body: message.text ?? '' } };
   }
@@ -50,7 +54,8 @@ function metaMessage(message: SyntheticMessage, from: string): Record<string, un
 /**
  * One delivery for one number, shaped as Meta documents it (read 9 December 2026).
  *
- * @param options - The number, sender, profile name, messages and statuses
+ * @param options - The number, sender, profile name, messages, statuses, and
+ *   when the messages were sent (default 9 December 2026, 00:00 UTC)
  */
 export function syntheticDelivery(options: {
   phoneNumberId?: string;
@@ -58,8 +63,12 @@ export function syntheticDelivery(options: {
   profileName?: string;
   messages?: SyntheticMessage[];
   statuses?: SyntheticStatus[];
+  sentAt?: Date;
 }) {
   const waId = options.waId ?? SYNTHETIC_WA_ID;
+  const timestamp = options.sentAt
+    ? String(Math.floor(options.sentAt.getTime() / 1000))
+    : SYNTHETIC_TIMESTAMP;
   return {
     object: 'whatsapp_business_account',
     entry: [
@@ -78,7 +87,11 @@ export function syntheticDelivery(options: {
                 { profile: { name: options.profileName ?? 'Synthetic Student Zero' }, wa_id: waId },
               ],
               ...(options.messages
-                ? { messages: options.messages.map((message) => metaMessage(message, waId)) }
+                ? {
+                    messages: options.messages.map((message) =>
+                      metaMessage(message, waId, timestamp),
+                    ),
+                  }
                 : {}),
               ...(options.statuses
                 ? {
