@@ -22,6 +22,8 @@ const STUDENT_STAFF = ['owner', 'branch_manager', 'counsellor', 'documentation_o
 /** Roles that take enquiries. Front desk records walk-ins and calls. */
 const LEAD_STAFF = ['owner', 'branch_manager', 'counsellor', 'front_desk'] as const;
 const MANAGERS = ['owner', 'branch_manager'] as const;
+/** Roles that read and answer WhatsApp conversations. Record scope in the service. */
+const INBOX_STAFF = [...LEAD_STAFF, 'documentation_officer'] as const;
 /** Roles that decide on documents and files: the documentation officer and the managers. */
 const FILE_REVIEWERS = ['owner', 'branch_manager', 'documentation_officer'] as const;
 /** Roles that agree terms with a student. */
@@ -174,11 +176,17 @@ export const PERMISSIONS = {
   // The WhatsApp inbox (`/inbox`, area 9). Record scope is applied in the service: the owner
   // sees every conversation; branch managers and front desk those on their offices' numbers
   // and those assigned to them; counsellors those assigned to them, unassigned ones on their
-  // offices' numbers, and ones linked to their students or leads. Mark read is part of reading.
-  'inbox.read': LEAD_STAFF,
+  // offices' numbers, and ones linked to their students or leads; documentation officers those
+  // linked to students in their offices. Mark read is part of reading.
+  // Documentation officers see the conversations linked to students in their offices (9 December
+  // 2026 review), so they can answer document questions where the student asks them.
+  'inbox.read': INBOX_STAFF,
   // Send a reply, a template or the portal upload link. A named person presses send; audited.
-  'inbox.reply': LEAD_STAFF,
-  // Notes, linking to a lead or student, recording opt-in, closing and reopening.
+  'inbox.reply': INBOX_STAFF,
+  // Add an internal note to a conversation.
+  'inbox.note': INBOX_STAFF,
+  // Linking to a lead or student, recording opt-in, closing and reopening, marking a document
+  // in chat handled. Not documentation officers: they work on files, not enquiries.
   'inbox.update': LEAD_STAFF,
   // Managers assign to anyone who works the inbox; a counsellor may only take an unassigned
   // conversation for themselves. The service applies that rule.

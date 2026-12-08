@@ -198,7 +198,7 @@ function changeRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
     tenantRoute({
       method: 'POST',
       url: `${BASE}/notes`,
-      action: 'inbox.update',
+      action: 'inbox.note',
       input: { params: ConversationParamsSchema, body: CreateConversationNoteBodySchema },
       output: ConversationNoteSchema,
       audit: {

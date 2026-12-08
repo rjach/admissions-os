@@ -85,10 +85,17 @@ describe('inbox list', () => {
     expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
   });
 
-  it('tells a documentation officer the inbox is not for their role, without asking the API', async () => {
+  it('opens the inbox for a documentation officer, who answers their students there', async () => {
     const api = fakeApi(
       routes({ 'GET /auth/session': ok(sessionAs({ role: 'documentation_officer' })) }),
     );
+    renderApp('/inbox');
+    await screen.findByRole('heading', { name: 'No conversations yet' }, FIRST_RENDER_WAIT);
+    expect(api.callsTo(DEFAULT_LIST)).toHaveLength(1);
+  });
+
+  it('tells finance the inbox is not for their role, without asking the API', async () => {
+    const api = fakeApi(routes({ 'GET /auth/session': ok(sessionAs({ role: 'finance' })) }));
     renderApp('/inbox');
     expect(
       await screen.findByRole(

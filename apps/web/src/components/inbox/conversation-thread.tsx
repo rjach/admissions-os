@@ -379,7 +379,7 @@ export function ConversationThread({
         ) : (
           <ConversationNotes
             conversationId={conversation.id}
-            canWrite={can(role, 'inbox.update')}
+            canWrite={can(role, 'inbox.note')}
           />
         )}
       </div>

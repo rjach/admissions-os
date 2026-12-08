@@ -156,7 +156,7 @@ describeRouteContracts(routes, [
     name: 'POST notes',
     method: 'POST',
     url: `${BASE}/notes`,
-    action: 'inbox.update',
+    action: 'inbox.note',
     body: { text: 'Synthetic note' },
     invalid: {
       body: { text: 'Synthetic note', extra: SYNTHETIC.passportNumber },
@@ -761,21 +761,57 @@ describe('POST assign', () => {
     );
   });
 
-  it('refuses a colleague whose role does not work the inbox', async () => {
-    const fake = withConversation();
-    fake.tenant.membership?.findUnique?.mockResolvedValue({
-      id: OTHER_MEMBER,
-      role: 'finance',
-      status: 'active',
-      branchIds: [],
-    });
-    const response = await assign(fake, 'owner', OTHER_MEMBER);
-    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
-  });
+  it.each(['finance', 'documentation_officer'] as const)(
+    'refuses to assign to a %s, whose role is not assigned conversations',
+    async (role) => {
+      const fake = withConversation();
+      fake.tenant.membership?.findUnique?.mockResolvedValue({
+        id: OTHER_MEMBER,
+        role,
+        status: 'active',
+        branchIds: [],
+      });
+      const response = await assign(fake, 'owner', OTHER_MEMBER);
+      expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    },
+  );
 
   it('answers not_found for a colleague who is not an active member here', async () => {
     const response = await assign(withConversation(), 'owner', OTHER_MEMBER);
     expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+describe('a documentation officer', () => {
+  it('reads a conversation linked to a student in their office', async () => {
+    const fake = withConversation({ studentId: STUDENT });
+    fake.tenant.student?.findMany?.mockResolvedValue([{ id: STUDENT }]);
+    const response = await call(routes, fake, actorAs('documentation_officer'), {
+      method: 'GET',
+      url: BASE,
+    });
+    expect(response.statusCode).toBe(200);
+    const where = (fake.tenant.conversation?.findFirst?.mock.calls[0]?.[0] as { where: unknown })
+      .where;
+    expect(where).toEqual({ AND: [{ id: RECORD }, { studentId: { in: [STUDENT] } }] });
+  });
+
+  it('adds a note and replies, but may not link, record opt-in, close or assign', async () => {
+    const asOfficer = (url: string, body?: unknown) =>
+      call(routes, withConversation({ studentId: STUDENT }), actorAs('documentation_officer'), {
+        method: 'POST',
+        url: `${BASE}/${url}`,
+        ...(body === undefined ? {} : { body }),
+      });
+    const refused = await Promise.all([
+      asOfficer('link', { kind: 'none' }),
+      asOfficer('opt-in', { source: 'in_person' }),
+      asOfficer('close'),
+      asOfficer('assign', { memberId: null }),
+    ]);
+    expect(
+      refused.map((response) => response.json<{ error: { code: string } }>().error.code),
+    ).toEqual(['forbidden', 'forbidden', 'forbidden', 'forbidden']);
   });
 });
 

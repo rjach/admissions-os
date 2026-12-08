@@ -56,7 +56,8 @@ export async function assignConversation(
   }
   if (memberId !== null) {
     const member = await loadActiveMember(db, memberId);
-    if (!can(member.role, 'inbox.read')) {
+    // Documentation officers read conversations by their students, not by assignment.
+    if (!can(member.role, 'inbox.update')) {
       throw new AppError('invalid_input', 'This person’s role does not work the inbox', {
         logContext: { memberId },
       });

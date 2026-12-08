@@ -11,6 +11,8 @@ import { notFound } from '../../platform/errors';
  *   and any assigned to them
  * - counsellor: conversations assigned to them, unassigned ones on their
  *   offices' numbers, and ones linked to a student they counsel or a lead they own
+ * - documentation officer: conversations linked to a student in their offices
+ *   (9 December 2026 review); never leads, never unlinked ones
  * - anyone else: none
  *
  * A conversation belongs to the office of the number it came in on, because
@@ -48,6 +50,17 @@ async function officeChannelIds(db: TenantTransaction, branchIds: readonly strin
     where: { branchId: { in: [...branchIds] } },
     select: { id: true },
     take: MAX_OFFICE_NUMBERS,
+  });
+  return rows.map((row) => row.id);
+}
+
+async function officeStudentIds(db: TenantTransaction, branchIds: readonly string[]) {
+  if (branchIds.length === 0) return [];
+  const rows = await db.student.findMany({
+    where: { branchId: { in: [...branchIds] } },
+    orderBy: { id: 'desc' },
+    take: MAX_LINKED_RECORDS,
+    select: { id: true },
   });
   return rows.map((row) => row.id);
 }
@@ -99,6 +112,7 @@ export async function conversationScope(
       };
     }
     case 'documentation_officer':
+      return { studentId: { in: await officeStudentIds(db, actor.branchIds) } };
     case 'finance':
       return NO_CONVERSATIONS;
   }

@@ -69,8 +69,24 @@ describe('conversationScope', () => {
     expect(fake.tenant.channelAccount?.findMany).not.toHaveBeenCalled();
   });
 
-  it.each(['documentation_officer', 'finance'] as const)('gives a %s nothing', async (role) => {
-    expect(await scopeFor(role).scope).toEqual({ id: { in: [] } });
+  it('limits a documentation officer to conversations linked to students in their offices', async () => {
+    const { fake, scope } = scopeFor('documentation_officer');
+    expect(await scope).toEqual({ studentId: { in: [STUDENT] } });
+    expect(fake.tenant.student?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { branchId: { in: [BRANCH] } } }),
+    );
+    expect(fake.tenant.channelAccount?.findMany).not.toHaveBeenCalled();
+    expect(fake.tenant.lead?.findMany).not.toHaveBeenCalled();
+  });
+
+  it('gives a documentation officer with no office nothing, without reading students', async () => {
+    const { fake, scope } = scopeFor('documentation_officer', []);
+    expect(await scope).toEqual({ studentId: { in: [] } });
+    expect(fake.tenant.student?.findMany).not.toHaveBeenCalled();
+  });
+
+  it('gives finance nothing', async () => {
+    expect(await scopeFor('finance').scope).toEqual({ id: { in: [] } });
   });
 });
 
