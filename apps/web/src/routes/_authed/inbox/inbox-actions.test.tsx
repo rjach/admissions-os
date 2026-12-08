@@ -1,4 +1,4 @@
-import { chooseOption, pickFromCombobox } from '@aos/ui/test';
+import { chooseOption, chooseSegment, pickFromCombobox } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
@@ -53,10 +53,10 @@ describe('sending a template', () => {
     );
     const dialog = await screen.findByRole('dialog', { name: 'Send a template' });
     await chooseOption(await within(dialog).findByLabelText('Template'), 'synthetic_follow_up');
-    fireEvent.change(within(dialog).getByLabelText('Value for {{1}}'), {
+    fireEvent.change(within(dialog).getByLabelText('First blank'), {
       target: { value: 'Synthetic' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Value for {{2}}'), {
+    fireEvent.change(within(dialog).getByLabelText('Second blank'), {
       target: { value: 'Monday' },
     });
     expect(
@@ -82,8 +82,8 @@ describe('sending a template', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Send a template' });
     await chooseOption(await within(dialog).findByLabelText('Template'), 'synthetic_follow_up');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send template' }));
-    expect(within(dialog).getByLabelText('Value for {{1}}')).toHaveAccessibleDescription(
-      'Fill in this value.',
+    expect(within(dialog).getByLabelText('First blank')).toHaveAccessibleDescription(
+      'Fill in this blank.',
     );
     expect(api.callsTo(SEND)).toHaveLength(0);
   });
@@ -223,5 +223,174 @@ describe('AI suggestions', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Suggest a reply' })).not.toBeInTheDocument();
+  });
+});
+
+describe('AI drafts and their sources', () => {
+  it('records that an edited reply came from the draft', async () => {
+    const api = fakeApi(
+      routes({
+        [SUGGEST]: ok({ suggestionId: SUGGESTION_ID, status: 'queued' }),
+        [SUGGESTION]: ok(suggestion()),
+        [SEND]: ok(message({ direction: 'outbound', deliveryState: 'queued' })),
+      }),
+    );
+    renderApp(THREAD);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Suggest a reply' }, FIRST_RENDER_WAIT),
+    );
+    const result = await screen.findByRole('region', { name: 'Suggested reply' });
+    fireEvent.click(await within(result).findByRole('button', { name: 'Use this draft' }));
+    const box = await screen.findByDisplayValue(/Synthetic draft/);
+    fireEvent.change(box, { target: { value: 'Synthetic edited draft.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(api.callsTo(SEND)).toHaveLength(1));
+    expect(api.callsTo(SEND)[0]?.body).toEqual({
+      kind: 'text',
+      text: 'Synthetic edited draft.',
+      fromSuggestionId: SUGGESTION_ID,
+    });
+  });
+
+  it('names the pack a draft used and says when it is not reviewed', async () => {
+    fakeApi(
+      routes({
+        [SUGGEST]: ok({ suggestionId: SUGGESTION_ID, status: 'queued' }),
+        [SUGGESTION]: ok(
+          suggestion({
+            packs: [{ id: 'np-au', version: '0.1.0', reviewStatus: 'draft', nextReviewOn: null }],
+          }),
+        ),
+      }),
+    );
+    renderApp(THREAD);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Suggest a reply' }, FIRST_RENDER_WAIT),
+    );
+    const result = await screen.findByRole('region', { name: 'Suggested reply' });
+    expect(
+      await within(result).findByText('Requirements from pack np-au 0.1.0, not reviewed'),
+    ).toBeInTheDocument();
+    expect(within(result).getByText(/so the draft names no documents/)).toBeInTheDocument();
+  });
+
+  it('explains a summary declined because the messages are document content', async () => {
+    fakeApi(
+      routes({
+        [SUGGEST]: ok({ suggestionId: SUGGESTION_ID, status: 'queued' }),
+        [SUGGESTION]: ok(
+          suggestion({
+            kind: 'summary',
+            outcome: 'declined',
+            text: null,
+            declineReason: 'document_content',
+          }),
+        ),
+      }),
+    );
+    renderApp(THREAD);
+    fireEvent.click(await screen.findByRole('button', { name: 'Summarise' }, FIRST_RENDER_WAIT));
+    const result = await screen.findByRole('region', { name: 'Summary' });
+    expect(
+      await within(result).findByText(
+        'These messages are document content. Documents are checked through the upload link, not summarised from chat.',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('template wording', () => {
+  it('warns about flagged wording without blocking the send, and names the language', async () => {
+    const api = fakeApi(
+      routes({
+        [TEMPLATES]: ok({
+          items: [{ ...APPROVED_TEMPLATE, wordingWarning: ['inducement'] }],
+          templatesAllowed: true,
+        }),
+        [SEND]: ok(message({ direction: 'outbound', type: 'template', deliveryState: 'queued' })),
+      }),
+    );
+    renderApp(THREAD);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Send a template' }, FIRST_RENDER_WAIT),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Send a template' });
+    await chooseOption(await within(dialog).findByLabelText('Template'), 'synthetic_follow_up');
+    expect(
+      within(dialog).getByText(
+        'This template contains wording regulators may treat as a promised outcome or an inducement. Check it before sending.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('An inducement, such as a gift or cashback'),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('First blank'), {
+      target: { value: 'Synthetic' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Second blank'), {
+      target: { value: 'Monday' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send template' }));
+    await waitFor(() => expect(api.callsTo(SEND)).toHaveLength(1));
+  });
+
+  it('shows the template language as a name', async () => {
+    fakeApi(routes({ [TEMPLATES]: ok({ items: [APPROVED_TEMPLATE], templatesAllowed: true }) }));
+    renderApp(THREAD);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Send a template' }, FIRST_RENDER_WAIT),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Send a template' });
+    fireEvent.keyDown(await within(dialog).findByLabelText('Template'), { key: 'Enter' });
+    const option = await screen.findByRole('option', { name: /synthetic_follow_up/ });
+    expect(within(option).getByText('English')).toBeInTheDocument();
+  });
+});
+
+describe('linking to an enquiry', () => {
+  it('finds the enquiry by a server search and links it', async () => {
+    const LINK = `POST ${CONVERSATION_PATH}/link`;
+    const LEAD_ID = '00000000000000000000f601';
+    const api = fakeApi(
+      routes({
+        'GET /leads': page([]),
+        'POST /leads/search': page([
+          {
+            id: LEAD_ID,
+            fullName: 'Synthetic Enquirer',
+            phone: '+0000000000002',
+            stage: 'contacted',
+            source: 'whatsapp',
+            branchId: '00000000000000000000b001',
+            owner: null,
+            lastContactAt: null,
+            nextAction: null,
+            nextActionDueAt: null,
+            createdAt: '2026-12-08T08:00:00.000Z',
+          },
+        ]),
+        [LINK]: ok({ conversationId: CONVERSATION_ID }),
+      }),
+    );
+    renderApp(THREAD);
+    const trigger = await screen.findByRole(
+      'button',
+      { name: 'Manage this conversation' },
+      FIRST_RENDER_WAIT,
+    );
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Change link' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Link to a student or enquiry' });
+    chooseSegment('Enquiry');
+    await pickFromCombobox(
+      within(dialog).getByLabelText('Enquiry'),
+      /Synthetic Enquirer/,
+      'Synthetic',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(api.callsTo(LINK)).toHaveLength(1));
+    expect(api.callsTo(LINK)[0]?.body).toEqual({ kind: 'lead', leadId: LEAD_ID });
+    expect(api.callsTo('POST /leads/search')[0]?.body).toEqual({ text: 'Synthetic', limit: 25 });
   });
 });

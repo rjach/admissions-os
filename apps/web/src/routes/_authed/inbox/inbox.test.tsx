@@ -1,6 +1,6 @@
-import { chooseSegment } from '@aos/ui/test';
+import { chooseOption, chooseSegment } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   apiError,
   fakeApi,
@@ -23,6 +23,7 @@ import {
 import { illustrationIn, LOOKUPS, page } from '@/test/synthetic-records';
 
 const FIRST_RENDER_WAIT = { timeout: 3000 };
+const SEARCH = `POST ${CONVERSATIONS_PATH}/search`;
 
 function routes(overrides: Record<string, unknown> = {}) {
   return {
@@ -72,7 +73,7 @@ describe('inbox list', () => {
     expect(within(list).getByText('Synthetic Contact')).toBeInTheDocument();
     expect(within(list).getByText('3 unread')).toBeInTheDocument();
     expect(within(list).getByText('Document received')).toBeInTheDocument();
-    expect(within(list).getByText(/Synthetic Counsellor · Reply window open/)).toBeInTheDocument();
+    expect(within(list).getByText(/Synthetic Counsellor · Replies until/)).toBeInTheDocument();
   });
 
   it('asks for the conversations assigned to me when I choose Mine', async () => {
@@ -185,7 +186,7 @@ describe('inbox conversation', () => {
     const messages = await screen.findByRole('list', { name: 'Messages' }, FIRST_RENDER_WAIT);
     expect(
       within(messages).getByText(
-        'A document arrived in chat. Ask the student to use the upload link.',
+        'A document arrived in chat. Ask them to upload it through the student portal.',
       ),
     ).toBeInTheDocument();
     expect(within(messages).getByText('240 KB')).toBeInTheDocument();
@@ -318,5 +319,209 @@ describe('inbox conversation', () => {
       text: 'Synthetic note: called back about July.',
     });
     await waitFor(() => expect(api.callsTo(NOTES).length).toBeGreaterThan(1));
+  });
+});
+
+describe('inbox views and search', () => {
+  it('asks for conversations awaiting a reply when I choose Needs reply', async () => {
+    const needsReply = `GET ${CONVERSATIONS_PATH}?view=needs_reply&status=open`;
+    const api = fakeApi(routes({ [needsReply]: page([]) }));
+    renderApp('/inbox');
+    await screen.findByRole('heading', { name: 'No conversations yet' }, FIRST_RENDER_WAIT);
+    chooseSegment('Needs reply');
+    const heading = await screen.findByRole('heading', { name: 'Nobody is waiting for a reply' });
+    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+    expect(api.callsTo(needsReply)).toHaveLength(1);
+    expect(screen.queryByRole('radiogroup', { name: 'Open or closed' })).not.toBeInTheDocument();
+  });
+
+  it('marks a row that waits for a reply and names a voice message in words', async () => {
+    fakeApi(
+      routes({
+        [DEFAULT_LIST]: page([{ ...CONVERSATION_ROW, lastInboundType: 'audio' }]),
+      }),
+    );
+    renderApp('/inbox');
+    const list = await screen.findByRole('list', { name: 'Conversations' }, FIRST_RENDER_WAIT);
+    expect(within(list).getByText('Needs reply')).toBeInTheDocument();
+    expect(within(list).getByText('Sent a voice message')).toBeInTheDocument();
+  });
+
+  it('searches by name in a request body, never in the address', async () => {
+    const api = fakeApi(
+      routes({
+        [SEARCH]: ok({ items: [{ ...CONVERSATION_ROW, status: 'closed' }], nextCursor: null }),
+      }),
+    );
+    renderApp('/inbox');
+    await screen.findByRole('heading', { name: 'No conversations yet' }, FIRST_RENDER_WAIT);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), {
+      target: { value: 'Synthetic' },
+    });
+    const list = await screen.findByRole('list', { name: 'Conversations' });
+    expect(within(list).getByText('Closed')).toBeInTheDocument();
+    expect(api.callsTo(SEARCH)[0]?.body).toEqual({ text: 'Synthetic', limit: 25 });
+    expect(api.calls.some((call) => call.path.includes('Synthetic'))).toBe(false);
+    expect(window.location.href).not.toContain('Synthetic');
+  });
+
+  it('says when no conversation matches the search, with a picture', async () => {
+    fakeApi(routes({ [SEARCH]: page([]) }));
+    renderApp('/inbox');
+    await screen.findByRole('heading', { name: 'No conversations yet' }, FIRST_RENDER_WAIT);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), {
+      target: { value: 'Nobody' },
+    });
+    const heading = await screen.findByRole('heading', { name: 'No conversation matches' });
+    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+  });
+
+  it('says replies from the phone app do not appear here yet', async () => {
+    fakeApi(routes());
+    renderApp('/inbox');
+    expect(
+      await screen.findByText(
+        'Replies typed in the WhatsApp Business app on the phone do not appear here yet.',
+        {},
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+const OLDER = message({ id: '00000000000000000000f5a1', text: 'Synthetic first question' });
+const NEWER = message({
+  id: '00000000000000000000f5a2',
+  direction: 'outbound',
+  text: 'Synthetic latest reply',
+  deliveryState: 'read',
+  sentAt: '2026-12-09T09:00:00.000Z',
+});
+
+describe('reading a conversation', () => {
+  it('reads oldest first with the reply box under the latest, and opens scrolled to it', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    // The API sends the newest first.
+    fakeApi(threadRoutes({ [MESSAGES]: page([NEWER, OLDER]) }));
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    const messages = await screen.findByRole('list', { name: 'Messages' }, FIRST_RENDER_WAIT);
+    const first = within(messages).getByText('Synthetic first question');
+    const latest = within(messages).getByText('Synthetic latest reply');
+    const reply = screen.getByLabelText('Reply');
+    expect(first.compareDocumentPosition(latest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(latest.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    const target = scroll.mock.contexts[0] as HTMLElement;
+    expect(reply.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('puts earlier messages above when I ask for them', async () => {
+    const EARLIER = message({ id: '00000000000000000000f5a0', text: 'Synthetic earliest hello' });
+    fakeApi(
+      threadRoutes({
+        [MESSAGES]: ok({ items: [NEWER, OLDER], nextCursor: 'synthetic-cursor' }),
+        [`${MESSAGES}?cursor=synthetic-cursor`]: page([EARLIER]),
+      }),
+    );
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show earlier messages' }, FIRST_RENDER_WAIT),
+    );
+    const messages = screen.getByRole('list', { name: 'Messages' });
+    const earliest = await within(messages).findByText('Synthetic earliest hello');
+    const first = within(messages).getByText('Synthetic first question');
+    expect(earliest.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ['audio', 'A voice message arrived. Listen to it on the office WhatsApp phone.'],
+    [
+      'other',
+      'This message type cannot be shown here. Open the chat on the office WhatsApp phone.',
+    ],
+  ] as const)('says what to do with a %s message', async (type, sentence) => {
+    fakeApi(threadRoutes({ [MESSAGES]: page([message({ type, text: null })]) }));
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    const messages = await screen.findByRole('list', { name: 'Messages' }, FIRST_RENDER_WAIT);
+    expect(within(messages).getByText(sentence)).toBeInTheDocument();
+  });
+
+  it('clears the document notice only after confirming, with the reason chosen', async () => {
+    const HANDLED = `POST ${CONVERSATION_PATH}/document-handled`;
+    const api = fakeApi(
+      threadRoutes({
+        [DETAIL]: ok({ ...CONVERSATION, documentReceived: true }),
+        [HANDLED]: ok({ conversationId: CONVERSATION_ID }),
+      }),
+    );
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as handled' }, FIRST_RENDER_WAIT),
+    );
+    const dialog = await screen.findByRole('alertdialog', { name: 'Mark the document as handled' });
+    await chooseOption(
+      within(dialog).getByLabelText('Reason'),
+      'They already uploaded it in the portal',
+    );
+    expect(api.callsTo(HANDLED)).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as handled' }));
+    await waitFor(() => expect(api.callsTo(HANDLED)).toHaveLength(1));
+    expect(api.callsTo(HANDLED)[0]?.body).toEqual({ reason: 'already_uploaded' });
+  });
+
+  it('says no opt-in is recorded only once the window has closed', async () => {
+    fakeApi(threadRoutes());
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    await screen.findByLabelText('Reply', {}, FIRST_RENDER_WAIT);
+    expect(screen.queryByText('No opt-in recorded')).not.toBeInTheDocument();
+  });
+
+  it('shows who recorded each opt-in and opt-out, how and when', async () => {
+    fakeApi(
+      threadRoutes({
+        [DETAIL]: ok({
+          ...CLOSED_WINDOW,
+          optInHistory: [
+            {
+              kind: 'opt_out',
+              source: null,
+              agreedAt: null,
+              recordedBy: { id: 'synthetic-a', name: 'Synthetic Counsellor' },
+              recordedAt: '2026-12-08T10:00:00.000Z',
+            },
+            {
+              kind: 'opt_in',
+              source: 'phone_call',
+              agreedAt: '2026-12-01T10:00:00.000Z',
+              recordedBy: null,
+              recordedAt: '2026-12-02T10:00:00.000Z',
+            },
+          ],
+        }),
+      }),
+    );
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    expect(
+      await screen.findByText('No opt-in recorded', {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+    const history = screen.getByRole('list', { name: 'Opt-in history', hidden: true });
+    expect(within(history).getByText('Opted out')).toBeInTheDocument();
+    expect(within(history).getByText(/Opted in: Phone call, agreed on/)).toBeInTheDocument();
+    expect(within(history).getByText(/Recorded by Synthetic Counsellor/)).toBeInTheDocument();
+  });
+
+  it('lets a documentation officer read, reply and add notes, but not assign, link or ask AI', async () => {
+    fakeApi(
+      threadRoutes({ 'GET /auth/session': ok(sessionAs({ role: 'documentation_officer' })) }),
+    );
+    renderApp(`/inbox/${CONVERSATION_ID}`);
+    await screen.findByRole('list', { name: 'Messages' }, FIRST_RENDER_WAIT);
+    expect(screen.getByLabelText('Reply')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Manage this conversation' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suggest a reply' })).not.toBeInTheDocument();
+    chooseSegment('Notes');
+    expect(await screen.findByLabelText('Internal note')).toBeInTheDocument();
   });
 });
