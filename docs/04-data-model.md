@@ -520,6 +520,56 @@ Rules as built:
 - **Audit.** The job writes `lead.whatsapp_enquiry` for a lead it creates and `whatsapp_message.receive` for each message, as the system. Delivery status updates are not audited (metadata on our own sends). Connect start, completion, the connect job's result and disconnect are audited.
 - **Opt-in** for templates outside the 24-hour window is recorded by staff (part B); the fields exist.
 
+## Built: WhatsApp inbox, part B (Release 1, area 9, 9 December 2026)
+
+Reading, sending, templates, changes to a conversation, the upload link and AI suggestions. Code: `apps/api/src/modules/messaging` (`inbox.routes.ts`, `inbox-scope.ts`, `inbox.service.ts`, `send.service.ts`, `send-job.ts`, `templates.service.ts`, `template-sync-job.ts`, `conversation-changes.service.ts`, `suggestions.service.ts`, `assist-job.ts`); shared schemas in `packages/shared/src/inbox.ts`.
+
+| Model | Change or new | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `Message` (changed) | Delivery state gains `queued` (saved by the request, before the send job has Meta's ID; the message ID holds `pending:` and a random part until then). Adds `templateParameters` (the variables of a template send, for the job) and `sendFailureCode` (why our send failed: `meta_refused`, `meta_unreachable`, `meta_invalid_response`, `number_disconnected`, `send_interrupted`) | personal: `text`, `templateParameters` | adds `orgId, conversationId, sentAt, id` (messages newest first) |
+| `MessageTemplate` (changed) | Adds `bodyText` (the body with `{{1}}` placeholders) and `parameterCount` (the highest positional variable) | none | unchanged |
+| `Conversation` (changed) | No new field | unchanged | adds `orgId, status, lastMessageAt, id` (the list) and `orgId, assignedMemberId, status, lastMessageAt, id` (the "mine" view) |
+| `InboxSuggestion` (new) | One AI suggestion on one conversation: the student it was asked for, kind (`reply`, `summary`), status (`queued`, `ready`, `failed`), outcome (`reply`, `refer_to_documentation_officer`, `declined`, `summary`), the text, a decline reason, whether the messages held instructions to software, a failure code, the `AiRun`, who asked, how many messages were read, when asked and finished | personal: `text` | `orgId, createdAt` (retention) |
+
+Routes (all `tenantRoute`; the organisation comes from the session):
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /inbox/conversations` | `inbox.read` | none |
+| `GET /inbox/conversations/:conversationId` | `inbox.read` | none |
+| `GET /inbox/conversations/:conversationId/messages` | `inbox.read` | none |
+| `GET /inbox/conversations/:conversationId/notes` | `inbox.read` | none |
+| `POST /inbox/conversations/:conversationId/read` | `inbox.read` | `conversation.mark_read` |
+| `POST /inbox/conversations/:conversationId/messages` | `inbox.reply` | `whatsapp_message.send` |
+| `POST /inbox/conversations/:conversationId/upload-link` | `inbox.reply` | `whatsapp_message.upload_link` |
+| `GET /inbox/conversations/:conversationId/templates` | `inbox.reply` | none |
+| `POST /inbox/conversations/:conversationId/assign` | `inbox.assign` | `conversation.assign` |
+| `POST /inbox/conversations/:conversationId/notes` | `inbox.update` | `conversation_note.create` |
+| `POST /inbox/conversations/:conversationId/link` | `inbox.update` | `conversation.link` |
+| `POST /inbox/conversations/:conversationId/opt-in` | `inbox.update` | `conversation.opt_in` |
+| `POST /inbox/conversations/:conversationId/opt-out` | `inbox.update` | `conversation.opt_out` |
+| `POST /inbox/conversations/:conversationId/close` | `inbox.update` | `conversation.close` |
+| `POST /inbox/conversations/:conversationId/reopen` | `inbox.update` | `conversation.reopen` |
+| `POST /inbox/conversations/:conversationId/suggestions` | `inbox.suggest` | `inbox_suggestion.request` |
+| `GET /inbox/conversations/:conversationId/suggestions/:suggestionId` | `inbox.suggest` | none |
+| `POST /settings/whatsapp/templates/sync` | `whatsapp.manage` | `whatsapp.template_sync_request` |
+| `GET /settings/whatsapp/templates/sync/:channelAccountId` | `whatsapp.read` | none |
+
+Jobs: `whatsapp.send` (one message; audits `whatsapp_message.sent` or `whatsapp_message.send_failed`), `whatsapp.template_sync` (one number; audits `whatsapp.template_sync`) and `whatsapp.assist` (one suggestion; audits `inbox_suggestion.ready` or `inbox_suggestion.failed`), all as the system on behalf of the person who asked.
+
+Rules as built:
+
+- **Who sees what.** The owner sees every conversation. A branch manager and front desk see conversations on their offices' numbers and any assigned to them. A counsellor sees conversations assigned to them, unassigned ones on their offices' numbers, and ones linked to a student they counsel or a lead they own. A documentation officer and finance have no inbox. Outside a person's scope a conversation is "not found".
+- **The 24-hour window** is computed on the server from the last inbound time: open while now is earlier than that time plus 24 hours. At exactly 24 hours it is closed.
+- **Text** is sent only inside the window (`whatsapp_window_closed` otherwise). **A template** must be from this number's account, approved, and given exactly its number of variables; it is sent inside the window or with an opt-in recorded (`whatsapp_opt_in_missing` otherwise). Staff text is not passed through the wording filter: it is the person's own words. Sending to a closed conversation reopens it.
+- **Sends are jobs.** The request saves the message `queued` and queues `whatsapp.send` in its transaction. The job calls Meta outside any transaction and records Meta's ID as `sent`, or `failed` with a code, only while the message is still `queued`. It is not retried: Meta has no idempotency key, so a second attempt is recorded `send_interrupted` rather than risk a duplicate.
+- **Templates** are fetched when the owner presses Sync, per number. The job upserts each by account, name and language, and removes the account's templates Meta no longer lists.
+- **Assignment.** The owner and branch managers assign to any active colleague whose role works the inbox, or to nobody. A counsellor may only take an unassigned conversation for themselves; two at once get one winner and one `conflict`.
+- **Links** load the student or lead through the tenant client and the person's own scope first (multi-tenancy rule 7). A student brings its lead along.
+- **Opt-in** records the source, the time (not later than now) and who recorded it. Opt-out removes it.
+- **Upload link** sends the portal sign-in link (`/sign-in/{orgId}` on the portal's origin) as text, and clears `documentReceived`. It needs a linked student with a portal account that is invited or active, a connected number and an open window.
+- **AI suggestions** are only for a conversation linked to a student whose consent covers AI reading, behind `ai.inbox_assistance` (see `07-ai-system.md`). A job reads the latest 30 messages and stores the answer. A question about visa chances is answered with the fixed text "Our documentation officer will review your file.", never model text. Nothing is ever sent by itself.
+
 ## Key relationships
 
 ```
@@ -561,7 +611,8 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Templates and their versions | While the organisation is a customer; a version an agreement used is kept as long as the agreement | Delete with the organisation |
 | Service agreements, including void ones, and the signed copy (a `Document`) | 7 years | Delete |
 | Audit events | 7 years | Archive |
-| WhatsApp message content (`Message.text`) | 24 months | Delete, keep metadata. Not enforced until the retention service exists |
+| WhatsApp message content (`Message.text`, `Message.templateParameters`) | 24 months | Delete, keep metadata. Not enforced until the retention service exists |
+| Inbox AI suggestions (`InboxSuggestion`) | 30 days | Delete. Not enforced until the retention service exists |
 | WhatsApp message metadata (`Message` without text) | With the conversation | Delete with the conversation |
 | WhatsApp conversations (`Conversation`) and their notes (`ConversationNote`) | With the lead or student they are linked to; unlinked, 24 months after the last message | Delete. Not enforced until the retention service exists |
 | Connected numbers (`ChannelAccount`) | While the organisation is a customer; the sealed token is removed on disconnect | Delete with the organisation |
