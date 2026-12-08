@@ -576,7 +576,7 @@ Rules as built:
 |---|---|---|---|
 | `Conversation` (changed) | Adds `optInHistory` (every opt-in and opt-out: kind, source, when agreed, who recorded it, when; append-only; the old fields stay as the current state), `lastInboundType` (type of the contact's newest message), `awaitingReply` (the newest message is from the contact; set by an inbound message, cleared by a staff send; false on conversations from before the change until their next message), and `documentHandledReason`, `documentHandledByMemberId`, `documentHandledAt` (the last time staff cleared the document prompt without sending the link) | unchanged | adds `orgId, studentId` (scope, privacy page, download, deletion) and `orgId, status, awaitingReply, lastInboundAt, id` (the needs-reply view) |
 | `Message` (changed) | Type gains `audio`. Adds `fromSuggestionId` (the reply suggestion a sent text started from, when staff say so) | unchanged | unchanged |
-| `MessageTemplate` (changed) | Adds `wordingWarning` (banned-claim categories found in the body at sync: `promised_outcome`, `outcome_prediction`, `migration_promise`, `inducement`, `accusation`, `authenticity_verdict`). A warning, not a block: the template is the customer's, approved by Meta | none | unchanged |
+| `MessageTemplate` (changed) | Adds `wordingWarning` (banned-claim categories found in the body at sync: `promised_outcome`, `outcome_prediction`, `migration_promise`, `inducement`, `accusation`, `authenticity_verdict`). A warning, not a block: the template is the customer's, approved by Meta | none | adds `orgId, wabaId, name, id` (a number's templates in settings, by name) |
 | `InboxSuggestion` (changed) | Adds `packVersions` (each country pack the draft was grounded in: ID, version, review status, next review date). Decline reason gains `document_content` (a summary refused because the messages are pasted document content) | unchanged | adds `orgId, studentId` (privacy page, download, deletion) |
 | `StudentProfile` (changed) | Each sponsor adds `phoneKey` (digits, last ten, as for students), written when the profile is saved. Sponsors saved before the change have none until the student saves again | personal: `sponsors` (unchanged) | adds `orgId, sponsors.phoneKey` (linking a WhatsApp sender to a sponsor's student) |
 
@@ -591,6 +591,7 @@ Routes added or changed:
 | `POST /inbox/conversations/:conversationId/messages` | unchanged | adds `inbox_suggestion.sent_from` when `fromSuggestionId` is given |
 | `POST /leads/search` | `lead.search` | `lead.search` (the text is never stored). Name, email or phone; the lead list's filters and scope |
 | `POST /members/:memberId/reassign` | unchanged | adds `conversation.assign` per conversation moved; the result adds `conversations` |
+| `GET /settings/whatsapp/templates?channelAccountId=&cursor=&limit=` | `whatsapp.read` | none. One number's synced templates (name, language, category, status, body, variables, wording warning, synced time), by name then ID, a page at a time. The number is loaded through the tenant client first; another organisation's is `not_found` |
 
 Rules as built:
 
