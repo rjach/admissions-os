@@ -1,3 +1,11 @@
+import { randomBytes } from 'node:crypto';
+import {
+  createFakeWhatsAppGateway,
+  deriveWhatsAppTokenKey,
+  type FakeWhatsAppGateway,
+  type WhatsAppSetup,
+} from '../modules/messaging';
+
 /**
  * Synthetic Meta webhook bodies for tests. Every number is invented: the
  * WhatsApp IDs start 000, which no country code uses. Never use a real
@@ -91,4 +99,30 @@ export function syntheticDelivery(options: {
       },
     ],
   };
+}
+
+/** The fake's app secret in tests. Synthetic. */
+export const SYNTHETIC_APP_SECRET = 'synthetic-app-secret-0000';
+export const SYNTHETIC_VERIFY_TOKEN = 'synthetic-verify-token-0000';
+
+/** WhatsApp on, with the in-memory fake gateway, for route and integration tests. */
+export function fakeWhatsAppSetup(): Exclude<WhatsAppSetup, { mode: 'off' }> & {
+  mode: 'fake';
+  gateway: FakeWhatsAppGateway;
+} {
+  return {
+    mode: 'fake',
+    gateway: createFakeWhatsAppGateway(),
+    appSecret: SYNTHETIC_APP_SECRET,
+    verifyToken: SYNTHETIC_VERIFY_TOKEN,
+    tokenKey: deriveWhatsAppTokenKey(randomBytes(32)),
+    callbackOrigin: 'http://localhost:4000',
+    redirectUri: 'http://localhost:5173/settings/whatsapp/callback',
+  };
+}
+
+/** A sender unique to this run, so leads from earlier runs never match. Starts 000. */
+export function syntheticWaId(): string {
+  const digits = randomBytes(5).readUIntBE(0, 5).toString().padStart(10, '0').slice(-10);
+  return `000${digits}`;
 }

@@ -7,6 +7,7 @@ import type { Database } from '../platform/db/database';
 import type { AiGatewayDeps } from '../modules/ai';
 import { complianceJobs, complianceRecurringJobs } from '../modules/compliance';
 import { documentJobs } from '../modules/documents';
+import { messagingJobs, type WhatsAppSetup } from '../modules/messaging';
 import { deriveFieldKey } from '../platform/field-encryption';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
 import { createLogger } from '../platform/logger';
@@ -127,6 +128,8 @@ export async function buildSessionApp(
     ai?: AiGatewayDeps;
     /** Whether the runner starts recurring jobs (the daily compliance run). Off: other tests count jobs. */
     recurring?: boolean;
+    /** WhatsApp routes and jobs. Default: off. */
+    whatsApp?: WhatsAppSetup;
   } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
@@ -142,6 +145,7 @@ export async function buildSessionApp(
     logger,
     encryptionKey,
     ...(options.ai ? { ai: options.ai } : {}),
+    ...(options.whatsApp ? { whatsApp: options.whatsApp } : {}),
   });
   const jobs = createJobRegistry([
     ...documentJobs({
@@ -152,6 +156,10 @@ export async function buildSessionApp(
       ...(options.ai ? { ai: options.ai } : {}),
     }),
     ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
+    ...messagingJobs({
+      setup: options.whatsApp ?? { mode: 'off' },
+      fieldKey: deriveFieldKey(encryptionKey),
+    }),
   ]);
   const runJobs = (...orgIds: string[]) =>
     createJobRunner(
