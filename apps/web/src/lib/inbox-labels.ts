@@ -57,7 +57,7 @@ export const ASSISTANCE_BLOCK_TEXT: Record<InboxAssistanceBlock, string> = {
   not_set_up: 'AI is not set up on this server.',
   switched_off: 'AI suggestions are switched off on this server for now.',
   consent_missing:
-    'The student has not consented to AI reading their messages. Consent is recorded on the Portal tab of their record.',
+    'The student has not agreed to AI reading of their messages under the current notice. Consent is recorded on the Portal tab of their record.',
   budget_used: 'Your organisation has used this month’s AI allowance.',
 };
 

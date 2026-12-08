@@ -127,7 +127,9 @@ describe('privacy', () => {
     });
     renderApp('/privacy');
     fireEvent.click(await screen.findByRole('button', { name: 'Change my AI reading choice' }));
-    await screen.findByRole('alertdialog', { name: 'Agree to AI reading of your documents?' });
+    await screen.findByRole('alertdialog', {
+      name: 'Agree to AI reading of your documents and messages?',
+    });
     expect(api.callsTo('POST /portal/consent/ai-reading')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Agree to AI reading' }));
     expect(await screen.findByText('Your AI reading choice is saved.')).toBeInTheDocument();
@@ -222,7 +224,7 @@ describe('privacy', () => {
     renderApp('/privacy');
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw consent' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Withdraw your consent?' });
-    expect(dialog).toHaveTextContent('AI reading of your documents stops');
+    expect(dialog).toHaveTextContent('AI reading of your documents and messages stops');
     expect(dialog).toHaveTextContent(
       'If it has, tell your counsellor what you want to happen next',
     );

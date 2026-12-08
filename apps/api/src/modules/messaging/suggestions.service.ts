@@ -66,7 +66,7 @@ function refusal(block: InboxAssistanceBlock, conversationId: string): AppError 
     case 'consent_missing':
       return new AppError(
         'ai_consent_missing',
-        'The student has not agreed to AI reading. Write the reply by hand',
+        'The student has not agreed to AI reading of their messages under the current notice. Write the reply by hand',
         { logContext },
       );
     case 'turned_off':

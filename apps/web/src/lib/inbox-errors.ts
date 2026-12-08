@@ -46,7 +46,7 @@ const ASSIGN_FAILURES: Sentences = {
 const SUGGESTION_REQUEST_FAILURES: Sentences = {
   whatsapp_not_linked_to_student: 'Suggestions are only for conversations linked to a student.',
   ai_consent_missing:
-    'The student has not consented to AI reading their messages. Consent is recorded on the Portal tab of their record.',
+    'The student has not agreed to AI reading of their messages under the current notice. Consent is recorded on the Portal tab of their record.',
   ai_unavailable: 'AI suggestions are not available right now. Reply yourself.',
 };
 

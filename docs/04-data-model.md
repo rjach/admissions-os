@@ -430,7 +430,7 @@ Portal routes: sign-in steps and the notice through `portalPublicRoute` (no sess
 | `POST /portal/consent/ai-reading` | portal | `consent.ai_change` |
 | `POST /portal/consent/withdraw` | portal | `consent.withdraw` |
 
-The consent notice (`modules/consent/consent-notice.ts`, version `2026-12-08.draft-2`) is a plain-language draft **awaiting counsel review**, English only.
+The consent notice (`modules/consent/consent-notice.ts`, version `2026-12-09.draft-3`) is a plain-language draft **awaiting counsel review**, English only. draft-3 (9 December 2026) added AI reading of WhatsApp messages and Meta as a recipient. The AI consent check is purpose-aware: the inbox purposes (`inbox.reply_suggestion`, `inbox.summary`) need a current consent with the AI tick given to draft-3 or later; document purposes still accept a consent to an older notice (`NOTICE_VERSIONS` in `consent-notice.ts`).
 
 ## Built: student portal, part 2 (Release 1, area 8, 8 December 2026)
 

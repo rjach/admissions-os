@@ -13,9 +13,13 @@ import type { ConsentNotice } from '@aos/shared';
  * version it was given to, and the portal refuses a consent to any other
  * version than this one. No figures, promises or outcomes here
  * (.claude/rules/claims-and-wording.md).
+ *
+ * draft-3 (9 December 2026) added AI reading of WhatsApp messages and Meta as a
+ * recipient. A consent to an earlier version still covers AI reading of
+ * documents, but not of messages (consent.service.ts, aiConsentCovers).
  */
 export const CONSENT_NOTICE: ConsentNotice = {
-  version: '2026-12-08.draft-2',
+  version: '2026-12-09.draft-3',
   language: 'en',
   title: 'How your consultancy uses your information',
   sections: [
@@ -47,9 +51,13 @@ export const CONSENT_NOTICE: ConsentNotice = {
         'The Australian Government, when your visa application is lodged.',
         'Admissions OS, the software company that runs this portal for the consultancy. It ' +
           'stores your information for the consultancy and does not use it for anything else.',
+        'Meta, which runs WhatsApp, for the messages you exchange with the consultancy through ' +
+          'its WhatsApp number.',
         'If you tick the AI reading box: an AI service that reads your documents to help staff ' +
-          'find missing or mismatched details. Staff check everything it finds. It is not used ' +
-          'to train AI models.',
+          'find missing or mismatched details, and reads your WhatsApp messages with the ' +
+          'consultancy to give staff reply drafts and summaries of the conversation. Staff check ' +
+          'everything it finds. Nothing it drafts is sent automatically: a member of staff reads ' +
+          'and edits each reply and sends it themselves. It is not used to train AI models.',
       ],
     },
     {
@@ -77,15 +85,29 @@ export const CONSENT_NOTICE: ConsentNotice = {
         'You can see the information we hold about you, ask us to correct it, or ask us to ' +
           'delete it, from the Privacy page of this portal.',
         'You can withdraw your consent at any time from the Privacy page. After you withdraw, ' +
-          'AI reading of your documents stops. If your file has not reached the Documents ' +
+          'AI reading of your documents and messages stops. If your file has not reached the Documents ' +
           'step, it will not move on until you consent again. If it has, tell your counsellor ' +
           'what you want to happen next.',
         'Withdrawing does not delete information already held. To ask for deletion, send a ' +
           'request from the Privacy page. Records the law requires us to keep are kept.',
         'AI reading is optional. Saying no does not stop the service. Staff check your ' +
-          'documents by hand instead.',
+          'documents and write their replies by hand instead.',
         'If you are under 18, a parent or guardian gives this consent for you.',
       ],
     },
   ],
 };
+
+/**
+ * Every version of the notice ever shown, oldest first. A consent record names
+ * one of these. Append a new version here when the wording changes; never
+ * reorder or remove one, because the AI consent check compares positions.
+ */
+export const NOTICE_VERSIONS: readonly string[] = [
+  '2026-12-08.draft-1',
+  '2026-12-08.draft-2',
+  '2026-12-09.draft-3',
+];
+
+/** The first notice that asked for AI reading of WhatsApp messages. */
+export const MESSAGE_READING_NOTICE_VERSION = '2026-12-09.draft-3';

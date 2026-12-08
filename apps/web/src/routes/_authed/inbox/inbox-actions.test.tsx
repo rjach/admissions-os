@@ -217,7 +217,7 @@ describe('AI suggestions', () => {
     renderApp(THREAD);
     expect(
       await screen.findByText(
-        /The student has not consented to AI reading their messages/,
+        /The student has not agreed to AI reading of their messages under the current notice/,
         {},
         FIRST_RENDER_WAIT,
       ),

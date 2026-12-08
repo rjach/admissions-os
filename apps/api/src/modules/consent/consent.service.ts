@@ -2,7 +2,7 @@ import { CONSENT_GIVEN_BY_PATH, type ConsentSummary, type GiveConsentBody } from
 import { requireOrgId } from '../../platform/context';
 import type { Database, TenantTransaction } from '../../platform/db/database';
 import { AppError } from '../../platform/errors';
-import { CONSENT_NOTICE } from './consent-notice';
+import { CONSENT_NOTICE, MESSAGE_READING_NOTICE_VERSION, NOTICE_VERSIONS } from './consent-notice';
 
 /**
  * Consent records (founder's decision, area 8). A record is never changed
@@ -271,8 +271,35 @@ export async function withdrawConsent(
 }
 
 /**
+ * AI purposes that read WhatsApp messages. Only notices from
+ * MESSAGE_READING_NOTICE_VERSION on asked for that, so an older consent does
+ * not cover them. Every other purpose (documents) keeps the founder's decision
+ * that a consent to an older notice still counts.
+ */
+export const MESSAGE_READING_AI_PURPOSES: ReadonlySet<string> = new Set([
+  'inbox.reply_suggestion',
+  'inbox.summary',
+]);
+
+/**
+ * Whether the notice a consent was given to asked for AI reading for this
+ * purpose. An unknown version covers nothing (fail closed).
+ *
+ * @param noticeVersion - The version stored on the consent record
+ * @param purposeId - The AI purpose about to run
+ * @returns true when that notice named this kind of AI reading
+ */
+export function noticeCoversAiPurpose(noticeVersion: string, purposeId: string): boolean {
+  const position = NOTICE_VERSIONS.indexOf(noticeVersion);
+  if (position === -1) return false;
+  if (!MESSAGE_READING_AI_PURPOSES.has(purposeId)) return true;
+  return position >= NOTICE_VERSIONS.indexOf(MESSAGE_READING_NOTICE_VERSION);
+}
+
+/**
  * The AI gateway's consent check: true only with a current consent that
- * includes sending data abroad and AI reading. Runs in the caller's tenant
+ * includes sending data abroad and AI reading, given to a notice that asked
+ * for AI reading of what this purpose reads. Runs in the caller's tenant
  * context (a request or a job), and fails closed when the organisation it is
  * asked about is not that context's.
  *
@@ -280,9 +307,18 @@ export async function withdrawConsent(
  * @returns The check the gateway asks before any purpose about a student
  */
 export function createAiConsentCheck(db: Pick<Database, 'tenant'>) {
-  return async (input: { orgId: string; studentId: string }): Promise<boolean> => {
+  return async (input: {
+    orgId: string;
+    studentId: string;
+    purposeId: string;
+  }): Promise<boolean> => {
     if (requireOrgId('ai.consent') !== input.orgId) return false;
     const latest = await findLatestConsent(db.tenant, input.studentId);
-    return isCurrent(latest) && latest.crossBorderAccepted && latest.aiReadingAccepted;
+    return (
+      isCurrent(latest) &&
+      latest.crossBorderAccepted &&
+      latest.aiReadingAccepted &&
+      noticeCoversAiPurpose(latest.noticeVersion, input.purposeId)
+    );
   };
 }
