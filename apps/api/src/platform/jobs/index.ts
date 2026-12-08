@@ -11,7 +11,15 @@ export {
   type JobStatus,
   type RegisteredJob,
 } from './job-definition';
-export { enqueueJob, latestJobOn, latestJobsOn, type JobOrigin, type JobState } from './job-queue';
+export {
+  enqueueJob,
+  ensureJobQueued,
+  latestJobOn,
+  latestJobsOn,
+  type JobOrigin,
+  type JobState,
+  type RecurringJob,
+} from './job-queue';
 export {
   createJobRunner,
   DEFAULT_JOB_RUNNER_OPTIONS,

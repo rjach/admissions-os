@@ -286,7 +286,7 @@ export async function listFindings(
   const pageRows = rows.slice(0, query.limit);
   const documentIds = [...new Set(pageRows.flatMap((row) => row.documentIds))];
   const documents = await work.db.document.findMany({
-    where: { id: { in: documentIds }, studentId: student.id },
+    where: { id: { in: documentIds }, studentId: student.id, purpose: 'checklist' },
     select: { id: true, checklistItemId: true },
   });
   const itemIds = documents.flatMap((document) =>

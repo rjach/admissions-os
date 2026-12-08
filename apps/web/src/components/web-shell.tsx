@@ -23,15 +23,21 @@ import {
   CalendarCheck,
   ChartColumn,
   Contact,
+  FileBadge,
+  FileSpreadsheet,
   FileText,
   GraduationCap,
   Landmark,
   ListChecks,
   MapPin,
+  MessageSquareWarning,
   Receipt,
+  ScrollText,
   SearchCheck,
+  ShieldCheck,
   SquareKanban,
   Stamp,
+  UserRoundCheck,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -51,6 +57,12 @@ type Place =
   | '/review'
   | '/tasks'
   | '/templates'
+  | '/compliance'
+  | '/compliance/licences'
+  | '/compliance/staff'
+  | '/compliance/grievances'
+  | '/compliance/reports'
+  | '/compliance/audit'
   | '/tools'
   | '/settings/organisation'
   | '/settings/branches'
@@ -124,6 +136,46 @@ const WORK: NavItem[] = [
     action: 'template.read',
   },
   { to: '/tools', label: 'Tools', icon: <Wrench aria-hidden="true" />, action: 'tool.read' },
+];
+
+/** The compliance hub (Release 1, area 7). Anyone sees Grievances: front desk takes complaints. */
+const COMPLIANCE: NavItem[] = [
+  {
+    to: '/compliance',
+    label: 'Status',
+    icon: <ShieldCheck aria-hidden="true" />,
+    action: 'compliance.read',
+  },
+  {
+    to: '/compliance/licences',
+    label: 'Licences',
+    icon: <FileBadge aria-hidden="true" />,
+    action: 'compliance.read',
+  },
+  {
+    to: '/compliance/staff',
+    label: 'Staff register',
+    icon: <UserRoundCheck aria-hidden="true" />,
+    action: 'staff_register.read',
+  },
+  {
+    to: '/compliance/grievances',
+    label: 'Grievances',
+    icon: <MessageSquareWarning aria-hidden="true" />,
+    action: 'grievance.work_assigned',
+  },
+  {
+    to: '/compliance/reports',
+    label: 'Reports',
+    icon: <FileSpreadsheet aria-hidden="true" />,
+    action: 'compliance_report.manage',
+  },
+  {
+    to: '/compliance/audit',
+    label: 'Audit log',
+    icon: <ScrollText aria-hidden="true" />,
+    action: 'audit.read',
+  },
 ];
 
 const SETTINGS: NavItem[] = [
@@ -201,8 +253,9 @@ export function WebShell({ session, children }: { session: Session; children: Re
   const signOutMutation = useSignOut();
   const allowed = (item: NavItem) => can(session.role, item.action);
   const work = WORK.filter(allowed);
+  const compliance = COMPLIANCE.filter(allowed);
   const settings = SETTINGS.filter(allowed);
-  const goTo: CommandAction[] = [...work, ...settings].map((item) => ({
+  const goTo: CommandAction[] = [...work, ...compliance, ...settings].map((item) => ({
     id: item.to,
     label: `Go to ${item.label.toLowerCase()}`,
     icon: item.icon,
@@ -225,6 +278,7 @@ export function WebShell({ session, children }: { session: Session; children: Re
           </SidebarHeader>
           <SidebarContent>
             <NavSection label="Workspace" items={work} />
+            <NavSection label="Compliance" items={compliance} />
             <NavSection label="Settings" items={settings} />
           </SidebarContent>
           <SidebarFooter>

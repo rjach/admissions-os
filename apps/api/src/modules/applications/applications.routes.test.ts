@@ -517,7 +517,12 @@ describe('GET /applications/:applicationId/pack', () => {
     await readPack(fake);
     expect(fake.tenant.document?.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: { in: [DOCUMENT] }, studentId: STUDENT, status: 'current' },
+        where: {
+          id: { in: [DOCUMENT] },
+          studentId: STUDENT,
+          purpose: 'checklist',
+          status: 'current',
+        },
       }),
     );
   });

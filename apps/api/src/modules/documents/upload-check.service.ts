@@ -20,6 +20,7 @@ import {
   type StorageFolder,
 } from '../../platform/storage/storage';
 import { DOCUMENT_EXTRACT_JOB } from './document-job-kinds';
+import { isStudentDocumentPurpose, STUDENT_DOCUMENT_PURPOSES } from './document-views';
 import { refreshFileReviewState, revokeActiveApproval } from './file-state';
 import { changedMeanwhile, type FileWork } from './file-work';
 
@@ -162,21 +163,24 @@ async function recordCleanFile(
 /**
  * The check could not finish. If the file is gone from quarantine but sits in
  * documents, an earlier attempt released it and could not record it: a person
- * must look, and retrying cannot help.
+ * must look, and retrying cannot help. Shared with the compliance file check.
+ *
+ * @param file - The organisation and the key the record holds
+ * @param storage - The store, asked whether the released copy exists
+ * @throws JobError `released_unrecorded` (no retry, reported) or `check_unfinished` (retried)
  */
-async function unfinished(
-  context: CheckContext,
-  document: PendingDocument,
-  deps: UploadCheckJobDependencies,
+export async function failUnfinishedCheck(
+  file: { orgId: string; storageKey: string },
+  storage: DocumentStorage,
 ): Promise<never> {
-  const orgId = context.job.orgId;
-  if (!inFolder(document.storageKey, orgId, 'quarantine')) {
+  const { orgId } = file;
+  if (!inFolder(file.storageKey, orgId, 'quarantine')) {
     throw new JobError(CHECK_FAILURES.releasedUnrecorded, false, { report: true });
   }
-  const releasedKey = releasedKeyFor(document.storageKey, orgId);
+  const releasedKey = releasedKeyFor(file.storageKey, orgId);
   // A store may throw before it returns a promise; either way, no answer is "not there".
   const released = await Promise.resolve()
-    .then(() => deps.storage.describe({ orgId, storageKey: releasedKey }))
+    .then(() => storage.describe({ orgId, storageKey: releasedKey }))
     .then(
       () => true,
       () => false,
@@ -335,11 +339,18 @@ export async function runUploadCheck(
   deps: UploadCheckJobDependencies,
 ): Promise<void> {
   const orgId = context.job.orgId;
-  const found: PendingDocument | null = await context.db.document.findFirst({
-    where: { id: context.payload.documentId, studentId: context.payload.studentId },
+  const row = await context.db.document.findFirst({
+    where: {
+      id: context.payload.documentId,
+      studentId: context.payload.studentId,
+      purpose: { in: [...STUDENT_DOCUMENT_PURPOSES] },
+    },
     select: PENDING_DOCUMENT_FIELDS,
   });
-  if (!found) throw new JobError(CHECK_FAILURES.documentMissing, false);
+  if (!row || !isStudentDocumentPurpose(row.purpose)) {
+    throw new JobError(CHECK_FAILURES.documentMissing, false);
+  }
+  const found: PendingDocument = { ...row, purpose: row.purpose };
   // Already checked: an earlier attempt finished, or the route was asked twice.
   if (found.status !== 'pending_check') return;
 
@@ -348,7 +359,9 @@ export async function runUploadCheck(
   if (!alreadyReleased) {
     const outcome = await checkUpload({ orgId, storageKey: found.storageKey }, deps);
     if (outcome.status === 'rejected') {
-      if (outcome.reason === 'unreadable') return unfinished(context, found, deps);
+      if (outcome.reason === 'unreadable') {
+        return failUnfinishedCheck({ orgId, storageKey: found.storageKey }, deps.storage);
+      }
       await rejectFile(context, found, outcome.reason);
       return;
     }

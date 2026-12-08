@@ -1,6 +1,24 @@
 import type { DocumentVersion } from '@aos/shared';
 import { memberRef, type MemberNames } from '../members';
 
+/**
+ * Purposes of a student's own files. Compliance files (licence, deposit,
+ * premises, staff qualification, Release 1 area 7) have no student and are
+ * never read here; every query in this module filters on the student, and the
+ * ones that read the purpose also filter on these.
+ */
+export const STUDENT_DOCUMENT_PURPOSES = ['checklist', 'agreement'] as const;
+export type StudentDocumentPurpose = (typeof STUDENT_DOCUMENT_PURPOSES)[number];
+
+/**
+ * Narrows a stored purpose to a student file's purpose.
+ *
+ * @returns true for `checklist` and `agreement` only
+ */
+export function isStudentDocumentPurpose(purpose: string): purpose is StudentDocumentPurpose {
+  return (STUDENT_DOCUMENT_PURPOSES as readonly string[]).includes(purpose);
+}
+
 /** The fields of a document record that its view shows. Never the storage key. */
 export const DOCUMENT_VERSION_FIELDS = {
   id: true,

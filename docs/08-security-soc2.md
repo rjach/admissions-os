@@ -59,6 +59,14 @@ Open risks for the founder:
 - **No retry jitter**, so many failures at once retry together.
 - Rows are kept 30 days after they finish; nothing deletes them until the retention service exists.
 
+### Recurring jobs and compliance files (Release 1, area 7, 7 December 2026)
+
+**Recurring jobs.** The runner now keeps one run of each recurring job pending per active organisation: once an hour per organisation it calls `ensureJobQueued`, which first increments the organisation's `JobSchedule` row for the kind and then queues a job only if none of that kind is queued or running. Two writers at once conflict on that row (`P2034`, or `P2002` for the first row) and one rolls back, so at most one run is ever pending; the runner ignores a lost race and reports any other error. The only recurring job is `compliance.daily` (payload: the organisation ID), which ends itself and queues the next run in one transaction. Reminder tasks are made at most once per licence, threshold and expiry date by a unique index. Test: `job-runner.test.ts` ("recurring jobs"), `compliance-jobs.test.ts`, and the daily run in `compliance.int.test.ts` (rerun creates no second task; one run pending).
+
+**Compliance files.** Licence, deposit, premises and staff qualification files use the same upload controls as student files (signed ticket into quarantine, `checkUpload` in a job, fail closed, `authenticated` delivery, `createDownloadUrl` at 120 seconds, keys `org/{orgId}/` with IDs only), through the job `compliance.document_check`. They are `Document` rows with no student and a compliance purpose; every student document query also filters on purpose, so they never reach a checklist, the review queue, AI reading or the application pack (`compliance.int.test.ts`). Access is checked against the record the file belongs to, not `document.download`. Download links are audited (`compliance_document.download`).
+
+Open risk: a released compliance file is recorded in the same write as its release, so a database failure between the store's move and that write ends `released_unrecorded`, reported for a person, as for student files.
+
 ## Controls the code must implement
 
 Mapped to the SOC 2 common criteria so evidence is easy to find.

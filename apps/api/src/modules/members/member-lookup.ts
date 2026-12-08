@@ -116,3 +116,26 @@ export function memberRef(names: MemberNames, memberId: string | null): MemberRe
   const name = names.get(memberId);
   return name === undefined ? null : { id: memberId, name };
 }
+
+/**
+ * Which of these colleagues have at least one degree or training on the staff
+ * register (compliance area) that is not removed.
+ *
+ * @param memberIds - Bounded by the caller
+ */
+export async function membersWithQualificationRecord(
+  db: TenantTransaction,
+  memberIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (memberIds.length === 0) return new Set();
+  const rows = await db.staffQualification.findMany({
+    where: {
+      AND: [
+        { memberId: { in: [...memberIds] } },
+        { OR: [{ removedAt: { isSet: false } }, { removedAt: null }] },
+      ],
+    },
+    select: { memberId: true },
+  });
+  return new Set(rows.map((row) => row.memberId));
+}

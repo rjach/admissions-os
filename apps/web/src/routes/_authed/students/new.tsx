@@ -226,6 +226,7 @@ function NewStudentForm({ role }: { role: Role }) {
                   value={form.counsellorMemberId}
                   onChange={(counsellorMemberId) => set('counsellorMemberId', counsellorMemberId)}
                   roles={COUNSELLOR_ROLES}
+                  noteMissingQualification
                   placeholder="No counsellor yet"
                   clearable
                 />

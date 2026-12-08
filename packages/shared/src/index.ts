@@ -5,6 +5,7 @@ export * from './agreements';
 export * from './applications';
 export * from './audit';
 export * from './auth';
+export * from './compliance';
 export * from './document-ai';
 export * from './documents';
 export * from './errors';

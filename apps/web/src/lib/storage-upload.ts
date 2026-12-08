@@ -1,4 +1,4 @@
-import type { UploadCompletion } from '@aos/shared';
+import type { UploadOutcome } from './upload-polling';
 
 /*
   Sends a file straight from the browser to document storage, with the signed
@@ -86,7 +86,7 @@ export interface UploadSteps {
   /** Asks the API for a ticket for this item or agreement. */
   requestTicket: () => Promise<StorageTicket>;
   /** Tells the API the file arrived, so it runs the upload check. */
-  complete: (documentId: string) => Promise<UploadCompletion>;
+  complete: (documentId: string) => Promise<UploadOutcome>;
   /** Defaults to sendToStorage; tests pass a fake. */
   send?: typeof sendToStorage;
 }
@@ -102,7 +102,7 @@ export async function uploadDocument(
   file: File,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
-): Promise<UploadCompletion> {
+): Promise<UploadOutcome> {
   const ticket = await steps.requestTicket();
   await (steps.send ?? sendToStorage)(ticket, file, onProgress, signal);
   return steps.complete(ticket.documentId);
