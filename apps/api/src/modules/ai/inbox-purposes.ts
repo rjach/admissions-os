@@ -19,6 +19,14 @@ const MAX_GROUNDING_CHARACTERS = 8_000;
 const MAX_REPLY_CHARACTERS = 1_000;
 const MAX_SUMMARY_CHARACTERS = 1_200;
 const TRUNCATION_MARK = ' […]';
+/**
+ * Six or more digits, ASCII or Devanagari, with up to two spaces, dashes or
+ * dots between any two: phone, passport, citizenship and account numbers. The
+ * model never needs them to draft a reply or a summary, and message text is
+ * `personal`, not `sensitive`, because of this mask (docs/08-security-soc2.md).
+ */
+const LONG_NUMBER = /[0-9\u0966-\u096F](?:[ .-]{0,2}[0-9\u0966-\u096F]){5,}/g;
+export const NUMBER_REMOVED = '[number removed]';
 
 export const TRANSCRIPT_SPEAKERS = ['contact', 'staff'] as const;
 export type TranscriptSpeaker = (typeof TRANSCRIPT_SPEAKERS)[number];
@@ -35,8 +43,8 @@ const SPEAKER_LABEL: Readonly<Record<TranscriptSpeaker, string>> = {
 
 /**
  * The `transcript` input: one line per message, oldest first, `Contact:` or
- * `Staff:` then the text on one line. The newest messages are kept when the
- * whole does not fit. The service and the evaluation sets both build it here.
+ * `Staff:` then the text on one line, with long numbers replaced by
+ * NUMBER_REMOVED. The newest messages are kept when the whole does not fit. The service and the evaluation sets both build it here.
  *
  * @param lines - Messages, oldest first
  * @returns The transcript, and how many messages it holds
@@ -48,7 +56,7 @@ export function encodeTranscript(lines: readonly TranscriptLine[]): {
   const kept: string[] = [];
   let length = 0;
   for (const line of [...lines].reverse()) {
-    const flat = line.text.replace(/\s+/g, ' ').trim();
+    const flat = line.text.replace(/\s+/g, ' ').trim().replace(LONG_NUMBER, NUMBER_REMOVED);
     if (flat.length === 0) continue;
     const text =
       flat.length > MAX_LINE_CHARACTERS

@@ -73,6 +73,25 @@ describe('encodeTranscript', () => {
     expect(transcript.length).toBeLessThanOrEqual(12_000);
   });
 
+  it.each([
+    ['a phone number', 'Call me on 9800000000', 'Call me on [number removed]'],
+    ['digits split by spaces', 'Passport SYN 12 34 56 7', 'Passport SYN [number removed]'],
+    ['digits split by dashes', 'Account 000-111-222', 'Account [number removed]'],
+    ['digits split by dots', 'Ref 1.2.3.4.5.6', 'Ref [number removed]'],
+    ['two numbers', '123456 and 654321', '[number removed] and [number removed]'],
+    ['Devanagari digits', 'नम्बर ९८००००००००', 'नम्बर [number removed]'],
+  ])('removes %s of 6 or more digits', (_case, text, expected) => {
+    expect(encodeTranscript([{ from: 'contact', text }]).transcript).toBe(`Contact: ${expected}`);
+  });
+
+  it.each([
+    ['five digits', 'Room 12345'],
+    ['an amount with commas', 'The fee is Rs 25,000'],
+    ['digits split by a slash', 'Date 09/12/2026'],
+  ])('keeps %s', (_case, text) => {
+    expect(encodeTranscript([{ from: 'contact', text }]).transcript).toBe(`Contact: ${text}`);
+  });
+
   it('cuts one very long message and leaves out empty ones', () => {
     const { transcript, linesUsed } = encodeTranscript([
       { from: 'contact', text: '   ' },
