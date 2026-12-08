@@ -90,6 +90,9 @@ const WHATSAPP_META_REQUIRED = [
   'PUBLIC_API_ORIGIN',
 ] as const;
 
+/** `off`: WhatsApp is not set up on this server (production without WHATSAPP_MODE). */
+export type WhatsAppMode = 'fake' | 'meta' | 'off';
+
 /**
  * The WhatsApp mode in effect, and the fake's placeholders. Outside production the fake is
  * the default, so local work and tests need no Meta app; in production nothing is assumed.
@@ -101,7 +104,7 @@ function whatsAppDefaults(env: {
   WHATSAPP_WEBHOOK_VERIFY_TOKEN?: string | undefined;
   WHATSAPP_TOKEN_KEY?: Buffer | undefined;
 }) {
-  const mode = env.WHATSAPP_MODE ?? (env.NODE_ENV === 'production' ? 'off' : 'fake');
+  const mode: WhatsAppMode = env.WHATSAPP_MODE ?? (env.NODE_ENV === 'production' ? 'off' : 'fake');
   if (mode !== 'fake') return { WHATSAPP_MODE: mode };
   return {
     WHATSAPP_MODE: mode,
