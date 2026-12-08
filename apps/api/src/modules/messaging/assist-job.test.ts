@@ -65,6 +65,8 @@ interface Options {
   status?: string;
   linkedStudent?: string | null;
   messages?: { direction: string; type: string; text: string | null }[];
+  preferredLanguage?: 'en' | 'ne';
+  destinationCountry?: string | null;
 }
 
 function setUp(ai: AiGatewayDeps | undefined, options: Options = {}) {
@@ -86,11 +88,17 @@ function setUp(ai: AiGatewayDeps | undefined, options: Options = {}) {
     ],
   );
   fake.tenant.student?.findUniqueOrThrow?.mockResolvedValue({
-    preferredLanguage: 'en',
-    destinationCountry: 'AU',
+    preferredLanguage: options.preferredLanguage ?? 'en',
+    destinationCountry:
+      options.destinationCountry === undefined ? 'AU' : options.destinationCountry,
   });
   const job = whatsAppAssistJob({ ai, packs });
   return { fake, ...fakeJobRun(job, fake, { payload: { suggestionId: SUGGESTION }, now: NOW }) };
+}
+
+/** What the model was sent, with JSON escapes undone so blocks read as the prompt does. */
+function sentText(complete: ReturnType<typeof aiDeps>['complete']): string {
+  return JSON.stringify(complete.mock.calls[0]).replaceAll('\\n', '\n').replaceAll('\\"', '"');
 }
 
 function stored(fake: ReturnType<typeof setUp>['fake']) {
@@ -141,6 +149,18 @@ describe('whatsapp.assist', () => {
       sent.indexOf('What is the file fee?'),
     );
     expect(sent).toContain('No fee schedule');
+  });
+
+  it('asks for an English draft even for a student who prefers Nepali', async () => {
+    const { deps, complete } = aiDeps({
+      outcome: 'reply',
+      reply: 'A synthetic reply.',
+      declineReason: null,
+      instructionsFound: false,
+    });
+    const { run } = setUp(deps, { preferredLanguage: 'ne' });
+    await run();
+    expect(sentText(complete)).toMatch(/field="language"[^>]*>\nen\n/);
   });
 
   it('answers a visa chances question with the fixed referral, never model text', async () => {

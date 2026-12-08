@@ -162,7 +162,7 @@ Filled in as found.
 | 9 | Who sees which conversation | A counsellor sees ones assigned to them, unassigned ones on their offices' numbers, and ones linked to their students or leads. Front desk and branch manager see every conversation on their offices' numbers. Documentation officer and finance have no inbox | Narrower front desk access |
 | 9 | Sending | A send is queued and sent by a job, never retried (Meta has no idempotency key; a second attempt records `send_interrupted`). Sending to a closed conversation reopens it | |
 | 9 | Templates | Positional parameters only. Sync removes this number's templates Meta no longer lists | |
-| 9 | Inbox AI | Its own flag `ai.inbox_assistance`. Reply drafts and summaries on request, read the latest 30 messages, kept 30 days. No automatic summary on reassignment. The upload-link sentence and the documentation officer referral are English only | Summary on every reassignment |
+| 9 | Inbox AI | Its own flag `ai.inbox_assistance`. Reply drafts and summaries on request, read the latest 30 messages, kept 30 days. No automatic summary on reassignment. The upload-link sentence and the documentation officer referral are English only. Reply drafts are asked for in English whatever the student prefers, until a native speaker writes Nepali wording-filter patterns (9 December 2026 review) | Summary on every reassignment |
 | 9 | Retention | Message text kept 24 months, then deleted with metadata kept (`04-data-model.md`). Not enforced until the retention service exists | |
 | 8 | Under-18 students | Self-consent refused when the recorded date of birth (UTC day) is under 18; no date of birth recorded means allowed | Require a date of birth before consent |
 

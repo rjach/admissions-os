@@ -36,6 +36,12 @@ const MESSAGES_READ = 30;
  * Fixed text, never model output. English only until a native speaker writes the Nepali.
  */
 export const DOCUMENTATION_OFFICER_REFERRAL = 'Our documentation officer will review your file.';
+/**
+ * Every draft is asked for in English, whatever the student prefers. The
+ * wording filter has no Nepali patterns yet, so a Nepali draft would reach
+ * staff unchecked. Lift this only when a native speaker has written them.
+ */
+const DRAFT_LANGUAGE = 'en';
 
 type Failure =
   | 'turned_off'
@@ -106,13 +112,13 @@ async function replyInput(
 ) {
   const student = await context.db.student.findUniqueOrThrow({
     where: { id: studentId },
-    select: { preferredLanguage: true, destinationCountry: true },
+    select: { destinationCountry: true },
   });
   const schedule = await readActiveSchedule(context.db);
   const today = context.now().toISOString().slice(0, 10);
   return {
     transcript,
-    language: student.preferredLanguage,
+    language: DRAFT_LANGUAGE,
     feeSchedule: feeScheduleText(schedule),
     requirements: requirementsText(deps.packs, student.destinationCountry, today),
   };
