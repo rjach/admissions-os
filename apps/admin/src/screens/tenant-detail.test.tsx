@@ -61,22 +61,24 @@ describe('tenant detail screen', () => {
     expect(screen.queryByRole('link', { name: 'Plan and price' })).not.toBeInTheDocument();
   });
 
-  it('shows the tabs to the platform owner', async () => {
+  it('shows the tabs for billing and support access to the platform owner', async () => {
     renderApp(path, { ...signedIn, [detailKey]: { body: tenantDetail } });
     const tabs = await screen.findByRole('navigation', { name: 'Tenant views' });
     expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page',
     );
+    expect(within(tabs).getByRole('link', { name: 'Billing' })).toBeInTheDocument();
     expect(within(tabs).getByRole('link', { name: 'Support access' })).toBeInTheDocument();
   });
 
-  it('hides suspend from support', async () => {
+  it('hides the billing tab and suspend from support', async () => {
     renderApp(path, {
       'GET /admin/auth/session': { body: supportSession },
       [detailKey]: { body: tenantDetail },
     });
     await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
+    expect(screen.queryByRole('link', { name: 'Billing' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
   });
 

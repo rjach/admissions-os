@@ -18,7 +18,7 @@ import { tenantQuery } from '@/lib/admin-api';
 import { useCanAdmin } from '@/lib/admin-session';
 import { formatDate, label } from '@/lib/format';
 
-const TAB_NAMES = { overview: 'Overview', support: 'Support access' } as const;
+const TAB_NAMES = { overview: 'Overview', billing: 'Billing', support: 'Support access' } as const;
 export type TenantTab = keyof typeof TAB_NAMES;
 
 const crumbsFor = (name: ReactNode, organisationId: string, tab: TenantTab) => (
@@ -55,8 +55,9 @@ export function OrganisationStatusBadge({
 }
 
 function TenantTabs({ organisationId }: { organisationId: string }) {
+  const canBilling = useCanAdmin('billing.read');
   const canSupport = useCanAdmin('support_access.read');
-  if (!canSupport) return null;
+  if (!canBilling && !canSupport) return null;
   const params = { organisationId };
   const current = { 'aria-current': 'page' } as const;
   return (
@@ -71,6 +72,13 @@ function TenantTabs({ organisationId }: { organisationId: string }) {
           {TAB_NAMES.overview}
         </Link>
       </TabBarItem>
+      {canBilling ? (
+        <TabBarItem>
+          <Link to="/tenants/$organisationId/billing" params={params} activeProps={current}>
+            {TAB_NAMES.billing}
+          </Link>
+        </TabBarItem>
+      ) : null}
       {canSupport ? (
         <TabBarItem>
           <Link to="/tenants/$organisationId/support" params={params} activeProps={current}>

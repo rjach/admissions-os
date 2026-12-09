@@ -1,0 +1,53 @@
+import { chooseSegment } from '@aos/ui/test';
+import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { apiError, financeSession, NEVER, renderApp, supportSession } from '@/test/render-app';
+import { issuedInvoiceSummary, page } from '@/test/synthetic/fixtures';
+
+const api = {
+  'GET /admin/auth/session': { body: financeSession },
+  'GET /admin/platform-invoices': { body: page([issuedInvoiceSummary]) },
+};
+
+describe('invoices screen', () => {
+  it('shows a skeleton while invoices load', async () => {
+    renderApp('/invoices', { ...api, 'GET /admin/platform-invoices': NEVER });
+    expect(await screen.findByLabelText('Loading invoices')).toBeInTheDocument();
+  });
+
+  it('shows the error state with the support reference', async () => {
+    renderApp('/invoices', { ...api, 'GET /admin/platform-invoices': apiError(500, 'internal') });
+    expect(await screen.findByText(/req-synthetic-1/)).toBeInTheDocument();
+  });
+
+  it('refuses the screen to support', async () => {
+    renderApp('/invoices', { ...api, 'GET /admin/auth/session': { body: supportSession } });
+    expect(
+      await screen.findByRole('heading', { name: 'You do not have access to this' }),
+    ).toBeInTheDocument();
+  });
+
+  it('lists invoices with organisation, total and status, linking to each', async () => {
+    renderApp('/invoices', api);
+    const link = await screen.findByRole('link', { name: /AOS-2083\/84-000001/ });
+    expect(link).toHaveAttribute('href', `/invoices/${issuedInvoiceSummary.id}`);
+    expect(link).toHaveTextContent('Synthetic Consultancy');
+    expect(link).toHaveTextContent('13,560.00');
+    expect(link).toHaveTextContent('Unpaid');
+  });
+
+  it('shows the empty state', async () => {
+    renderApp('/invoices', { ...api, 'GET /admin/platform-invoices': { body: page([]) } });
+    expect(await screen.findByRole('heading', { name: 'No invoices yet' })).toBeInTheDocument();
+  });
+
+  it('filters by status through the API', async () => {
+    const { sent } = renderApp('/invoices', api);
+    await screen.findByRole('link', { name: /AOS-2083\/84-000001/ });
+    chooseSegment('Draft');
+    await waitFor(() =>
+      expect(sent.some((request) => request.search === '?status=draft')).toBe(true),
+    );
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  });
+});
