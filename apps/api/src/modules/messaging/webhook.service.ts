@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { openField, sealField, type FieldKey } from '../../platform/field-encryption';
@@ -81,14 +82,29 @@ export async function receiveWhatsAppDelivery(
     select: { id: true, phoneNumberId: true },
   });
   const origin = { orgId: actor.orgId, userId: null, requestId: delivery.requestId };
+  // Meta may retry a delivery, and a captured signed body is replayable. Keep
+  // a one-way key so exact replays do not create another event or job.
+  const deliveryHash = createHash('sha256').update(delivery.rawBody).digest('hex');
   // One event per connected number in the delivery: almost always one.
   for (const account of accounts) {
     const batch = parsed.batches.get(account.phoneNumberId);
     if (!batch) continue;
+    const duplicate = await db.whatsAppWebhookEvent.findUnique({
+      where: {
+        orgId_channelAccountId_deliveryHash: {
+          orgId: actor.orgId,
+          channelAccountId: account.id,
+          deliveryHash,
+        },
+      },
+      select: { id: true },
+    });
+    if (duplicate) continue;
     const event = await db.whatsAppWebhookEvent.create({
       data: {
         orgId: actor.orgId,
         channelAccountId: account.id,
+        deliveryHash,
         batchSealed: sealBatch(delivery.fieldKey, batch, actor.orgId),
         messageCount: batch.messages.length,
         statusCount: batch.statuses.length,

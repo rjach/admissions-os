@@ -2843,6 +2843,8 @@ model WhatsAppWebhookEvent {
   orgId            String    @db.ObjectId
   /// classification: internal
   channelAccountId String    @db.ObjectId
+  /// classification: internal. SHA-256 of the signed raw delivery for replay deduplication.
+  deliveryHash     String
   /// classification: personal. The messages and statuses (IDs, sender, type, text), sealed with
   /// the field key. Unset once processed.
   batchSealed      String?
@@ -2855,6 +2857,7 @@ model WhatsAppWebhookEvent {
 
   // The retention service removes rows 30 days after they arrived.
   @@index([orgId, receivedAt])
+  @@unique([orgId, channelAccountId, deliveryHash])
   @@map("whatsapp_webhook_events")
 }
 
