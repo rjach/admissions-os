@@ -173,8 +173,6 @@ describe('assertGlobalModel', () => {
   });
 
   it('refuses our invoice number series on the tenant client', () => {
-    expect(() => scopeToTenant('PlatformInvoiceSeries', 'findMany', {}, ORG_A)).toThrow(
-      /globalDb/,
-    );
+    expect(() => scopeToTenant('PlatformInvoiceSeries', 'findMany', {}, ORG_A)).toThrow(/globalDb/);
   });
 });
