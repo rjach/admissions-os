@@ -1,17 +1,21 @@
-import { ORGANISATION_EXPORT_KEEP_DAYS, ORGANISATION_EXPORT_LINK_SECONDS } from '@aos/shared';
+import {
+  ORGANISATION_EXPORT_EXCLUSION_KINDS,
+  ORGANISATION_EXPORT_EXCLUSIONS,
+  ORGANISATION_EXPORT_KEEP_DAYS,
+  ORGANISATION_EXPORT_LINK_SECONDS,
+} from '@aos/shared';
 import { Button, ConfirmDialog, FormMessage, Section, toast } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HardDriveDownload } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { restrictionMessage } from '@/lib/restricted-errors';
 import { requestOrganisationExport } from '@/lib/security-actions';
 import { securityKeys } from '@/lib/security-api';
 
 /*
-  What the full export holds and leaves out. Kept in step by hand with the
-  API's export manifest (apps/api/src/modules/organisation-data/export-manifest.ts),
-  which writes the same reasons into the zip's manifest.json.
+  What the full export holds. What it leaves out, with the reason, is the
+  shared list the API's export manifest also writes into manifest.json.
 */
 
 const INCLUDED = [
@@ -20,13 +24,10 @@ const INCLUDED = [
   'A manifest.json file that lists what is in the export and what is left out, with the reason.',
 ];
 
-const EXCLUDED = [
-  'Sensitive values kept sealed: dates of birth, passport numbers, visa history, health examinations, visa refusals, funds amounts and what was read from documents. They are not written into a file in clear. Staff can still read them in Admissions OS through the recorded reveal.',
-  'Document files still being checked, or rejected by the check.',
-  'Sign-in secrets and one-time codes, which are stored only as hashes, and your WhatsApp connection credential.',
-  'Admissions OS’s own billing records and internal notes. Your plan, invoices and payments are on the billing page.',
-  'Admissions OS’s background work queue, and which person at Admissions OS asked for support access.',
-];
+const EXCLUDED = ORGANISATION_EXPORT_EXCLUSION_KINDS.map((kind) => {
+  const { what, why } = ORGANISATION_EXPORT_EXCLUSIONS[kind];
+  return `${what} ${why}`;
+});
 
 const SECONDS_PER_MINUTE = 60;
 /** The API's link lifetime, said in minutes. */
@@ -42,10 +43,16 @@ function exportFailureText(error: unknown): string {
 }
 
 function FactList({ heading, items }: { heading: string; items: readonly string[] }) {
+  const headingId = useId();
   return (
     <div className="grid gap-1.5">
-      <h3 className="text-[13px] font-medium">{heading}</h3>
-      <ul className="text-muted-foreground grid list-disc gap-1 pl-5 text-[13px] leading-snug">
+      <h3 id={headingId} className="text-[13px] font-medium">
+        {heading}
+      </h3>
+      <ul
+        aria-labelledby={headingId}
+        className="text-muted-foreground grid list-disc gap-1 pl-5 text-[13px] leading-snug"
+      >
         {items.map((item) => (
           <li key={item}>{item}</li>
         ))}

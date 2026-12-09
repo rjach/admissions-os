@@ -1,4 +1,8 @@
-import { ORGANISATION_SUSPENDED_MESSAGE } from '@aos/shared';
+import {
+  ORGANISATION_EXPORT_EXCLUSION_KINDS,
+  ORGANISATION_EXPORT_EXCLUSIONS,
+  ORGANISATION_SUSPENDED_MESSAGE,
+} from '@aos/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -104,6 +108,18 @@ describe('the full export', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Each download link works for 5 minutes/)).toBeInTheDocument();
     expect(screen.getByText(/recorded in your audit log/)).toBeInTheDocument();
+  });
+
+  it('lists every exclusion from the shared list the export manifest uses, with its reason', async () => {
+    fakeApi(routes());
+    renderApp('/settings/data');
+    const list = await screen.findByRole('list', { name: 'What it leaves out' }, FIRST_RENDER_WAIT);
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(ORGANISATION_EXPORT_EXCLUSION_KINDS.length);
+    for (const kind of ORGANISATION_EXPORT_EXCLUSION_KINDS) {
+      const { what, why } = ORGANISATION_EXPORT_EXCLUSIONS[kind];
+      expect(within(list).getByText(`${what} ${why}`)).toBeInTheDocument();
+    }
   });
 
   it('asks for an export only after a confirmation', async () => {
