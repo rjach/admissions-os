@@ -190,6 +190,34 @@ describe('our NPR invoices', () => {
     expect(events).toEqual([{ actorKind: 'platform_support' }]);
   });
 
+  it('lists the new invoice as unpaid, not paid, by payment state for the tenant', async () => {
+    const ids = async (paymentStatus: string) =>
+      (
+        await get(
+          app,
+          `/admin/platform-invoices?organisationId=${tenantA.organisationId}&paymentStatus=${paymentStatus}`,
+          finance.cookie,
+        )
+      )
+        .json<{ items: { id: string }[] }>()
+        .items.map((item) => item.id);
+    expect(await ids('unpaid')).toContain(invoiceId);
+    expect(await ids('paid')).not.toContain(invoiceId);
+  });
+
+  it('gives finance the VAT rate the invoice was priced at', async () => {
+    const vat = (await get(app, '/admin/platform-vat', finance.cookie)).json<{
+      rateBasisPoints: number | null;
+      packVersion: string;
+    }>();
+    const invoice = (await get(app, `/admin/platform-invoices/${invoiceId}`, finance.cookie)).json<{
+      vatRateBasisPoints: number;
+      vatPackVersion: string;
+    }>();
+    expect(vat.rateBasisPoints).toBe(invoice.vatRateBasisPoints);
+    expect(vat.packVersion).toBe(invoice.vatPackVersion);
+  });
+
   it('takes partial payments, refuses paid until covered, then marks paid', async () => {
     const { totalMinor } = await adminInvoice(invoiceId);
     const half = Math.floor(totalMinor / 2);

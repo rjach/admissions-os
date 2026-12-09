@@ -750,7 +750,8 @@ Rules as built:
 |---|---|---|
 | `GET /admin/fiscal-years` | admin `billing.read` | none (read) |
 | `POST /admin/fiscal-years` | admin `fiscal_year.start` | admin `fiscal_year.start` with the reason |
-| `GET /admin/platform-invoices`, `GET /admin/platform-invoices/:invoiceId` | admin `billing.read` | none (read) |
+| `GET /admin/platform-invoices` (filters: organisation, status, `paymentStatus`), `GET /admin/platform-invoices/:invoiceId` | admin `billing.read` | none (read) |
+| `GET /admin/platform-vat` | admin `billing.read` | none (read). The `np` pack's VAT rate and version our invoices use today; null rate when the pack has none |
 | `GET /admin/tenants/:organisationId/billing` | admin `billing.read` | none (read) |
 | `POST /admin/tenants/:organisationId/platform-invoices` | admin `billing.manage` | admin `platform_invoice.draft` |
 | `POST /admin/platform-invoices/:invoiceId/issue` | admin `billing.manage` | admin `platform_invoice.issue`; tenant copy as `platform_support` |

@@ -1,4 +1,4 @@
-import { VAT_RATE_FIGURE_CODE } from '@aos/shared';
+import { VAT_RATE_FIGURE_CODE, type PlatformVatRate } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 import { AppError } from '../../platform/errors';
 
@@ -32,19 +32,32 @@ export function platformVatUnavailable(): AppError {
 }
 
 /**
+ * The rate as the admin's new-invoice form shows it: null rather than a
+ * refusal when the pack has no settled rate, so the form can say so.
+ *
+ * @param packs - The validated pack library
+ * @returns The rate, or null, and the pack version it came from
+ * @throws Error when the `np` pack is missing (a deployment fault, caught by the pack test)
+ */
+export function readPlatformVatRate(packs: PackLibrary): PlatformVatRate {
+  const pack = packs.countries.get(SOURCE_PACK_CODE);
+  if (!pack) throw new Error(`No pack ${SOURCE_PACK_CODE}`);
+  const figure = pack.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);
+  return {
+    rateBasisPoints: figure?.value?.kind === 'rate' ? figure.value.basis_points : null,
+    packCode: pack.manifest.code,
+    packVersion: pack.manifest.version,
+  };
+}
+
+/**
  * @param packs - The validated pack library
  * @returns The rate and the pack it came from
  * @throws AppError conflict (`vat_rate_unavailable`) when the pack has no settled rate
  * @throws Error when the `np` pack is missing (a deployment fault, caught by the pack test)
  */
 export function platformVatTerms(packs: PackLibrary): PlatformVatTerms {
-  const pack = packs.countries.get(SOURCE_PACK_CODE);
-  if (!pack) throw new Error(`No pack ${SOURCE_PACK_CODE}`);
-  const figure = pack.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);
-  if (figure?.value?.kind !== 'rate') throw platformVatUnavailable();
-  return {
-    rateBasisPoints: figure.value.basis_points,
-    packCode: pack.manifest.code,
-    packVersion: pack.manifest.version,
-  };
+  const { rateBasisPoints, packCode, packVersion } = readPlatformVatRate(packs);
+  if (rateBasisPoints === null) throw platformVatUnavailable();
+  return { rateBasisPoints, packCode, packVersion };
 }

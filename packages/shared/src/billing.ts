@@ -376,12 +376,27 @@ export const PlatformCreditNoteResultSchema = z.object({
   number: z.string(),
 });
 
-export const AdminPlatformInvoiceListQuerySchema = z.strictObject({
-  organisationId: z.optional(ObjectIdSchema),
-  status: z.optional(z.enum(PLATFORM_INVOICE_STATUSES)),
-  cursor: z.optional(ObjectIdSchema),
-  limit: pageLimit,
-});
+/**
+ * `paymentStatus` applies to issued invoices only: with it, the list is of
+ * issued invoices, and `status` may be left out or be `issued`.
+ */
+export const AdminPlatformInvoiceListQuerySchema = z
+  .strictObject({
+    organisationId: z.optional(ObjectIdSchema),
+    status: z.optional(z.enum(PLATFORM_INVOICE_STATUSES)),
+    paymentStatus: z.optional(z.enum(PLATFORM_PAYMENT_STATUSES)),
+    cursor: z.optional(ObjectIdSchema),
+    limit: pageLimit,
+  })
+  .check(
+    z.refine(
+      (query) =>
+        query.paymentStatus === undefined ||
+        query.status === undefined ||
+        query.status === 'issued',
+      { error: 'Only an issued invoice has a payment status', path: ['paymentStatus'] },
+    ),
+  );
 
 export const AdminPlatformInvoiceSummarySchema = z.object({
   ...invoiceSummaryShape,
@@ -401,6 +416,17 @@ export const AdminPlatformInvoiceDetailSchema = z.object({
   draftedByStaffId: z.string(),
   issuedByStaffId: z.nullable(z.string()),
   paidByStaffId: z.nullable(z.string()),
+});
+
+/**
+ * The VAT rate our invoices are priced at today, for the admin's new-invoice
+ * form to show VAT and the total before saving. From the `np` pack.
+ */
+export const PlatformVatRateSchema = z.object({
+  /** Null when the pack has no settled rate; a draft is then refused. */
+  rateBasisPoints: z.nullable(z.number()),
+  packCode: z.string(),
+  packVersion: z.string(),
 });
 
 /** What Dodo last told us about the organisation's subscription. */
@@ -547,5 +573,6 @@ export type BillingInvoiceDetail = z.infer<typeof BillingInvoiceDetailSchema>;
 export type BillingCheckout = z.infer<typeof BillingCheckoutSchema>;
 export type BillingCheckoutRequest = z.infer<typeof BillingCheckoutRequestSchema>;
 export type DodoMirror = z.infer<typeof DodoMirrorSchema>;
+export type PlatformVatRate = z.infer<typeof PlatformVatRateSchema>;
 export type PlatformPayment = z.infer<typeof PlatformPaymentSchema>;
 export type PlatformCreditNote = z.infer<typeof PlatformCreditNoteSchema>;

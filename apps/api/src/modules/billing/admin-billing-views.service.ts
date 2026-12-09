@@ -34,7 +34,8 @@ const toIso = (date: Date | null): string | null => (date ? date.toISOString() :
  * walks IDs; fine for the number of invoices we issue.
  *
  * @param db - The admin client
- * @param query - Optional organisation and status, cursor and limit
+ * @param query - Optional organisation, status and payment status, cursor and limit.
+ *   A payment status lists issued invoices only: a draft is not "unpaid".
  */
 export async function listPlatformInvoices(
   db: AdminTransaction,
@@ -46,6 +47,7 @@ export async function listPlatformInvoices(
     where: {
       ...(organisationId ? { orgId: organisationId } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.paymentStatus ? { status: 'issued', paymentStatus: query.paymentStatus } : {}),
       ...(query.cursor ? { id: { lt: query.cursor } } : {}),
     },
     orderBy: { id: 'desc' },

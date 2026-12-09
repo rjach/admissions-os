@@ -1,4 +1,5 @@
-import type { PlatformRole } from '@aos/shared';
+import { VAT_RATE_FIGURE_CODE, type PlatformRole } from '@aos/shared';
+import type { PackLibrary } from '@aos/shared/packs';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminActor } from '../../platform/admin-auth/admin-session';
 import type { Database } from '../../platform/db/database';
@@ -75,14 +76,14 @@ function fakeDatabase() {
   return { db, transaction, platformAuditCreate, tenantAuditCreate };
 }
 
-function appWith(db: Database, admin: AdminActor | null) {
+function appWith(db: Database, admin: AdminActor | null, library: PackLibrary = packs) {
   return buildApp({
     env: { WEB_ORIGIN, ADMIN_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
     resolveSession: () => Promise.resolve(sessionOf(null)),
     resolveAdminSession: () => Promise.resolve(admin),
-    routes: adminInvoiceRoutes({ clock: () => NOW, packs, seller: SELLER }),
+    routes: adminInvoiceRoutes({ clock: () => NOW, packs: library, seller: SELLER }),
   });
 }
 
@@ -277,5 +278,111 @@ describe('admin invoice routes', () => {
       headers: FROM_ADMIN,
     });
     expect(response.statusCode).toBe(403);
+  });
+});
+
+describe('GET /admin/platform-vat', () => {
+  const read = async (admin: AdminActor | null, library: PackLibrary = packs) => {
+    const app = await appWith(fakeDatabase().db, admin, library);
+    return app.inject({ method: 'GET', url: '/api/admin/platform-vat', headers: FROM_ADMIN });
+  };
+  const np = packs.countries.get('np');
+  const figure = np?.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);
+
+  it('refuses no session', async () => {
+    expect((await read(null)).statusCode).toBe(401);
+  });
+
+  it.each<PlatformRole>(['support', 'pack_editor'])('refuses %s', async (role) => {
+    expect((await read(adminWith(role))).json()).toMatchObject({ error: { code: 'forbidden' } });
+  });
+
+  it.each<PlatformRole>(['finance', 'platform_owner'])(
+    'gives %s the rate and pack version our invoices are priced at, and nothing else',
+    async (role) => {
+      const response = await read(adminWith(role));
+      expect(response.json()).toEqual({
+        rateBasisPoints: figure?.value?.kind === 'rate' ? figure.value.basis_points : null,
+        packCode: 'np',
+        packVersion: np?.manifest.version,
+      });
+    },
+  );
+
+  it('says null when the pack has no settled rate, so the form can say so', async () => {
+    if (!np) throw new Error('the np pack is loaded');
+    const withoutRate: PackLibrary = {
+      ...packs,
+      countries: new Map([
+        ...packs.countries,
+        [
+          'np',
+          {
+            ...np,
+            figures: np.figures.filter((candidate) => candidate.code !== VAT_RATE_FIGURE_CODE),
+          },
+        ],
+      ]),
+    };
+    const response = await read(adminWith('finance'), withoutRate);
+    expect(response.json()).toMatchObject({ rateBasisPoints: null, packCode: 'np' });
+  });
+});
+
+describe('GET /admin/platform-invoices', () => {
+  const list = async (search: string, db: Database = fakeDatabase().db) => {
+    const app = await appWith(db, adminWith('finance'));
+    return app.inject({
+      method: 'GET',
+      url: `/api/admin/platform-invoices${search}`,
+      headers: FROM_ADMIN,
+    });
+  };
+
+  function withList() {
+    const fake = fakeDatabase();
+    const findMany = vi.fn().mockResolvedValue([]);
+    Object.assign(fake.transaction.platformInvoice, { findMany });
+    // Reads use the admin client itself, outside a transaction.
+    const organisation = { findMany: vi.fn().mockResolvedValue([]) };
+    Object.assign(fake.transaction, { organisation });
+    Object.assign(fake.db.admin, { organisation });
+    return { ...fake, findMany };
+  }
+
+  it.each(['unpaid', 'part_paid', 'paid'])(
+    'lists issued invoices %s, never a draft',
+    async (paymentStatus) => {
+      const { db, findMany } = withList();
+      const response = await list(`?paymentStatus=${paymentStatus}`, db);
+      expect(response.statusCode).toBe(200);
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: 'issued', paymentStatus } }),
+      );
+    },
+  );
+
+  it('keeps the tenant filter beside the payment status', async () => {
+    const { db, findMany } = withList();
+    await list(`?organisationId=${ORG}&paymentStatus=unpaid`, db);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { orgId: ORG, status: 'issued', paymentStatus: 'unpaid' } }),
+    );
+  });
+
+  it.each(['draft', 'discarded'])(
+    'refuses a payment status with status %s, which has none',
+    async (status) => {
+      const { db, findMany } = withList();
+      const response = await list(`?status=${status}&paymentStatus=unpaid`, db);
+      expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+      expect(findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses an unknown payment status without echoing it', async () => {
+    const response = await list('?paymentStatus=SYNTH-ECHO-STATUS');
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).not.toContain('SYNTH-ECHO-STATUS');
   });
 });

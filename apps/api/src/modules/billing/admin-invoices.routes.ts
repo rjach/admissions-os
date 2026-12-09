@@ -11,6 +11,7 @@ import {
   PlatformInvoiceChangeResultSchema,
   PlatformInvoiceParamsSchema,
   PlatformPaymentResultSchema,
+  PlatformVatRateSchema,
   ReasonOnlyBodySchema,
   RecordPlatformPaymentBodySchema,
   StartFiscalYearBodySchema,
@@ -28,6 +29,7 @@ import {
 } from './admin-billing-views.service';
 import { retryableBillingChange } from './billing-change';
 import { listFiscalYears, startFiscalYear } from './fiscal-years.service';
+import { readPlatformVatRate } from './platform-vat';
 import {
   discardPlatformInvoice,
   draftPlatformInvoice,
@@ -100,6 +102,14 @@ export function adminInvoiceRoutes(dependencies: AdminInvoiceDependencies): Regi
       input: { params: OrganisationParamsSchema },
       output: AdminTenantBillingSchema,
       handler: ({ db, params }) => describeTenantBilling(db, params.organisationId, clock()),
+    }),
+    adminRoute({
+      method: 'GET',
+      url: '/admin/platform-vat',
+      action: 'billing.read',
+      output: PlatformVatRateSchema,
+      // The pack is loaded at start-up; reading it touches no database.
+      handler: () => Promise.resolve(readPlatformVatRate(packs)),
     }),
     adminRoute({
       method: 'GET',
