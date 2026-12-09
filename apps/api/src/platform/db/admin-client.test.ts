@@ -377,6 +377,117 @@ describe('support access requests on the admin client', () => {
   });
 });
 
+describe('our billing on the admin client', () => {
+  const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+
+  it.each([
+    [
+      'PlatformInvoiceSeries',
+      'update',
+      { where: { id: 's' }, data: { nextNumber: { increment: 1 } }, select: { nextNumber: true } },
+    ],
+    [
+      'PlatformInvoiceSeries',
+      'updateMany',
+      { where: { kind: 'invoice', current: true }, data: { current: false } },
+    ],
+    [
+      'PlatformInvoice',
+      'findMany',
+      {
+        where: { status: 'issued', id: { lt: 'c' } },
+        orderBy: { id: 'desc' },
+        take: 26,
+        select: { id: true, orgId: true, number: true, totalMinor: true, paymentStatus: true },
+      },
+    ],
+    [
+      'PlatformInvoice',
+      'update',
+      {
+        where: { id: 'i' },
+        data: { receivedMinor: 100, paymentStatus: 'part_paid' },
+        select: { id: true },
+      },
+    ],
+    [
+      'PlatformPayment',
+      'create',
+      {
+        data: {
+          orgId: ORG,
+          invoiceId: 'i',
+          amountMinor: 100,
+          currency: 'NPR',
+          receivedOn: new Date(0),
+          bankReference: 'SYNTHETIC-REF-0',
+          bankName: 'Synthetic Bank',
+          recordedByStaffId: 's',
+        },
+        select: { id: true },
+      },
+    ],
+    [
+      'OrganisationProfile',
+      'findFirst',
+      { where: { orgId: ORG }, select: { legalName: true, vatNumber: true } },
+    ],
+    [
+      'Branch',
+      'count',
+      { where: { orgId: ORG, OR: [{ closedAt: { isSet: false } }, { closedAt: null }] } },
+    ],
+  ])('allows %s.%s as the billing services call it', (model, operation, args) => {
+    expect(() => assertAdminCall(model, operation, args)).not.toThrow();
+  });
+
+  it.each([
+    ['PlatformInvoice', 'delete'],
+    ['PlatformInvoice', 'deleteMany'],
+    ['PlatformInvoice', 'updateMany'],
+    ['PlatformPayment', 'update'],
+    ['PlatformPayment', 'delete'],
+    ['PlatformCreditNote', 'update'],
+    ['PlatformCreditNote', 'delete'],
+    ['PlatformInvoiceSeries', 'delete'],
+    ['OrganisationProfile', 'update'],
+    ['BillingEvent', 'findMany'],
+  ])('refuses %s.%s', (model, operation) => {
+    expect(() => assertAdminCall(model, operation, { select: { id: true } })).toThrow(
+      TenantScopeError,
+    );
+  });
+
+  it('refuses back-dating an invoice draft', () => {
+    expect(() =>
+      assertAdminCall('PlatformInvoice', 'update', {
+        where: { id: 'i' },
+        data: { draftedAt: new Date(0) },
+        select: { id: true },
+      }),
+    ).toThrow('the data names draftedAt');
+  });
+
+  it('refuses reading the organisation profile beyond the buyer details', () => {
+    expect(() =>
+      assertAdminCall('OrganisationProfile', 'findFirst', {
+        where: { orgId: ORG },
+        select: { paymentInstructions: true },
+      }),
+    ).toThrow('the select names paymentInstructions');
+  });
+
+  it('refuses writing the Dodo mirror from an admin route', () => {
+    expect(() =>
+      assertAdminCall('Subscription', 'update', {
+        where: { id: 's' },
+        data: { dodoStatus: 'active' },
+        select: { id: true },
+      }),
+    ).toThrow('the data names dodoStatus');
+  });
+});
+
 describe('the admin auth client', () => {
   it('reaches admin sessions and staff credentials', () => {
     expect(() =>
