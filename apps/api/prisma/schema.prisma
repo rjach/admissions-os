@@ -388,6 +388,70 @@ type UndeterminedRequirement {
 // ---------- Global models: no orgId, reachable only through globalDb ----------
 
 /// A consultancy. The tenant.
+/// Mirrors PLATFORM_INVOICE_STATUSES in @aos/shared. A draft has no number and is never shown
+/// to the organisation; issuing takes the next number; an issued invoice is never edited.
+enum PlatformInvoiceStatus {
+  draft
+  issued
+  discarded
+}
+
+/// Mirrors PLATFORM_PAYMENT_STATUSES in @aos/shared. `paid` is set only by a person at
+/// Admissions OS marking it, once payments cover what is due.
+enum PlatformPaymentStatus {
+  unpaid
+  part_paid
+  paid
+}
+
+/// Mirrors PLATFORM_SERIES_KINDS in @aos/shared.
+enum PlatformSeriesKind {
+  invoice
+  credit_note
+}
+
+/// Dodo's subscription statuses (docs.dodopayments.com, Get Subscription, read 10 December 2026).
+enum DodoSubscriptionStatus {
+  pending
+  active
+  on_hold
+  paused
+  cancelled
+  failed
+  expired
+  past_due
+}
+
+/// What became of one billing provider event.
+enum BillingEventOutcome {
+  applied
+  ignored
+}
+
+/// A seller or buyer as printed on one of our invoices, copied when it was issued.
+type BillingParty {
+  /// classification: internal
+  name      String
+  /// classification: internal. PAN or VAT number as registered.
+  panNumber String?
+  /// classification: internal. A business address.
+  address   String?
+}
+
+/// One line of one of our invoices. Amounts in paisa.
+type PlatformInvoiceLine {
+  /// classification: internal
+  description     String
+  /// classification: internal
+  quantity        Int
+  /// classification: internal
+  unitAmountMinor Int
+  /// classification: internal. quantity x unit amount.
+  amountMinor     Int
+  /// classification: internal. VAT on this line, rounded half up.
+  vatMinor        Int
+}
+
 model Organisation {
   id          String             @id @default(auto()) @map("_id") @db.ObjectId
   name        String
@@ -593,6 +657,9 @@ model Plan {
   sourceNote            String
   /// classification: internal
   active                Boolean      @default(true)
+  /// classification: internal. The Dodo product this plan is sold as (USD plans only). Null until
+  /// the product exists in Dodo's dashboard; a checkout for a plan without one is refused.
+  dodoProductId         String?
   /// classification: internal
   createdAt             DateTime     @default(now())
   /// classification: internal
@@ -725,9 +792,9 @@ model AuditEvent {
 /// rail it pays through. Changed only from the admin portal. Readable by the tenant.
 model Subscription {
   /// classification: internal
-  id                    String             @id @default(auto()) @map("_id") @db.ObjectId
+  id                    String                  @id @default(auto()) @map("_id") @db.ObjectId
   /// classification: internal
-  orgId                 String             @db.ObjectId
+  orgId                 String                  @db.ObjectId
   /// classification: internal
   planCode              String
   /// classification: internal
@@ -752,10 +819,40 @@ model Subscription {
   trialEndsAt           DateTime?
   /// classification: internal
   pilotEndsAt           DateTime?
+  // ---- Dodo mirror (billing rail `dodo`). What Dodo last told us; never an entitlement. ----
+  /// classification: internal. Dodo's customer, created by our checkout with our organisation ID
+  /// in its metadata. A webhook must name this customer to change anything here.
+  dodoCustomerId        String?
+  /// classification: internal. Set by the first subscription event for our customer; later
+  /// events must name the same subscription.
+  dodoSubscriptionId    String?
   /// classification: internal
-  createdAt             DateTime           @default(now())
+  dodoStatus            DodoSubscriptionStatus?
   /// classification: internal
-  updatedAt             DateTime           @updatedAt
+  dodoProductId         String?
+  /// classification: internal. Units Dodo bills (branches).
+  dodoQuantity          Int?
+  /// classification: internal. Dodo's recurring amount before tax, in the currency's minor unit.
+  dodoAmountMinor       Int?
+  /// classification: internal
+  dodoCurrency          String?
+  /// classification: internal
+  dodoNextBillingDate   DateTime?
+  /// classification: internal. The time of the newest subscription event applied; older ones are ignored.
+  dodoEventAt           DateTime?
+  /// classification: internal. `succeeded` or `failed`, from the newest payment event.
+  dodoLastPaymentStatus String?
+  /// classification: internal
+  dodoLastPaymentAt     DateTime?
+  /// classification: internal. Dodo's hosted checkout page for the plan, single use, from the
+  /// newest checkout job. Not a secret: it only lets someone pay us.
+  dodoCheckoutUrl       String?
+  /// classification: internal
+  dodoCheckoutCreatedAt DateTime?
+  /// classification: internal
+  createdAt             DateTime                @default(now())
+  /// classification: internal
+  updatedAt             DateTime                @updatedAt
 
   // One per organisation, created with it by the admin portal. Not a unique index:
   // the tenancy rules refuse a single-field unique on a tenant model.
@@ -793,6 +890,8 @@ model PlanChange {
   at                    DateTime         @default(now())
 
   @@index([orgId, at])
+  // The tenant's billing page lists its own plan changes, newest first.
+  @@index([orgId, id])
   @@map("plan_changes")
 }
 
@@ -829,6 +928,210 @@ model SupportAccessRequest {
   @@index([orgId, id])
   @@index([orgId, status, id])
   @@map("support_access_requests")
+}
+
+// ---------- Our billing of consultancies (Release 1, area 11) ----------
+
+/// The number series of our own invoices and credit notes, one per kind and Nepali fiscal year
+/// (docs/12-platform-admin.md, "Payments (NPR)"). Global: a counter, no tenant data. Founder
+/// approval for GLOBAL_MODELS, 10 December 2026. Reached only through the admin client.
+model PlatformInvoiceSeries {
+  /// classification: internal
+  id              String             @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  kind            PlatformSeriesKind
+  /// classification: internal. For example `2083/84`, entered by finance.
+  fiscalYearLabel String
+  /// classification: internal. The number the next document of this kind takes, from 1.
+  nextNumber      Int
+  /// classification: internal. The series new documents take numbers from.
+  current         Boolean
+
+  @@unique([kind, fiscalYearLabel])
+  @@index([kind, current])
+  @@map("platform_invoice_series")
+}
+
+/// An invoice from Admissions OS to a consultancy on the NPR rail. Written by the admin portal;
+/// the organisation reads its issued ones. Amounts are integer paisa. Retention: see
+/// docs/04-data-model.md (to be confirmed with the accountant).
+model PlatformInvoice {
+  /// classification: internal
+  id                 String                @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId              String                @db.ObjectId
+  /// classification: internal
+  status             PlatformInvoiceStatus
+  /// classification: internal. Set when issued, for example `AOS-2083/84-000001`.
+  number             String?
+  /// classification: internal
+  fiscalYearLabel    String?
+  /// classification: internal
+  currency           String
+  /// classification: internal
+  periodStart        DateTime
+  /// classification: internal
+  periodEnd          DateTime
+  /// classification: internal
+  lines              PlatformInvoiceLine[]
+  /// classification: internal
+  subtotalMinor      Int
+  /// classification: internal
+  vatMinor           Int
+  /// classification: internal
+  totalMinor         Int
+  /// classification: internal. From the `np` pack's `np.vat.standard_rate`.
+  vatRateBasisPoints Int
+  /// classification: internal
+  vatPackCode        String
+  /// classification: internal
+  vatPackVersion     String
+  /// classification: internal. Our details as printed, copied at issue.
+  seller             BillingParty?
+  /// classification: internal. The organisation as printed, copied at issue.
+  buyer              BillingParty?
+  /// classification: internal. Payments recorded against it.
+  receivedMinor      Int                   @default(0)
+  /// classification: internal. Credit notes issued against it.
+  creditedMinor      Int                   @default(0)
+  /// classification: internal
+  paymentStatus      PlatformPaymentStatus @default(unpaid)
+  /// classification: internal
+  draftedByStaffId   String                @db.ObjectId
+  /// classification: internal
+  draftedAt          DateTime              @default(now())
+  /// classification: internal
+  issuedByStaffId    String?               @db.ObjectId
+  /// classification: internal
+  issuedAt           DateTime?
+  /// classification: internal
+  discardedByStaffId String?               @db.ObjectId
+  /// classification: internal
+  discardedAt        DateTime?
+  /// classification: internal
+  paidByStaffId      String?               @db.ObjectId
+  /// classification: internal
+  paidAt             DateTime?
+
+  // No unique index on the number: drafts have none, and MongoDB counts missing values as equal.
+  // Numbers come from the series row, incremented in the issuing transaction.
+  // The organisation's invoices, and one invoice by ID.
+  @@index([orgId, id])
+  // The organisation's issued invoices (its billing page), newest first.
+  @@index([orgId, status, id])
+  @@map("platform_invoices")
+}
+
+/// A bank transfer from a consultancy, recorded by finance against one of our invoices.
+model PlatformPayment {
+  /// classification: internal
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId             String   @db.ObjectId
+  /// classification: internal
+  invoiceId         String   @db.ObjectId
+  /// classification: internal
+  amountMinor       Int
+  /// classification: internal
+  currency          String
+  /// classification: internal. The day the money reached our account, as on the statement.
+  receivedOn        DateTime
+  /// classification: personal. The reference as written on the bank statement; may name a person.
+  bankReference     String
+  /// classification: internal. Which of our bank accounts received it.
+  bankName          String
+  /// classification: internal
+  recordedByStaffId String   @db.ObjectId
+  /// classification: internal
+  recordedAt        DateTime @default(now())
+
+  @@index([orgId, invoiceId, id])
+  @@map("platform_payments")
+}
+
+/// A credit note against one of our issued invoices. Invoices are never edited after issue;
+/// corrections are credit notes.
+model PlatformCreditNote {
+  /// classification: internal
+  id                 String       @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId              String       @db.ObjectId
+  /// classification: internal
+  invoiceId          String       @db.ObjectId
+  /// classification: internal
+  invoiceNumber      String
+  /// classification: internal. For example `AOS-CN-2083/84-000001`.
+  number             String
+  /// classification: internal
+  fiscalYearLabel    String
+  /// classification: internal. Why, written by our staff and printed on the credit note.
+  reason             String
+  /// classification: internal
+  currency           String
+  /// classification: internal
+  subtotalMinor      Int
+  /// classification: internal
+  vatMinor           Int
+  /// classification: internal. What the credit takes off the invoice.
+  totalMinor         Int
+  /// classification: internal. The invoice's rate.
+  vatRateBasisPoints Int
+  /// classification: internal
+  seller             BillingParty
+  /// classification: internal
+  buyer              BillingParty
+  /// classification: internal
+  issuedByStaffId    String       @db.ObjectId
+  /// classification: internal
+  issuedAt           DateTime     @default(now())
+
+  @@index([orgId, invoiceId, id])
+  @@map("platform_credit_notes")
+}
+
+/// One event from a billing provider (Dodo), stored once by its delivery ID and applied by the
+/// `billing.dodo_event` job. Only the fields we use are kept, never the customer's name or email.
+model BillingEvent {
+  /// classification: internal
+  id                  String                  @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId               String                  @db.ObjectId
+  /// classification: internal. `dodo`.
+  provider            String
+  /// classification: internal. The `webhook-id` header. A repeat is ignored.
+  providerEventId     String
+  /// classification: internal. For example `subscription.renewed`.
+  eventType           String
+  /// classification: internal. The event's own `timestamp`.
+  occurredAt          DateTime
+  /// classification: internal
+  receivedAt          DateTime
+  /// classification: internal
+  processedAt         DateTime?
+  /// classification: internal
+  outcome             BillingEventOutcome?
+  /// classification: internal
+  dodoCustomerId      String
+  /// classification: internal
+  dodoSubscriptionId  String?
+  /// classification: internal
+  dodoStatus          DodoSubscriptionStatus?
+  /// classification: internal
+  dodoProductId       String?
+  /// classification: internal
+  dodoQuantity        Int?
+  /// classification: internal
+  dodoAmountMinor     Int?
+  /// classification: internal
+  dodoCurrency        String?
+  /// classification: internal
+  dodoNextBillingDate DateTime?
+  /// classification: internal. `succeeded` or `failed` for a payment event.
+  dodoPaymentStatus   String?
+
+  @@unique([orgId, provider, providerEventId])
+  @@index([orgId, id])
+  @@map("billing_events")
 }
 
 /// One call through the AI gateway, for metering, budgets and evaluation.
