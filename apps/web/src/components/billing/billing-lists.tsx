@@ -94,9 +94,10 @@ function planChangeDetail(change: BillingPlanChange, currency: string): string {
   if (change.kind === 'pilot_extension' && change.pilotEndsAt) {
     return `Pilot now ends ${formatDate(change.pilotEndsAt)}`;
   }
-  return change.fromPlanCode
-    ? `From plan ${change.fromPlanCode} to plan ${change.toPlanCode}`
-    : `Plan ${change.toPlanCode}`;
+  // The name, or the code when the plan record is missing.
+  const toPlan = change.toPlanName ?? change.toPlanCode;
+  if (!change.fromPlanCode) return `Plan set to ${toPlan}`;
+  return `From ${change.fromPlanName ?? change.fromPlanCode} to ${toPlan}`;
 }
 
 function PlanChangeRow({ change, currency }: { change: BillingPlanChange; currency: string }) {

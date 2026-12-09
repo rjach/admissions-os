@@ -13,6 +13,7 @@ import { renderApp } from '@/test/render-app';
 import { illustrationIn, page } from '@/test/synthetic-records';
 import {
   BILLING_OVERVIEW,
+  DODO_OFF_OVERVIEW,
   DODO_OVERVIEW,
   INVOICE_DETAIL,
   INVOICE_ID,
@@ -92,9 +93,45 @@ describe('the billing page', () => {
     renderApp('/settings/billing');
     const changes = await screen.findByRole('list', { name: 'Plan changes' }, FIRST_RENDER_WAIT);
     expect(
-      within(changes).getByText('From plan synthetic-starter to plan synthetic-standard'),
+      within(changes).getByText('From Synthetic Starter to Synthetic Standard'),
     ).toBeInTheDocument();
+    expect(within(changes).queryByText(/synthetic-standard/)).not.toBeInTheDocument();
     expect(within(changes).getByText(/Changed by Admissions OS support/)).toBeInTheDocument();
+  });
+
+  it('falls back to the plan code when a plan has no name', async () => {
+    fakeApi(
+      routes({
+        [PLAN_CHANGES]: page([
+          { ...PLAN_CHANGE, fromPlanCode: null, fromPlanName: null, toPlanName: null },
+        ]),
+      }),
+    );
+    renderApp('/settings/billing');
+    const changes = await screen.findByRole('list', { name: 'Plan changes' }, FIRST_RENDER_WAIT);
+    expect(within(changes).getByText('Plan set to synthetic-standard')).toBeInTheDocument();
+  });
+
+  it('names the coming plan, not its code', async () => {
+    const subscription = BILLING_OVERVIEW.subscription;
+    if (!subscription) throw new Error('fixture has a subscription');
+    fakeApi(
+      routes({
+        [OVERVIEW]: ok({
+          ...BILLING_OVERVIEW,
+          subscription: {
+            ...subscription,
+            pendingPlanCode: 'synthetic-growth',
+            pendingPlanName: 'Synthetic Growth',
+          },
+        }),
+      }),
+    );
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByText(/Moves to the Synthetic Growth plan on/, {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/synthetic-growth/)).not.toBeInTheDocument();
   });
 
   it('says there are no invoices yet, with a picture', async () => {
@@ -152,8 +189,8 @@ describe('the billing page', () => {
     expect(screen.queryByRole('link', { name: 'Open the payment page' })).not.toBeInTheDocument();
   });
 
-  it('says card payment is not switched on yet, with a picture', async () => {
-    fakeApi(routes({ [OVERVIEW]: ok(DODO_OVERVIEW), [CHECKOUT_GET]: apiError('unavailable') }));
+  it('says card payment is not switched on yet, with a picture, without asking for a page', async () => {
+    const api = fakeApi(routes({ [OVERVIEW]: ok(DODO_OFF_OVERVIEW) }));
     renderApp('/settings/billing');
     const heading = await screen.findByRole(
       'heading',
@@ -161,6 +198,20 @@ describe('the billing page', () => {
       FIRST_RENDER_WAIT,
     );
     expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pay by card' })).not.toBeInTheDocument();
+    expect(api.callsTo(CHECKOUT_GET)).toHaveLength(0);
+  });
+
+  it('still says so when card payment is switched off after the page loaded', async () => {
+    fakeApi(routes({ [OVERVIEW]: ok(DODO_OVERVIEW), [CHECKOUT_GET]: apiError('unavailable') }));
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Card payment is not available yet' },
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('gives the suspension sentence when a request for a payment page is refused for it', async () => {

@@ -24,6 +24,13 @@ function checkoutFailureText(error: unknown): string {
   return 'Could not ask for the payment page. Check your connection and try again.';
 }
 
+/** On the card rail while card payment is switched off for Admissions OS. */
+export function CardPaymentUnavailable() {
+  return (
+    <ComingLaterState title="Card payment is not available yet" description={NOT_SWITCHED_ON} />
+  );
+}
+
 function OpenPaymentPage({ url }: { url: string }) {
   if (!isPaymentPageUrl(url)) {
     return (
@@ -48,7 +55,8 @@ function OpenPaymentPage({ url }: { url: string }) {
 }
 
 /**
- * The owner's "Pay by card" on the Dodo rail. Asking prepares a hosted
+ * The owner's "Pay by card" on the Dodo rail, shown only when the billing
+ * overview says card payment is available. Asking prepares a hosted
  * payment page on Dodo Payments in the background; this asks again until it
  * is ready, then offers it to open in a new tab. The address is only ever the
  * one the API returned.
@@ -74,10 +82,9 @@ export function CardPayment() {
     );
   }
   if (checkout.isError) {
+    // Switched off after the page loaded: the overview said it was available.
     if (checkout.error instanceof ApiError && checkout.error.code === 'unavailable') {
-      return (
-        <ComingLaterState title="Card payment is not available yet" description={NOT_SWITCHED_ON} />
-      );
+      return <CardPaymentUnavailable />;
     }
     return <ErrorState error={checkout.error} onRetry={() => void checkout.refetch()} />;
   }

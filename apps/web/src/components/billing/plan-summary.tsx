@@ -51,9 +51,10 @@ function planFacts(plan: Plan, subscription: Subscription | null) {
     { label: 'Paying by', value: BILLING_RAIL_LABELS[subscription.billingRail] },
   );
   if (subscription.pendingPlanCode) {
+    const pendingPlan = subscription.pendingPlanName ?? subscription.pendingPlanCode;
     facts.push({
       label: 'Coming change',
-      value: `Moves to plan ${subscription.pendingPlanCode} on ${formatDate(subscription.nextBillingDate)}`,
+      value: `Moves to the ${pendingPlan} plan on ${formatDate(subscription.nextBillingDate)}`,
     });
   }
   return facts;

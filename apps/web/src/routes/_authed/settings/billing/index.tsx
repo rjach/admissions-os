@@ -4,7 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { BillingPageSkeleton } from '@/components/billing/billing-skeleton';
 import { BillingInvoiceList, PlanChangeList } from '@/components/billing/billing-lists';
-import { CardPayment } from '@/components/billing/card-payment';
+import { CardPayment, CardPaymentUnavailable } from '@/components/billing/card-payment';
 import { DodoFacts, PlanSummary } from '@/components/billing/plan-summary';
 import { PageError, PageNoAccess } from '@/components/page-states';
 import {
@@ -66,12 +66,17 @@ function BillingBody({ canPay }: { canPay: boolean }) {
             description="Your plan is paid by card through Dodo Payments."
           >
             {overview.dodo ? <DodoFacts dodo={overview.dodo} /> : null}
-            {canPay ? (
+            {/* The overview says whether Dodo is switched on, so the page never asks a checkout that would be refused. */}
+            {!overview.cardPaymentAvailable ? (
+              <div className={overview.dodo ? 'border-t' : undefined}>
+                <CardPaymentUnavailable />
+              </div>
+            ) : canPay ? (
               <div className={overview.dodo ? 'border-t' : undefined}>
                 <CardPayment />
               </div>
             ) : null}
-            {!overview.dodo && !canPay ? (
+            {!overview.dodo && overview.cardPaymentAvailable && !canPay ? (
               <p className="text-muted-foreground p-4 text-[13px]">
                 No card payment has been made yet. The owner pays from this page.
               </p>

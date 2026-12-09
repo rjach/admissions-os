@@ -34,12 +34,14 @@ export const BILLING_OVERVIEW: BillingOverview = {
   },
   subscription: {
     planCode: 'synthetic-standard',
+    planName: 'Synthetic Standard',
     status: 'active',
     billingRail: 'npr',
     currency: 'NPR',
     effectiveFrom: '2026-11-01T00:00:00.000Z',
     nextBillingDate: '2027-01-01T00:00:00.000Z',
     pendingPlanCode: null,
+    pendingPlanName: null,
     customPriceMinorUnits: null,
     customPriceEndsAt: null,
     trialEndsAt: null,
@@ -47,6 +49,7 @@ export const BILLING_OVERVIEW: BillingOverview = {
   },
   usage: { activeMembers: 4, openBranches: 2 },
   billingRail: 'npr',
+  cardPaymentAvailable: false,
   dodo: null,
 };
 
@@ -57,14 +60,19 @@ export const DODO_OVERVIEW: BillingOverview = {
     ? { ...BILLING_OVERVIEW.subscription, billingRail: 'dodo' }
     : null,
   billingRail: 'dodo',
+  cardPaymentAvailable: true,
   dodo: { status: 'active', nextBillingDate: '2027-01-01T00:00:00.000Z', lastPaymentStatus: null },
 };
+
+/** On the card rail while card payment is switched off for Admissions OS. */
+export const DODO_OFF_OVERVIEW: BillingOverview = { ...DODO_OVERVIEW, cardPaymentAvailable: false };
 
 export const NO_PLAN_OVERVIEW: BillingOverview = {
   plan: null,
   subscription: null,
   usage: { activeMembers: 1, openBranches: 1 },
   billingRail: null,
+  cardPaymentAvailable: false,
   dodo: null,
 };
 
@@ -126,7 +134,9 @@ export const PLAN_CHANGE: BillingPlanChange = {
   id: PLAN_CHANGE_ID,
   kind: 'plan',
   fromPlanCode: 'synthetic-starter',
+  fromPlanName: 'Synthetic Starter',
   toPlanCode: 'synthetic-standard',
+  toPlanName: 'Synthetic Standard',
   effect: 'now',
   effectiveFrom: '2026-11-01T00:00:00.000Z',
   customPriceMinorUnits: null,
