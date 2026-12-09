@@ -25,6 +25,7 @@ import { toolRoutes } from './modules/tools';
 import { visaRoutes } from './modules/visa';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
+import { createSupportSessions } from './platform/auth/support-session';
 import { deriveFieldKey, type FieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
 import { createPortalRoutes } from './platform/http/portal-route';
@@ -122,12 +123,13 @@ function adminPortalRoutes(
  */
 export function createRoutes(dependencies: RouteListDependencies): readonly RegisteredRoute[] {
   const auth = createStaffAuth(dependencies);
+  const supportSessions = createSupportSessions(dependencies);
   const { adminAccounts, clock } = dependencies;
   const fieldKey = deriveFieldKey(dependencies.encryptionKey);
   return [
     healthRoute,
     readyRoute(() => dependencies.db.ping()),
-    ...authRoutes({ auth }),
+    ...authRoutes({ auth, startSupportSession: supportSessions.start }),
     ...memberRoutes({
       clock: dependencies.clock,
       webOrigin: dependencies.webOrigin,

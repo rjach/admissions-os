@@ -1,6 +1,7 @@
 import type { OrganisationStatus } from '@aos/shared';
 import { vi, type Mock } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import type { StaffSessionActor } from '../platform/auth/session';
 import type { Actor } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
@@ -65,7 +66,7 @@ export function auditedActions(tenant: { auditEvent: FakeModel }): unknown[] {
  */
 export function appWith(
   routes: readonly RegisteredRoute[],
-  actor: Actor | null,
+  actor: Actor | StaffSessionActor | null,
   db: Database,
   organisationStatus: OrganisationStatus = 'active',
 ): Promise<FastifyInstance> {

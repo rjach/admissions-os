@@ -22,8 +22,11 @@ import {
   revokeSessionsInOrganisation,
   startPendingSession,
   type Clock,
+  type StaffSessionActor,
   type StoredSession,
+  type SupportSessionActor,
 } from './session';
+import { recordSupportSessionEvent, SUPPORT_SESSION_SIGN_OUT_ACTION } from './support-session';
 import { hashToken, tokenHashesMatch } from './tokens';
 import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from './totp';
 import type { Actor } from '../context';
@@ -73,6 +76,9 @@ const wrongCredentials = () => new AppError('unauthenticated', WRONG_CREDENTIALS
 const wrongCode = () => new AppError('unauthenticated', WRONG_CODE);
 const signInFirst = () => new AppError('unauthenticated', SIGN_IN_FIRST);
 const invalidInvite = () => new AppError('not_found', INVALID_INVITE);
+
+/** What a support session is called to the organisation: never a person's name. */
+export const SUPPORT_DISPLAY_NAME = 'Admissions OS support';
 
 async function auditInOrganisation(
   db: Database,
@@ -413,12 +419,47 @@ export async function signOut(
     select: { id: true },
   });
   if (!session.twoFactorVerifiedAt) return;
+  if (session.supportAccessRequestId && session.platformStaffId) {
+    await recordSupportSessionEvent(
+      db,
+      {
+        orgId: session.activeOrgId,
+        supportAccessRequestId: session.supportAccessRequestId,
+        platformStaffId: session.platformStaffId,
+        action: SUPPORT_SESSION_SIGN_OUT_ACTION,
+      },
+      context.requestId,
+    );
+    return;
+  }
   await auditInOrganisation(
     db,
     { userId: session.userId, orgId: session.activeOrgId },
     context.requestId,
     [{ action: 'auth.sign_out', resourceType: 'user', resourceId: session.userId }],
   );
+}
+
+/**
+ * A support session as the web app shows it: Admissions OS support, this one
+ * organisation, and when access ends, so the app can say so.
+ */
+async function describeSupportSession(db: Database, actor: SupportSessionActor): Promise<Session> {
+  const organisation = await db.global.organisation.findUnique({
+    where: { id: actor.orgId },
+    select: { id: true, name: true, status: true },
+  });
+  if (!organisation) throw signInFirst();
+  const summary = { id: organisation.id, name: organisation.name };
+  return {
+    // No email: the session belongs to no person the organisation knows.
+    user: { id: actor.userId, name: SUPPORT_DISPLAY_NAME, email: '' },
+    organisation: summary,
+    organisationStatus: organisation.status,
+    role: actor.role,
+    organisations: [summary],
+    support: { accessEndsAt: actor.accessEndsAt.toISOString() },
+  };
 }
 
 /**
@@ -429,9 +470,10 @@ export async function signOut(
  */
 export async function describeSession(
   db: Database,
-  actor: Actor,
+  actor: StaffSessionActor,
   requestId: string,
 ): Promise<Session> {
+  if (actor.kind === 'support') return describeSupportSession(db, actor);
   const user = await db.global.user.findUnique({
     where: { id: actor.userId },
     select: { id: true, email: true, membershipOrgIds: true },
@@ -752,7 +794,8 @@ export async function acceptInviteAsCurrentUser(
   context: AuthContext,
 ): Promise<{ organisation: { id: string; name: string } }> {
   const session = await findUsableSession(db.global, sessionToken, context.now);
-  if (!session?.twoFactorVerifiedAt) throw signInFirst();
+  // A support session is nobody's account: it can never join an organisation.
+  if (!session?.twoFactorVerifiedAt || session.supportAccessRequestId) throw signInFirst();
   const orgId = parseInviteToken(inviteToken)?.orgId;
   if (!orgId) throw invalidInvite();
 
@@ -803,7 +846,8 @@ export function createStaffAuth(dependencies: StaffAuthDependencies) {
       confirmTwoFactorEnrolment(db, token, code, twoFactor(requestId)),
     signOut: (token: string | undefined, requestId: string) =>
       signOut(db, token, context(requestId)),
-    describeSession: (actor: Actor, requestId: string) => describeSession(db, actor, requestId),
+    describeSession: (actor: StaffSessionActor, requestId: string) =>
+      describeSession(db, actor, requestId),
     switchOrganisation: (
       actor: Actor,
       token: string | undefined,

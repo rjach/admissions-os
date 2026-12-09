@@ -8,22 +8,30 @@ import {
   SignInBodySchema,
   SignInNextResultSchema,
   SignInResultSchema,
+  StartSupportSessionBodySchema,
+  SupportSessionStartedSchema,
   SwitchOrganisationBodySchema,
   SwitchOrganisationResultSchema,
   TwoFactorCodeBodySchema,
   TwoFactorEnrolmentSchema,
 } from '@aos/shared';
 import type { StaffAuth } from '../../platform/auth/staff-auth';
+import type { SupportSessions } from '../../platform/auth/support-session';
 import { publicRoute, tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 
 export interface AuthDependencies {
   /** Sign-in operations. The routes never get a client that can read a session or a credential. */
   auth: StaffAuth;
+  /** Starts a support session from the one-time code the admin portal showed. */
+  startSupportSession: SupportSessions['start'];
 }
 
 // Per address, on top of the server-wide limit. Lockout protects an account;
 // this protects the service from one address trying many accounts.
 const AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
+// Tighter for the support code: our staff type one code at a time, and each
+// handoff also stops after five wrong codes.
+const SUPPORT_CODE_RATE_LIMIT = { max: 5, timeWindow: '1 minute' };
 
 /**
  * The sign-in, two-factor, session and invite acceptance routes.
@@ -32,7 +40,7 @@ const AUTH_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
  * @returns The routes, for routes.ts
  */
 export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
-  const { auth } = dependencies;
+  const { auth, startSupportSession } = dependencies;
 
   const signInRoute = publicRoute({
     method: 'POST',
@@ -83,6 +91,21 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
       );
       sessionCookie.write(issued.token, issued.expiresAt);
       return { next: 'app' as const };
+    },
+  });
+
+  // Public: the code is the sign-in. The admin portal session that showed it
+  // already required our staff member's password and two-factor.
+  const supportSessionRoute = publicRoute({
+    method: 'POST',
+    url: '/auth/support-session',
+    input: { body: StartSupportSessionBodySchema },
+    output: SupportSessionStartedSchema,
+    rateLimit: SUPPORT_CODE_RATE_LIMIT,
+    handler: async ({ body, sessionCookie, requestId }) => {
+      const started = await startSupportSession(body.code, requestId);
+      sessionCookie.write(started.token, started.accessEndsAt);
+      return { next: 'app' as const, accessEndsAt: started.accessEndsAt.toISOString() };
     },
   });
 
@@ -152,6 +175,7 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     twoFactorRoute,
     startEnrolmentRoute,
     confirmEnrolmentRoute,
+    supportSessionRoute,
     signOutRoute,
     acceptInviteRoute,
     acceptInviteAsCurrentUserRoute,
