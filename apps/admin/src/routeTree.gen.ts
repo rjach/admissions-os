@@ -16,6 +16,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminAuditRouteImport } from './routes/_admin/audit'
+import { Route as AdminDataRequestsRouteImport } from './routes/_admin/data-requests'
 import { Route as AdminFlagsRouteImport } from './routes/_admin/flags'
 import { Route as AdminStaffRouteImport } from './routes/_admin/staff'
 import { Route as AdminTenantsIndexRouteImport } from './routes/_admin/tenants/index'
@@ -55,6 +56,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAuditRoute = AdminAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDataRequestsRoute = AdminDataRequestsRouteImport.update({
+  id: '/data-requests',
+  path: '/data-requests',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFlagsRoute = AdminFlagsRouteImport.update({
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/audit': typeof AdminAuditRoute
+  '/data-requests': typeof AdminDataRequestsRoute
   '/flags': typeof AdminFlagsRoute
   '/staff': typeof AdminStaffRoute
   '/tenants/new': typeof AdminTenantsNewRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/audit': typeof AdminAuditRoute
+  '/data-requests': typeof AdminDataRequestsRoute
   '/flags': typeof AdminFlagsRoute
   '/staff': typeof AdminStaffRoute
   '/': typeof AdminIndexRoute
@@ -126,6 +134,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/_admin/audit': typeof AdminAuditRoute
+  '/_admin/data-requests': typeof AdminDataRequestsRoute
   '/_admin/flags': typeof AdminFlagsRoute
   '/_admin/staff': typeof AdminStaffRoute
   '/_admin/': typeof AdminIndexRoute
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/audit'
+    | '/data-requests'
     | '/flags'
     | '/staff'
     | '/tenants/new'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/audit'
+    | '/data-requests'
     | '/flags'
     | '/staff'
     | '/'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/_admin/audit'
+    | '/_admin/data-requests'
     | '/_admin/flags'
     | '/_admin/staff'
     | '/_admin/'
@@ -239,6 +251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuditRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/data-requests': {
+      id: '/_admin/data-requests'
+      path: '/data-requests'
+      fullPath: '/data-requests'
+      preLoaderRoute: typeof AdminDataRequestsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/flags': {
       id: '/_admin/flags'
       path: '/flags'
@@ -286,6 +305,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
+  AdminDataRequestsRoute: typeof AdminDataRequestsRoute
   AdminFlagsRoute: typeof AdminFlagsRoute
   AdminStaffRoute: typeof AdminStaffRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -297,6 +317,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
+  AdminDataRequestsRoute: AdminDataRequestsRoute,
   AdminFlagsRoute: AdminFlagsRoute,
   AdminStaffRoute: AdminStaffRoute,
   AdminIndexRoute: AdminIndexRoute,
