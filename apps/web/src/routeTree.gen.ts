@@ -58,6 +58,7 @@ import { Route as AuthedComplianceGrievancesGrievanceIdRouteImport } from './rou
 import { Route as AuthedFeesInvoicesInvoiceIdRouteImport } from './routes/_authed/fees/invoices/$invoiceId'
 import { Route as AuthedFeesReceiptsReceiptIdRouteImport } from './routes/_authed/fees/receipts/$receiptId'
 import { Route as AuthedFeesStudentsStudentIdRouteImport } from './routes/_authed/fees/students/$studentId'
+import { Route as AuthedSettingsBillingIndexRouteImport } from './routes/_authed/settings/billing/index'
 import { Route as AuthedSettingsWhatsappIndexRouteImport } from './routes/_authed/settings/whatsapp/index'
 import { Route as AuthedSettingsWhatsappCallbackRouteImport } from './routes/_authed/settings/whatsapp/callback'
 import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
@@ -70,6 +71,7 @@ import { Route as AuthedStudentsStudentIdProfileRouteImport } from './routes/_au
 import { Route as AuthedStudentsStudentIdTimelineRouteImport } from './routes/_authed/students/$studentId/timeline'
 import { Route as AuthedStudentsStudentIdVisaRouteImport } from './routes/_authed/students/$studentId/visa'
 import { Route as AuthedStudentsStudentIdAgreementRouteImport } from './routes/_authed/students/$studentId_.agreement'
+import { Route as AuthedSettingsBillingInvoicesInvoiceIdRouteImport } from './routes/_authed/settings/billing/invoices/$invoiceId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -328,6 +330,12 @@ const AuthedFeesStudentsStudentIdRoute =
     path: '/fees/students/$studentId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedSettingsBillingIndexRoute =
+  AuthedSettingsBillingIndexRouteImport.update({
+    id: '/settings/billing/',
+    path: '/settings/billing/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedSettingsWhatsappIndexRoute =
   AuthedSettingsWhatsappIndexRouteImport.update({
     id: '/settings/whatsapp/',
@@ -400,6 +408,12 @@ const AuthedStudentsStudentIdAgreementRoute =
     path: '/students/$studentId/agreement',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedSettingsBillingInvoicesInvoiceIdRoute =
+  AuthedSettingsBillingInvoicesInvoiceIdRouteImport.update({
+    id: '/settings/billing/invoices/$invoiceId',
+    path: '/settings/billing/invoices/$invoiceId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -460,8 +474,10 @@ export interface FileRoutesByFullPath {
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/students/$studentId/agreement': typeof AuthedStudentsStudentIdAgreementRoute
   '/compliance/grievances/': typeof AuthedComplianceGrievancesIndexRoute
+  '/settings/billing/': typeof AuthedSettingsBillingIndexRoute
   '/settings/whatsapp/': typeof AuthedSettingsWhatsappIndexRoute
   '/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
+  '/settings/billing/invoices/$invoiceId': typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -520,8 +536,10 @@ export interface FileRoutesByTo {
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/students/$studentId/agreement': typeof AuthedStudentsStudentIdAgreementRoute
   '/compliance/grievances': typeof AuthedComplianceGrievancesIndexRoute
+  '/settings/billing': typeof AuthedSettingsBillingIndexRoute
   '/settings/whatsapp': typeof AuthedSettingsWhatsappIndexRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdIndexRoute
+  '/settings/billing/invoices/$invoiceId': typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -584,8 +602,10 @@ export interface FileRoutesById {
   '/_authed/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/_authed/students/$studentId_/agreement': typeof AuthedStudentsStudentIdAgreementRoute
   '/_authed/compliance/grievances/': typeof AuthedComplianceGrievancesIndexRoute
+  '/_authed/settings/billing/': typeof AuthedSettingsBillingIndexRoute
   '/_authed/settings/whatsapp/': typeof AuthedSettingsWhatsappIndexRoute
   '/_authed/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
+  '/_authed/settings/billing/invoices/$invoiceId': typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -648,8 +668,10 @@ export interface FileRouteTypes {
     | '/students/$studentId/visa'
     | '/students/$studentId/agreement'
     | '/compliance/grievances/'
+    | '/settings/billing/'
     | '/settings/whatsapp/'
     | '/students/$studentId/'
+    | '/settings/billing/invoices/$invoiceId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -708,8 +730,10 @@ export interface FileRouteTypes {
     | '/students/$studentId/visa'
     | '/students/$studentId/agreement'
     | '/compliance/grievances'
+    | '/settings/billing'
     | '/settings/whatsapp'
     | '/students/$studentId'
+    | '/settings/billing/invoices/$invoiceId'
   id:
     | '__root__'
     | '/_authed'
@@ -771,8 +795,10 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId/visa'
     | '/_authed/students/$studentId_/agreement'
     | '/_authed/compliance/grievances/'
+    | '/_authed/settings/billing/'
     | '/_authed/settings/whatsapp/'
     | '/_authed/students/$studentId/'
+    | '/_authed/settings/billing/invoices/$invoiceId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1128,6 +1154,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedFeesStudentsStudentIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/settings/billing/': {
+      id: '/_authed/settings/billing/'
+      path: '/settings/billing'
+      fullPath: '/settings/billing/'
+      preLoaderRoute: typeof AuthedSettingsBillingIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/settings/whatsapp/': {
       id: '/_authed/settings/whatsapp/'
       path: '/settings/whatsapp'
@@ -1210,6 +1243,13 @@ declare module '@tanstack/react-router' {
       path: '/students/$studentId/agreement'
       fullPath: '/students/$studentId/agreement'
       preLoaderRoute: typeof AuthedStudentsStudentIdAgreementRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/billing/invoices/$invoiceId': {
+      id: '/_authed/settings/billing/invoices/$invoiceId'
+      path: '/settings/billing/invoices/$invoiceId'
+      fullPath: '/settings/billing/invoices/$invoiceId'
+      preLoaderRoute: typeof AuthedSettingsBillingInvoicesInvoiceIdRouteImport
       parentRoute: typeof AuthedRoute
     }
   }
@@ -1306,7 +1346,9 @@ interface AuthedRouteChildren {
   AuthedSettingsWhatsappCallbackRoute: typeof AuthedSettingsWhatsappCallbackRoute
   AuthedStudentsStudentIdAgreementRoute: typeof AuthedStudentsStudentIdAgreementRoute
   AuthedComplianceGrievancesIndexRoute: typeof AuthedComplianceGrievancesIndexRoute
+  AuthedSettingsBillingIndexRoute: typeof AuthedSettingsBillingIndexRoute
   AuthedSettingsWhatsappIndexRoute: typeof AuthedSettingsWhatsappIndexRoute
+  AuthedSettingsBillingInvoicesInvoiceIdRoute: typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -1356,7 +1398,10 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSettingsWhatsappCallbackRoute: AuthedSettingsWhatsappCallbackRoute,
   AuthedStudentsStudentIdAgreementRoute: AuthedStudentsStudentIdAgreementRoute,
   AuthedComplianceGrievancesIndexRoute: AuthedComplianceGrievancesIndexRoute,
+  AuthedSettingsBillingIndexRoute: AuthedSettingsBillingIndexRoute,
   AuthedSettingsWhatsappIndexRoute: AuthedSettingsWhatsappIndexRoute,
+  AuthedSettingsBillingInvoicesInvoiceIdRoute:
+    AuthedSettingsBillingInvoicesInvoiceIdRoute,
 }
 
 const AuthedRouteWithChildren =
