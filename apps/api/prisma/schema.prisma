@@ -715,19 +715,25 @@ model Branch {
 /// The organisation's own settings that are tenant data. The trading name stays on the
 /// global Organisation; what the owner edits lives here. One per organisation.
 model OrganisationProfile {
-  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
-  orgId               String   @db.ObjectId
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                 String   @db.ObjectId
   /// classification: internal
-  legalName           String?
+  legalName             String?
   /// classification: internal. The licence from the consultancy's regulator.
-  licenceNumber       String?
+  licenceNumber         String?
   /// classification: internal. The VAT number (PAN) as registered. VAT is charged only when set.
-  vatNumber           String?
+  vatNumber             String?
   /// classification: internal. Plain text the owner writes: how students pay the consultancy
   /// (bank, account name, reference to quote). Shown to students in the portal. At most 2000.
-  paymentInstructions String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  paymentInstructions   String?
+  /// classification: internal. The staff idle timeout the owner chose, in hours: 1, 4, 8 or 12.
+  /// Unset means the 12-hour default. Never longer than the default (session.ts takes the shorter).
+  staffIdleTimeoutHours Int?
+  /// classification: internal. Lowercase email domains a new staff invite must use, at most 10.
+  /// Empty means any domain. Existing members are not affected.
+  allowedEmailDomains   String[]
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   // One per organisation, written only by the owner's settings route. Not a unique index:
   // the tenancy rules refuse a single-field unique on a tenant model.
@@ -930,6 +936,70 @@ model SupportAccessRequest {
   @@index([orgId, id])
   @@index([orgId, status, id])
   @@map("support_access_requests")
+}
+
+/// Mirrors ORGANISATION_DATA_REQUEST_KINDS in @aos/shared.
+enum OrganisationDataRequestKind {
+  export
+  deletion
+}
+
+/// Mirrors ORGANISATION_DATA_REQUEST_STATUSES in @aos/shared. Changes go through
+/// ORGANISATION_DATA_REQUEST_TRANSITIONS.
+enum OrganisationDataRequestStatus {
+  requested
+  in_progress
+  ready
+  completed
+  withdrawn
+  failed
+}
+
+/// The organisation's own request for a full export or for deletion of its account
+/// (docs/03-workflows.md, "Consultancy leaves"; docs/12-platform-admin.md, "Data requests").
+/// Separate from the student's `DataRequest`. A deletion request deletes nothing: it records the
+/// owner's request with a due date; the retention service carries it out once it exists.
+/// Retention: 7 years, as evidence of how the request was handled.
+model OrganisationDataRequest {
+  /// classification: internal
+  id                  String                        @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId               String                        @db.ObjectId
+  /// classification: internal
+  kind                OrganisationDataRequestKind
+  /// classification: internal
+  status              OrganisationDataRequestStatus
+  /// classification: internal. The owner who asked.
+  requestedByMemberId String                        @db.ObjectId
+  /// classification: internal
+  requestedAt         DateTime                      @default(now())
+  /// classification: internal. 30 days after the request: our own commitment, not a legal figure.
+  dueAt               DateTime
+  /// classification: internal. `org/{orgId}/exports/{id}`: IDs only. Set when the export is ready.
+  exportStorageKey    String?
+  /// classification: internal
+  exportBytes         Int?
+  /// classification: internal
+  exportReadyAt       DateTime?
+  /// classification: internal. Ready plus 7 days. The file is deleted then; no link after it.
+  exportExpiresAt     DateTime?
+  /// classification: internal. When the export file was deleted from storage.
+  exportDeletedAt     DateTime?
+  /// classification: internal. A plain code when the export job failed, never a message.
+  failureCode         String?
+  /// classification: internal. The owner who withdrew a deletion request.
+  withdrawnByMemberId String?                       @db.ObjectId
+  /// classification: internal
+  withdrawnAt         DateTime?
+  /// classification: internal
+  updatedAt           DateTime                      @updatedAt
+
+  // The owner's list, newest first; the open request of one kind (one at a time).
+  @@index([orgId, id])
+  @@index([orgId, kind, status, id])
+  // Open requests, for the security page's count.
+  @@index([orgId, status, id])
+  @@map("organisation_data_requests")
 }
 
 // ---------- Our billing of consultancies (Release 1, area 11) ----------
