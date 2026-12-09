@@ -106,7 +106,7 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 - **ai_run**: feature, model, prompt version, token counts, cost, latency, tenant, outcome. No raw document content.
 - **subscription**, **billing_event**: the plan each branch is on and the source of entitlements, whichever rail the customer pays through. Mirrors the billing provider for Dodo customers.
 - **plan_change**: from, to, effective date, custom price and its end date, reason, changed by. Readable by the tenant.
-- **platform_invoice**, **platform_payment**: our invoices to consultancies and the bank transfers recorded against them (NPR rail).
+- **platform_invoice**, **platform_payment**, **platform_credit_note**, **platform_invoice_series**: our invoices to consultancies, the bank transfers recorded against them, credit notes, and their number series (NPR rail). Built in area 11 (below).
 - **platform_staff**, **platform_audit_event**: our own admin users and every action they take in the admin portal.
 - **support_access_request**: reason, requested by, approved by (tenant owner), start, end. No student data is readable by our staff without an open one. Built in area 11 as the tenant model `SupportAccessRequest` (below).
 - **feature_flag**: feature, tenant, state, changed by.
@@ -679,6 +679,9 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Correction and deletion requests (`DataRequest`), decided ones included | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |
 | Support access requests (`SupportAccessRequest`), every state | 7 years, with the audit events they explain | Delete. Not enforced until the retention service exists |
 | Support session and handoff rows (`Session` with `supportAccessRequestId`) | Until they expire (two minutes for an unused code, four hours at most for a session) | Delete. Not enforced until the retention service exists |
+| Our invoices to consultancies (`PlatformInvoice`, issued and discarded), payments (`PlatformPayment`) and credit notes (`PlatformCreditNote`) | Retention to be confirmed with the accountant. No sourced Nepali figure for our own tax records yet; kept until then | Not enforced until the retention service exists |
+| Invoice number series (`PlatformInvoiceSeries`) | As long as the invoices numbered in it | With the last of them |
+| Dodo deliveries (`BillingEvent`) | Retention to be confirmed with the accountant; kept until then | Not enforced until the retention service exists |
 
 ## Built: suspension (Release 1, area 11, 9 December 2026)
 
@@ -719,3 +722,42 @@ Rules as built:
 | `GET /support-access-requests` | `support_access.read` (owner) | none (read) |
 | `POST /support-access-requests/:requestId/approve`, `/deny`, `/end` | `support_access.decide` (owner); open while suspended | `support.approve`, `support.deny`, `support.end` |
 | Any route run by a support session | as the owner, read only | `support.read` with the route pattern, before it runs |
+
+## Built: our billing of consultancies (Release 1, area 11, 10 December 2026)
+
+Product rules: `12-platform-admin.md`, "Billing, as built". Money is integer paisa (NPR) or cents (USD on the Dodo rail).
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `PlatformInvoiceSeries` (global, in `GLOBAL_MODELS`, founder's approval 10 December 2026) | `kind` (`invoice`, `credit_note`), `fiscalYearLabel` (`2083/84`), `nextNumber`, `current`. No tenant data | none | `kind, fiscalYearLabel` unique (one series per kind and year); `kind, current` (the series to number from) |
+| `PlatformInvoice` (tenant, `orgId`) | `status` (`draft`, `issued`, `discarded`), `number` and `fiscalYearLabel` once issued, period, lines (description, quantity, unit amount, amount, VAT), subtotal, VAT, total, `receivedMinor`, `creditedMinor`, `paymentStatus` (`unpaid`, `part_paid`, `paid`), VAT rate in basis points with the pack code and version, `seller` and `buyer` as issued (name, PAN or VAT number, address of a business), the staff member and time of draft, issue, discard and paid | none. All `internal`: the parties are businesses | `orgId, id` (the organisation's invoices, newest first); `orgId, status, id` (issued ones only). No unique index on `number`: drafts have none, and the series guarantees uniqueness |
+| `PlatformPayment` (tenant) | Invoice, amount, currency, date received, `bankReference` as written, `bankName` (which of our banks), the staff member and time | `bankReference`: `personal` (may name a person); on the logger's redaction list | `orgId, invoiceId, id` (an invoice's payments) |
+| `PlatformCreditNote` (tenant) | Invoice and its number, `number`, `fiscalYearLabel`, `reason` (printed), subtotal, VAT, total, the invoice's VAT rate, seller and buyer as on the invoice, the staff member and time | none | `orgId, invoiceId, id` (an invoice's credit notes) |
+| `BillingEvent` (tenant) | One Dodo delivery: `provider`, `providerEventId`, type, when it happened and arrived, `processedAt`, `outcome` (`applied`, `ignored`), and only the fields we use (customer, subscription, status, product, quantity, amount, currency, next billing date, payment status). Never the customer's name or email | none | `orgId, provider, providerEventId` unique (repeats); `orgId, id` |
+| `Plan` (changed, global) | Adds `dodoProductId`: the Dodo product the plan is sold as, set by us | none | unchanged |
+| `Subscription` (changed) | Adds the Dodo mirror: `dodoCustomerId`, `dodoSubscriptionId`, `dodoStatus`, `dodoProductId`, `dodoQuantity`, `dodoAmountMinor`, `dodoCurrency`, `dodoNextBillingDate`, `dodoEventAt`, `dodoLastPaymentStatus`, `dodoLastPaymentAt`, and `dodoCheckoutUrl` with `dodoCheckoutCreatedAt`. Written only by the billing jobs; entitlements never read them | none | unchanged |
+| `PlanChange` (changed) | Adds the index `orgId, id` for the organisation's billing page | none | `orgId, id` |
+
+Rules as built:
+
+- **Never edited after issue.** An issued invoice changes only its `receivedMinor`, `creditedMinor` and payment status. Corrections are credit notes.
+- **Admin access.** The admin client (`platform/db/admin-client.ts`) lists each model's operations and fields: invoices find, create and update; payments and credit notes find and create only; series find, create and update. It reads `OrganisationProfile.legalName` and `vatNumber` and `Branch.address` for the buyer. It reads the Dodo mirror on `Subscription` and cannot write it.
+- **Retention.** To be confirmed with the accountant (table above, and the plan's blocked table).
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /admin/fiscal-years` | admin `billing.read` | none (read) |
+| `POST /admin/fiscal-years` | admin `fiscal_year.start` | admin `fiscal_year.start` with the reason |
+| `GET /admin/platform-invoices`, `GET /admin/platform-invoices/:invoiceId` | admin `billing.read` | none (read) |
+| `GET /admin/tenants/:organisationId/billing` | admin `billing.read` | none (read) |
+| `POST /admin/tenants/:organisationId/platform-invoices` | admin `billing.manage` | admin `platform_invoice.draft` |
+| `POST /admin/platform-invoices/:invoiceId/issue` | admin `billing.manage` | admin `platform_invoice.issue`; tenant copy as `platform_support` |
+| `POST /admin/platform-invoices/:invoiceId/discard` | admin `billing.manage` | admin `platform_invoice.discard` |
+| `POST /admin/platform-invoices/:invoiceId/payments` | admin `billing.manage` | admin `platform_payment.record`; tenant copy |
+| `POST /admin/platform-invoices/:invoiceId/mark-paid` | admin `billing.manage` | admin `platform_invoice.mark_paid` |
+| `POST /admin/platform-invoices/:invoiceId/credit-notes` | admin `billing.manage` | admin `platform_credit_note.issue`; tenant copy |
+| `GET /billing`, `/billing/plan-changes`, `/billing/invoices`, `/billing/invoices/:invoiceId` | `billing.read` (owner, finance) | none (read) |
+| `POST /billing/checkout` | `billing.checkout` (owner); open while suspended | `billing.checkout_request` |
+| `GET /billing/checkout` | `billing.checkout` (owner); not for support | none (read) |
+| `POST /api/webhooks/dodo` | Standard Webhooks signature | none in the request; the job writes `billing.dodo_event_applied` or `billing.dodo_event_ignored` as the system |
+| Job `billing.dodo_checkout` | queued by the owner's request | `billing.checkout_ready` as the system on the owner's behalf |

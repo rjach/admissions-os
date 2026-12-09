@@ -21,7 +21,7 @@ The stack below was chosen by the founder on 6 December 2026 (ADR-0013) and repl
 | Student documents | Cloudinary, `authenticated` delivery, behind an interface | Founder's choice, against the earlier recommendation. See "Files" |
 | Containers | Docker: MongoDB, API, web behind nginx | One command runs the whole stack |
 | Tests | Vitest unit tests | No end-to-end tests yet |
-| Billing | Dodo Payments outside Nepal; NPR invoices by bank transfer in Nepal | ADR-0005. Not built |
+| Billing | Dodo Payments outside Nepal; NPR invoices by bank transfer in Nepal | ADR-0005. Built in `modules/billing` (area 11, 10 December 2026): NPR invoices, payments and credit notes from the admin portal; Dodo behind a `DodoGateway` interface (REST over `fetch`, no SDK) with a fake, `DODO_MODE` off in production until Dodo's pre-approval |
 | Messaging | WhatsApp Cloud API as a Tech Provider | ADR-0008. Not built |
 | AI | Anthropic API through one gateway module | Built in area 3; model calls run in background jobs |
 | Background jobs | A job runner on MongoDB in `platform/jobs`, no queue package or broker | See "Background jobs" below |

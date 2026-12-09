@@ -57,11 +57,38 @@ As built (Release 1, area 11, 9 December 2026):
   - switching to another organisation (`POST /auth/switch-organisation`);
   - deciding a student's data request (`POST /data-requests/:dataRequestId/decide`);
   - removing access: deactivating a member, disabling a student's portal account, recording a contact's opt-out, disconnecting WhatsApp.
-  Sign-in, two-factor and sign-out are public routes and are not affected. Billing and the full export are not built yet; they will be marked when they are.
+  - asking for a Dodo checkout link (`POST /billing/checkout`), so a suspended organisation can pay.
+  Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The full export is not built yet; it will be marked when it is.
 - **`GET /auth/session`** returns `organisationStatus` (`active` or `suspended`) so the staff app can say so.
 - **Student portal.** Reads and downloads work. Profile edits, uploads, signing an agreement and messages answer `organisation_suspended`. Giving, changing and withdrawing consent, data requests, complaints and the portal language still work.
 - **Jobs.** The job runner polls only active organisations, so no job of a suspended organisation runs: nothing is sent to WhatsApp, no upload is checked, no daily compliance run. A job already running when the suspension lands finishes. Queued jobs, including queued WhatsApp sends, run after a restore.
 - **WhatsApp webhook.** Events for a suspended organisation are answered and dropped (`08-security-soc2.md`, W2).
+- **Dodo webhook.** Events for a suspended organisation are accepted and stored, because paying is how it comes back. The `billing.dodo_event` job that applies them waits until the organisation is restored, like every other job (see "Billing, as built").
+
+## Billing, as built (Release 1, area 11, 10 December 2026)
+
+### NPR rail: our VAT invoices
+
+- **Fiscal years.** Invoice and credit note numbers run in one series per kind and Nepali fiscal year: `AOS-2083/84-000001` and `AOS-CN-2083/84-000001`. There is no sourced BS calendar in the code, so finance starts each fiscal year by hand: `POST /admin/fiscal-years` (`fiscal_year.start`, platform owner and finance), with a reason, audited as `fiscal_year.start`. Starting a label that exists is refused. Issuing with no current fiscal year is refused. A number is taken inside the issuing transaction; two issues at once conflict on the series row and one is told to try again, so there are no gaps and no repeats.
+- **Draft, then issue.** `POST /admin/tenants/:organisationId/platform-invoices` drafts an invoice: the plan in force at its per-branch price (or the custom price while it lasts) times the open branches, plus any lines finance enters. A pro-rata upgrade is entered as a line by hand: there is no pro-rata calculation. VAT is the `np` pack's `np.vat.standard_rate`, rounded half up per line, and the pack version is stored on the invoice. `POST /admin/platform-invoices/:invoiceId/issue` takes the number and stores the seller and buyer as printed. A draft can be discarded; an issued invoice is never edited.
+- **Seller and buyer.** The seller is our name, PAN and address from `PLATFORM_SELLER_NAME`, `PLATFORM_SELLER_PAN` and `PLATFORM_SELLER_ADDRESS`. In production, start-up refuses synthetic values, and with any of the three unset, issuing answers `unavailable`. Outside production synthetic values are used, marked "not a real invoice". The buyer is the organisation's legal name (or its name), its VAT number, and the address of its oldest open branch.
+- **Payments.** `POST /admin/platform-invoices/:invoiceId/payments` records a bank transfer: amount, date received (not in the future), the bank reference as written, and which of our banks. Partial payments are allowed; more than is outstanding is refused. A person marks the invoice paid (`/mark-paid`) once payments cover the total less credit notes; payments never do it alone.
+- **Credit notes.** `POST /admin/platform-invoices/:invoiceId/credit-notes`: a reason (printed on the note) and an amount including VAT, at most the invoice total less earlier credit notes, paid or not. The VAT is split in the invoice's own proportion. A credit on a paid invoice means money is owed back; that is settled outside the product.
+- **Who.** Reads (`billing.read`) and changes (`billing.manage`) are platform owner and finance. Support and pack editors cannot see or change our invoices. Every change needs a reason and writes an admin audit event. Issuing, a payment and a credit note are also copied to the tenant's audit log as "Admissions OS support".
+- **Lists.** `GET /admin/platform-invoices` lists across organisations, newest first, filtered by organisation or status. It walks the collection by ID; there is no cross-tenant index, which is fine at our volume and is to be revisited past a few thousand invoices.
+
+### The organisation's billing page
+
+Owner and finance (`billing.read`), through the tenant client: `GET /billing` (plan in force, subscription, active members and open branches against the plan, and on the Dodo rail what Dodo last said), `GET /billing/plan-changes` (every change shown as "changed by Admissions OS support"; our staff member and internal reason are not shown), `GET /billing/invoices` and `GET /billing/invoices/:invoiceId` (issued invoices only, with payments and credit notes, as structured data the web prints). Drafts and discarded invoices are never shown. Another organisation's invoice is `not_found`.
+
+### Dodo rail (built against a fake; off in production)
+
+- **Off until approved.** `DODO_MODE` is `fake` outside production by default and off in production. `test` and `live` need `DODO_API_KEY` and `DODO_WEBHOOK_SECRET`. It stays off until Dodo's written pre-approval and the keys exist. While off, checkout answers `unavailable` and the webhook refuses every request.
+- **Checkout.** The owner (`billing.checkout`) asks for a link: `POST /billing/checkout` queues `billing.dodo_checkout` and is allowed while suspended. The job creates the Dodo customer the first time (the organisation's name, the requesting owner's email, our organisation ID in its metadata), stores the customer ID at once, then creates a hosted checkout for the plan's Dodo product, one unit per open branch. `GET /billing/checkout` reports `pending`, `ready` with Dodo's URL (only an https page on Dodo's domain, offered for 23 hours), `failed` or `none`. Support cannot read the link. A plan without a `dodoProductId` is refused and reported.
+- **Webhook.** `POST /api/webhooks/dodo`, one URL for every organisation. The Standard Webhooks signature is checked on the raw body first, with a five-minute tolerance. The organisation is read from our ID in the customer's metadata, and is only where to look: the event's customer must equal the organisation's stored `dodoCustomerId`, and its subscription the stored one once known. Each delivery ID is stored in `billing_event`; a repeat is ignored. The work runs in `billing.dodo_event`, which updates the subscription's Dodo mirror and ignores events older than the last one applied.
+- **Entitlements.** Come from our own subscription. No Dodo event changes the plan, status or rail.
+- **Mismatch.** `GET /admin/tenants/:organisationId/billing` returns the mirror and `dodoMismatch` with reasons: `plan` when Dodo bills another product than our plan in force, `price` when Dodo's amount is not our per-branch price times Dodo's quantity.
+- **Suspended organisations.** Their events are stored and answered, but the job runner polls only active organisations, so the mirror catches up after a restore.
 
 ## Support sessions
 
@@ -127,7 +154,7 @@ While the team is one person, the founder holds all roles. Add a second approver
 1. Separate subdomain, separate session cookie, separate login. A customer account can never become an admin account.
 2. Two-factor is mandatory with a passkey or authenticator app; short idle timeout; sign-in alerts to the platform owner. Admin sign-in carries the same hardening as staff sign-in: each password or code attempt is claimed in the database before it is checked (five, then a 15-minute lock); a used code step is refused; a setup code is confirmed only from the pending session that created the secret, and each pending session creates a secret once; the cookie is named `__Host-aos_admin_session` in production and whenever the portal is served over https; changes are refused unless they come from the admin origin (`Origin: null` included); the client address for rate limits is read `TRUST_PROXY_HOPS` hops from the right.
 3. Admin queries use their own database role and an audited path (`multi-tenancy.md`, rule 4). That role can read account, billing and usage tables across tenants. It cannot read student tables at all; a support session uses the tenant-scoped client with the approved organisation set.
-4. Every action needs a reason and writes an admin audit event in the same transaction. Plan and suspension events are also copied to the tenant's audit log.
+4. Every action needs a reason and writes an admin audit event in the same transaction. Plan, suspension, invoice issue, payment and credit note events are also copied to the tenant's audit log.
 5. No bulk export of tenant data from this portal. No "log in as customer" button outside a support session.
 6. Usage and health screens show IDs and counts, never names, document numbers or message text.
 7. Admin access is reviewed quarterly and removed the day someone leaves.
@@ -141,7 +168,7 @@ While the team is one person, the founder holds all roles. Add a second approver
 
 ## Data
 
-New platform tables, none tenant-readable except where noted: `platform_staff`, `platform_audit_event`, `plan_change` (tenant can read its own), `platform_invoice`, `platform_payment`, `support_access_request` (tenant can read and approve its own; built as the tenant model `SupportAccessRequest`, see `04-data-model.md`), `feature_flag`. See `04-data-model.md`.
+New platform tables, none tenant-readable except where noted: `platform_staff`, `platform_audit_event`, `plan_change` (tenant can read its own), `platform_invoice`, `platform_payment` and `platform_credit_note` (tenant can read its own issued ones), `platform_invoice_series` (global), `billing_event` (Dodo deliveries), `support_access_request` (tenant can read and approve its own; built as the tenant model `SupportAccessRequest`, see `04-data-model.md`), `feature_flag`. See `04-data-model.md`.
 
 ## Not in this portal
 

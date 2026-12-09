@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-10: A billing provider's webhook cannot name the organisation in its URL
+- **We believed:** every vendor webhook could follow the WhatsApp pattern, with the organisation in the path (`/webhooks/whatsapp/{orgId}`), as `platform/http/webhook-route.ts` required.
+- **We learned:** Dodo Payments has one webhook endpoint per merchant, so every organisation's events arrive at one URL (docs.dodopayments.com, "Webhooks", read 10 December 2026). The organisation must come from the signed body: our own ID, which we put in the Dodo customer's metadata when we create it.
+- **Source of correction:** research
+- **Changed:** `platform/http/webhook-route.ts` (`signedAccountWebhookRoute`: the organisation is read from the body only after the signature is checked), `modules/billing/dodo-webhook.ts`, `docs/12-platform-admin.md`
+- **Rule going forward:** an organisation named in a signed body says where to look, never who may act. The handler must match what the event names (here the Dodo customer and subscription) against the organisation's own stored IDs before storing anything.
+
 ### 2026-12-09: The router's scroll restoration undoes a scroll made when a screen first renders
 - **We believed:** a screen can open at a scroll position by calling `scrollIntoView` in an effect when its content first shows (`apps/web/src/components/inbox/conversation-thread.tsx`, area 9).
 - **We learned:** the web app's router runs with `scrollRestoration: true` (`apps/web/src/router.tsx`). TanStack Router restores the window scroll when it emits `onRendered`, after the route's components have mounted and run their effects (`@tanstack/router-core` `scroll-restoration.js`). When the messages were already loaded on hover, the thread scrolled to the latest message and the router then put the page back at the top. At 360px the latest message and the reply box were off screen. The unit test passed because it only counted the scroll calls and never compared them with the router's restore.
