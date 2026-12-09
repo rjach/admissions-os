@@ -117,6 +117,7 @@ describe('support access tab', () => {
           requestId: SUPPORT_REQUEST_ID,
           code: SYNTHETIC_CODE,
           expiresAt: new Date(Date.now() + 120_000).toISOString(),
+          signInUrl: 'https://app.synthetic.invalid/support/sign-in',
         },
       }),
     });
@@ -125,7 +126,12 @@ describe('support access tab', () => {
     fill('Reason', 'Checking the checklist the owner asked about');
     press('Get code');
     expect(await screen.findByLabelText('One-time code')).toHaveTextContent(SYNTHETIC_CODE);
-    expect(screen.getByText(/\/support\/sign-in/)).toBeInTheDocument();
+    const signIn = screen.getByRole('link', {
+      name: 'https://app.synthetic.invalid/support/sign-in',
+    });
+    expect(signIn).toHaveAttribute('href', 'https://app.synthetic.invalid/support/sign-in');
+    expect(signIn).toHaveAttribute('target', '_blank');
+    expect(signIn).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByText(/Works for [12]:\d\d more/)).toBeInTheDocument();
     expect(sent.every((request) => !request.search.includes(SYNTHETIC_CODE))).toBe(true);
     press('Done');
@@ -145,6 +151,7 @@ describe('support access tab', () => {
           requestId: SUPPORT_REQUEST_ID,
           code: SYNTHETIC_CODE,
           expiresAt: new Date(Date.now() + 120_000).toISOString(),
+          signInUrl: 'https://app.synthetic.invalid/support/sign-in',
         },
       }),
     });

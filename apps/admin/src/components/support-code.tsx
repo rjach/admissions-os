@@ -1,6 +1,6 @@
 import { Button, toast } from '@aos/ui';
 import { SUPPORT_HANDOFF_CODE_SECONDS, type SupportHandoffCode } from '@aos/shared';
-import { Check, Copy, KeyRound, TimerOff } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound, TimerOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 const TICK_MS = 1000;
@@ -11,8 +11,36 @@ const CODE_LIFETIME_MS = SUPPORT_HANDOFF_CODE_SECONDS * MS_PER_SECOND;
 /** The same lifetime, said in minutes. */
 export const CODE_LIFETIME_MINUTES = Math.round(SUPPORT_HANDOFF_CODE_SECONDS / SECONDS_PER_MINUTE);
 
-/** Where support types the code: a path on the staff app (see the report on its origin). */
-export const SUPPORT_SIGN_IN_PATH = '/support/sign-in';
+/**
+ * Whether the sign-in address from the API is one to offer as a link. The API
+ * builds it from its configured staff app origin; anything else is shown as text only.
+ */
+export function isSignInAddress(address: string): boolean {
+  try {
+    const { protocol } = new URL(address);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function SignInAddress({ address }: { address: string }) {
+  if (!isSignInAddress(address)) {
+    return <span className="font-mono break-all">{address}</span>;
+  }
+  return (
+    <a
+      href={address}
+      target="_blank"
+      // The staff app opens on its own; it must not reach back into this page.
+      rel="noopener noreferrer"
+      className="text-primary-ink inline-flex items-center gap-1 font-medium break-all underline underline-offset-2"
+    >
+      {address}
+      <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+    </a>
+  );
+}
 
 /**
  * When the code stops working, on this computer's clock: the API's expiry,
@@ -80,9 +108,16 @@ export function SupportCode({
         <span className="bg-primary-soft text-primary-ink flex size-8 shrink-0 items-center justify-center rounded-full">
           <KeyRound aria-hidden="true" className="size-4" />
         </span>
-        <p className="text-muted-foreground text-[13px] leading-snug">
-          {`Type this code on the staff app’s ${SUPPORT_SIGN_IN_PATH} page. It works once. It is shown only here and cannot be shown again.`}
-        </p>
+        <div className="text-muted-foreground grid gap-1 text-[13px] leading-snug">
+          <p>
+            Type this code on the staff app’s support sign-in page. It works once. It is shown only
+            here and cannot be shown again.
+          </p>
+          <p>
+            <span className="sr-only">Staff app sign-in page: </span>
+            <SignInAddress address={handoff.signInUrl} />
+          </p>
+        </div>
       </div>
       <p
         aria-label="One-time code"

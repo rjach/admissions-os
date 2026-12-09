@@ -1,6 +1,6 @@
 import { SUPPORT_HANDOFF_CODE_SECONDS } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
-import { codeDeadline, formatCountdown } from './support-code';
+import { codeDeadline, formatCountdown, isSignInAddress } from './support-code';
 
 describe('codeDeadline', () => {
   const receivedAt = Date.parse('2026-12-10T08:00:00.000Z');
@@ -29,5 +29,16 @@ describe('formatCountdown', () => {
     [-5_000, '0:00'],
   ])('writes %i ms as %s', (ms, text) => {
     expect(formatCountdown(ms)).toBe(text);
+  });
+});
+
+describe('isSignInAddress', () => {
+  it.each([
+    ['https://app.synthetic.invalid/support/sign-in', true],
+    ['http://localhost:5173/support/sign-in', true],
+    ['javascript:alert(1)', false],
+    ['/support/sign-in', false],
+  ])('offers %s as a link: %s', (address, offered) => {
+    expect(isSignInAddress(address)).toBe(offered);
   });
 });
