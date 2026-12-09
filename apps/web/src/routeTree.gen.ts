@@ -39,6 +39,7 @@ import { Route as AuthedProvidersProviderIdRouteImport } from './routes/_authed/
 import { Route as AuthedReviewIndexRouteImport } from './routes/_authed/review/index'
 import { Route as AuthedReviewFileIdRouteImport } from './routes/_authed/review/$fileId'
 import { Route as AuthedSettingsBranchesRouteImport } from './routes/_authed/settings/branches'
+import { Route as AuthedSettingsDataRouteImport } from './routes/_authed/settings/data'
 import { Route as AuthedSettingsOrganisationRouteImport } from './routes/_authed/settings/organisation'
 import { Route as AuthedSettingsTeamRouteImport } from './routes/_authed/settings/team'
 import { Route as AuthedStudentsIndexRouteImport } from './routes/_authed/students/index'
@@ -225,6 +226,11 @@ const AuthedReviewFileIdRoute = AuthedReviewFileIdRouteImport.update({
 const AuthedSettingsBranchesRoute = AuthedSettingsBranchesRouteImport.update({
   id: '/settings/branches',
   path: '/settings/branches',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSettingsDataRoute = AuthedSettingsDataRouteImport.update({
+  id: '/settings/data',
+  path: '/settings/data',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSettingsOrganisationRoute =
@@ -438,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/review/$fileId': typeof AuthedReviewFileIdRoute
   '/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/settings/data': typeof AuthedSettingsDataRoute
   '/settings/organisation': typeof AuthedSettingsOrganisationRoute
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
@@ -501,6 +508,7 @@ export interface FileRoutesByTo {
   '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/review/$fileId': typeof AuthedReviewFileIdRoute
   '/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/settings/data': typeof AuthedSettingsDataRoute
   '/settings/organisation': typeof AuthedSettingsOrganisationRoute
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/new': typeof AuthedStudentsNewRoute
@@ -566,6 +574,7 @@ export interface FileRoutesById {
   '/_authed/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/_authed/review/$fileId': typeof AuthedReviewFileIdRoute
   '/_authed/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/_authed/settings/data': typeof AuthedSettingsDataRoute
   '/_authed/settings/organisation': typeof AuthedSettingsOrganisationRoute
   '/_authed/settings/team': typeof AuthedSettingsTeamRoute
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
@@ -632,6 +641,7 @@ export interface FileRouteTypes {
     | '/providers/$providerId'
     | '/review/$fileId'
     | '/settings/branches'
+    | '/settings/data'
     | '/settings/organisation'
     | '/settings/team'
     | '/students/$studentId'
@@ -695,6 +705,7 @@ export interface FileRouteTypes {
     | '/providers/$providerId'
     | '/review/$fileId'
     | '/settings/branches'
+    | '/settings/data'
     | '/settings/organisation'
     | '/settings/team'
     | '/students/new'
@@ -759,6 +770,7 @@ export interface FileRouteTypes {
     | '/_authed/providers/$providerId'
     | '/_authed/review/$fileId'
     | '/_authed/settings/branches'
+    | '/_authed/settings/data'
     | '/_authed/settings/organisation'
     | '/_authed/settings/team'
     | '/_authed/students/$studentId'
@@ -1019,6 +1031,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/branches'
       fullPath: '/settings/branches'
       preLoaderRoute: typeof AuthedSettingsBranchesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/data': {
+      id: '/_authed/settings/data'
+      path: '/settings/data'
+      fullPath: '/settings/data'
+      preLoaderRoute: typeof AuthedSettingsDataRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/settings/organisation': {
@@ -1319,6 +1338,7 @@ interface AuthedRouteChildren {
   AuthedProvidersProviderIdRoute: typeof AuthedProvidersProviderIdRoute
   AuthedReviewFileIdRoute: typeof AuthedReviewFileIdRoute
   AuthedSettingsBranchesRoute: typeof AuthedSettingsBranchesRoute
+  AuthedSettingsDataRoute: typeof AuthedSettingsDataRoute
   AuthedSettingsOrganisationRoute: typeof AuthedSettingsOrganisationRoute
   AuthedSettingsTeamRoute: typeof AuthedSettingsTeamRoute
   AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
@@ -1369,6 +1389,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedProvidersProviderIdRoute: AuthedProvidersProviderIdRoute,
   AuthedReviewFileIdRoute: AuthedReviewFileIdRoute,
   AuthedSettingsBranchesRoute: AuthedSettingsBranchesRoute,
+  AuthedSettingsDataRoute: AuthedSettingsDataRoute,
   AuthedSettingsOrganisationRoute: AuthedSettingsOrganisationRoute,
   AuthedSettingsTeamRoute: AuthedSettingsTeamRoute,
   AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
