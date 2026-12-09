@@ -58,6 +58,10 @@ export const supportSession = {
   staff: { ...ownerSession.staff, roles: ['support'] },
 };
 
+export const financeSession = {
+  staff: { ...ownerSession.staff, roles: ['finance'] },
+};
+
 function stubFetch(api: Api, sent: SentRequest[]) {
   const fetchStub = vi.fn(async (input: string, init: RequestInit = {}) => {
     const url = new URL(input, 'http://admin.test');

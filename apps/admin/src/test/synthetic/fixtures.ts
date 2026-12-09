@@ -126,3 +126,139 @@ export const auditEvent = {
   reason: 'Upgrade agreed by phone',
   occurredAt: '2026-11-03T00:00:00.000Z',
 };
+
+// ---------- Billing ----------
+
+export const INVOICE_ID = 'f10000000000000000000001';
+
+export const tenantBilling = {
+  organisationId: ORG_ID,
+  subscription: tenantDetail.subscription,
+  dodo: null,
+  dodoMismatch: false,
+  dodoMismatchReasons: [],
+};
+
+export const dodoTenantBilling = {
+  ...tenantBilling,
+  subscription: { ...tenantDetail.subscription, billingRail: 'dodo', currency: 'USD' },
+  dodo: {
+    subscriptionId: 'sub_synthetic_1',
+    status: 'active',
+    productId: 'pdt_synthetic_other',
+    quantity: 1,
+    amountMinor: 19900,
+    currency: 'USD',
+    nextBillingDate: '2027-01-31T00:00:00.000Z',
+    lastEventAt: '2026-12-01T00:00:00.000Z',
+    lastPaymentStatus: 'succeeded',
+    lastPaymentAt: '2026-12-01T00:00:00.000Z',
+  },
+  dodoMismatch: true,
+  dodoMismatchReasons: ['plan'],
+};
+
+const syntheticSeller = {
+  name: 'Synthetic Seller (not a real invoice)',
+  panNumber: 'SYNTHETIC-PAN-000',
+  address: 'Synthetic address',
+};
+
+export const issuedInvoiceSummary = {
+  id: INVOICE_ID,
+  status: 'issued',
+  number: 'AOS-2083/84-000001',
+  fiscalYearLabel: '2083/84',
+  currency: 'NPR',
+  periodStart: '2026-12-01',
+  periodEnd: '2026-12-31',
+  subtotalMinor: 1_200_000,
+  vatMinor: 156_000,
+  totalMinor: 1_356_000,
+  creditedMinor: 0,
+  receivedMinor: 0,
+  outstandingMinor: 1_356_000,
+  paymentStatus: 'unpaid',
+  issuedAt: '2026-12-02T00:00:00.000Z',
+  organisationId: ORG_ID,
+  organisationName: 'Synthetic Consultancy',
+};
+
+export const issuedInvoice = {
+  ...issuedInvoiceSummary,
+  lines: [
+    {
+      description: 'Office, per branch, 2026-12-01 to 2026-12-31',
+      quantity: 1,
+      unitAmountMinor: 1_200_000,
+      amountMinor: 1_200_000,
+      vatMinor: 156_000,
+    },
+  ],
+  vatRateBasisPoints: 1300,
+  vatPackCode: 'np',
+  vatPackVersion: '0.2.0',
+  seller: syntheticSeller,
+  buyer: { name: 'Synthetic Consultancy', panNumber: null, address: 'Main branch address' },
+  paidAt: null,
+  coveredByPayments: false,
+  payments: [],
+  creditNotes: [],
+  draftedByStaffId: STAFF_ID,
+  issuedByStaffId: STAFF_ID,
+  paidByStaffId: null,
+};
+
+export const draftInvoice = {
+  ...issuedInvoice,
+  status: 'draft',
+  number: null,
+  fiscalYearLabel: null,
+  issuedAt: null,
+  seller: null,
+  buyer: null,
+  issuedByStaffId: null,
+};
+
+export const fiscalYears = {
+  items: [
+    { kind: 'invoice', fiscalYearLabel: '2083/84', nextNumber: 2, current: true },
+    { kind: 'credit_note', fiscalYearLabel: '2083/84', nextNumber: 1, current: true },
+  ],
+};
+
+// ---------- Support access and data requests ----------
+
+export const SUPPORT_REQUEST_ID = 'f20000000000000000000001';
+
+export const supportRequest = {
+  id: SUPPORT_REQUEST_ID,
+  organisationId: ORG_ID,
+  reason: 'Owner asked why a checklist item is missing',
+  durationMinutes: 60,
+  requestedByStaffId: 'a00000000000000000000001',
+  requestedAt: '2026-12-10T08:00:00.000Z',
+  state: 'requested',
+  decidedAt: null,
+  accessEndsAt: null,
+  endedAt: null,
+  endedBy: null,
+};
+
+export const activeSupportRequest = {
+  ...supportRequest,
+  state: 'active',
+  decidedAt: '2026-12-10T08:05:00.000Z',
+  accessEndsAt: '2026-12-10T09:05:00.000Z',
+};
+
+export const dataRequest = {
+  id: 'f30000000000000000000001',
+  organisationId: ORG_ID,
+  organisationName: 'Synthetic Consultancy',
+  kind: 'deletion',
+  status: 'requested',
+  requestedAt: '2026-11-01T00:00:00.000Z',
+  dueAt: '2026-12-01T00:00:00.000Z',
+  overdue: true,
+};

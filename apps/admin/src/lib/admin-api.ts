@@ -4,6 +4,7 @@ import {
   FlagPageSchema,
   KnownFlagListSchema,
   InviteStaffResultSchema,
+  OrganisationStatusChangeResultSchema,
   PlanChangeResultSchema,
   PlanListSchema,
   SetFlagResultSchema,
@@ -41,7 +42,8 @@ export interface AuditFilters {
   action?: string | undefined;
 }
 
-function queryString(values: Record<string, string | undefined>): string {
+/** `?a=1&b=2` from the values that are set; empty when none is. */
+export function queryString(values: Record<string, string | undefined>): string {
   const parameters = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
     if (value) parameters.set(key, value);
@@ -50,8 +52,8 @@ function queryString(values: Record<string, string | undefined>): string {
   return text ? `?${text}` : '';
 }
 
-const firstPage: string | undefined = undefined;
-const nextPage = (page: { nextCursor: string | null }) => page.nextCursor ?? undefined;
+export const firstPage: string | undefined = undefined;
+export const nextPage = (page: { nextCursor: string | null }) => page.nextCursor ?? undefined;
 
 export const tenantsQuery = (search: string) =>
   infiniteQueryOptions({
@@ -120,7 +122,7 @@ export const auditQuery = (filters: AuditFilters) =>
       ),
   });
 
-const post = <TResponse>(
+export const post = <TResponse>(
   path: string,
   schema: Parameters<typeof apiRequest<TResponse>>[1],
   body: unknown,
@@ -134,6 +136,10 @@ export const adminChanges = {
     post(`/admin/tenants/${organisationId}/custom-price`, PlanChangeResultSchema, body),
   extendPilot: (organisationId: string, body: unknown) =>
     post(`/admin/tenants/${organisationId}/extend-pilot`, PlanChangeResultSchema, body),
+  suspendTenant: (organisationId: string, body: unknown) =>
+    post(`/admin/tenants/${organisationId}/suspend`, OrganisationStatusChangeResultSchema, body),
+  restoreTenant: (organisationId: string, body: unknown) =>
+    post(`/admin/tenants/${organisationId}/restore`, OrganisationStatusChangeResultSchema, body),
   setFlag: (body: unknown) => post('/admin/flags', SetFlagResultSchema, body),
   inviteStaff: (body: unknown) => post('/admin/staff/invite', InviteStaffResultSchema, body),
   changeStaffRoles: (staffId: string, body: unknown) =>

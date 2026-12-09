@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Button,
   Combobox,
@@ -17,8 +16,6 @@ import {
   SegmentedControl,
   Switch,
   toast,
-  useDebouncedValue,
-  type ComboboxOption,
 } from '@aos/ui';
 import { KNOWN_FEATURE_FLAGS, type FeatureFlag, type KnownFlagState } from '@aos/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,15 +25,9 @@ import { useState, type SubmitEvent } from 'react';
 import { FormError, issueFor } from '@/components/form-error';
 import { LoadMore } from '@/components/load-more';
 import { ReasonField, reasonError } from '@/components/reason-field';
+import { TenantPicker, useTenantName } from '@/components/tenant-picker';
 import { ErrorState, NoRecordsState } from '@/components/states';
-import {
-  adminChanges,
-  adminKeys,
-  flagsQuery,
-  knownFlagsQuery,
-  tenantQuery,
-  tenantsQuery,
-} from '@/lib/admin-api';
+import { adminChanges, adminKeys, flagsQuery, knownFlagsQuery } from '@/lib/admin-api';
 import { formatDateTime } from '@/lib/format';
 
 const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)*$/;
@@ -56,54 +47,6 @@ const flagName = (key: string) =>
 
 /** A key typed by hand: lower case, spaces become underscores. */
 const normaliseKey = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '_');
-
-function useTenantName(organisationId: string | null): string | undefined {
-  const tenant = useQuery({
-    ...tenantQuery(organisationId ?? ''),
-    enabled: organisationId !== null,
-  });
-  return tenant.data?.organisation.name;
-}
-
-/** Pick a tenant by name. Searches the server as the person types. */
-function TenantPicker({
-  value,
-  onChange,
-  id,
-  ...aria
-}: {
-  value: string | null;
-  onChange: (organisationId: string | null) => void;
-  id?: string;
-  'aria-invalid'?: boolean;
-  'aria-describedby'?: string;
-}) {
-  const [search, setSearch] = useState('');
-  const settled = useDebouncedValue(search.trim());
-  const tenants = useInfiniteQuery(tenantsQuery(settled));
-  const chosenName = useTenantName(value);
-  const options: ComboboxOption[] = (tenants.data?.pages[0]?.items ?? []).map((tenant) => ({
-    value: tenant.id,
-    label: tenant.name,
-    description: `${tenant.countryCode} · ${tenant.planCode ?? 'No plan'}`,
-    icon: <Avatar name={tenant.name} size="sm" shape="square" />,
-  }));
-  return (
-    <Combobox
-      {...(id ? { id } : {})}
-      {...aria}
-      value={value}
-      onChange={onChange}
-      options={options}
-      onSearchChange={setSearch}
-      loading={tenants.isFetching}
-      selectedLabel={chosenName ?? 'Loading tenant'}
-      placeholder="Choose a tenant"
-      searchPlaceholder="Search tenants by name"
-      emptyText="No tenant has that name"
-    />
-  );
-}
 
 /** The one place a flag is set, new or existing, so every change carries a reason. */
 function FlagDialog({
