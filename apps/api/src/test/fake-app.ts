@@ -27,6 +27,8 @@ export function fakeDatabase() {
   const tenant = {
     membership: fakeModel('findFirst', 'findUnique', 'findMany', 'create', 'update', 'updateMany'),
     branch: fakeModel('count'),
+    // The owner's settings: allowed email domains for invites. No profile until a test adds one.
+    organisationProfile: fakeModel('findFirst'),
     auditEvent: fakeModel('create'),
     $transaction: vi.fn(),
   };
