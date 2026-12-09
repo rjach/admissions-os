@@ -1,8 +1,10 @@
-import { text } from 'node:stream/consumers';
+import { PassThrough, Readable } from 'node:stream';
+import { buffer, text } from 'node:stream/consumers';
 import { v2 as cloudinary } from 'cloudinary';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCloudinaryStorage, StorageRequestError } from './cloudinary-storage';
 import {
+  exportKeyFor,
   assertKeyBelongsToOrg,
   assertShortLived,
   MAX_DOWNLOAD_LINK_SECONDS,
@@ -330,5 +332,177 @@ describe('cloudinary storage, checking and releasing uploads', () => {
     await expect(
       storage.remove({ orgId: ORG_A, storageKey: quarantineKey, kind: 'raw' }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('organisation exports', () => {
+  const EXPORT_ID = 'cccccccccccccccccccccccc';
+  const exportKey = `org/${ORG_A}/exports/${EXPORT_ID}`;
+
+  type UploadCallback = (error?: unknown, result?: unknown) => void;
+
+  /**
+   * Stands in for Cloudinary's chunked upload: reads every byte, then answers.
+   * Typed loosely and passed as `never`, because the SDK's stream class has
+   * no constructor a test can use.
+   */
+  function chunkedUploadThat(answer: (received: Buffer) => { error?: unknown; result?: unknown }) {
+    return vi.spyOn(cloudinary.uploader, 'upload_chunked_stream').mockImplementation(((
+      _options: unknown,
+      callback?: UploadCallback,
+    ) => {
+      const upload = new PassThrough();
+      // A destroyed upload (the export stream failed) never answers, like the SDK.
+      buffer(upload).then(
+        (received) => {
+          const { error, result } = answer(received);
+          callback?.(error, result);
+        },
+        () => undefined,
+      );
+      return upload;
+    }) as never);
+  }
+
+  const fakeChunkedUpload = (answer: { error?: unknown; result?: unknown }) =>
+    chunkedUploadThat(() => answer);
+
+  it('keys an export by organisation and request ID only', () => {
+    expect(exportKeyFor(ORG_A, EXPORT_ID)).toBe(exportKey);
+  });
+
+  it.each([
+    ['a climbing ID', '..'],
+    ['a nested ID', 'a/b'],
+    ['an empty ID', ''],
+  ])('refuses %s', (_case, exportId) => {
+    expect(() => exportKeyFor(ORG_A, exportId)).toThrow(StorageKeyError);
+  });
+
+  it('refuses an organisation that is not an ID', () => {
+    expect(() => exportKeyFor('', EXPORT_ID)).toThrow(StorageKeyError);
+  });
+
+  it('streams the export to the store as an authenticated raw file', async () => {
+    const upload = fakeChunkedUpload({ result: { type: 'authenticated', bytes: 4 } });
+    const stored = await storage.storeExport({
+      orgId: ORG_A,
+      storageKey: exportKey,
+      body: Readable.from([Buffer.from('zip!')]),
+    });
+    expect(stored).toEqual({ bytes: 4 });
+    expect(upload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        public_id: exportKey,
+        resource_type: 'raw',
+        type: 'authenticated',
+      }),
+      expect.any(Function),
+    );
+  });
+
+  it('refuses an export stored as anything but authenticated', async () => {
+    fakeChunkedUpload({ result: { type: 'upload', bytes: 4 } });
+    await expect(
+      storage.storeExport({ orgId: ORG_A, storageKey: exportKey, body: Readable.from(['x']) }),
+    ).rejects.toThrow(StorageRequestError);
+  });
+
+  it('reports a store failure with its status only', async () => {
+    fakeChunkedUpload({ error: { message: 'synthetic vendor detail', http_code: 500 } });
+    const failure = storage.storeExport({
+      orgId: ORG_A,
+      storageKey: exportKey,
+      body: Readable.from(['x']),
+    });
+    await expect(failure).rejects.toThrow('Storing the export failed with status 500');
+    await expect(failure).rejects.not.toThrow(/synthetic vendor detail/);
+  });
+
+  it('fails when the export stream fails, without its cause', async () => {
+    fakeChunkedUpload({ result: { type: 'authenticated', bytes: 1 } });
+    const body = new PassThrough();
+    const failure = storage.storeExport({ orgId: ORG_A, storageKey: exportKey, body });
+    body.destroy(new Error('https://synthetic.invalid/signed-url'));
+    await expect(failure).rejects.toThrow('The export stream failed before it was stored');
+  });
+
+  describe.each([
+    ['another organisation’s export', `org/${ORG_B}/exports/${EXPORT_ID}`],
+    ['a released document', `org/${ORG_A}/documents/${EXPORT_ID}`],
+    ['a quarantined file', `org/${ORG_A}/quarantine/${EXPORT_ID}`],
+  ])('with %s', (_case, key) => {
+    it('refuses to store it before calling the store', async () => {
+      const upload = fakeChunkedUpload({ result: { type: 'authenticated', bytes: 1 } });
+      await expect(
+        storage.storeExport({ orgId: ORG_A, storageKey: key, body: Readable.from(['x']) }),
+      ).rejects.toThrow(StorageKeyError);
+      expect(upload).not.toHaveBeenCalled();
+    });
+
+    it('refuses a download link', () => {
+      expect(() =>
+        storage.createExportDownloadUrl({ orgId: ORG_A, storageKey: key, ttlSeconds: 60 }),
+      ).toThrow(StorageKeyError);
+    });
+
+    it('refuses to remove it before calling the store', async () => {
+      const destroy = vi.spyOn(cloudinary.uploader, 'destroy');
+      await expect(storage.removeExport({ orgId: ORG_A, storageKey: key })).rejects.toThrow(
+        StorageKeyError,
+      );
+      expect(destroy).not.toHaveBeenCalled();
+    });
+  });
+
+  it('creates an export link that expires', () => {
+    const url = storage.createExportDownloadUrl({
+      orgId: ORG_A,
+      storageKey: exportKey,
+      ttlSeconds: MAX_DOWNLOAD_LINK_SECONDS,
+    });
+    expect(url).toContain('expires_at=');
+    expect(url).toContain('authenticated');
+    expect(url).not.toContain('synthetic-secret-for-tests');
+  });
+
+  it.each([0, MAX_DOWNLOAD_LINK_SECONDS + 1, 3600])(
+    'refuses an export link of %s seconds',
+    (ttl) => {
+      expect(() =>
+        storage.createExportDownloadUrl({ orgId: ORG_A, storageKey: exportKey, ttlSeconds: ttl }),
+      ).toThrow(StorageKeyError);
+    },
+  );
+
+  it('removes an export as an authenticated raw file', async () => {
+    const destroy = vi.spyOn(cloudinary.uploader, 'destroy').mockResolvedValue({ result: 'ok' });
+    await storage.removeExport({ orgId: ORG_A, storageKey: exportKey });
+    expect(destroy).toHaveBeenCalledWith(exportKey, {
+      resource_type: 'raw',
+      type: 'authenticated',
+      invalidate: true,
+    });
+  });
+
+  it('treats an export already gone as removed', async () => {
+    vi.spyOn(cloudinary.uploader, 'destroy').mockResolvedValue({ result: 'not found' });
+    await expect(
+      storage.removeExport({ orgId: ORG_A, storageKey: exportKey }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('keeps the stored bytes as the stream sent them', async () => {
+    const received: Buffer[] = [];
+    chunkedUploadThat((all) => {
+      received.push(all);
+      return { result: { type: 'authenticated', bytes: all.length } };
+    });
+    await storage.storeExport({
+      orgId: ORG_A,
+      storageKey: exportKey,
+      body: Readable.from([Buffer.from('first '), Buffer.from('second')]),
+    });
+    expect(Buffer.concat(received).toString()).toBe('first second');
   });
 });
