@@ -789,7 +789,9 @@ model AuditEvent {
 }
 
 /// The plan an organisation is on, and the source of its entitlements whichever
-/// rail it pays through. Changed only from the admin portal. Readable by the tenant.
+/// rail it pays through. Plan fields are changed only from the admin portal. The
+/// dodo* fields mirror what Dodo last said and are written only by the billing jobs
+/// (checkout and signed webhook events); they never change entitlements. Readable by the tenant.
 model Subscription {
   /// classification: internal
   id                    String                  @id @default(auto()) @map("_id") @db.ObjectId
