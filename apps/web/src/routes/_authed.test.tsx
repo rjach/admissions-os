@@ -146,3 +146,21 @@ describe('the signed-in frame', () => {
     expect(queryClient.getQueryData(['members', 'list'])).toBeUndefined();
   });
 });
+
+describe('the area 11 settings links', () => {
+  it.each([
+    ['owner', 'Security', true],
+    ['finance', 'Security', false],
+    ['owner', 'Billing', true],
+    ['finance', 'Billing', true],
+    ['counsellor', 'Billing', false],
+    ['owner', 'Data', true],
+    ['branch_manager', 'Data', true],
+    ['counsellor', 'Data', false],
+  ] as const)('for the %s, the %s link is shown: %s', async (role, label, shown) => {
+    fakeApi({ 'GET /auth/session': ok(sessionAs({ role })), 'GET /today': ok(EMPTY_TODAY) });
+    renderApp('/today');
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    expect(Boolean(screen.queryByRole('link', { name: label }))).toBe(shown);
+  });
+});

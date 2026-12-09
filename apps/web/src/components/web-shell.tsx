@@ -23,12 +23,15 @@ import {
   CalendarCheck,
   ChartColumn,
   Contact,
+  CreditCard,
+  DatabaseBackup,
   FileBadge,
   FileSpreadsheet,
   FileText,
   GraduationCap,
   Landmark,
   ListChecks,
+  LockKeyhole,
   MapPin,
   MessageCircle,
   MessageSquareWarning,
@@ -45,6 +48,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { SessionBanners } from '@/components/session-banners';
 import { signOut, switchOrganisation } from '@/lib/auth-api';
 import { ROLE_LABELS } from '@/lib/roles';
 
@@ -72,7 +76,10 @@ type Place =
   | '/settings/organisation'
   | '/settings/branches'
   | '/settings/team'
-  | '/settings/whatsapp';
+  | '/settings/whatsapp'
+  | '/settings/security'
+  | '/settings/billing'
+  | '/settings/data';
 
 interface NavItem {
   to: Place;
@@ -221,6 +228,25 @@ const SETTINGS: NavItem[] = [
     icon: <MessageCircle aria-hidden="true" />,
     action: 'whatsapp.read',
   },
+  {
+    to: '/settings/security',
+    label: 'Security',
+    icon: <LockKeyhole aria-hidden="true" />,
+    action: 'security_settings.read',
+  },
+  {
+    to: '/settings/billing',
+    label: 'Billing',
+    icon: <CreditCard aria-hidden="true" />,
+    action: 'billing.read',
+  },
+  {
+    to: '/settings/data',
+    label: 'Data',
+    icon: <DatabaseBackup aria-hidden="true" />,
+    // Managers read the retention schedule there; the export and deletion parts are the owner's.
+    action: 'retention.read',
+  },
 ];
 
 function NavSection({ label, items }: { label: string; items: NavItem[] }) {
@@ -318,6 +344,7 @@ export function WebShell({ session, children }: { session: Session; children: Re
         </Sidebar>
       }
     >
+      <SessionBanners session={session} />
       {children}
       <CommandMenu sections={[{ heading: 'Go to', actions: goTo }]} />
       <AppearanceDialog />
