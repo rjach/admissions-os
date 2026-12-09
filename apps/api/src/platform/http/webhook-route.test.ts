@@ -6,8 +6,10 @@ import { currentContext } from '../context';
 import { SYSTEM_ACTOR_ID } from '../audit/audit';
 import { tenantRoute } from './route';
 import {
+  signedAccountWebhookRoute,
   signedWebhookRoute,
   webhookHandshakeRoute,
+  type SignedAccountWebhookContext,
   type SignedWebhookContext,
 } from './webhook-route';
 
@@ -155,6 +157,109 @@ describe('signed webhook routes', () => {
       headers: FROM_WEB_APP,
     });
     expect(fromWeb.json()).toMatchObject({ error: { code: 'unauthenticated' } });
+  });
+});
+
+describe('signed account webhook routes (organisation named in the signed body)', () => {
+  function setUpAccount(status: 'active' | 'suspended' | null = 'active') {
+    const fake = fakeDatabase();
+    fake.global.organisation.findUnique?.mockResolvedValue(status ? { id: ORG, status } : null);
+    const seen: { context: SignedAccountWebhookContext; orgInContext: string | undefined }[] = [];
+    const organisationIn = vi.fn((rawBody: Buffer) => {
+      const parsed = JSON.parse(rawBody.toString('utf8')) as { org?: unknown };
+      return typeof parsed.org === 'string' ? parsed.org : null;
+    });
+    const route = signedAccountWebhookRoute({
+      url: '/webhooks/synthetic-billing',
+      bodyLimitBytes: BODY_LIMIT,
+      rateLimit: { max: 100, timeWindow: '1 minute' },
+      verifySignature: (rawBody, header) =>
+        header('x-synthetic-signature') === sign(rawBody.toString('utf8')),
+      organisationIn,
+      output: z.object({ received: z.literal(true) }),
+      dropped: { received: true },
+      handler: (context) => {
+        seen.push({ context, orgInContext: currentContext()?.actor?.orgId });
+        return Promise.resolve({ received: true as const });
+      },
+    });
+    return { fake, seen, route, organisationIn };
+  }
+
+  async function postAccount(
+    setUp: ReturnType<typeof setUpAccount>,
+    options: { body?: string; signature?: string } = {},
+  ) {
+    const body = options.body ?? JSON.stringify({ org: ORG });
+    const app = await appWith([setUp.route], null, setUp.fake.db);
+    return app.inject({
+      method: 'POST',
+      url: '/api/webhooks/synthetic-billing',
+      payload: body,
+      headers: {
+        'content-type': 'application/json',
+        'x-synthetic-signature': options.signature ?? sign(body),
+        'x-synthetic-id': 'evt-1',
+      },
+    });
+  }
+
+  it('runs a signed request in the organisation the body names, as the system', async () => {
+    const setUp = setUpAccount();
+    const response = await postAccount(setUp);
+    expect(response.statusCode).toBe(200);
+    expect(setUp.seen[0]?.orgInContext).toBe(ORG);
+    expect(setUp.seen[0]?.context.actor).toMatchObject({ orgId: ORG, userId: SYSTEM_ACTOR_ID });
+    expect(setUp.seen[0]?.context.header('x-synthetic-id')).toBe('evt-1');
+  });
+
+  it('runs for a suspended organisation, which must still be able to pay', async () => {
+    const setUp = setUpAccount('suspended');
+    const response = await postAccount(setUp);
+    expect(response.statusCode).toBe(200);
+    expect(setUp.seen).toHaveLength(1);
+  });
+
+  it('refuses a wrong signature before reading the body', async () => {
+    const setUp = setUpAccount();
+    const response = await postAccount(setUp, { signature: sign('other') });
+    expect(response.statusCode).toBe(401);
+    expect(setUp.organisationIn).not.toHaveBeenCalled();
+    expect(setUp.fake.global.organisation.findUnique).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['names no organisation', JSON.stringify({ other: true })],
+    ['names something that is not an ID', JSON.stringify({ org: 'not-an-id' })],
+  ])('answers 200 and runs nothing when the body %s', async (_label, body) => {
+    const setUp = setUpAccount();
+    const response = await postAccount(setUp, { body });
+    expect(response.statusCode).toBe(200);
+    expect(setUp.seen).toHaveLength(0);
+    expect(setUp.fake.global.organisation.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('answers 200 and runs nothing for an organisation that does not exist', async () => {
+    const setUp = setUpAccount(null);
+    const response = await postAccount(setUp);
+    expect(response.statusCode).toBe(200);
+    expect(setUp.seen).toHaveLength(0);
+    expect(setUp.fake.tenant.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses at start-up a path that names an organisation', () => {
+    expect(() =>
+      signedAccountWebhookRoute({
+        url: '/webhooks/synthetic/:organisationId',
+        bodyLimitBytes: BODY_LIMIT,
+        rateLimit: { max: 1, timeWindow: '1 minute' },
+        verifySignature: () => true,
+        organisationIn: () => null,
+        output: z.object({}),
+        dropped: {},
+        handler: () => Promise.resolve({}),
+      }),
+    ).toThrow(/names the organisation in the signed body/);
   });
 });
 
