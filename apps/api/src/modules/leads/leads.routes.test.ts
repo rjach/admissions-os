@@ -13,6 +13,7 @@ import {
   OTHER_MEMBER,
   RECORD,
   type Fake,
+  supportInOrg,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { leadRoutes } from './leads.routes';
@@ -391,5 +392,22 @@ describe('POST /leads/search', () => {
     const where = JSON.stringify(fake.tenant.lead?.findMany?.mock.calls[0]?.[0]);
     expect(where).toContain(String.raw`\\.\\*\\(`);
     expect(where).toContain('ownerMemberId');
+  });
+});
+
+describe('/leads/search in a support session', () => {
+  it('runs, audited as support with the search event, without a membership', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/leads/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read', 'lead.search']);
+    expect(fake.tenant.membership?.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
   });
 });

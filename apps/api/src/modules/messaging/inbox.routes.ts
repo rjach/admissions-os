@@ -97,8 +97,9 @@ function readRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/inbox/conversations/search',
       action: 'inbox.read',
-      // Open while suspended: a read sent as a POST.
+      // Open while suspended, and to a support session: a read sent as a POST.
       allowedWhileSuspended: true,
+      allowedForSupport: true,
       input: { body: ConversationSearchBodySchema },
       output: pageOf(ConversationListItemSchema),
       audit: {

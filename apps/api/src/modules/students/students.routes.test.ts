@@ -13,6 +13,7 @@ import {
   OTHER_MEMBER,
   RECORD,
   type Fake,
+  supportInOrg,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { studentRoutes } from './students.routes';
@@ -584,5 +585,56 @@ describe('GET /students/:studentId/timeline', () => {
     const body = response.json<{ items: { kind: string }[]; nextCursor: string | null }>();
     expect(body.items.map((item) => item.kind)).toEqual(['stage_change', 'note']);
     expect(body.nextCursor).toBe('000000000000000000000002');
+  });
+});
+
+describe('/students/search in a support session', () => {
+  it('runs, audited as support with the search event, without a membership', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/students/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read', 'student.search']);
+    expect(fake.tenant.membership?.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
+  });
+});
+
+describe('a support session on student routes', () => {
+  it('reads a student with the owner’s scope, audited as support', async () => {
+    const fake = withStudent(fakeWithMember());
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'GET',
+      url: `/students/${RECORD}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read']);
+  });
+
+  it('refuses a reveal of a sensitive field with support_read_only', async () => {
+    const fake = withStudent(fakeWithMember());
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: `/students/${RECORD}/reveal/passport-number`,
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('refuses a change with support_read_only', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/students',
+      body: { fullName: SYNTHETIC.studentName },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    expect(fake.tenant.student?.create).not.toHaveBeenCalled();
   });
 });

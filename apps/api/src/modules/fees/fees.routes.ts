@@ -167,8 +167,9 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/fees/students/search',
       action: 'fee.read',
-      // Open while suspended: a read sent as a POST.
+      // Open while suspended, and to a support session: a read sent as a POST.
       allowedWhileSuspended: true,
+      allowedForSupport: true,
       input: { body: FeeStudentSearchBodySchema },
       output: FeeStudentSearchResultSchema,
       audit: { action: 'fee.student_search', resource: () => ({ type: 'student', id: 'search' }) },

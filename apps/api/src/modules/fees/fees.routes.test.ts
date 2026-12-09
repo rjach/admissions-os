@@ -12,6 +12,7 @@ import {
   ORG,
   RECORD,
   type Fake,
+  supportInOrg,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { feeRoutes } from './fees.routes';
@@ -1400,5 +1401,22 @@ describe('GET /fees/vat-terms', () => {
     const withoutRate = feeRoutes({ clock: () => NOW, packs: packsWithVatFigure(null) });
     const issued = await send(fake, 'finance', 'POST', '/invoices', validInvoice, withoutRate);
     expect(conflictIssues(issued)).toContainEqual({ path: 'vat', message: 'vat_rate_unavailable' });
+  });
+});
+
+describe('/fees/students/search in a support session', () => {
+  it('runs, audited as support with the search event, without a membership', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/fees/students/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read', 'fee.student_search']);
+    expect(fake.tenant.membership?.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
   });
 });

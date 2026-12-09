@@ -163,7 +163,7 @@ describe('startSupportSession', () => {
     const started = await startSupportSession(db, CODE, context);
     expect(started.accessEndsAt).toEqual(ACCESS_ENDS_AT);
     const write = updateMany.mock.calls
-      .map((call) => (call[0]).data)
+      .map((call) => call[0].data)
       .find((data) => 'tokenHash' in data);
     expect(write).toMatchObject({
       tokenHash: hashToken(started.token),

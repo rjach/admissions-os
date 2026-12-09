@@ -92,8 +92,9 @@ export function studentRoutes(dependencies: StudentDependencies): RegisteredRout
       method: 'POST',
       url: '/students/search',
       action: 'student.search',
-      // Open while suspended: a read sent as a POST.
+      // Open while suspended, and to a support session: a read sent as a POST.
       allowedWhileSuspended: true,
+      allowedForSupport: true,
       input: { body: StudentSearchBodySchema },
       output: pageOf(StudentListItemSchema),
       audit: { action: 'student.search', resource: () => ({ type: 'student', id: 'search' }) },

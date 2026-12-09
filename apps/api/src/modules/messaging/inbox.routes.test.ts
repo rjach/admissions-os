@@ -12,6 +12,7 @@ import {
   OTHER_MEMBER,
   RECORD,
   type Fake,
+  supportInOrg,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { createFakeWhatsAppGateway } from './fake-whatsapp-gateway';
@@ -1247,5 +1248,22 @@ describe('template sync', () => {
       body: { channelAccountId: CHANNEL },
     });
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+});
+
+describe('/inbox/conversations/search in a support session', () => {
+  it('runs, audited as support with the search event, without a membership', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/inbox/conversations/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read', 'conversation.search']);
+    expect(fake.tenant.membership?.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
   });
 });
