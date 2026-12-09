@@ -33,6 +33,8 @@ export const ERROR_CODES = [
   'organisation_suspended',
   // A support session (Admissions OS support, with the owner's approval) can only read.
   'support_read_only',
+  // The organisation allows invites only to the email domains its owner listed.
+  'email_domain_not_allowed',
   'internal',
 ] as const;
 
@@ -45,6 +47,10 @@ export const ORGANISATION_SUSPENDED_MESSAGE =
 /** The safe message sent with `support_read_only`. */
 export const SUPPORT_READ_ONLY_MESSAGE =
   'Support access is read only. Ask the organisation to make this change.';
+
+/** The safe message sent with `email_domain_not_allowed`. */
+export const EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE =
+  "This email address is not on your organisation's list of allowed domains. Use an address on an allowed domain, or change the list in security settings.";
 
 /** One rejected input field. Carries the path and the reason, never the value. */
 export const FieldIssueSchema = z.object({

@@ -11,6 +11,10 @@ import { ROLES } from './permissions';
 describe('canAdmin', () => {
   it.each<[PlatformRole, AdminAction, boolean]>([
     ['support', 'tenant.read', true],
+    ['support', 'organisation_data_request.read', true],
+    ['platform_owner', 'organisation_data_request.read', true],
+    ['finance', 'organisation_data_request.read', false],
+    ['pack_editor', 'organisation_data_request.read', false],
     ['support', 'tenant.create', false],
     ['support', 'flag.manage', true],
     ['support', 'plan.change', false],

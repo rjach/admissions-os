@@ -35,6 +35,9 @@ export const ADMIN_PERMISSIONS = {
   // session and end it early. The organisation's owner approves; nobody here can.
   'support_access.read': ['platform_owner', 'support'],
   'support_access.manage': ['platform_owner', 'support'],
+  // Organisations' own export and deletion requests: status and due dates, never a student's
+  // request or an export file. Read only in Release 1.
+  'organisation_data_request.read': ['platform_owner', 'support'],
   'staff.read': ['platform_owner'],
   'staff.manage': ['platform_owner'],
   'admin_audit.read': ['platform_owner'],

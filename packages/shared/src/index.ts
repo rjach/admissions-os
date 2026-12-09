@@ -19,6 +19,7 @@ export * from './ids';
 export * from './leads';
 export * from './members';
 export * from './organisation';
+export * from './organisation-data';
 export * from './pagination';
 export * from './permissions';
 export * from './portal';

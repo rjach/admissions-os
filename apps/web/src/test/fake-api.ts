@@ -43,6 +43,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   ai_consent_missing: 409,
   organisation_suspended: 403,
   support_read_only: 403,
+  email_domain_not_allowed: 409,
   internal: 500,
 };
 

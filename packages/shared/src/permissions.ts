@@ -205,6 +205,18 @@ export const PERMISSIONS = {
   'billing.read': ['owner', 'finance'],
   // Ask for a Dodo checkout link for the organisation's plan. It commits the organisation to pay.
   'billing.checkout': ['owner'],
+  // Security settings (Release 1, area 11): two-factor (always on), the staff idle timeout and
+  // the allowed email domains for invites. They decide who can join and how long sessions last.
+  'security_settings.read': ['owner'],
+  'security_settings.update': ['owner'],
+  // The organisation's own export and deletion requests (`/settings/security`, `/settings/data`).
+  'organisation_data_request.read': ['owner'],
+  // Ask for the full export and download it: every record and document. Audited and alerted.
+  'organisation.export': ['owner'],
+  // Ask for the organisation's deletion, or withdraw that request. Deletes nothing by itself.
+  'organisation.deletion_request': ['owner'],
+  // The retention schedule, read only. Compliance work, so the managers.
+  'retention.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,
