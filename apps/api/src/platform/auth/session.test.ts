@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { currentContext } from '../context';
 import type { Database } from '../db/database';
+import { PLATFORM_SUPPORT_ACTOR_ID } from '../audit/audit';
 import { createSessionResolver, sessionIsUsable, STAFF_IDLE_TIMEOUT_MS } from './session';
 import { SECURE_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from './session-cookie';
 import { hashToken } from './tokens';
@@ -63,6 +64,7 @@ describe('createSessionResolver', () => {
     const { db, findUnique, membershipOrgSeen } = fakeDatabase(storedSession(), activeMembership);
     const actor = await createSessionResolver(db, clock, false)(requestWith(TOKEN));
     expect(actor).toEqual({
+      kind: 'member',
       userId: USER,
       orgId: ORG,
       role: 'counsellor',
@@ -160,5 +162,150 @@ describe('sessionIsUsable', () => {
       lastSeenAt: new Date(NOW.getTime() - STAFF_IDLE_TIMEOUT_MS + 1),
     });
     expect(sessionIsUsable(session, NOW)).toBe(true);
+  });
+});
+
+describe('createSessionResolver for a support session', () => {
+  const REQUEST = 'eeeeeeeeeeeeeeeeeeeeeeee';
+  const STAFF = 'ffffffffffffffffffffffff';
+  const ACCESS_ENDS_AT = new Date(NOW.getTime() + HOUR);
+
+  function supportSession(overrides: Record<string, unknown> = {}) {
+    return storedSession({
+      userId: PLATFORM_SUPPORT_ACTOR_ID,
+      supportAccessRequestId: REQUEST,
+      platformStaffId: STAFF,
+      expiresAt: ACCESS_ENDS_AT,
+      ...overrides,
+    });
+  }
+
+  function approvedRequest(overrides: Record<string, unknown> = {}) {
+    return {
+      status: 'approved',
+      accessEndsAt: ACCESS_ENDS_AT,
+      requestedByStaffId: STAFF,
+      ...overrides,
+    };
+  }
+
+  function supportDatabase(
+    session: unknown,
+    request: unknown,
+    staff: unknown = { status: 'active' },
+    organisation: unknown = { status: 'active' },
+  ) {
+    const requestOrgSeen: (string | undefined)[] = [];
+    const findRequest = vi.fn(() => {
+      requestOrgSeen.push(currentContext()?.actor?.orgId);
+      return Promise.resolve(request);
+    });
+    const findMembership = vi.fn().mockResolvedValue(activeMembership);
+    const findStaff = vi.fn().mockResolvedValue(staff);
+    const update = vi.fn().mockResolvedValue({});
+    const db = {
+      global: {
+        session: { findUnique: vi.fn().mockResolvedValue(session), update },
+        organisation: { findUnique: vi.fn().mockResolvedValue(organisation) },
+      },
+      tenant: {
+        supportAccessRequest: { findUnique: findRequest },
+        membership: { findFirst: findMembership },
+      },
+      admin: { platformStaff: { findUnique: findStaff } },
+    } as unknown as Database;
+    return { db, findRequest, findMembership, findStaff, update, requestOrgSeen };
+  }
+
+  const resolve = (db: Database) => createSessionResolver(db, clock, false)(requestWith(TOKEN));
+
+  it('resolves to Admissions OS support, read as owner, while the request is approved', async () => {
+    const { db, requestOrgSeen, findMembership } = supportDatabase(
+      supportSession(),
+      approvedRequest(),
+    );
+    expect(await resolve(db)).toEqual({
+      kind: 'support',
+      userId: PLATFORM_SUPPORT_ACTOR_ID,
+      orgId: ORG,
+      role: 'owner',
+      branchIds: [],
+      organisationStatus: 'active',
+      supportAccessRequestId: REQUEST,
+      accessEndsAt: ACCESS_ENDS_AT,
+    });
+    expect(requestOrgSeen).toEqual([ORG]);
+    expect(findMembership).not.toHaveBeenCalled();
+  });
+
+  it('never carries the member of our staff who opened it', async () => {
+    const { db } = supportDatabase(supportSession(), approvedRequest());
+    expect(JSON.stringify(await resolve(db))).not.toContain(STAFF);
+  });
+
+  it('reads the request by its ID inside the session organisation', async () => {
+    const { db, findRequest } = supportDatabase(supportSession(), approvedRequest());
+    await resolve(db);
+    expect(findRequest).toHaveBeenCalledWith(expect.objectContaining({ where: { id: REQUEST } }));
+  });
+
+  it('carries the status of the organisation', async () => {
+    const { db } = supportDatabase(
+      supportSession(),
+      approvedRequest(),
+      { status: 'active' },
+      {
+        status: 'suspended',
+      },
+    );
+    expect(await resolve(db)).toMatchObject({ kind: 'support', organisationStatus: 'suspended' });
+  });
+
+  it.each([
+    ['ended', approvedRequest({ status: 'ended' })],
+    ['denied', approvedRequest({ status: 'denied' })],
+    ['still waiting for the owner', approvedRequest({ status: 'requested' })],
+    ['past its end', approvedRequest({ accessEndsAt: NOW })],
+    ['without an end', approvedRequest({ accessEndsAt: null })],
+    ['asked for by someone else', approvedRequest({ requestedByStaffId: USER })],
+    ['gone, or in another organisation', null],
+  ])('returns nobody when the request is %s', async (_case, request) => {
+    const { db } = supportDatabase(supportSession(), request);
+    expect(await resolve(db)).toBeNull();
+  });
+
+  it.each([
+    ['deactivated', { status: 'deactivated' }],
+    ['gone', null],
+  ])('returns nobody when our staff member is %s', async (_case, staff) => {
+    const { db } = supportDatabase(supportSession(), approvedRequest(), staff);
+    expect(await resolve(db)).toBeNull();
+  });
+
+  it('returns nobody when the organisation no longer exists', async () => {
+    const { db } = supportDatabase(supportSession(), approvedRequest(), undefined, null);
+    expect(await resolve(db)).toBeNull();
+  });
+
+  it('returns nobody for a support session without the staff member', async () => {
+    const { db } = supportDatabase(supportSession({ platformStaffId: null }), approvedRequest());
+    expect(await resolve(db)).toBeNull();
+  });
+
+  it.each([
+    ['revoked', { revokedAt: new Date(NOW.getTime() - MINUTE) }],
+    ['past its expiry', { expiresAt: NOW }],
+    ['idle for 12 hours', { lastSeenAt: new Date(NOW.getTime() - STAFF_IDLE_TIMEOUT_MS) }],
+    ['a handoff whose code was never used', { twoFactorVerifiedAt: null }],
+  ])('returns nobody for a support session %s, without reading the request', async (_c, change) => {
+    const { db, findRequest } = supportDatabase(supportSession(change), approvedRequest());
+    expect(await resolve(db)).toBeNull();
+    expect(findRequest).not.toHaveBeenCalled();
+  });
+
+  it('records activity like a member session', async () => {
+    const { db, update } = supportDatabase(supportSession(), approvedRequest());
+    await resolve(db);
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: { lastSeenAt: NOW } }));
   });
 });

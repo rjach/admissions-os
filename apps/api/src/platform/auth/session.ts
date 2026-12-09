@@ -1,8 +1,9 @@
-import type { OrganisationStatus } from '@aos/shared';
+import type { OrganisationStatus, Role } from '@aos/shared';
 import type { FastifyRequest } from 'fastify';
+import { PLATFORM_SUPPORT_ACTOR_ID } from '../audit/audit';
 import type { Actor } from '../context';
 import type { Database, GlobalDb } from '../db/database';
-import { findActiveMembership } from './organisation-scope';
+import { findActiveMembership, runInOrganisation } from './organisation-scope';
 import { readSessionToken } from './session-cookie';
 import { createToken, hashToken } from './tokens';
 
@@ -10,9 +11,32 @@ import { createToken, hashToken } from './tokens';
  * A signed-in member of staff, with the status of the organisation they act
  * in. The route pipeline refuses changes when it is `suspended`.
  */
-export interface StaffSessionActor extends Actor {
+export interface MemberSessionActor extends Actor {
+  kind: 'member';
   organisationStatus: OrganisationStatus;
 }
+
+/**
+ * Admissions OS support in a support session (docs/12-platform-admin.md,
+ * "Support sessions"): one organisation, read only, until `accessEndsAt`. It
+ * reads with the owner's permissions, and the route pipeline refuses every
+ * change and audits every request. It never names the member of our staff.
+ */
+export interface SupportSessionActor extends Actor {
+  kind: 'support';
+  organisationStatus: OrganisationStatus;
+  supportAccessRequestId: string;
+  accessEndsAt: Date;
+}
+
+/** Whoever a staff app session belongs to. */
+export type StaffSessionActor = MemberSessionActor | SupportSessionActor;
+
+/**
+ * The role a support session reads with. The route pipeline lets it run reads
+ * only, so this decides what it may read, never what it may change.
+ */
+export const SUPPORT_SESSION_ROLE: Role = 'owner';
 
 /**
  * Turns a request into the person acting, or null when nobody is signed in.
@@ -52,6 +76,8 @@ const SESSION_FIELDS = {
   lastSeenAt: true,
   expiresAt: true,
   revokedAt: true,
+  supportAccessRequestId: true,
+  platformStaffId: true,
 } as const;
 
 export interface StoredSession {
@@ -63,6 +89,10 @@ export interface StoredSession {
   lastSeenAt: Date;
   expiresAt: Date;
   revokedAt: Date | null;
+  /** Set only on a support session. */
+  supportAccessRequestId?: string | null;
+  /** Set only on a support session: the member of our staff who opened it. */
+  platformStaffId?: string | null;
 }
 
 /**
@@ -156,13 +186,84 @@ export async function revokeSessionsInOrganisation(
   return result.count;
 }
 
+/** Records activity at most once a minute, so reads do not each become a write. */
+async function touchSession(globalDb: GlobalDb, session: StoredSession, now: Date): Promise<void> {
+  if (now.getTime() - session.lastSeenAt.getTime() <= LAST_SEEN_RESOLUTION_MS) return;
+  await globalDb.session.update({
+    where: { id: session.id },
+    data: { lastSeenAt: now },
+    select: { id: true },
+  });
+}
+
+/**
+ * Whether a support access request lets its session read right now: approved,
+ * not ended, not past its end, and asked for by the member of our staff who
+ * opened the session.
+ */
+function supportRequestIsOpen(
+  request: { status: string; accessEndsAt: Date | null; requestedByStaffId: string } | null,
+  platformStaffId: string,
+  now: Date,
+): request is { status: 'approved'; accessEndsAt: Date; requestedByStaffId: string } {
+  if (request?.status !== 'approved') return false;
+  if (!request.accessEndsAt || request.accessEndsAt.getTime() <= now.getTime()) return false;
+  return request.requestedByStaffId === platformStaffId;
+}
+
+/**
+ * Resolves a support session. The request is read inside the session's
+ * organisation through the tenant client, so a request of another
+ * organisation is never found. The request, the organisation and our staff
+ * member are all read on every request, so ending or denying the request,
+ * removing the staff member or the end of the approved time takes effect on
+ * the next request.
+ */
+async function resolveSupportSession(
+  db: Database,
+  session: StoredSession & { supportAccessRequestId: string },
+  requestId: string,
+  now: Date,
+): Promise<SupportSessionActor | null> {
+  const platformStaffId = session.platformStaffId;
+  if (!platformStaffId) return null;
+  const [request, organisation, staff] = await Promise.all([
+    runInOrganisation(session.activeOrgId, PLATFORM_SUPPORT_ACTOR_ID, requestId, () =>
+      db.tenant.supportAccessRequest.findUnique({
+        where: { id: session.supportAccessRequestId },
+        select: { status: true, accessEndsAt: true, requestedByStaffId: true },
+      }),
+    ),
+    db.global.organisation.findUnique({
+      where: { id: session.activeOrgId },
+      select: { status: true },
+    }),
+    db.admin.platformStaff.findUnique({ where: { id: platformStaffId }, select: { status: true } }),
+  ]);
+  if (!supportRequestIsOpen(request, platformStaffId, now)) return null;
+  if (staff?.status !== 'active' || !organisation) return null;
+
+  await touchSession(db.global, session, now);
+  return {
+    kind: 'support',
+    userId: PLATFORM_SUPPORT_ACTOR_ID,
+    orgId: session.activeOrgId,
+    role: SUPPORT_SESSION_ROLE,
+    branchIds: [],
+    organisationStatus: organisation.status,
+    supportAccessRequestId: session.supportAccessRequestId,
+    accessEndsAt: request.accessEndsAt,
+  };
+}
+
 /**
  * Builds the resolver the route pipeline calls on every tenant request. A
  * request acts as someone only when the session is live, two-factor is done,
  * and the membership in the session's organisation is active right now, so a
  * deactivation or role change takes effect on the next request. The
  * organisation's status is read on every request too, so a suspension or a
- * restore also takes effect on the next request.
+ * restore also takes effect on the next request. A support session resolves
+ * to Admissions OS support instead (resolveSupportSession).
  *
  * @param db - Both database clients
  * @param clock - The current time
@@ -178,6 +279,10 @@ export function createSessionResolver(
     const token = readSessionToken(request, secureCookies);
     const session = await findUsableSession(db.global, token, now);
     if (!session?.twoFactorVerifiedAt) return null;
+    const supportAccessRequestId = session.supportAccessRequestId;
+    if (supportAccessRequestId) {
+      return resolveSupportSession(db, { ...session, supportAccessRequestId }, request.id, now);
+    }
 
     // Membership is a tenant model with no relation to Organisation, so the
     // status is a second read. Both run at once to keep the request short.
@@ -190,14 +295,9 @@ export function createSessionResolver(
     ]);
     if (!membership || !organisation) return null;
 
-    if (now.getTime() - session.lastSeenAt.getTime() > LAST_SEEN_RESOLUTION_MS) {
-      await db.global.session.update({
-        where: { id: session.id },
-        data: { lastSeenAt: now },
-        select: { id: true },
-      });
-    }
+    await touchSession(db.global, session, now);
     return {
+      kind: 'member',
       userId: session.userId,
       orgId: session.activeOrgId,
       role: membership.role,

@@ -24,6 +24,7 @@ const STUDENT: StudentActor = {
   orgId: ORG_A,
 };
 const STAFF: StaffSessionActor = {
+  kind: 'member',
   userId: 'cccccccccccccccccccccccc',
   orgId: ORG_A,
   role: 'owner',

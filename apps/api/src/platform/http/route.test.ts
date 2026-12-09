@@ -21,6 +21,7 @@ function actorWithRole(
   organisationStatus: StaffSessionActor['organisationStatus'] = 'active',
 ): StaffSessionActor {
   return {
+    kind: 'member',
     userId: 'cccccccccccccccccccccccc',
     orgId: ORG_A,
     role,

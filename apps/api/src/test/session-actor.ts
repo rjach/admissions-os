@@ -13,5 +13,5 @@ export function sessionOf(
   actor: Actor | null,
   organisationStatus: OrganisationStatus = 'active',
 ): StaffSessionActor | null {
-  return actor ? { ...actor, organisationStatus } : null;
+  return actor ? { ...actor, kind: 'member', organisationStatus } : null;
 }
