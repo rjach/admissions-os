@@ -45,11 +45,14 @@ const NOTHING = fields();
 
 /** What admin route handlers may do, model by model. Anything else is refused. */
 export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
+  // `update` exists for suspend and restore, which write `status` by ID. The
+  // writable list is per model, so an update could also set the fields create
+  // sets; no admin service does.
   Organisation: {
-    operations: ops('findUnique', 'findMany', 'count', 'create'),
+    operations: ops('findUnique', 'findMany', 'count', 'create', 'update'),
     readable: fields('id', 'name', 'countryCode', 'status', 'createdAt'),
     filterable: fields('id', 'name'),
-    writable: fields('name', 'slug', 'countryCode'),
+    writable: fields('name', 'slug', 'countryCode', 'status'),
   },
   // Branch and membership rows are tenant data. The portal reads counts, branch
   // names for the tenant profile, and the owner's membership for the owner contact.

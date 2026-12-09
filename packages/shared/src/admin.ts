@@ -267,6 +267,12 @@ export const CreateTenantBodySchema = z.strictObject({
   reason: ReasonSchema,
 });
 
+/** Suspend or restore: the organisation and the status it now has. */
+export const OrganisationStatusChangeResultSchema = z.object({
+  organisationId: z.string(),
+  status: z.enum(ORGANISATION_STATUSES),
+});
+
 /** The owner's invite link is returned once, to the admin who created the tenant. */
 export const CreateTenantResultSchema = z.object({
   organisationId: z.string(),
@@ -347,6 +353,7 @@ export type ChangePlanBody = z.infer<typeof ChangePlanBodySchema>;
 export type SetCustomPriceBody = z.infer<typeof SetCustomPriceBodySchema>;
 export type ExtendPilotBody = z.infer<typeof ExtendPilotBodySchema>;
 export type TenantListQuery = z.infer<typeof TenantListQuerySchema>;
+export type OrganisationStatusChangeResult = z.infer<typeof OrganisationStatusChangeResultSchema>;
 export type TenantSummary = z.infer<typeof TenantSummarySchema>;
 export type TenantDetail = z.infer<typeof TenantDetailSchema>;
 export type CreateTenantBody = z.infer<typeof CreateTenantBodySchema>;

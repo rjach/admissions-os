@@ -199,6 +199,25 @@ describe('arguments and fields outside the allow-list', () => {
     ).toThrow('the filter names inviteTokenHash');
   });
 
+  it.each([
+    ['createdAt', { createdAt: new Date(0) }],
+    ['id', { id: 'b' }],
+  ])('refuses an organisation update that writes %s', (field, data) => {
+    expect(() =>
+      assertAdminCall('Organisation', 'update', { where: { id: 'a' }, data, select: { id: true } }),
+    ).toThrow(`the data names ${field}`);
+  });
+
+  it('refuses an organisation update filtered on a field the model does not list', () => {
+    expect(() =>
+      assertAdminCall('Organisation', 'update', {
+        where: { slug: 'synthetic' },
+        data: { status: 'suspended' },
+        select: { id: true },
+      }),
+    ).toThrow('the filter names slug');
+  });
+
   it('refuses writing a field the model does not list, such as back-dating an audit event', () => {
     expect(() =>
       assertAdminCall('PlatformAuditEvent', 'create', {
@@ -248,6 +267,11 @@ describe('arguments and fields outside the allow-list', () => {
         take: 51,
         select: { id: true, staffId: true, action: true, reason: true, occurredAt: true },
       },
+    ],
+    [
+      'Organisation',
+      'update',
+      { where: { id: 'a' }, data: { status: 'suspended' }, select: { id: true } },
     ],
   ])('allows %s.%s as the handlers call it', (model, operation, args) => {
     expect(() => assertAdminCall(model, operation, args)).not.toThrow();

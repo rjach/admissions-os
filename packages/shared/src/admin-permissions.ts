@@ -15,6 +15,8 @@ export const ADMIN_PERMISSIONS = {
   'admin_session.read': PLATFORM_ROLES,
   'tenant.read': ['platform_owner', 'support', 'finance'],
   'tenant.create': ['platform_owner'],
+  // Suspend and restore, for non-payment or a terms breach. Finance handles non-payment.
+  'tenant.suspend': ['platform_owner', 'finance'],
   'plan.read': ['platform_owner', 'support', 'finance'],
   'plan.change': ['platform_owner', 'finance'],
   // A custom price is the platform owner's alone until there is a second approver.

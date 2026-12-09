@@ -24,6 +24,9 @@ describe('canAdmin', () => {
     ['support', 'admin_audit.read', false],
     ['platform_owner', 'plan.custom_price', true],
     ['platform_owner', 'staff.manage', true],
+    ['finance', 'tenant.suspend', true],
+    ['support', 'tenant.suspend', false],
+    ['pack_editor', 'tenant.suspend', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(canAdmin([role], action)).toBe(expected);
   });
