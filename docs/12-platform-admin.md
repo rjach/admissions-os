@@ -63,6 +63,54 @@ As built (Release 1, area 11, 9 December 2026):
 - **Jobs.** The job runner polls only active organisations, so no job of a suspended organisation runs: nothing is sent to WhatsApp, no upload is checked, no daily compliance run. A job already running when the suspension lands finishes. Queued jobs, including queued WhatsApp sends, run after a restore.
 - **WhatsApp webhook.** Events for a suspended organisation are answered and dropped (`08-security-soc2.md`, W2).
 
+## Support sessions
+
+A support session lets one person at Admissions OS read one organisation's records in the staff app, with the owner's approval, for a limited time. It is read only. Decided by the founder on 9 December 2026.
+
+As built (Release 1, area 11, 9 December 2026; API only, screens not built):
+
+**1. Support asks.** `POST /admin/tenants/:organisationId/support-requests` with a reason (10 to 500 characters, shown to the owner) and a length (15 to 240 minutes). Admin permission `support_access.manage`: the platform owner and support. An organisation has at most one open request: one waiting for the owner, or approved and not yet run out. A second one answers `conflict`. `GET` on the same path lists the requests and their state: `requested`, `active`, `expired`, `denied` or `ended` (`support_access.read`).
+
+**2. The owner decides.** In the staff app, owners only (`support_access.read`, `support_access.decide`):
+
+- `GET /support-access-requests` lists the requests, with the reason, the length, the state and the owner who decided. It never names the person at Admissions OS who asked.
+- `POST /support-access-requests/:requestId/approve` or `/deny`, only while the request is waiting. Approval starts the clock: access ends after the length asked (`accessEndsAt`). Whether access has run out is worked out from that time, never stored.
+- `POST /support-access-requests/:requestId/end` ends active access at once.
+
+These routes work while the organisation is suspended: an owner can always control who reads their records.
+
+**3. Support opens the session.** `POST /admin/tenants/:organisationId/support-requests/:requestId/open`, with a reason. Only the person who asked, only while access is active. It returns a one-time code, shown once, such as `ABCD-EFGH-JKMN`. The code works for two minutes, once. Opening again replaces the code.
+
+**4. Support types the code into the staff app.** `POST /auth/support-session` turns the code into a staff app session for that organisation (same cookie as staff). The code never travels in a URL. Details of the code: `08-security-soc2.md`, "Support sessions".
+
+**5. What support can do.** Support reads as the owner would, in that one organisation:
+
+- every `GET` route, except any marked `forbiddenForSupport`;
+- the student, lead, fee and inbox searches (reads sent as `POST`, marked `allowedForSupport`).
+
+Everything else answers `support_read_only` (HTTP 403): "Support access is read only. Ask the organisation to make this change." That includes every change, every reveal of a sealed or sensitive field, document and compliance file download links, the funds worksheet, exports (audit log, compliance reports, fee ledger), marking a conversation read, deciding its own access, accepting an invite and switching organisation.
+
+No `GET` route today returns a document link, a credential or a value revealed in clear: those are all `POST`s. So no route carries `forbiddenForSupport` yet. The mark exists so that a future read of that kind is closed to support when it is added.
+
+**6. When it stops.** The session is checked against the request on every request. It stops at once when the owner or support ends the request, when the approved time runs out, when the person at Admissions OS is deactivated, or when they sign out. The staff idle timeout applies as for anyone. Ending a request also revokes its sessions.
+
+**7. Audit.** In the organisation's own audit log, always as "Admissions OS support", never the person's name:
+
+| Event | When |
+|---|---|
+| `support.request`, `support.issue_code`, `support.end` | Support asks, opens, or ends access, from the admin portal (copies of the admin events) |
+| `support.approve`, `support.deny`, `support.end` | The owner decides or ends access (named owner) |
+| `support.session_open`, `support.session_sign_out` | The code starts a session; support signs out |
+| `support.read` | Every request the support session runs, before it runs. The resource is the route pattern, for example `GET /students/:studentId`, never a value from the path, query or body. If the event cannot be written, the request does not run |
+
+A search also writes its own event (`student.search` and so on), as support. In the admin audit log, against the organisation: `support.request`, `support.issue_code`, `support.end` with the reason, and `support.session_open`, `support.session_sign_out`, with the person at Admissions OS. The owner's decisions are not admin events; the admin list shows them as the request's state.
+
+**Accepted trade-offs.**
+
+- **Two at once.** "One open request per organisation" is checked, then written. Two admins asking for the same organisation in the same instant could both succeed. The owner sees both and decides each.
+- **The admin client can write `status`.** It needs to, to create and end requests. Writing `approved` there opens nothing: a session also needs `accessEndsAt`, which only the owner's approval writes, and the admin client cannot.
+- **Support reads with the owner's scope.** It has no membership. Lists filtered to "mine" (today's tasks, for example) are empty for support.
+
 ## Admin roles
 
 | Role | Can |
@@ -93,7 +141,7 @@ While the team is one person, the founder holds all roles. Add a second approver
 
 ## Data
 
-New platform tables, none tenant-readable except where noted: `platform_staff`, `platform_audit_event`, `plan_change` (tenant can read its own), `platform_invoice`, `platform_payment`, `support_access_request` (tenant can read and approve its own), `feature_flag`. See `04-data-model.md`.
+New platform tables, none tenant-readable except where noted: `platform_staff`, `platform_audit_event`, `plan_change` (tenant can read its own), `platform_invoice`, `platform_payment`, `support_access_request` (tenant can read and approve its own; built as the tenant model `SupportAccessRequest`, see `04-data-model.md`), `feature_flag`. See `04-data-model.md`.
 
 ## Not in this portal
 

@@ -108,7 +108,7 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 - **plan_change**: from, to, effective date, custom price and its end date, reason, changed by. Readable by the tenant.
 - **platform_invoice**, **platform_payment**: our invoices to consultancies and the bank transfers recorded against them (NPR rail).
 - **platform_staff**, **platform_audit_event**: our own admin users and every action they take in the admin portal.
-- **support_access_request**: reason, requested by, approved by (tenant owner), start, end. No student data is readable by our staff without an open one.
+- **support_access_request**: reason, requested by, approved by (tenant owner), start, end. No student data is readable by our staff without an open one. Built in area 11 as the tenant model `SupportAccessRequest` (below).
 - **feature_flag**: feature, tenant, state, changed by.
 - **data_request**: access, correction, deletion; decision and reason.
 - **outbox_event**, **webhook_receipt**: idempotent processing.
@@ -677,6 +677,8 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Student profiles (`StudentProfile`), with the sealed visa history | With the student record | Delete with the student record. Not enforced until the retention service exists |
 | Portal messages (`PortalMessage`) | With the student record | Delete with the student record. Not enforced until the retention service exists |
 | Correction and deletion requests (`DataRequest`), decided ones included | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |
+| Support access requests (`SupportAccessRequest`), every state | 7 years, with the audit events they explain | Delete. Not enforced until the retention service exists |
+| Support session and handoff rows (`Session` with `supportAccessRequestId`) | Until they expire (two minutes for an unused code, four hours at most for a session) | Delete. Not enforced until the retention service exists |
 
 ## Built: suspension (Release 1, area 11, 9 December 2026)
 
@@ -690,3 +692,30 @@ No new model or field. `Organisation.status` (`active`, `suspended`) existed and
 |---|---|---|
 | `POST /admin/tenants/:organisationId/suspend` | admin `tenant.suspend` | admin `tenant.suspend` with the reason; tenant copy `tenant.suspend` as `platform_support` |
 | `POST /admin/tenants/:organisationId/restore` | admin `tenant.suspend` | admin `tenant.restore` with the reason; tenant copy `tenant.restore` as `platform_support` |
+
+## Built: support sessions (Release 1, area 11, 9 December 2026)
+
+Product rules: `12-platform-admin.md`, "Support sessions". Security: `08-security-soc2.md`, "Support sessions".
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `SupportAccessRequest` (tenant, `orgId`) | Reason (10 to 500 characters, shown to the owner), length (15 to 240 minutes), the staff member who asked, `requestedAt`, `status` (`requested`, `approved`, `denied`, `ended`), the owner who decided and when, `accessEndsAt` (approval plus the length), `endedAt`, `endedBy` (`member` or `support`) | none. All fields `internal` | `orgId, id` (both lists, newest first); `orgId, status, id` (the open request) |
+| `Session` (changed, global) | Adds `supportAccessRequestId` and `platformStaffId` (internal), `handoffSelector` (internal; the first four characters of the code), `handoffCodeHash` (secret), `handoffFailedCount` (internal). On a support session `userId` is the fixed Admissions OS support ID, never a person | `handoffCodeHash`: secret, on the logger's redaction list | `handoffSelector` (find a code); `supportAccessRequestId` (end a request's sessions) |
+
+Rules as built:
+
+- **Expiry is not stored.** `active` or `expired` is worked out from `accessEndsAt` each time (`supportAccessState` in `@aos/shared`).
+- **Who writes what.** The admin client creates requests and ends them (`status`, `endedAt`, `endedBy`), and cannot write the decision, `accessEndsAt`, or read the deciding member (`platform/db/admin-client.ts`). The owner's routes write the decision through the tenant client.
+- **Not a global model.** The request is tenant data; nothing was added to `GLOBAL_MODELS`. The session resolver and the code check read it through the tenant client in the session's organisation.
+- **Retention.** 7 years, with the audit log (table above).
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /admin/tenants/:organisationId/support-requests` | admin `support_access.read` | none (read) |
+| `POST /admin/tenants/:organisationId/support-requests` | admin `support_access.manage` | admin `support.request` with the reason; tenant copy as `platform_support` |
+| `POST /admin/tenants/:organisationId/support-requests/:requestId/open` | admin `support_access.manage`, the staff member who asked | admin `support.issue_code` with the reason; tenant copy |
+| `POST /admin/tenants/:organisationId/support-requests/:requestId/end` | admin `support_access.manage` | admin `support.end` with the reason; tenant copy |
+| `POST /auth/support-session` | public; the code | tenant `support.session_open` as `platform_support`; admin `support.session_open` with the staff member |
+| `GET /support-access-requests` | `support_access.read` (owner) | none (read) |
+| `POST /support-access-requests/:requestId/approve`, `/deny`, `/end` | `support_access.decide` (owner); open while suspended | `support.approve`, `support.deny`, `support.end` |
+| Any route run by a support session | as the owner, read only | `support.read` with the route pattern, before it runs |
