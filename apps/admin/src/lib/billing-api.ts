@@ -8,6 +8,7 @@ import {
   PlatformPaymentResultSchema,
   StartFiscalYearResultSchema,
   type PlatformInvoiceStatus,
+  type PlatformPaymentStatus,
 } from '@aos/shared';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { firstPage, nextPage, post, queryString } from './admin-api';
@@ -22,6 +23,8 @@ import { apiRequest } from './api-client';
 export interface InvoiceFilters {
   organisationId?: string | undefined;
   status?: PlatformInvoiceStatus | undefined;
+  /** Issued invoices only; the API refuses it with a draft or discarded status. */
+  paymentStatus?: PlatformPaymentStatus | undefined;
 }
 
 export const billingKeys = {
@@ -34,6 +37,7 @@ export const billingKeys = {
       'list',
       filters.organisationId ?? '',
       filters.status ?? '',
+      filters.paymentStatus ?? '',
     ] as const,
   invoice: (invoiceId: string) => ['admin', 'billing', 'invoices', 'detail', invoiceId] as const,
   tenantBilling: (organisationId: string) =>

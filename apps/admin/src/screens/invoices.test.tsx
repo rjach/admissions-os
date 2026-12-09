@@ -1,4 +1,4 @@
-import { chooseSegment } from '@aos/ui/test';
+import { chooseOption, chooseSegment } from '@aos/ui/test';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, financeSession, NEVER, renderApp, supportSession } from '@/test/render-app';
@@ -49,5 +49,31 @@ describe('invoices screen', () => {
       expect(sent.some((request) => request.search === '?status=draft')).toBe(true),
     );
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  });
+
+  it('filters by payment state through the API', async () => {
+    const { sent } = renderApp('/invoices', api);
+    await screen.findByRole('link', { name: /AOS-2083\/84-000001/ });
+    await chooseOption(screen.getByRole('combobox', { name: 'Filter by payment state' }), 'Unpaid');
+    await waitFor(() =>
+      expect(sent.some((request) => request.search === '?paymentStatus=unpaid')).toBe(true),
+    );
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  });
+
+  it('clears the payment state when a draft is chosen, which has none', async () => {
+    const { sent } = renderApp('/invoices', api);
+    await screen.findByRole('link', { name: /AOS-2083\/84-000001/ });
+    await chooseOption(screen.getByRole('combobox', { name: 'Filter by payment state' }), 'Paid');
+    await waitFor(() =>
+      expect(sent.some((request) => request.search === '?paymentStatus=paid')).toBe(true),
+    );
+    chooseSegment('Draft');
+    await waitFor(() =>
+      expect(sent.some((request) => request.search === '?status=draft')).toBe(true),
+    );
+    expect(sent.some((request) => request.search.includes('status=draft&paymentStatus'))).toBe(
+      false,
+    );
   });
 });
