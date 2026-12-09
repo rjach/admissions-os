@@ -16,6 +16,8 @@ const SENSITIVE_FIELDS = [
   'passwordHash',
   'token',
   'tokenHash',
+  // Support sessions (Release 1, area 11).
+  'handoffCodeHash',
   'inviteTokenHash',
   'inviteUrl',
   'totpSecretEncrypted',
