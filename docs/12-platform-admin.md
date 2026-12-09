@@ -59,12 +59,12 @@ As built (Release 1, area 11, 9 December 2026):
   - removing access: deactivating a member, disabling a student's portal account, recording a contact's opt-out, disconnecting WhatsApp.
   - asking for a Dodo checkout link (`POST /billing/checkout`), so a suspended organisation can pay;
   - the organisation's own data requests: asking for the full export and its download link, asking for deletion and withdrawing it (see "Organisation data requests").
-  Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The export job itself waits for a restore, like every other job (below).
+  Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The export job runs while suspended (below).
 - **`GET /auth/session`** returns `organisationStatus` (`active` or `suspended`) so the staff app can say so.
 - **Student portal.** Reads and downloads work. Profile edits, uploads, signing an agreement and messages answer `organisation_suspended`. Giving, changing and withdrawing consent, data requests, complaints and the portal language still work.
-- **Jobs.** The job runner polls only active organisations, so no job of a suspended organisation runs: nothing is sent to WhatsApp, no upload is checked, no daily compliance run. A job already running when the suspension lands finishes. Queued jobs, including queued WhatsApp sends, run after a restore.
+- **Jobs.** For a suspended organisation the job runner claims only kinds marked `runsWhileSuspended` where the kind is defined: the full export and its 7-day deletion (`organisation.export`, `organisation.export_expire`) and paying (`billing.dodo_event`, `billing.dodo_checkout`). Every other kind waits, queued: nothing is sent to WhatsApp, no upload is checked, no AI runs, no daily compliance run is scheduled. A kind without the mark never runs while suspended (fail closed). A job already running when the suspension lands finishes. Parked jobs, including queued WhatsApp sends, run after a restore. Since 10 December 2026; tests: `job-runner.test.ts`, `job-runner.int.test.ts`, `job-kinds.test.ts`, `organisation-data.int.test.ts`, `billing.int.test.ts`.
 - **WhatsApp webhook.** Events for a suspended organisation are answered and dropped (`08-security-soc2.md`, W2).
-- **Dodo webhook.** Events for a suspended organisation are accepted and stored, because paying is how it comes back. The `billing.dodo_event` job that applies them waits until the organisation is restored, like every other job (see "Billing, as built").
+- **Dodo webhook.** Events for a suspended organisation are accepted and stored, because paying is how it comes back. The `billing.dodo_event` job applies them while the organisation is suspended (see "Billing, as built").
 
 ## Billing, as built (Release 1, area 11, 10 December 2026)
 
@@ -89,7 +89,7 @@ Owner and finance (`billing.read`), through the tenant client: `GET /billing` (p
 - **Webhook.** `POST /api/webhooks/dodo`, one URL for every organisation. The Standard Webhooks signature is checked on the raw body first, with a five-minute tolerance. The organisation is read from our ID in the customer's metadata, and is only where to look: the event's customer must equal the organisation's stored `dodoCustomerId`, and its subscription the stored one once known. Each delivery ID is stored in `billing_event`; a repeat is ignored. The work runs in `billing.dodo_event`, which updates the subscription's Dodo mirror and ignores events older than the last one applied.
 - **Entitlements.** Come from our own subscription. No Dodo event changes the plan, status or rail.
 - **Mismatch.** `GET /admin/tenants/:organisationId/billing` returns the mirror and `dodoMismatch` with reasons: `plan` when Dodo bills another product than our plan in force, `price` when Dodo's amount is not our per-branch price times Dodo's quantity.
-- **Suspended organisations.** Their events are stored and answered, but the job runner polls only active organisations, so the mirror catches up after a restore.
+- **Suspended organisations.** Their events are stored, answered and applied: `billing.dodo_event` and `billing.dodo_checkout` run while suspended, so the mirror stays current.
 
 ## Support sessions
 

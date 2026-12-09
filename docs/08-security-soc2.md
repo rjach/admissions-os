@@ -31,7 +31,7 @@ Passports, citizenship certificates, bank statements, loan and property papers, 
 
 Threat model run with the `threat-model` skill before the job runner was built.
 
-**Path.** A signed-in staff member completes an upload or asks for a reading. The request, in its transaction, writes a `Job` row for its own organisation and its audit event. A worker in the API process lists active organisations through the directory client, enters each organisation's tenant context with a system actor, claims a due job, and runs its handler. The handler reads the file from Cloudinary, streams it to clamd, or sends it to the model provider, outside any transaction, then writes the result, the audit event and the job's end in one short transaction.
+**Path.** A signed-in staff member completes an upload or asks for a reading. The request, in its transaction, writes a `Job` row for its own organisation and its audit event. A worker in the API process lists active and suspended organisations through the directory client, enters each organisation's tenant context with a system actor, claims a due job, and runs its handler. The handler reads the file from Cloudinary, streams it to clamd, or sends it to the model provider, outside any transaction, then writes the result, the audit event and the job's end in one short transaction.
 
 **Data.** `Job`: kind, IDs, status, counters, lease, error code: `internal`. The files and readings the handlers touch: `sensitive`, unchanged in class and storage.
 
@@ -53,7 +53,7 @@ Threat model run with the `threat-model` skill before the job runner was built.
 Open risks for the founder:
 
 - **No per-organisation fairness or rate limit on job volume.** One organisation with many jobs delays others by a few poll cycles; workers rotate organisations but do not cap one.
-- **Polling cost grows with the number of organisations** (one query per active organisation every 2 seconds per worker). A cross-tenant due-job query would need a reviewed helper in `platform/db`.
+- **Polling cost grows with the number of organisations** (one query per organisation every 2 seconds per worker; a suspended one is asked only for the kinds marked `runsWhileSuspended`, on the same index, and costs nothing when no kind is marked). A cross-tenant due-job query would need a reviewed helper in `platform/db`.
 - **A file released but not recorded** (the database fails between the store's move and the record update) ends `released_unrecorded`: reported, but put right by a person.
 - **A rejected file deleted but not recorded** leaves the record `pending_check` with nothing behind it; the person sees `failed` and uploads again.
 - **No retry jitter**, so many failures at once retry together.
@@ -210,7 +210,7 @@ Open risks for the founder:
 Open risks for the founder:
 
 - **The bulk export alert is a log line.** There is no alert mechanism yet. It is a `warn` line with `alert: "bulk_export"`, the event and IDs only. It is written before the transaction commits, so it may over-report a request that then failed, never under-report.
-- **A suspended organisation's export waits for restore.** The routes are open while suspended, but the job runner polls active organisations only, so the job runs when the organisation is restored.
+- **A suspended organisation's export runs.** Since 10 December 2026 the export and expiry jobs are marked `runsWhileSuspended`, so they run while the organisation is suspended (`12-platform-admin.md`, "Suspension"). Test: `organisation-data.int.test.ts`.
 - **Sealed values are not in the export.** If the founder wants them, the job would unseal them with the field key into the zip.
 - **Not checked against the real Cloudinary.** The chunked upload of a raw file and its private download were tested with fakes. The stored file has no `.zip` extension.
 - **Reading 57 record types by ID** uses the `orgId, id` index where it exists; many models have none, so a large organisation's export scans more than it needs.

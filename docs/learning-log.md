@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-10: Parking every job of a suspended organisation broke the promise that it can export and pay
+- **We believed:** a suspended organisation's jobs could all wait for a restore (`docs/05-architecture-and-stack.md`, "Background jobs"; `docs/12-platform-admin.md`, "Suspension"), and two plan rows accepted that the export and Dodo events would wait.
+- **We learned:** `docs/12-platform-admin.md` promises a suspended tenant can export everything and pay. Opening the routes is not enough when the work they start is a job.
+- **Source of correction:** review
+- **Changed:** `platform/jobs` (`runsWhileSuspended` on the job definition; the runner asks a suspended organisation's queue for marked kinds only), the four export and billing kinds, `job-kinds.test.ts`, docs 05, 08 and 12, the plan's area 11 rows.
+- **Rule going forward:** when a route is marked `allowedWhileSuspended` and queues a job, mark that job kind `runsWhileSuspended` too, and add it to the list in `job-kinds.test.ts`. Never mark a kind that sends, calls a model or checks an upload.
+
 ### 2026-12-10: A billing provider's webhook cannot name the organisation in its URL
 - **We believed:** every vendor webhook could follow the WhatsApp pattern, with the organisation in the path (`/webhooks/whatsapp/{orgId}`), as `platform/http/webhook-route.ts` required.
 - **We learned:** Dodo Payments has one webhook endpoint per merchant, so every organisation's events arrive at one URL (docs.dodopayments.com, "Webhooks", read 10 December 2026). The organisation must come from the signed body: our own ID, which we put in the Dodo customer's metadata when we create it.
