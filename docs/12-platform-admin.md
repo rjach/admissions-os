@@ -57,8 +57,9 @@ As built (Release 1, area 11, 9 December 2026):
   - switching to another organisation (`POST /auth/switch-organisation`);
   - deciding a student's data request (`POST /data-requests/:dataRequestId/decide`);
   - removing access: deactivating a member, disabling a student's portal account, recording a contact's opt-out, disconnecting WhatsApp.
-  - asking for a Dodo checkout link (`POST /billing/checkout`), so a suspended organisation can pay.
-  Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The full export is not built yet; it will be marked when it is.
+  - asking for a Dodo checkout link (`POST /billing/checkout`), so a suspended organisation can pay;
+  - the organisation's own data requests: asking for the full export and its download link, asking for deletion and withdrawing it (see "Organisation data requests").
+  Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The export job itself waits for a restore, like every other job (below).
 - **`GET /auth/session`** returns `organisationStatus` (`active` or `suspended`) so the staff app can say so.
 - **Student portal.** Reads and downloads work. Profile edits, uploads, signing an agreement and messages answer `organisation_suspended`. Giving, changing and withdrawing consent, data requests, complaints and the portal language still work.
 - **Jobs.** The job runner polls only active organisations, so no job of a suspended organisation runs: nothing is sent to WhatsApp, no upload is checked, no daily compliance run. A job already running when the suspension lands finishes. Queued jobs, including queued WhatsApp sends, run after a restore.
@@ -138,12 +139,22 @@ A search also writes its own event (`student.search` and so on), as support. In 
 - **The admin client can write `status`.** It needs to, to create and end requests. Writing `approved` there opens nothing: a session also needs `accessEndsAt`, which only the owner's approval writes, and the admin client cannot.
 - **Support reads with the owner's scope.** It has no membership. Lists filtered to "mine" (today's tasks, for example) are empty for support.
 
+## Organisation data requests (Release 1, area 11, 10 December 2026)
+
+A consultancy's own requests about its account, kept apart from a student's data requests. Data: `04-data-model.md`. Security: `08-security-soc2.md`, "Security settings and organisation export".
+
+- **Who asks.** The organisation's owner, in the staff app. Support sessions cannot.
+- **Full export.** The owner asks; the `organisation.export` job builds one zip of the organisation's records and released document files and stores it privately. The owner downloads it with a link that lasts 300 seconds; every download is audited and raises the bulk export alert. The file is deleted 7 days after it is ready. One export at a time.
+- **Deletion.** The owner types the organisation's name to confirm. Nothing is deleted: the request records a due date 30 days on and appears on this portal's data requests page. The owner can withdraw it while it is open. Carrying it out is the retention service's job, which is not built yet.
+- **This portal's page.** `GET /admin/organisation-data-requests`, permission `organisation_data_request.read` (platform owner and support): across organisations or for one, filtered by kind and status, with the organisation name, kind, status, requested at, due at and overdue. It never shows a student's data request, the export file or who asked. Read only in Release 1: there is no admin action on a request.
+- **Security page in the staff app.** Two-factor is shown as always on, with no setting. The owner may shorten the staff idle timeout to 1, 4 or 8 hours (12 is the default and the most) and limit new invites to up to 10 email domains. The retention schedule is shown read only.
+
 ## Admin roles
 
 | Role | Can |
 |---|---|
 | Platform owner | Everything, including admin users and custom prices |
-| Support | Tenants (read), flags, support sessions |
+| Support | Tenants (read), flags, support sessions, organisation data requests (read) |
 | Finance | Invoices, payments, plan changes |
 | Pack editor | Country packs and evaluations only |
 

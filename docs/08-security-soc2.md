@@ -179,6 +179,42 @@ Open risks for the founder:
 - **Support sees the staff app as the owner does.** That includes the member list and the organisation's audit log. It does not include anything behind a reveal or a download.
 - **No alert to the owner yet** when a support session starts. The audit log shows it. Needs the email vendor.
 
+### Security settings and organisation export (Release 1, area 11, 10 December 2026)
+
+**Path.** The owner's security page reads two-factor (always on, no toggle), the staff idle timeout, the allowed email domains and the counts of open student and organisation data requests. The owner may ask for a full export of the organisation, download it for 7 days, and ask for the organisation to be deleted. Product rules: `12-platform-admin.md`, "Organisation data requests". Data: `04-data-model.md`.
+
+**Sessions.** The staff session resolver reads `OrganisationProfile.staffIdleTimeoutHours` through the tenant client in the session's organisation on every request and applies the shorter of it and the 12-hour default. A stored value that is not 1, 4, 8 or 12 counts as the default. Changing the setting ends no session by itself: a session idle longer than the new timeout ends at its next request, others carry on.
+
+**Allowed domains.** A new invite to an address outside a non-empty list is refused with `email_domain_not_allowed`. Members already in the organisation are not affected. An empty list means no restriction.
+
+**What the export contains.** One JSON file per tenant record type (`records/<Model>.json`, 57 types), every released document file under `documents/<documentId>`, and `manifest.json` with the counts and everything left out with its reason. Left out:
+
+- Secrets and hashes: invite token hashes, portal code and session hashes, WhatsApp connect state, session binding and code, the sealed WhatsApp token. They would let someone act as the organisation or its students, and are no use outside the product.
+- Sealed values, left out rather than exported as ciphertext no one outside can read: date of birth and passport number on the student, checklist facts, extracted values and finding values, health examination and refusal on the visa case, funds amounts, visa history on the student profile. The unsealed originals are in the document files.
+- The Admissions OS staff ID on support access requests (our staff, not the organisation's data).
+- Our billing records about the organisation (subscription, plan changes, our invoices, payments, credit notes, Dodo deliveries) and the job queue: they are ours, or are not the organisation's records.
+- Document files that are not released: quarantined, rejected or still being checked. Their IDs are listed in the manifest.
+
+**How the zip is built.** The `organisation.export` job streams the zip with `fflate` straight into `DocumentStorage.storeExport` (Cloudinary `upload_chunked_stream`, raw, authenticated). Records are read 500 at a time by ID, documents one at a time, with back-pressure: memory holds one page of rows, one document chunk, a 1 MiB buffer and the deflate window, plus the zip's central directory (a few dozen bytes per file). `fflate` writes no ZIP64, so an export is capped at 4 GiB less 64 MiB and 65,000 files; past either it fails with `export_too_large` and a report.
+
+| # | Threat | Control | Where | Test |
+|---|---|---|---|---|
+| E1 | An export holds another organisation's rows | Every read goes through the tenant client of the job's organisation; documents are read only by keys under `org/{orgId}/documents/` | `modules/organisation-data/export-archive.ts` | `export-archive.test.ts`; `organisation-data.int.test.ts`: B's zip has none of A's rows |
+| E2 | Someone other than the owner takes the whole organisation | `organisation.export` is owner only; support sessions are refused (the routes are `POST`s without `allowedForSupport`) | `permissions.ts`, `platform/http/route.ts` | `permissions.test.ts`, `organisation-data.routes.test.ts` |
+| E3 | The file is reachable by a lasting URL | Stored `authenticated` under `org/{orgId}/exports/{id}`; download links only through `createExportDownloadUrl`, 300 seconds at most, only for the exports folder of the organisation | `platform/storage` | `storage.test.ts` |
+| E4 | A bulk export goes unnoticed | Every request and every download is audited (`organisation.export_request`, `organisation.export_download`) and raises the bulk export alert | `organisation-data.routes.ts` | `organisation-data.routes.test.ts`, `organisation-data.int.test.ts` |
+| E5 | The file is kept longer than needed | The `organisation.export_expire` job deletes it 7 days after it is ready; the download is refused from then on | `export-jobs.ts` | `export-jobs.test.ts`, `organisation-data.int.test.ts` |
+| E6 | A quarantined or unchecked file leaves through the export | Only documents with a released status and a key in the documents folder are read | `export-archive.ts` | `export-archive.test.ts` |
+| E7 | A deletion request is made by mistake | Owner only; the organisation's name must be typed exactly; nothing is deleted for 30 days; the owner can withdraw it while open | `organisation-data.service.ts` | `organisation-data.routes.test.ts`, `organisation-data.int.test.ts` |
+
+Open risks for the founder:
+
+- **The bulk export alert is a log line.** There is no alert mechanism yet. It is a `warn` line with `alert: "bulk_export"`, the event and IDs only. It is written before the transaction commits, so it may over-report a request that then failed, never under-report.
+- **A suspended organisation's export waits for restore.** The routes are open while suspended, but the job runner polls active organisations only, so the job runs when the organisation is restored.
+- **Sealed values are not in the export.** If the founder wants them, the job would unseal them with the field key into the zip.
+- **Not checked against the real Cloudinary.** The chunked upload of a raw file and its private download were tested with fakes. The stored file has no `.zip` extension.
+- **Reading 57 record types by ID** uses the `orgId, id` index where it exists; many models have none, so a large organisation's export scans more than it needs.
+
 ## Controls the code must implement
 
 Mapped to the SOC 2 common criteria so evidence is easy to find.
@@ -186,7 +222,7 @@ Mapped to the SOC 2 common criteria so evidence is easy to find.
 ### Access control (CC6)
 - Authentication: staff two-factor mandatory (authenticator app or passkey); owners can enforce it but cannot disable it. Portal: one-time code to verified phone or email.
 - Passwords, where used: checked against breach lists; hashed with a memory-hard algorithm by the auth library.
-- Sessions: HttpOnly, Secure, SameSite cookies (named `__Host-aos_session` when Secure: in production and whenever the web app is served over https); idle timeout 30 minutes for the portal, 12 hours for staff; absolute timeout 7 days; revoked on role change, deactivation and password change. A support session ends at the approved time (four hours at most), and when its request is ended.
+- Sessions: HttpOnly, Secure, SameSite cookies (named `__Host-aos_session` when Secure: in production and whenever the web app is served over https); idle timeout 30 minutes for the portal, 12 hours for staff, which an owner may shorten to 1, 4 or 8 hours (never lengthen); absolute timeout 7 days; revoked on role change, deactivation and password change. A support session ends at the approved time (four hours at most), and when its request is ended.
 - Authorisation: deny by default. One function, `can(actor, action, resource)`, used by every service. Permission matrix is a tested table.
 - Record scoping: counsellors see their students; managers their branch; finance sees money views with identity masked where not needed.
 - Rate limiting and lockout on login, one-time codes, invite acceptance and search. The rate-limit key is the client address read a set number of proxy hops from the right of `X-Forwarded-For`; production must state that number (`TRUST_PROXY_HOPS`) and has no default.

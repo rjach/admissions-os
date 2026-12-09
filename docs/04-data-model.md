@@ -682,6 +682,8 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Our invoices to consultancies (`PlatformInvoice`, issued and discarded), payments (`PlatformPayment`) and credit notes (`PlatformCreditNote`) | Retention to be confirmed with the accountant. No sourced Nepali figure for our own tax records yet; kept until then | Not enforced until the retention service exists |
 | Invoice number series (`PlatformInvoiceSeries`) | As long as the invoices numbered in it | With the last of them |
 | Dodo deliveries (`BillingEvent`) | Retention to be confirmed with the accountant; kept until then | Not enforced until the retention service exists |
+| Organisation export and deletion requests (`OrganisationDataRequest`), every state | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |
+| Organisation export files (`org/{orgId}/exports/{id}`) | 7 days after the export is ready | Delete. Enforced by the `organisation.export_expire` job |
 
 ## Built: suspension (Release 1, area 11, 9 December 2026)
 
@@ -761,3 +763,33 @@ Rules as built:
 | `GET /billing/checkout` | `billing.checkout` (owner); not for support | none (read) |
 | `POST /api/webhooks/dodo` | Standard Webhooks signature | none in the request; the job writes `billing.dodo_event_applied` or `billing.dodo_event_ignored` as the system |
 | Job `billing.dodo_checkout` | queued by the owner's request | `billing.checkout_ready` as the system on the owner's behalf |
+
+## Built: security settings and organisation data requests (Release 1, area 11, 10 December 2026)
+
+Product rules: `12-platform-admin.md`, "Organisation data requests". Security: `08-security-soc2.md`, "Organisation export" and "Sessions". Kept apart from the student `DataRequest`: these are the consultancy's requests about its own account.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `OrganisationProfile` (changed) | Adds `staffIdleTimeoutHours` (1, 4, 8 or 12; unset means the 12-hour default) and `allowedEmailDomains` (up to 10 lowercase hostnames, no wildcards; empty means no restriction) | none. Both `internal` | unchanged |
+| `OrganisationDataRequest` (tenant, `orgId`) | `kind` (`export`, `deletion`), `status` (`requested`, `in_progress`, `ready`, `completed`, `withdrawn`, `failed`), the member who asked, `requestedAt`, `dueAt` (30 days on), and for an export the storage key, size, `exportReadyAt`, `exportExpiresAt` (ready plus 7 days), `exportDeletedAt` and a `failureCode`; for a deletion the member who withdrew it and when | none. All fields `internal`. The export file itself holds the organisation's personal and sensitive data and lives only in storage | `orgId, id` (the owner's list, newest first); `orgId, kind, status, id` (one open request per kind); `orgId, status, id` (open counts on the security page) |
+
+Rules as built:
+
+- **Status moves** through `ORGANISATION_DATA_REQUEST_TRANSITIONS` in `@aos/shared`. Export: `requested` to `in_progress` or `failed`; `in_progress` to `ready` or `failed`; `ready` to `completed` when the file is deleted. Deletion: `requested` to `withdrawn` (by the owner) or `completed` (by the retention service, not built).
+- **One open request per kind.** A second export or deletion request while one is `requested` or `in_progress` is refused with `conflict`.
+- **Admin access.** The admin client (`platform/db/admin-client.ts`) may `findMany` `OrganisationDataRequest` and read `id`, `orgId`, `kind`, `status`, `requestedAt` and `dueAt` only. It cannot write it, and never reads student `DataRequest` rows.
+- **Retention.** Requests 7 years; export files 7 days after ready (table above).
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /settings/security` | `security_settings.read` (owner) | none (read) |
+| `PUT /settings/security` | `security_settings.update` (owner) | `security_settings.update` |
+| `GET /retention-schedule` | `retention.read` (owner, branch manager) | none (read). Returns the table above as shared constants, `enforced: false`, `editable: false` |
+| `GET /organisation-data-requests` | `organisation_data_request.read` (owner) | none (read) |
+| `POST /organisation-data-requests/export` | `organisation.export` (owner); open while suspended; not for support | `organisation.export_request`; bulk export alert |
+| `POST /organisation-data-requests/:requestId/download` | `organisation.export` (owner); open while suspended; not for support | `organisation.export_download` every time; bulk export alert |
+| `POST /organisation-data-requests/deletion` | `organisation.deletion_request` (owner), typing the organisation name; open while suspended | `organisation.deletion_request` |
+| `POST /organisation-data-requests/:requestId/withdraw` | `organisation.deletion_request` (owner); open while suspended | `organisation.deletion_withdraw` |
+| `GET /admin/organisation-data-requests` | admin `organisation_data_request.read` (platform owner, support) | none (read) |
+| Job `organisation.export` | queued by the owner's request | `organisation.export_ready` or `organisation.export_failed` as the system on the owner's behalf |
+| Job `organisation.export_expire` | queued when the export is ready, to run 7 days later | `organisation.export_deleted` as the system |
