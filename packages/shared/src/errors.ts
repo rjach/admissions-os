@@ -31,6 +31,8 @@ export const ERROR_CODES = [
   // The organisation is suspended by Admissions OS: reads, exports and the routes marked as
   // allowed while suspended still work; every other change is refused.
   'organisation_suspended',
+  // A support session (Admissions OS support, with the owner's approval) can only read.
+  'support_read_only',
   'internal',
 ] as const;
 
@@ -39,6 +41,10 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 /** The safe message sent with `organisation_suspended`, by the staff app and the portal alike. */
 export const ORGANISATION_SUSPENDED_MESSAGE =
   "Your organisation's account is suspended. You can read and export your records. Contact Admissions OS to restore it.";
+
+/** The safe message sent with `support_read_only`. */
+export const SUPPORT_READ_ONLY_MESSAGE =
+  'Support access is read only. Ask the organisation to make this change.';
 
 /** One rejected input field. Carries the path and the reason, never the value. */
 export const FieldIssueSchema = z.object({

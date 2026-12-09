@@ -17,6 +17,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   portal_account_missing: 409,
   ai_consent_missing: 409,
   organisation_suspended: 403,
+  support_read_only: 403,
   internal: 500,
 };
 

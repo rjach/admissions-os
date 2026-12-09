@@ -27,6 +27,11 @@ describe('canAdmin', () => {
     ['finance', 'tenant.suspend', true],
     ['support', 'tenant.suspend', false],
     ['pack_editor', 'tenant.suspend', false],
+    ['support', 'support_access.read', true],
+    ['support', 'support_access.manage', true],
+    ['finance', 'support_access.read', false],
+    ['finance', 'support_access.manage', false],
+    ['pack_editor', 'support_access.manage', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(canAdmin([role], action)).toBe(expected);
   });

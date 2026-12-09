@@ -54,6 +54,12 @@ export const SessionSchema = z.object({
   role: z.enum(ROLES),
   /** Every organisation the person can switch to, including the current one. */
   organisations: z.array(OrganisationSummarySchema),
+  /**
+   * Present only in a support session: Admissions OS support reading this
+   * organisation's records with the owner's approval, until `accessEndsAt`.
+   * Members never get it.
+   */
+  support: z.optional(z.object({ accessEndsAt: z.string() })),
 });
 
 export const SwitchOrganisationBodySchema = z.strictObject({ organisationId: ObjectIdSchema });

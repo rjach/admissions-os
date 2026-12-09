@@ -196,6 +196,10 @@ export const PERMISSIONS = {
   'inbox.assign': COUNSELLING_STAFF,
   // Ask AI for a suggested reply or a summary. Costs money; audited. Never sent by itself.
   'inbox.suggest': LEAD_STAFF,
+  // Support sessions (Release 1, area 11): see Admissions OS support's requests for access, and
+  // approve, deny or end them. Only the owner: it opens every record, read only, for a while.
+  'support_access.read': ['owner'],
+  'support_access.decide': ['owner'],
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,
