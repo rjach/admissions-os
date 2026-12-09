@@ -79,6 +79,8 @@ EDIT_CASES = [
     ("apps/api/src/platform/db/database.ts", "import { PrismaClient } from '@prisma/client';\n", CLEAN),
     ("apps/api/src/modules/files/service.ts", "import { v2 } from 'cloudinary';\n", REPORTED),
     ("apps/api/src/platform/storage/cloudinary-storage.ts", "import { v2 } from 'cloudinary';\n", CLEAN),
+    ("apps/api/src/modules/fees/service.ts", "const base = 'https://live.dodopayments.com';\n", REPORTED),
+    ("apps/api/src/modules/billing/dodo-api-gateway.ts", "const base = 'https://live.dodopayments.com';\n", CLEAN),
     ("apps/api/src/modules/students/service.ts", "const rows = await db.student.findRaw({});\n", REPORTED),
     ("apps/api/src/modules/students/routes.ts", "app.get('/students', handler);\n", REPORTED),
     ("apps/api/src/modules/students/routes.ts", "const where = { orgId: body.orgId };\n", REPORTED),
