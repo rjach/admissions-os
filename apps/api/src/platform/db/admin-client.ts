@@ -173,6 +173,38 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
     filterable: fields('id', 'key', 'targetOrganisationId', 'key_targetOrganisationId'),
     writable: fields('key', 'scope', 'targetOrganisationId', 'enabled', 'changedByStaffId'),
   },
+  // Support sessions (docs/12-platform-admin.md). Our staff ask, see the answer and end
+  // access early. Approving, denying and the deciding member are the organisation owner's,
+  // through the tenant client: the admin client can neither write the decision nor read who made it.
+  // `updateMany` so ending is conditional on the state the request is still in. `status` is
+  // writable for create and end; a status of approved written here opens nothing, because a
+  // support session also needs `accessEndsAt`, which only the owner's approval writes.
+  SupportAccessRequest: {
+    operations: ops('findFirst', 'findMany', 'create', 'updateMany'),
+    readable: fields(
+      'id',
+      'orgId',
+      'reason',
+      'durationMinutes',
+      'requestedByStaffId',
+      'requestedAt',
+      'status',
+      'decidedAt',
+      'accessEndsAt',
+      'endedAt',
+      'endedBy',
+    ),
+    filterable: fields('id', 'orgId', 'status', 'accessEndsAt'),
+    writable: fields(
+      'orgId',
+      'reason',
+      'durationMinutes',
+      'requestedByStaffId',
+      'status',
+      'endedAt',
+      'endedBy',
+    ),
+  },
   // Read only. Credentials, lockout, invite state and every staff change stay in
   // platform/admin-auth, which writes the change and its audit event together.
   PlatformStaff: {
