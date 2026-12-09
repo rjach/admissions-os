@@ -1,6 +1,9 @@
+import { toast } from '@aos/ui';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 import { ErrorState, NotFoundState } from '@/components/states';
 import { createQueryClient } from '@/lib/query-client';
+import { restrictionSentence } from '@/lib/restricted-errors';
+import { sessionKeys } from '@/lib/session';
 import { routeTree } from './routeTree.gen';
 
 /**
@@ -17,6 +20,14 @@ export function createApp(history?: RouterHistory) {
       // Leave first, then forget: clearing while the screen is still mounted
       // would make it refetch with no session.
       void router.navigate({ to: '/sign-in' }).then(() => queryClient.clear());
+    },
+    onRestricted: (code) => {
+      // One toast per kind, however many changes were refused: the id replaces the last one.
+      toast.error(restrictionSentence(code), { id: code });
+      // A suspension can land while the app is open: read the session again so the banner shows.
+      if (code === 'organisation_suspended') {
+        void queryClient.invalidateQueries({ queryKey: sessionKeys.current() });
+      }
     },
   });
 

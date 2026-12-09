@@ -11,6 +11,7 @@ import {
   NotFoundIllustration,
 } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
+import { restrictionMessage } from '@/lib/restricted-errors';
 
 const LINK_CLASS = buttonVariants({ variant: 'secondary', size: 'sm' });
 
@@ -81,6 +82,16 @@ export function NoAccessState() {
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (error instanceof ApiError && error.code === 'forbidden') return <NoAccessState />;
   if (error instanceof ApiError && error.code === 'not_found') return <NotFoundState />;
+  const restriction = restrictionMessage(error);
+  if (restriction) {
+    return (
+      <EmptyState
+        illustration={NoAccessIllustration}
+        title="This cannot be done now"
+        description={restriction}
+      />
+    );
+  }
 
   const requestId = error instanceof ApiError ? error.requestId : undefined;
   return (

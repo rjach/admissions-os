@@ -1,5 +1,6 @@
-import { QueryCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { ApiError } from './api-client';
+import { restrictionOf, type RestrictionCode } from './restricted-errors';
 
 const SECONDS = 1000;
 const MINUTES = 60 * SECONDS;
@@ -28,12 +29,19 @@ interface QueryClientOptions {
    * revoked, or signed out in another tab), so the app can return to sign-in.
    */
   onUnauthenticated?: () => void;
+  /**
+   * Called when a change is refused because the organisation is suspended or
+   * the session is Admissions OS support's read-only one. Those refusals say
+   * nothing about the form, so the app says them once, the same way, wherever
+   * the change was made.
+   */
+  onRestricted?: (code: RestrictionCode) => void;
 }
 
 /**
  * The one query client of the app.
  *
- * @param options - What to do when the session ends while a screen is open
+ * @param options - What to do when the session ends, or a change is refused by a restriction
  * @returns A client with the app's freshness, memory and retry policy
  */
 export function createQueryClient(options: QueryClientOptions = {}): QueryClient {
@@ -43,6 +51,12 @@ export function createQueryClient(options: QueryClientOptions = {}): QueryClient
         if (error instanceof ApiError && error.code === 'unauthenticated') {
           options.onUnauthenticated?.();
         }
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        const restriction = restrictionOf(error);
+        if (restriction) options.onRestricted?.(restriction);
       },
     }),
     defaultOptions: {
