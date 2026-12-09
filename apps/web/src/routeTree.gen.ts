@@ -20,6 +20,7 @@ import { Route as AuthedInboxRouteImport } from './routes/_authed/inbox'
 import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
+import { Route as SupportSignInRouteImport } from './routes/support/sign-in'
 import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications/index'
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
 import { Route as AuthedComplianceIndexRouteImport } from './routes/_authed/compliance/index'
@@ -128,6 +129,11 @@ const AuthedTodayRoute = AuthedTodayRouteImport.update({
   id: '/today',
   path: '/today',
   getParentRoute: () => AuthedRoute,
+} as any)
+const SupportSignInRoute = SupportSignInRouteImport.update({
+  id: '/support/sign-in',
+  path: '/support/sign-in',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedApplicationsIndexRoute = AuthedApplicationsIndexRouteImport.update({
   id: '/applications/',
@@ -438,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
+  '/support/sign-in': typeof SupportSignInRoute
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/compliance/audit': typeof AuthedComplianceAuditRoute
   '/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
@@ -502,6 +509,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
+  '/support/sign-in': typeof SupportSignInRoute
   '/': typeof AuthedIndexRoute
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/compliance/audit': typeof AuthedComplianceAuditRoute
@@ -569,6 +577,7 @@ export interface FileRoutesById {
   '/_authed/tasks': typeof AuthedTasksRoute
   '/_authed/team': typeof AuthedTeamRoute
   '/_authed/today': typeof AuthedTodayRoute
+  '/support/sign-in': typeof SupportSignInRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
   '/_authed/compliance/audit': typeof AuthedComplianceAuditRoute
@@ -638,6 +647,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/today'
+    | '/support/sign-in'
     | '/applications/$applicationId'
     | '/compliance/audit'
     | '/compliance/data-requests'
@@ -702,6 +712,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/today'
+    | '/support/sign-in'
     | '/'
     | '/applications/$applicationId'
     | '/compliance/audit'
@@ -768,6 +779,7 @@ export interface FileRouteTypes {
     | '/_authed/tasks'
     | '/_authed/team'
     | '/_authed/today'
+    | '/support/sign-in'
     | '/_authed/'
     | '/_authed/applications/$applicationId'
     | '/_authed/compliance/audit'
@@ -831,6 +843,7 @@ export interface RootRouteChildren {
   EnrolTwoFactorRoute: typeof EnrolTwoFactorRoute
   SignInRoute: typeof SignInRoute
   TwoFactorRoute: typeof TwoFactorRoute
+  SupportSignInRoute: typeof SupportSignInRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -911,6 +924,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/today'
       preLoaderRoute: typeof AuthedTodayRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/support/sign-in': {
+      id: '/support/sign-in'
+      path: '/support/sign-in'
+      fullPath: '/support/sign-in'
+      preLoaderRoute: typeof SupportSignInRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authed/applications/': {
       id: '/_authed/applications/'
@@ -1455,6 +1475,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnrolTwoFactorRoute: EnrolTwoFactorRoute,
   SignInRoute: SignInRoute,
   TwoFactorRoute: TwoFactorRoute,
+  SupportSignInRoute: SupportSignInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
