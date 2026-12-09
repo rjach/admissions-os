@@ -1,7 +1,8 @@
 import type { Role } from '@aos/shared';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { SessionResolver, StaffSessionActor } from '../auth/session';
+import { PLATFORM_SUPPORT_ACTOR_ID } from '../audit/audit';
+import type { SessionResolver, StaffSessionActor, SupportSessionActor } from '../auth/session';
 import { currentContext } from '../context';
 import type { Database } from '../db/database';
 import { AppError } from '../errors';
@@ -254,6 +255,221 @@ describe('a suspended organisation', () => {
         handler: () => Promise.resolve({}),
       }),
     ).toThrow(/allowedWhileSuspended/);
+  });
+});
+
+describe('a support session', () => {
+  const SUPPORT_REQUEST = 'dddddddddddddddddddddddd';
+  const STUDENT = 'eeeeeeeeeeeeeeeeeeeeeeee';
+
+  function supportActor(
+    organisationStatus: SupportSessionActor['organisationStatus'] = 'active',
+  ): SupportSessionActor {
+    return {
+      kind: 'support',
+      userId: PLATFORM_SUPPORT_ACTOR_ID,
+      orgId: ORG_A,
+      role: 'owner',
+      branchIds: [],
+      organisationStatus,
+      supportAccessRequestId: SUPPORT_REQUEST,
+      accessEndsAt: new Date('2099-01-01T00:00:00Z'),
+    };
+  }
+
+  const handler = vi.fn(() => Promise.resolve({ id: 'result-1' }));
+  const ResultSchema = z.object({ id: z.string() });
+  beforeEach(() => handler.mockClear());
+
+  const studentRead = tenantRoute({
+    method: 'GET',
+    url: '/students/:studentId',
+    action: 'student.read',
+    input: {
+      params: z.strictObject({ studentId: z.string() }),
+      query: z.strictObject({ view: z.optional(z.string()) }),
+    },
+    output: ResultSchema,
+    handler,
+  });
+
+  const markedSearch = tenantRoute({
+    method: 'POST',
+    url: '/students/search',
+    action: 'student.search',
+    allowedWhileSuspended: true,
+    allowedForSupport: true,
+    input: { body: z.strictObject({ text: z.string() }) },
+    output: ResultSchema,
+    audit: { action: 'student.search', resource: () => ({ type: 'student', id: 'search' }) },
+    handler,
+  });
+
+  const reveal = tenantRoute({
+    method: 'POST',
+    url: '/students/:studentId/reveal/passport-number',
+    action: 'student.reveal_sensitive',
+    allowedWhileSuspended: true,
+    output: ResultSchema,
+    audit: { action: 'student.reveal_passport_number', resource: (r) => ({ type: 's', id: r.id }) },
+    handler,
+  });
+
+  const credentialRead = tenantRoute({
+    method: 'GET',
+    url: '/settings/credential',
+    action: 'organisation.read',
+    forbiddenForSupport: true,
+    output: ResultSchema,
+    handler,
+  });
+
+  const auditedActions = (auditCreate: ReturnType<typeof vi.fn>) =>
+    auditCreate.mock.calls.map(
+      (call: unknown[]) => (call[0] as { data: { action: string; actorKind?: string } }).data,
+    );
+
+  it('runs a read and writes support.read with the route pattern, never the values', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    const app = await appWith([studentRead], supportActor(), db);
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/students/${STUDENT}?view=synthetic-query-value`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(handler).toHaveBeenCalledOnce();
+    expect(auditedActions(auditCreate)).toEqual([
+      {
+        orgId: ORG_A,
+        actorUserId: PLATFORM_SUPPORT_ACTOR_ID,
+        actorKind: 'platform_support',
+        action: 'support.read',
+        resourceType: 'route',
+        resourceId: 'GET /students/:studentId',
+        requestId: expect.any(String) as unknown,
+      },
+    ]);
+    const written = JSON.stringify(auditCreate.mock.calls);
+    expect(written).not.toContain(STUDENT);
+    expect(written).not.toContain('synthetic-query-value');
+  });
+
+  it('writes nothing extra for a member', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    const app = await appWith([studentRead], actorWithRole('owner'), db);
+    await app.inject({ method: 'GET', url: `/api/students/${STUDENT}` });
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not run the read when its audit event cannot be written', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    auditCreate.mockRejectedValueOnce(new Error('synthetic write failure'));
+    const app = await appWith([studentRead], supportActor(), db);
+    const response = await app.inject({ method: 'GET', url: `/api/students/${STUDENT}` });
+    expect(response.statusCode).toBe(500);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('runs a search marked for support, audited as support with the search event', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    const app = await appWith([markedSearch], supportActor(), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/students/search',
+      headers: FROM_WEB_APP,
+      payload: { text: 'Synthetic' },
+    });
+    expect(response.statusCode).toBe(200);
+    const events = auditedActions(auditCreate);
+    expect(events.map((event) => event.action)).toEqual(['support.read', 'student.search']);
+    expect(events.every((event) => event.actorKind === 'platform_support')).toBe(true);
+    expect(JSON.stringify(events)).not.toContain('Synthetic');
+  });
+
+  it('refuses a change with support_read_only and runs nothing', async () => {
+    const { db, auditCreate, runTransaction } = fakeDatabase();
+    const app = await appWith([createRoute], supportActor(), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/branches',
+      headers: FROM_WEB_APP,
+      payload: { name: 'Main' },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    expect(runTransaction).not.toHaveBeenCalled();
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reveal, which is open while suspended but not marked for support', async () => {
+    const { db } = fakeDatabase();
+    const app = await appWith([reveal], supportActor(), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/students/${STUDENT}/reveal/passport-number`,
+      headers: FROM_WEB_APP,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('refuses a read marked as forbidden for support, and still serves it to a member', async () => {
+    const { db } = fakeDatabase();
+    const refused = await (
+      await appWith([credentialRead], supportActor(), db)
+    ).inject({ method: 'GET', url: '/api/settings/credential' });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ error: { code: 'forbidden' } });
+    expect(handler).not.toHaveBeenCalled();
+    const served = await (
+      await appWith([credentialRead], actorWithRole('owner'), db)
+    ).inject({ method: 'GET', url: '/api/settings/credential' });
+    expect(served.statusCode).toBe(200);
+  });
+
+  it('keeps reads open for support in a suspended organisation', async () => {
+    const app = await appWith([studentRead], supportActor('suspended'), fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: `/api/students/${STUDENT}` });
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('refuses an actor of a kind it does not know, before anything runs', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    const stranger = { ...actorWithRole('owner'), kind: 'robot' } as unknown as StaffSessionActor;
+    const app = await appWith([studentRead], stranger, db);
+    const response = await app.inject({ method: 'GET', url: `/api/students/${STUDENT}` });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
+    expect(handler).not.toHaveBeenCalled();
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses an actor with no kind', async () => {
+    const withoutKind = { ...actorWithRole('owner'), kind: undefined };
+    const app = await appWith(
+      [studentRead],
+      withoutKind as unknown as StaffSessionActor,
+      fakeDatabase().db,
+    );
+    const response = await app.inject({ method: 'GET', url: `/api/students/${STUDENT}` });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it.each([
+    ['a read marked as allowed for support', 'GET', { allowedForSupport: true }],
+    ['a change marked as forbidden for support', 'POST', { forbiddenForSupport: true }],
+  ] as const)('refuses at start-up %s', (_case, method, marks) => {
+    expect(() =>
+      tenantRoute({
+        method,
+        url: '/marked',
+        action: 'organisation.read',
+        output: z.object({}),
+        audit: { action: 'organisation.read', resource: () => ({ type: 'o', id: 'o' }) },
+        ...marks,
+        handler: () => Promise.resolve({}),
+      }),
+    ).toThrow(/ForSupport/);
   });
 });
 
