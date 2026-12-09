@@ -107,7 +107,7 @@ As built (Release 1, area 11, 9 December 2026; API only, screens not built):
 
 These routes work while the organisation is suspended: an owner can always control who reads their records.
 
-**3. Support opens the session.** `POST /admin/tenants/:organisationId/support-requests/:requestId/open`, with a reason. Only the person who asked, only while access is active. It returns a one-time code, shown once, such as `ABCD-EFGH-JKMN`. The code works for two minutes, once. Opening again replaces the code.
+**3. Support opens the session.** `POST /admin/tenants/:organisationId/support-requests/:requestId/open`, with a reason. Only the person who asked, only while access is active. It returns a one-time code, shown once, such as `ABCD-EFGH-JKMN`. The code works for two minutes (`SUPPORT_HANDOFF_CODE_SECONDS` in `packages/shared`, which the API, the admin countdown and the staff app's sign-in page all read), once. Opening again replaces the code. The answer also gives `signInUrl`, the staff app's support sign-in page, built from the API's configured `WEB_ORIGIN` and `SUPPORT_SIGN_IN_PATH`, never from the request; the admin portal shows it beside the code.
 
 **4. Support types the code into the staff app.** `POST /auth/support-session` turns the code into a staff app session for that organisation (same cookie as staff). The code never travels in a URL. Details of the code: `08-security-soc2.md`, "Support sessions".
 

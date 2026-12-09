@@ -139,7 +139,11 @@ function adminPortalRoutes(
       seller: (dependencies.billing ?? BILLING_OFF).seller,
     }),
     ...adminFlagRoutes(),
-    ...adminSupportRoutes({ clock: dependencies.clock, supportSessions }),
+    ...adminSupportRoutes({
+      clock: dependencies.clock,
+      supportSessions,
+      webOrigin: dependencies.webOrigin,
+    }),
     ...adminOrganisationDataRequestRoutes({ clock: dependencies.clock }),
     ...adminAuditRoutes(),
   ];

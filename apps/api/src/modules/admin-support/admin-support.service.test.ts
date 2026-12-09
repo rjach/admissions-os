@@ -5,6 +5,7 @@ import {
   listSupportRequests,
   openSupportSession,
   requestSupportAccess,
+  supportSignInUrl,
 } from './admin-support.service';
 
 const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -147,7 +148,13 @@ describe('listSupportRequests', () => {
 
 describe('openSupportSession', () => {
   const issueHandoff = vi.fn().mockResolvedValue({ code: 'ABCD-EFGH-JKMN', expiresAt: LATER });
-  const change = { organisationId: ORG, requestId: REQUEST, staffId: STAFF, now: NOW };
+  const change = {
+    organisationId: ORG,
+    requestId: REQUEST,
+    staffId: STAFF,
+    now: NOW,
+    webOrigin: 'https://app.synthetic.invalid',
+  };
 
   it('issues a code bound to the request and the staff member who asked', async () => {
     const { db } = fakeDb({ found: approved() });
@@ -156,6 +163,7 @@ describe('openSupportSession', () => {
       requestId: REQUEST,
       code: 'ABCD-EFGH-JKMN',
       expiresAt: LATER.toISOString(),
+      signInUrl: 'https://app.synthetic.invalid/support/sign-in',
     });
     expect(issueHandoff).toHaveBeenCalledWith({
       orgId: ORG,
@@ -195,6 +203,16 @@ describe('openSupportSession', () => {
     expect(fakes.supportAccessRequest.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: REQUEST, orgId: ORG } }),
     );
+  });
+});
+
+describe('supportSignInUrl', () => {
+  it.each([
+    ['https://app.synthetic.invalid', 'https://app.synthetic.invalid/support/sign-in'],
+    ['https://app.synthetic.invalid/', 'https://app.synthetic.invalid/support/sign-in'],
+    ['http://localhost:5173', 'http://localhost:5173/support/sign-in'],
+  ])('builds the sign-in address from the origin %s', (origin, url) => {
+    expect(supportSignInUrl(origin)).toBe(url);
   });
 });
 

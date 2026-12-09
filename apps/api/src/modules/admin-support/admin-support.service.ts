@@ -1,4 +1,5 @@
 import {
+  SUPPORT_SIGN_IN_PATH,
   supportAccessState,
   type AdminSupportRequest,
   type PageQuery,
@@ -154,17 +155,29 @@ export async function listSupportRequests(
 }
 
 /**
+ * The staff app's support sign-in page, as a full address for the admin
+ * portal to show beside the code.
+ *
+ * @param webOrigin - The staff app's origin from configuration (WEB_ORIGIN), never from a request
+ * @returns `<origin>/support/sign-in`
+ */
+export function supportSignInUrl(webOrigin: string): string {
+  return new URL(SUPPORT_SIGN_IN_PATH, webOrigin).toString();
+}
+
+/**
  * Creates the one-time code that opens the session in the staff app. Only the
  * staff member who asked may open it, only while it is approved and not run out.
  *
  * @param issueHandoff - From platform/auth: stores the code's hash
- * @returns The code, shown once, and when it stops working
+ * @param change - The request, the staff member, the time and the staff app's configured origin
+ * @returns The code, shown once, when it stops working, and where to type it
  * @throws AppError not_found; forbidden for another staff member; conflict when not active
  */
 export async function openSupportSession(
   db: AdminTransaction,
   issueHandoff: SupportSessions['issueHandoff'],
-  change: SupportRequestChange & { staffId: string; now: Date },
+  change: SupportRequestChange & { staffId: string; now: Date; webOrigin: string },
 ): Promise<SupportHandoffCode> {
   const request = await loadRequest(db, change.organisationId, change.requestId);
   const logContext = { organisationId: change.organisationId, requestId: request.id };
@@ -184,6 +197,7 @@ export async function openSupportSession(
     requestId: request.id,
     code: issued.code,
     expiresAt: issued.expiresAt.toISOString(),
+    signInUrl: supportSignInUrl(change.webOrigin),
   };
 }
 

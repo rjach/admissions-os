@@ -22,6 +22,8 @@ import {
 
 export interface AdminSupportDependencies {
   clock: Clock;
+  /** The staff app's origin from configuration (WEB_ORIGIN): where support types the code. */
+  webOrigin: string;
   /** Issue the one-time code and end sessions. The admin client never reaches sessions. */
   supportSessions: Pick<SupportSessions, 'issueHandoff' | 'revokeForRequest'>;
 }
@@ -50,7 +52,7 @@ const requestCopy = (result: SupportRequestChange) => ({
  * @returns The routes, for routes.ts
  */
 export function adminSupportRoutes(dependencies: AdminSupportDependencies): RegisteredRoute[] {
-  const { clock, supportSessions } = dependencies;
+  const { clock, supportSessions, webOrigin } = dependencies;
 
   const listRoute = adminRoute({
     method: 'GET',
@@ -89,6 +91,7 @@ export function adminSupportRoutes(dependencies: AdminSupportDependencies): Regi
         requestId: params.requestId,
         staffId: actor.staffId,
         now: clock(),
+        webOrigin,
       }),
   });
 

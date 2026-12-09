@@ -128,6 +128,9 @@ export const SupportRequestChangeResultSchema = z.object({
  */
 export const SUPPORT_HANDOFF_CODE_SECONDS = 120;
 
+/** The staff app page where support types the code (`apps/web/src/routes/support/sign-in.tsx`). */
+export const SUPPORT_SIGN_IN_PATH = '/support/sign-in';
+
 /**
  * Shown once, to the person who asked for access, to type into the staff app.
  * It works once, for SUPPORT_HANDOFF_CODE_SECONDS. Never stored in clear, sent or logged.
@@ -137,6 +140,11 @@ export const SupportHandoffCodeSchema = z.object({
   requestId: z.string(),
   code: z.string(),
   expiresAt: z.string(),
+  /**
+   * Where to type the code: the staff app's origin from the API's
+   * configuration plus SUPPORT_SIGN_IN_PATH. Never built from the request.
+   */
+  signInUrl: z.string(),
 });
 
 // ---------- Staff app ----------

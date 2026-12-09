@@ -22,6 +22,7 @@ import {
   post,
   sessionCookieFrom,
   TestClock,
+  WEB_ORIGIN,
   type SignedIn,
 } from '../../test/auth-harness';
 
@@ -183,8 +184,9 @@ describe('a support session from request to end', () => {
     expect((await decide(tenantA, requestId, 'approve')).statusCode).toBe(200);
     const opened = await openCode(tenantA.orgId, requestId);
     expect(opened.statusCode, opened.body).toBe(200);
-    const { code } = opened.json<{ code: string }>();
+    const { code, signInUrl } = opened.json<{ code: string; signInUrl: string }>();
     expect(code).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+    expect(signInUrl).toBe(`${WEB_ORIGIN}/support/sign-in`);
 
     const started = await enterCode(code);
     expect(started.statusCode, started.body).toBe(200);
