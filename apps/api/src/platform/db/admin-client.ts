@@ -366,6 +366,16 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
       'endedBy',
     ),
   },
+  // Organisations' own export and deletion requests (docs/12-platform-admin.md, "Data
+  // requests"): status and dates, read only in Release 1. Never the export file's key or size,
+  // who asked or withdrew, or a failure code. A student's request (`DataRequest`) is student
+  // data and is not listed.
+  OrganisationDataRequest: {
+    operations: ops('findMany'),
+    readable: fields('id', 'orgId', 'kind', 'status', 'requestedAt', 'dueAt'),
+    filterable: fields('id', 'orgId', 'kind', 'status'),
+    writable: NOTHING,
+  },
   // Read only. Credentials, lockout, invite state and every staff change stay in
   // platform/admin-auth, which writes the change and its audit event together.
   PlatformStaff: {

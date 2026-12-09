@@ -377,6 +377,60 @@ describe('support access requests on the admin client', () => {
   });
 });
 
+describe('organisation data requests on the admin client', () => {
+  const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const listCall = {
+    where: { orgId: ORG, kind: 'deletion', status: 'requested', id: { lt: 'c' } },
+    orderBy: { id: 'desc' },
+    take: 26,
+    select: { id: true, orgId: true, kind: true, status: true, requestedAt: true, dueAt: true },
+  };
+
+  it('allows the list as the admin data requests service calls it', () => {
+    expect(() => assertAdminCall('OrganisationDataRequest', 'findMany', listCall)).not.toThrow();
+  });
+
+  it.each(['findUnique', 'findFirst', 'create', 'update', 'updateMany', 'delete', 'deleteMany'])(
+    'refuses OrganisationDataRequest.%s: the admin portal only reads the list',
+    (operation) => {
+      expect(() =>
+        assertAdminCall('OrganisationDataRequest', operation, { select: { id: true } }),
+      ).toThrow(/not allowed on the admin client/);
+    },
+  );
+
+  it.each([
+    'exportStorageKey',
+    'exportBytes',
+    'exportExpiresAt',
+    'requestedByMemberId',
+    'withdrawnByMemberId',
+    'failureCode',
+  ])('refuses reading %s', (field) => {
+    expect(() =>
+      assertAdminCall('OrganisationDataRequest', 'findMany', {
+        where: { orgId: ORG },
+        select: { id: true, [field]: true },
+      }),
+    ).toThrow(`the select names ${field}`);
+  });
+
+  it('refuses filtering on the export file', () => {
+    expect(() =>
+      assertAdminCall('OrganisationDataRequest', 'findMany', {
+        where: { exportStorageKey: { startsWith: 'org/' } },
+        select: { id: true },
+      }),
+    ).toThrow('the filter names exportStorageKey');
+  });
+
+  it('refuses a student’s data request, which is student data', () => {
+    expect(() =>
+      assertAdminCall('DataRequest', 'findMany', { select: { id: true, status: true } }),
+    ).toThrow(/not reachable from the admin portal/);
+  });
+});
+
 describe('our billing on the admin client', () => {
   const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 
