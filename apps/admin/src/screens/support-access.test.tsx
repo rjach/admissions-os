@@ -121,6 +121,7 @@ describe('support access tab', () => {
       }),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Open session' }));
+    expect(await screen.findByText(/It works once, for 2 minutes\./)).toBeInTheDocument();
     fill('Reason', 'Checking the checklist the owner asked about');
     press('Get code');
     expect(await screen.findByLabelText('One-time code')).toHaveTextContent(SYNTHETIC_CODE);

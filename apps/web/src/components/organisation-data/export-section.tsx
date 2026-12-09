@@ -1,4 +1,4 @@
-import { ORGANISATION_EXPORT_KEEP_DAYS } from '@aos/shared';
+import { ORGANISATION_EXPORT_KEEP_DAYS, ORGANISATION_EXPORT_LINK_SECONDS } from '@aos/shared';
 import { Button, ConfirmDialog, FormMessage, Section, toast } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HardDriveDownload } from 'lucide-react';
@@ -27,6 +27,10 @@ const EXCLUDED = [
   'Admissions OS’s own billing records and internal notes. Your plan, invoices and payments are on the billing page.',
   'Admissions OS’s background work queue, and which person at Admissions OS asked for support access.',
 ];
+
+const SECONDS_PER_MINUTE = 60;
+/** The API's link lifetime, said in minutes. */
+const LINK_MINUTES = Math.round(ORGANISATION_EXPORT_LINK_SECONDS / SECONDS_PER_MINUTE);
 
 function exportFailureText(error: unknown): string {
   const restriction = restrictionMessage(error);
@@ -83,7 +87,7 @@ export function ExportSection({
         <FactList heading="What it contains" items={INCLUDED} />
         <FactList heading="What it leaves out" items={EXCLUDED} />
         <p className="text-[13px] leading-snug">
-          {`Asking for the export and each download are recorded in your audit log. Each download link works for 5 minutes. The file is deleted ${String(ORGANISATION_EXPORT_KEEP_DAYS)} days after it is ready.`}
+          {`Asking for the export and each download are recorded in your audit log. Each download link works for ${String(LINK_MINUTES)} minutes. The file is deleted ${String(ORGANISATION_EXPORT_KEEP_DAYS)} days after it is ready.`}
         </p>
         {canRequest ? (
           <div>

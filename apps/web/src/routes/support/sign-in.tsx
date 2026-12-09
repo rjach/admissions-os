@@ -1,3 +1,4 @@
+import { SUPPORT_HANDOFF_CODE_SECONDS } from '@aos/shared';
 import { AuthLayout, Button, Field, FormMessage, Input } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -16,6 +17,9 @@ export const Route = createFileRoute('/support/sign-in')({
 
 const CODE_FORMAT_ERROR = 'Enter the 12-letter code as shown, such as ABCD-EFGH-JKMN.';
 const CODE_MAX_LENGTH = 16;
+const SECONDS_PER_MINUTE = 60;
+/** The API's code lifetime, said in minutes. */
+const CODE_MINUTES = Math.round(SUPPORT_HANDOFF_CODE_SECONDS / SECONDS_PER_MINUTE);
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'unauthenticated') {
@@ -59,7 +63,7 @@ function SupportSignInScreen() {
   return (
     <AuthLayout
       title="Support sign-in"
-      description="For Admissions OS support staff. Enter the one-time code from the admin portal. It works once, for two minutes."
+      description={`For Admissions OS support staff. Enter the one-time code from the admin portal. It works once, for ${String(CODE_MINUTES)} minutes.`}
       footer="A support session can only read, and every page it opens is recorded in the organisation’s audit log."
     >
       <form noValidate onSubmit={handleSubmit} className="grid gap-4">

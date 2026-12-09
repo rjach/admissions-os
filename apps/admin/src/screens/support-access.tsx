@@ -28,7 +28,7 @@ import { FormError, issueFor } from '@/components/form-error';
 import { LoadMore } from '@/components/load-more';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState, NoRecordsState } from '@/components/states';
-import { SupportCode } from '@/components/support-code';
+import { CODE_LIFETIME_MINUTES, SupportCode } from '@/components/support-code';
 import { TenantPage } from '@/components/tenant-page';
 import { adminKeys } from '@/lib/admin-api';
 import { useAdminSession } from '@/lib/admin-session';
@@ -235,8 +235,7 @@ function OpenSessionDialog({
             <DialogHeader>
               <DialogTitle>Open a support session</DialogTitle>
               <DialogDescription>
-                You get a code to type into the staff app. It works once, for two minutes. Opening
-                again replaces it.
+                {`You get a code to type into the staff app. It works once, for ${String(CODE_LIFETIME_MINUTES)} minutes. Opening again replaces it.`}
               </DialogDescription>
             </DialogHeader>
             <ReasonField

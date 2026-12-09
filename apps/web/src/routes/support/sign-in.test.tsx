@@ -33,6 +33,14 @@ describe('support sign-in', () => {
     ).toBeInTheDocument();
   });
 
+  it('says how long a code works, from the lifetime the API uses', async () => {
+    fakeApi({});
+    renderApp('/support/sign-in');
+    expect(
+      await screen.findByText(/It works once, for 2 minutes\./, {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+  });
+
   it.each(['ABCD-EFGH', 'ABCD-EFGH-JKM0', 'not a code'])(
     'refuses %s without asking the API',
     async (code) => {

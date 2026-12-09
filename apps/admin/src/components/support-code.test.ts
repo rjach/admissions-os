@@ -1,3 +1,4 @@
+import { SUPPORT_HANDOFF_CODE_SECONDS } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
 import { codeDeadline, formatCountdown } from './support-code';
 
@@ -8,8 +9,10 @@ describe('codeDeadline', () => {
     expect(codeDeadline('2026-12-10T08:01:30.000Z', receivedAt)).toBe(receivedAt + 90_000);
   });
 
-  it('never counts longer than two minutes, whatever the clocks say', () => {
-    expect(codeDeadline('2026-12-10T08:10:00.000Z', receivedAt)).toBe(receivedAt + 120_000);
+  it('never counts longer than the shared code lifetime, whatever the clocks say', () => {
+    expect(codeDeadline('2026-12-10T08:10:00.000Z', receivedAt)).toBe(
+      receivedAt + SUPPORT_HANDOFF_CODE_SECONDS * 1000,
+    );
   });
 
   it('treats an expiry already past as run out', () => {

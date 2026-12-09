@@ -1,20 +1,22 @@
 import { Button, toast } from '@aos/ui';
-import type { SupportHandoffCode } from '@aos/shared';
+import { SUPPORT_HANDOFF_CODE_SECONDS, type SupportHandoffCode } from '@aos/shared';
 import { Check, Copy, KeyRound, TimerOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-/** The API says two minutes; never count longer than that, whatever this computer's clock says. */
-const CODE_LIFETIME_MS = 2 * 60 * 1000;
 const TICK_MS = 1000;
 const SECONDS_PER_MINUTE = 60;
 const MS_PER_SECOND = 1000;
+/** The API's code lifetime; never count longer than that, whatever this computer's clock says. */
+const CODE_LIFETIME_MS = SUPPORT_HANDOFF_CODE_SECONDS * MS_PER_SECOND;
+/** The same lifetime, said in minutes. */
+export const CODE_LIFETIME_MINUTES = Math.round(SUPPORT_HANDOFF_CODE_SECONDS / SECONDS_PER_MINUTE);
 
 /** Where support types the code: a path on the staff app (see the report on its origin). */
 export const SUPPORT_SIGN_IN_PATH = '/support/sign-in';
 
 /**
  * When the code stops working, on this computer's clock: the API's expiry,
- * capped at two minutes from when the answer arrived.
+ * capped at the shared code lifetime from when the answer arrived.
  */
 export function codeDeadline(expiresAt: string, receivedAt: number): number {
   const untilExpiry = Math.max(0, Date.parse(expiresAt) - receivedAt);
