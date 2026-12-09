@@ -1,5 +1,6 @@
-import { RETENTION_SCHEDULE } from '@aos/shared';
+import { ORGANISATION_EXPORT_LINK_SECONDS, RETENTION_SCHEDULE } from '@aos/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { MAX_DOWNLOAD_LINK_SECONDS } from '../../platform/storage/storage';
 import { createFakeStorage } from '../../test/fake-storage';
 import { auditActionsOf } from '../../test/fake-tenant';
 import {
@@ -408,6 +409,15 @@ describe('POST /organisation-data-requests/:requestId/download', () => {
       expect.objectContaining({ alert: 'bulk_export', event: 'organisation.export_download' }),
       'bulk export',
     );
+  });
+
+  it('gives a link as long as the shared lifetime the staff app states, within storage’s cap', async () => {
+    const fake = withExport(fakeWithMember());
+    const { response } = download(fake);
+    expect((await response).json()).toMatchObject({
+      expiresInSeconds: ORGANISATION_EXPORT_LINK_SECONDS,
+    });
+    expect(ORGANISATION_EXPORT_LINK_SECONDS).toBeLessThanOrEqual(MAX_DOWNLOAD_LINK_SECONDS);
   });
 
   it.each([

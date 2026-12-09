@@ -1,5 +1,10 @@
 import { randomInt } from 'node:crypto';
-import { SUPPORT_CODE_ALPHABET, SUPPORT_CODE_GROUP_LENGTH, SUPPORT_CODE_GROUPS } from '@aos/shared';
+import {
+  SUPPORT_CODE_ALPHABET,
+  SUPPORT_CODE_GROUP_LENGTH,
+  SUPPORT_CODE_GROUPS,
+  SUPPORT_HANDOFF_CODE_SECONDS,
+} from '@aos/shared';
 import { PLATFORM_SUPPORT_ACTOR_ID, recordSupportAudit } from '../audit/audit';
 import type { Database, GlobalDb } from '../db/database';
 import { AppError } from '../errors';
@@ -28,9 +33,9 @@ import { createToken, hashToken, tokenHashesMatch } from './tokens';
  * row cannot be used as a session until the code turns it into one.
  */
 
-const MINUTE_MS = 60_000;
-/** How long a handoff code works after the admin portal shows it. */
-export const SUPPORT_HANDOFF_LIFETIME_MS = 2 * MINUTE_MS;
+const SECOND_MS = 1000;
+/** How long a handoff code works after the admin portal shows it. Shared with both apps. */
+export const SUPPORT_HANDOFF_LIFETIME_MS = SUPPORT_HANDOFF_CODE_SECONDS * SECOND_MS;
 /** Wrong codes a handoff takes before it stops working. Same limit as sign-in. */
 export const MAX_HANDOFF_ATTEMPTS = MAX_FAILED_ATTEMPTS;
 const SELECTOR_LENGTH = SUPPORT_CODE_GROUP_LENGTH;

@@ -3,6 +3,7 @@ import {
   isOrganisationDataRequestOverdue,
   OPEN_ORGANISATION_DATA_REQUEST_STATUSES,
   ORGANISATION_DATA_REQUEST_DUE_DAYS,
+  ORGANISATION_EXPORT_LINK_SECONDS,
   type OrganisationDataRequest,
   type OrganisationDataRequestKind,
   type OrganisationDataRequestStatus,
@@ -14,7 +15,7 @@ import type { StaffSessionActor } from '../../platform/auth/session';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
 import { enqueueJob } from '../../platform/jobs';
-import { MAX_DOWNLOAD_LINK_SECONDS, type DocumentStorage } from '../../platform/storage/storage';
+import type { DocumentStorage } from '../../platform/storage/storage';
 import { findActorMemberId, loadMemberNames, memberRef } from '../members';
 import { assertIdCursor } from '../students';
 import { ORGANISATION_EXPORT_JOB } from './organisation-data-job-kinds';
@@ -191,7 +192,8 @@ async function loadRequest(db: TenantTransaction, requestId: string) {
 }
 
 /**
- * A link to a ready export, valid for at most 300 seconds. The route audits
+ * A link to a ready export, valid for ORGANISATION_EXPORT_LINK_SECONDS
+ * (storage refuses anything over its 300-second cap). The route audits
  * every link it gives.
  *
  * @param db - The tenant client in the route's transaction
@@ -216,9 +218,9 @@ export async function createOrganisationExportLink(
   const url = storage.createExportDownloadUrl({
     orgId: actor.orgId,
     storageKey: stored.exportStorageKey,
-    ttlSeconds: MAX_DOWNLOAD_LINK_SECONDS,
+    ttlSeconds: ORGANISATION_EXPORT_LINK_SECONDS,
   });
-  return { requestId: stored.id, url, expiresInSeconds: MAX_DOWNLOAD_LINK_SECONDS };
+  return { requestId: stored.id, url, expiresInSeconds: ORGANISATION_EXPORT_LINK_SECONDS };
 }
 
 /**

@@ -223,7 +223,14 @@ export const OrganisationDataRequestPageSchema = z.object({
 
 export const OrganisationDataRequestChangeResultSchema = z.object({ requestId: z.string() });
 
-/** A link to the export file. It works once for a few minutes; never store or send it. */
+/**
+ * How long a link to the export file works. The API asks storage for a link
+ * of this length (storage caps every link at 300 seconds); the staff app says
+ * it from this. Change it here only.
+ */
+export const ORGANISATION_EXPORT_LINK_SECONDS = 300;
+
+/** A link to the export file. It works for ORGANISATION_EXPORT_LINK_SECONDS; never store or send it. */
 export const OrganisationExportLinkSchema = z.object({
   requestId: z.string(),
   url: z.string(),

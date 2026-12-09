@@ -122,8 +122,15 @@ export const SupportRequestChangeResultSchema = z.object({
 });
 
 /**
+ * How long a one-time support code works after the admin portal shows it.
+ * The API sets the expiry from this; the admin portal's countdown and the
+ * staff app's sign-in page say it from this. Change it here only.
+ */
+export const SUPPORT_HANDOFF_CODE_SECONDS = 120;
+
+/**
  * Shown once, to the person who asked for access, to type into the staff app.
- * It works once, for two minutes. Never stored in clear, sent or logged.
+ * It works once, for SUPPORT_HANDOFF_CODE_SECONDS. Never stored in clear, sent or logged.
  */
 export const SupportHandoffCodeSchema = z.object({
   organisationId: z.string(),
