@@ -677,3 +677,16 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Student profiles (`StudentProfile`), with the sealed visa history | With the student record | Delete with the student record. Not enforced until the retention service exists |
 | Portal messages (`PortalMessage`) | With the student record | Delete with the student record. Not enforced until the retention service exists |
 | Correction and deletion requests (`DataRequest`), decided ones included | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |
+
+## Built: suspension (Release 1, area 11, 9 December 2026)
+
+No new model or field. `Organisation.status` (`active`, `suspended`) existed and is now enforced and written:
+
+- The admin client (`platform/db/admin-client.ts`) may `update` `Organisation` and write `status`, by ID only.
+- The staff session resolver reads `status` on every request; the route pipeline refuses changes by a suspended organisation (`12-platform-admin.md`, "Suspension").
+- `GET /auth/session` adds `organisationStatus`.
+
+| Route | Permission | Audit |
+|---|---|---|
+| `POST /admin/tenants/:organisationId/suspend` | admin `tenant.suspend` | admin `tenant.suspend` with the reason; tenant copy `tenant.suspend` as `platform_support` |
+| `POST /admin/tenants/:organisationId/restore` | admin `tenant.suspend` | admin `tenant.restore` with the reason; tenant copy `tenant.restore` as `platform_support` |

@@ -48,6 +48,21 @@ Reading student data needs a support session: requested by us with a reason, app
 
 Suspending never deletes. A suspended tenant can sign in, read, export everything and pay; they cannot add students, upload or send. Students keep access to their own portal for downloads. Deletion happens only through the retention schedule or a data request.
 
+As built (Release 1, area 11, 9 December 2026):
+
+- **Who.** `POST /admin/tenants/:organisationId/suspend` and `/restore`, permission `tenant.suspend`: platform owner and finance. Support and pack editors cannot. Each needs a reason (5 to 500 characters), writes an admin audit event (`tenant.suspend` or `tenant.restore`) and a copy in the tenant's audit log as "Admissions OS support". Suspending a suspended organisation, or restoring an active one, answers `conflict`.
+- **When it takes effect.** On the tenant's next request. The staff session reads the organisation's status on every request; sessions are not ended, so staff stay signed in.
+- **Staff app.** Every read (`GET`) works. Every other request answers `organisation_suspended` (HTTP 403) with "Your organisation's account is suspended. You can read and export your records. Contact Admissions OS to restore it.", except routes marked as allowed while suspended:
+  - reads sent as `POST`: student, lead, fee and inbox searches; reveals of sealed or sensitive fields; document and compliance file download links; the audit log, compliance report and fee ledger exports; marking a conversation read;
+  - switching to another organisation (`POST /auth/switch-organisation`);
+  - deciding a student's data request (`POST /data-requests/:dataRequestId/decide`);
+  - removing access: deactivating a member, disabling a student's portal account, recording a contact's opt-out, disconnecting WhatsApp.
+  Sign-in, two-factor and sign-out are public routes and are not affected. Billing and the full export are not built yet; they will be marked when they are.
+- **`GET /auth/session`** returns `organisationStatus` (`active` or `suspended`) so the staff app can say so.
+- **Student portal.** Reads and downloads work. Profile edits, uploads, signing an agreement and messages answer `organisation_suspended`. Giving, changing and withdrawing consent, data requests, complaints and the portal language still work.
+- **Jobs.** The job runner polls only active organisations, so no job of a suspended organisation runs: nothing is sent to WhatsApp, no upload is checked, no daily compliance run. A job already running when the suspension lands finishes. Queued jobs, including queued WhatsApp sends, run after a restore.
+- **WhatsApp webhook.** Events for a suspended organisation are answered and dropped (`08-security-soc2.md`, W2).
+
 ## Admin roles
 
 | Role | Can |
