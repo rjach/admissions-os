@@ -25,6 +25,7 @@ import {
   unconfiguredStorage,
 } from './platform/storage/cloudinary-storage';
 import { createAiGatewayDeps } from './modules/ai';
+import { billingJobs, createDodoSetup, createPlanLookup } from './modules/billing';
 import { complianceJobs, complianceRecurringJobs } from './modules/compliance';
 import { documentJobs } from './modules/documents';
 import { createWhatsAppSetup, messagingJobs } from './modules/messaging';
@@ -110,6 +111,18 @@ async function main(): Promise<void> {
   // WhatsApp: the fake outside production by default; off in production unless set to meta.
   const whatsApp = createWhatsAppSetup(env, fetch);
   logger.info({ whatsAppMode: whatsApp.mode }, 'whatsapp configured');
+  // Dodo: the fake outside production by default; off in production until its keys are set.
+  const dodo = createDodoSetup(env, fetch);
+  logger.info({ dodoMode: dodo.mode }, 'dodo configured');
+  // Required in production (config/env.ts); synthetic values elsewhere.
+  const seller =
+    env.PLATFORM_SELLER_NAME && env.PLATFORM_SELLER_PAN && env.PLATFORM_SELLER_ADDRESS
+      ? {
+          name: env.PLATFORM_SELLER_NAME,
+          panNumber: env.PLATFORM_SELLER_PAN,
+          address: env.PLATFORM_SELLER_ADDRESS,
+        }
+      : null;
   const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const jobRunner = createJobRunner(
     {
@@ -124,6 +137,11 @@ async function main(): Promise<void> {
         }),
         ...complianceJobs({ storage, scan, logger }),
         ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
+        ...billingJobs({
+          setup: dodo,
+          findPlan: createPlanLookup(db.global),
+          directory: db.directory,
+        }),
       ]),
       recurring: complianceRecurringJobs,
       logger,
@@ -149,6 +167,7 @@ async function main(): Promise<void> {
     checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
     whatsApp,
+    billing: { dodo, seller },
     ...(adminAccounts ? { adminAccounts } : {}),
     portal: {
       origin: env.PORTAL_ORIGIN,

@@ -9,6 +9,13 @@ import { adminTenantRoutes } from './modules/admin-tenants';
 import { applicationRoutes } from './modules/applications';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
+import {
+  adminInvoiceRoutes,
+  billingRoutes,
+  createPlanLookup,
+  dodoWebhookRoutes,
+  type DodoSetup,
+} from './modules/billing';
 import { complianceRoutes } from './modules/compliance';
 import { agreementRoutes, documentRoutes } from './modules/documents';
 import { feeRoutes } from './modules/fees';
@@ -38,6 +45,7 @@ import type { RegisteredRoute } from './platform/http/route';
 import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
 import type { UploadCheckDependencies } from './platform/storage/check-upload';
 import type { DocumentStorage } from './platform/storage/storage';
+import type { BillingParty } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 
 export interface RouteListDependencies extends StaffAuthDependencies {
@@ -62,7 +70,17 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   portal?: StudentPortalSetup;
   /** WhatsApp (area 9). Absent: off, as in production without WHATSAPP_MODE. */
   whatsApp?: WhatsAppSetup;
+  /** Our billing (area 11). Absent: Dodo off and no seller details, so issuing is refused. */
+  billing?: BillingSetup;
 }
+
+export interface BillingSetup {
+  dodo: DodoSetup;
+  /** Our own details for invoices, from configuration. Null: issuing an invoice is refused. */
+  seller: BillingParty | null;
+}
+
+const BILLING_OFF: BillingSetup = { dodo: { mode: 'off' }, seller: null };
 
 export interface StudentPortalSetup {
   /** PORTAL_ORIGIN. Invite links point at it. Undefined: staff cannot invite students. */
@@ -110,6 +128,11 @@ function adminPortalRoutes(
       }),
     }),
     ...adminBillingRoutes({ clock: dependencies.clock }),
+    ...adminInvoiceRoutes({
+      clock: dependencies.clock,
+      packs: dependencies.packs,
+      seller: (dependencies.billing ?? BILLING_OFF).seller,
+    }),
     ...adminFlagRoutes(),
     ...adminSupportRoutes({ clock: dependencies.clock, supportSessions }),
     ...adminAuditRoutes(),
@@ -130,6 +153,9 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
   const supportSessions = createSupportSessions(dependencies);
   const { adminAccounts, clock } = dependencies;
   const fieldKey = deriveFieldKey(dependencies.encryptionKey);
+  const billing = dependencies.billing ?? BILLING_OFF;
+  // Plans are global: the module gets a lookup, never the global client.
+  const findPlan = createPlanLookup(dependencies.db.global);
   return [
     healthRoute,
     readyRoute(() => dependencies.db.ping()),
@@ -171,6 +197,8 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       portalOrigin: dependencies.portal?.origin,
       ai: dependencies.ai,
     }),
+    ...billingRoutes({ clock, findPlan, dodo: billing.dodo }),
+    ...dodoWebhookRoutes({ setup: billing.dodo, clock }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),
   ];

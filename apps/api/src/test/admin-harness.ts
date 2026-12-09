@@ -14,7 +14,7 @@ import { totpAt } from '../platform/auth/totp';
 import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
-import { createRoutes } from '../routes';
+import { createRoutes, type BillingSetup } from '../routes';
 import {
   documentTestDependencies,
   base32Decode,
@@ -31,7 +31,7 @@ export const FROM_ADMIN = { origin: ADMIN_ORIGIN };
 export async function buildAdminApp(
   db: Database,
   clock: TestClock,
-  options: { logger?: Logger } = {},
+  options: { logger?: Logger; billing?: BillingSetup } = {},
 ): Promise<FastifyInstance> {
   const encryptionKey = randomBytes(32);
   const checkPasswordBreached = () => Promise.resolve(false);
@@ -58,6 +58,7 @@ export async function buildAdminApp(
       checkPasswordBreached,
       webOrigin: WEB_ORIGIN,
       adminAccounts,
+      ...(options.billing ? { billing: options.billing } : {}),
     }),
   });
 }
