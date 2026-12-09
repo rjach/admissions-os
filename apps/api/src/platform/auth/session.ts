@@ -1,3 +1,4 @@
+import type { OrganisationStatus } from '@aos/shared';
 import type { FastifyRequest } from 'fastify';
 import type { Actor } from '../context';
 import type { Database, GlobalDb } from '../db/database';
@@ -6,11 +7,19 @@ import { readSessionToken } from './session-cookie';
 import { createToken, hashToken } from './tokens';
 
 /**
+ * A signed-in member of staff, with the status of the organisation they act
+ * in. The route pipeline refuses changes when it is `suspended`.
+ */
+export interface StaffSessionActor extends Actor {
+  organisationStatus: OrganisationStatus;
+}
+
+/**
  * Turns a request into the person acting, or null when nobody is signed in.
  * The organisation and role come from the server-side session and membership,
  * never from anything the client sends.
  */
-export type SessionResolver = (request: FastifyRequest) => Promise<Actor | null>;
+export type SessionResolver = (request: FastifyRequest) => Promise<StaffSessionActor | null>;
 
 /** The current time. Passed in so tests can control it. */
 export type Clock = () => Date;
@@ -151,7 +160,9 @@ export async function revokeSessionsInOrganisation(
  * Builds the resolver the route pipeline calls on every tenant request. A
  * request acts as someone only when the session is live, two-factor is done,
  * and the membership in the session's organisation is active right now, so a
- * deactivation or role change takes effect on the next request.
+ * deactivation or role change takes effect on the next request. The
+ * organisation's status is read on every request too, so a suspension or a
+ * restore also takes effect on the next request.
  *
  * @param db - Both database clients
  * @param clock - The current time
@@ -168,13 +179,16 @@ export function createSessionResolver(
     const session = await findUsableSession(db.global, token, now);
     if (!session?.twoFactorVerifiedAt) return null;
 
-    const membership = await findActiveMembership(
-      db,
-      session.activeOrgId,
-      session.userId,
-      request.id,
-    );
-    if (!membership) return null;
+    // Membership is a tenant model with no relation to Organisation, so the
+    // status is a second read. Both run at once to keep the request short.
+    const [membership, organisation] = await Promise.all([
+      findActiveMembership(db, session.activeOrgId, session.userId, request.id),
+      db.global.organisation.findUnique({
+        where: { id: session.activeOrgId },
+        select: { status: true },
+      }),
+    ]);
+    if (!membership || !organisation) return null;
 
     if (now.getTime() - session.lastSeenAt.getTime() > LAST_SEEN_RESOLUTION_MS) {
       await db.global.session.update({
@@ -188,6 +202,7 @@ export function createSessionResolver(
       orgId: session.activeOrgId,
       role: membership.role,
       branchIds: membership.branchIds,
+      organisationStatus: organisation.status,
     };
   };
 }

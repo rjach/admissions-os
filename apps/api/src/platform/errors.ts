@@ -16,6 +16,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   whatsapp_not_linked_to_student: 409,
   portal_account_missing: 409,
   ai_consent_missing: 409,
+  organisation_suspended: 403,
   internal: 500,
 };
 

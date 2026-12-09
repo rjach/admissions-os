@@ -14,6 +14,7 @@ import {
   type TestMember,
   type TestOrganisation,
 } from '../../test/tenant-harness';
+import { sessionOf } from '../../test/session-actor';
 import { CONSENT_NOTICE } from '../consent';
 import { REPLY_TASK_TITLE } from './portal-messages.service';
 
@@ -225,7 +226,7 @@ let ofB: PortalStudent;
 beforeAll(async () => {
   db = createDatabase(inject('databaseUrl'));
   app = await buildAuthApp(db, clock, {
-    resolveSession: () => Promise.resolve(staff),
+    resolveSession: () => Promise.resolve(sessionOf(staff)),
     portal: { origin: 'http://localhost:5175', secureCookies: false, sendCode: codes.sender },
   });
   orgA = await createTestOrganisation(db, 'portal-records-a');

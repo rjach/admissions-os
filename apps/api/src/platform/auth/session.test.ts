@@ -27,19 +27,24 @@ function storedSession(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function fakeDatabase(session: unknown, membership: unknown) {
+function fakeDatabase(
+  session: unknown,
+  membership: unknown,
+  organisation: unknown = { status: 'active' },
+) {
   const membershipOrgSeen: (string | undefined)[] = [];
   const findUnique = vi.fn().mockResolvedValue(session);
   const update = vi.fn().mockResolvedValue({});
+  const findOrganisation = vi.fn().mockResolvedValue(organisation);
   const findFirst = vi.fn(() => {
     membershipOrgSeen.push(currentContext()?.actor?.orgId);
     return Promise.resolve(membership);
   });
   const db = {
-    global: { session: { findUnique, update } },
+    global: { session: { findUnique, update }, organisation: { findUnique: findOrganisation } },
     tenant: { membership: { findFirst } },
   } as unknown as Database;
-  return { db, findUnique, update, findFirst, membershipOrgSeen };
+  return { db, findUnique, update, findFirst, findOrganisation, membershipOrgSeen };
 }
 
 const activeMembership = { role: 'counsellor', branchIds: ['dddddddddddddddddddddddd'] };
@@ -62,6 +67,7 @@ describe('createSessionResolver', () => {
       orgId: ORG,
       role: 'counsellor',
       branchIds: ['dddddddddddddddddddddddd'],
+      organisationStatus: 'active',
     });
     expect(findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { tokenHash: hashToken(TOKEN) } }),
@@ -94,13 +100,34 @@ describe('createSessionResolver', () => {
     ['idle for 12 hours', { lastSeenAt: new Date(NOW.getTime() - STAFF_IDLE_TIMEOUT_MS) }],
     ['waiting for two-factor', { twoFactorVerifiedAt: null }],
   ])('returns nobody for a session %s', async (_case, overrides) => {
-    const { db, findFirst } = fakeDatabase(storedSession(overrides), activeMembership);
+    const { db, findFirst, findOrganisation } = fakeDatabase(
+      storedSession(overrides),
+      activeMembership,
+    );
     expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
     expect(findFirst).not.toHaveBeenCalled();
+    expect(findOrganisation).not.toHaveBeenCalled();
   });
 
   it('returns nobody when the membership is no longer active', async () => {
     const { db } = fakeDatabase(storedSession(), null);
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
+  });
+
+  it('carries the status of the session organisation, read by its ID', async () => {
+    const { db, findOrganisation } = fakeDatabase(storedSession(), activeMembership, {
+      status: 'suspended',
+    });
+    const actor = await createSessionResolver(db, clock, false)(requestWith(TOKEN));
+    expect(actor).toMatchObject({ orgId: ORG, organisationStatus: 'suspended' });
+    expect(findOrganisation).toHaveBeenCalledWith({
+      where: { id: ORG },
+      select: { status: true },
+    });
+  });
+
+  it('returns nobody when the session organisation no longer exists', async () => {
+    const { db } = fakeDatabase(storedSession(), activeMembership, null);
     expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
   });
 

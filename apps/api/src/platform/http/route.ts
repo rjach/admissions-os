@@ -1,4 +1,10 @@
-import { can, type Action, type FieldIssue } from '@aos/shared';
+import {
+  can,
+  ORGANISATION_SUSPENDED_MESSAGE,
+  type Action,
+  type FieldIssue,
+  type OrganisationStatus,
+} from '@aos/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse, safeParse, type $ZodType } from 'zod/v4/core';
 import { recordAudit } from '../audit/audit';
@@ -14,9 +20,9 @@ import { AppError } from '../errors';
  * `publicRoute`; there is no other way to add one. That is what makes the
  * order below impossible to skip:
  *
- *   authenticate -> authorise -> validate input -> run inside the tenant
- *   context (and a transaction, with the audit event, for changes) ->
- *   validate output
+ *   authenticate -> authorise -> refuse a change by a suspended organisation
+ *   -> validate input -> run inside the tenant context (and a transaction,
+ *   with the audit event, for changes) -> validate output
  *
  * See .claude/rules/security.md.
  */
@@ -28,7 +34,7 @@ import { AppError } from '../errors';
  */
 type Schema<TValue> = $ZodType<TValue>;
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const READ_METHOD: HttpMethod = 'GET';
 
 /**
@@ -96,6 +102,13 @@ interface TenantRouteDefinition<TBody, TQuery, TParams, TOutput> {
     action: string;
     resource: (output: TOutput) => { type: string; id: string };
   };
+  /**
+   * A change a suspended organisation may still make: leaving it, reading or
+   * exporting through a POST, answering a data request, removing access.
+   * Every other change is refused with `organisation_suspended`. Reads are
+   * always open, so a GET may not set this.
+   */
+  allowedWhileSuspended?: true;
   handler: (context: TenantHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
@@ -123,6 +136,39 @@ function assertNotAdminPath(method: string, url: string): void {
       `Route ${method} ${url} is under ${ADMIN_PATH_PREFIX}/, which only adminRoute may use.`,
     );
   }
+}
+
+/**
+ * Refuses at start-up a read marked as allowed while suspended. Reads are
+ * always open, and the mark on a read would only hide that it means nothing.
+ */
+export function assertSuspensionMarkOnChange(
+  method: HttpMethod,
+  url: string,
+  allowedWhileSuspended: true | undefined,
+): void {
+  if (method === READ_METHOD && allowedWhileSuspended) {
+    throw new Error(
+      `Route ${method} ${url} is a read: reads are always open, so it cannot set allowedWhileSuspended.`,
+    );
+  }
+}
+
+/**
+ * Refuses a change by a suspended organisation unless the route allows it.
+ * Shared with the portal pipeline so both refuse with the same code and words.
+ *
+ * @throws AppError organisation_suspended
+ */
+export function assertChangeAllowed(
+  method: HttpMethod,
+  organisationStatus: OrganisationStatus,
+  allowedWhileSuspended: true | undefined,
+  logContext: Record<string, string>,
+): void {
+  if (method === READ_METHOD || allowedWhileSuspended) return;
+  if (organisationStatus === 'active') return;
+  throw new AppError('organisation_suspended', ORGANISATION_SUSPENDED_MESSAGE, { logContext });
 }
 
 function parsePart<TValue>(
@@ -171,6 +217,7 @@ export function tenantRoute<
   TOutput = unknown,
 >(definition: TenantRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
   assertNotAdminPath(definition.method, definition.url);
+  assertSuspensionMarkOnChange(definition.method, definition.url, definition.allowedWhileSuspended);
   const changesData = definition.method !== READ_METHOD;
   if (changesData && !definition.audit) {
     throw new Error(
@@ -190,6 +237,12 @@ export function tenantRoute<
             logContext: { action: definition.action, userId: actor.userId },
           });
         }
+        assertChangeAllowed(
+          definition.method,
+          actor.organisationStatus,
+          definition.allowedWhileSuspended,
+          { action: definition.action, orgId: actor.orgId },
+        );
         const input = parseInput(definition.input, request);
         const requestId = request.id;
         const shared = {

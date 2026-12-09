@@ -5,6 +5,7 @@ import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
 import type { RegisteredRoute } from '../platform/http/route';
 import { createLogger } from '../platform/logger';
+import { sessionOf } from './session-actor';
 
 export const TEST_WEB_ORIGIN = 'http://localhost:5173';
 /** Changes are accepted only from the web app's origin. */
@@ -67,7 +68,7 @@ export function appWith(
     env: { WEB_ORIGIN: TEST_WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
-    resolveSession: () => Promise.resolve(actor),
+    resolveSession: () => Promise.resolve(sessionOf(actor)),
     routes,
   });
 }

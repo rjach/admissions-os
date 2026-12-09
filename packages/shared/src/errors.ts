@@ -28,10 +28,17 @@ export const ERROR_CODES = [
   'portal_account_missing',
   // AI suggestions need the student's current consent to AI reading and sending data abroad.
   'ai_consent_missing',
+  // The organisation is suspended by Admissions OS: reads, exports and the routes marked as
+  // allowed while suspended still work; every other change is refused.
+  'organisation_suspended',
   'internal',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/** The safe message sent with `organisation_suspended`, by the staff app and the portal alike. */
+export const ORGANISATION_SUSPENDED_MESSAGE =
+  "Your organisation's account is suspended. You can read and export your records. Contact Admissions OS to restore it.";
 
 /** One rejected input field. Carries the path and the reason, never the value. */
 export const FieldIssueSchema = z.object({

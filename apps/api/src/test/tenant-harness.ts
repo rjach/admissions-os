@@ -20,6 +20,7 @@ import {
   uniqueSuffix,
 } from './auth-harness';
 import { createFakeStorage, fakeScanner, type FakeStorage } from './fake-storage';
+import { sessionOf } from './session-actor';
 
 /**
  * Organisations with members, on the real database, and the real app with a
@@ -147,7 +148,7 @@ export async function buildSessionApp(
   const jobFaults: unknown[] = [];
   const app = await buildAuthApp(db, clock, {
     storage: storage.storage,
-    resolveSession: () => Promise.resolve(current),
+    resolveSession: () => Promise.resolve(sessionOf(current)),
     logger,
     encryptionKey,
     ...(options.ai ? { ai: options.ai } : {}),

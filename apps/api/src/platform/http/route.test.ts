@@ -1,8 +1,8 @@
 import type { Role } from '@aos/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import type { SessionResolver } from '../auth/session';
-import { currentContext, type Actor } from '../context';
+import type { SessionResolver, StaffSessionActor } from '../auth/session';
+import { currentContext } from '../context';
 import type { Database } from '../db/database';
 import { AppError } from '../errors';
 import { createLogger } from '../logger';
@@ -16,8 +16,17 @@ const WEB_ORIGIN = 'http://localhost:5173';
 // Changes are accepted only from the web app's origin (see csrf.test.ts).
 const FROM_WEB_APP = { origin: WEB_ORIGIN };
 
-function actorWithRole(role: Role): Actor {
-  return { userId: 'cccccccccccccccccccccccc', orgId: ORG_A, role, branchIds: [] };
+function actorWithRole(
+  role: Role,
+  organisationStatus: StaffSessionActor['organisationStatus'] = 'active',
+): StaffSessionActor {
+  return {
+    userId: 'cccccccccccccccccccccccc',
+    orgId: ORG_A,
+    role,
+    branchIds: [],
+    organisationStatus,
+  };
 }
 
 /** A stand-in database that records audit writes and runs transactions inline. */
@@ -37,7 +46,7 @@ function fakeDatabase() {
   return { db, auditCreate, runTransaction: tenant.$transaction };
 }
 
-async function appWith(routes: RegisteredRoute[], actor: Actor | null, db: Database) {
+async function appWith(routes: RegisteredRoute[], actor: StaffSessionActor | null, db: Database) {
   const resolveSession: SessionResolver = () => Promise.resolve(actor);
   return buildApp({
     env: { WEB_ORIGIN, COOKIE_SECRET: SYNTHETIC_SECRET, NODE_ENV: 'test' },
@@ -161,6 +170,89 @@ describe('tenantRoute pipeline', () => {
         handler: () => Promise.resolve({}),
       }),
     ).toThrow(/audit/);
+  });
+});
+
+describe('a suspended organisation', () => {
+  const exportRoute = tenantRoute({
+    method: 'POST',
+    url: '/exports',
+    action: 'audit.export',
+    allowedWhileSuspended: true,
+    output: z.object({ id: z.string() }),
+    audit: { action: 'audit.export', resource: (result) => ({ type: 'export', id: result.id }) },
+    handler: () => Promise.resolve({ id: 'export-1' }),
+  });
+
+  const postBranch = (app: Awaited<ReturnType<typeof appWith>>, payload: Record<string, string>) =>
+    app.inject({ method: 'POST', url: '/api/branches', headers: FROM_WEB_APP, payload });
+
+  it('refuses a change with organisation_suspended and runs nothing', async () => {
+    const { db, runTransaction, auditCreate } = fakeDatabase();
+    const app = await appWith([createRoute], actorWithRole('owner', 'suspended'), db);
+    const response = await postBranch(app, { name: 'Main' });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+    expect(runTransaction).not.toHaveBeenCalled();
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses the change before reading its input', async () => {
+    const app = await appWith(
+      [createRoute],
+      actorWithRole('owner', 'suspended'),
+      fakeDatabase().db,
+    );
+    const response = await postBranch(app, { name: '' });
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+  });
+
+  it('still answers forbidden first to a role the matrix does not list', async () => {
+    const app = await appWith(
+      [createRoute],
+      actorWithRole('counsellor', 'suspended'),
+      fakeDatabase().db,
+    );
+    const response = await postBranch(app, { name: 'Main' });
+    expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
+  });
+
+  it('keeps reads open', async () => {
+    const app = await appWith([readRoute], actorWithRole('owner', 'suspended'), fakeDatabase().db);
+    const response = await app.inject({ method: 'GET', url: '/api/organisation' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ orgId: ORG_A });
+  });
+
+  it('runs a change marked as allowed while suspended, with its audit event', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    const app = await appWith([exportRoute], actorWithRole('owner', 'suspended'), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/exports',
+      headers: FROM_WEB_APP,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditCreate).toHaveBeenCalledOnce();
+  });
+
+  it('leaves an active organisation unaffected', async () => {
+    const app = await appWith([createRoute], actorWithRole('owner', 'active'), fakeDatabase().db);
+    const response = await postBranch(app, { name: 'Main' });
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('refuses at start-up a read marked as allowed while suspended: reads are always open', () => {
+    expect(() =>
+      tenantRoute({
+        method: 'GET',
+        url: '/marked-read',
+        action: 'organisation.read',
+        allowedWhileSuspended: true,
+        output: z.object({}),
+        handler: () => Promise.resolve({}),
+      }),
+    ).toThrow(/allowedWhileSuspended/);
   });
 });
 

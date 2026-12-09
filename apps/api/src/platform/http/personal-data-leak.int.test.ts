@@ -21,6 +21,7 @@ import {
   tokenFromInviteUrl,
 } from '../../test/auth-harness';
 import { captureLogs, type CapturedLogger } from '../../test/log-capture';
+import { sessionOf } from '../../test/session-actor';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
 import {
   fakeWhatsAppSetup,
@@ -121,7 +122,7 @@ beforeAll(async () => {
     env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: logs.logger,
     db,
-    resolveSession: () => Promise.resolve(actor),
+    resolveSession: () => Promise.resolve(sessionOf(actor)),
     routes: [healthRoute, echoRoute, ...failingRoutes],
     reportError: createErrorReporter([
       (fault) => {
@@ -224,7 +225,7 @@ describe('sign-in details never reach the logs', () => {
     authLogs = captureLogs('trace');
     authApp = await buildAuthApp(db, new TestClock(), {
       logger: authLogs.logger,
-      resolveSession: () => Promise.resolve(owner),
+      resolveSession: () => Promise.resolve(sessionOf(owner)),
     });
   });
 
@@ -353,7 +354,7 @@ describe('portal invite, sign-in and consent never log personal data', () => {
     portalLogs = captureLogs('trace');
     portalApp = await buildAuthApp(db, new TestClock(), {
       logger: portalLogs.logger,
-      resolveSession: () => Promise.resolve(org.owner.actor),
+      resolveSession: () => Promise.resolve(sessionOf(org.owner.actor)),
       portal: { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: codes.sender },
     });
   });
