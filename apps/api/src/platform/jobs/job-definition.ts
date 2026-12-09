@@ -42,6 +42,13 @@ export interface JobDefinition<TKey extends string> {
   resourceKey: TKey;
   /** Claims before the job is marked failed. At least 1. */
   maxAttempts: number;
+  /**
+   * Whether the job runs while its organisation is suspended. Unset means no:
+   * it waits, queued, until the organisation is restored. Mark only work a
+   * suspended organisation is promised (`12-platform-admin.md`, "Suspension"):
+   * exporting its data and paying. Never sends, AI or document checks.
+   */
+  runsWhileSuspended?: true;
 }
 
 /** A failure a handler expects. `retry` false ends the job at once. */

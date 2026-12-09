@@ -32,6 +32,16 @@ const PROBE = defineJob({
   maxAttempts: 2,
 });
 
+/** Like an export: marked to run while its organisation is suspended. */
+const PROBE_WHILE_SUSPENDED = defineJob({
+  kind: 'synthetic.probe_suspended',
+  payloadIds: ['studentId'],
+  resourceType: 'student',
+  resourceKey: 'studentId',
+  maxAttempts: 2,
+  runsWhileSuspended: true,
+});
+
 type ProbeContext = JobContext<JobPayload<'studentId'>>;
 
 let db: Database;
@@ -257,5 +267,73 @@ describe('leases', () => {
     );
     expect(branches).toBe(0);
     expect((await jobsOf(orgA, ids))[0]?.status).toBe('running');
+  });
+});
+
+describe('a suspended organisation', () => {
+  async function setStatus(orgId: string, status: 'active' | 'suspended') {
+    await db.global.organisation.update({
+      where: { id: orgId },
+      data: { status },
+      select: { id: true },
+    });
+  }
+
+  async function enqueueKind(orgId: string, definition: typeof PROBE): Promise<string> {
+    return runWithContext({ requestId: 'test', actor: systemActor(orgId) }, () =>
+      db.tenant.$transaction(async (transaction) => {
+        const { jobId } = await enqueueJob(
+          transaction,
+          { orgId, userId: null, requestId: 'test' },
+          definition,
+          { studentId: objectId() },
+          new Date(Date.now() - 1_000),
+        );
+        return jobId;
+      }),
+    );
+  }
+
+  function bothKinds(orgId: string, ran: string[]) {
+    return createJobRunner(
+      {
+        db,
+        jobs: createJobRegistry([
+          handleJob(PROBE, (context) => {
+            ran.push(context.job.kind);
+            return Promise.resolve();
+          }),
+          handleJob(PROBE_WHILE_SUSPENDED, (context) => {
+            ran.push(context.job.kind);
+            return Promise.resolve();
+          }),
+        ]),
+        logger: createLogger({ level: 'silent', pretty: false }),
+        reportError: () => Promise.resolve(),
+        clock: () => new Date(),
+        organisationIds: () => Promise.resolve([orgId]),
+      },
+      { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'worker-suspended' },
+    );
+  }
+
+  it('runs only the marked kind while suspended, and the parked one after a restore', async () => {
+    const orgId = await createOrganisation(db, 'jobs-suspended');
+    await setStatus(orgId, 'suspended');
+    const parked = await enqueueKind(orgId, PROBE);
+    const marked = await enqueueKind(orgId, PROBE_WHILE_SUSPENDED);
+    const ran: string[] = [];
+    const runner = bothKinds(orgId, ran);
+
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([PROBE_WHILE_SUSPENDED.kind]);
+    const whileSuspended = await jobsOf(orgId, [parked, marked]);
+    expect(whileSuspended.find((job) => job.id === parked)?.status).toBe('queued');
+    expect(whileSuspended.find((job) => job.id === marked)?.status).toBe('succeeded');
+
+    await setStatus(orgId, 'active');
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([PROBE_WHILE_SUSPENDED.kind, PROBE.kind]);
+    expect((await jobsOf(orgId, [parked]))[0]?.status).toBe('succeeded');
   });
 });

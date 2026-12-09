@@ -98,10 +98,14 @@ export function createJobStore(db: TenantDb) {
     /**
      * The next job to claim: the oldest queued one that is due, or a running
      * one whose worker stopped renewing its lease.
+     *
+     * @param now - The time due is measured against
+     * @param kinds - Only these kinds, for a suspended organisation. Unset: every kind
      */
-    async findDue(now: Date): Promise<DueJob | null> {
+    async findDue(now: Date, kinds?: readonly string[]): Promise<DueJob | null> {
       const row = await db.job.findFirst({
         where: {
+          ...(kinds ? { kind: { in: [...kinds] } } : {}),
           OR: [
             { status: 'queued', runAfter: { lte: now } },
             { status: 'running', leaseExpiresAt: { lt: now } },

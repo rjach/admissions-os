@@ -29,12 +29,19 @@ import { systemActor } from './system-actor';
  * request.
  *
  * Finding work: the tenant client cannot read across organisations, and no
- * reviewed client may. So the runner lists active organisations through the
- * directory client (IDs only) and asks each one's queue in turn, starting
- * after the organisation it served last, which also keeps one busy
+ * reviewed client may. So the runner lists organisations through the
+ * directory client (ID and status only) and asks each one's queue in turn,
+ * starting after the organisation it served last, which also keeps one busy
  * organisation from starving the rest. That is one query per organisation
  * per idle poll: fine for Release 1, and the reason to replace it with a
  * reviewed cross-tenant claim in platform/db once there are many tenants.
+ *
+ * Suspended organisations: their queue is asked only for kinds marked
+ * `runsWhileSuspended` (the export and paying), on the same `orgId, status,
+ * runAfter` index; every other kind stays queued until a restore. Fail
+ * closed: an unmarked or unregistered kind is never claimed while suspended.
+ * No recurring job is scheduled for a suspended organisation. When no kind is
+ * marked, suspended organisations cost no query beyond the listing.
  */
 
 export interface JobRunnerOptions {
@@ -76,9 +83,9 @@ export interface JobRunnerDependencies {
   reportError: (error: unknown, kind: string) => Promise<void>;
   clock: () => Date;
   /**
-   * The organisations to poll. Default: every active organisation, read through
-   * the directory client. Tests pass their own, because the test database is
-   * shared and never reset.
+   * Limits polling to these organisations; their status is still read through
+   * the directory client. Default: every organisation. Tests pass their own,
+   * because the test database is shared and never reset.
    */
   organisationIds?: () => Promise<readonly string[]>;
   /**
@@ -105,6 +112,13 @@ export interface JobRunner {
 }
 
 const ORGANISATION_PAGE = 100;
+/** Every organisation status the runner polls; suspended ones for marked kinds only. */
+const POLLED_STATUSES = ['active', 'suspended'] as const;
+
+interface PolledOrganisation {
+  id: string;
+  suspended: boolean;
+}
 const POLL_REQUEST_ID = 'jobs:poll';
 const SCHEDULE_REQUEST_ID = 'jobs:schedule';
 /** Claim tries per organisation per poll, when another worker keeps winning. */
@@ -169,32 +183,50 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
   const asSystem = <TResult>(orgId: string, requestId: string, work: () => Promise<TResult>) =>
     runWithContext({ requestId, actor: systemActor(orgId) }, work);
 
-  async function activeOrganisations(): Promise<readonly string[]> {
-    const ids: string[] = [];
+  /** Organisations to poll with their status, in ID order, optionally limited to `scope`. */
+  async function pollableOrganisations(
+    scope: readonly string[] | undefined,
+  ): Promise<readonly PolledOrganisation[]> {
+    const organisations: PolledOrganisation[] = [];
     let cursor: string | undefined;
     for (;;) {
+      const id = { ...(scope ? { in: [...scope] } : {}), ...(cursor ? { gt: cursor } : {}) };
       const page = await db.directory.organisation.findMany({
-        where: { status: 'active', ...(cursor ? { id: { gt: cursor } } : {}) },
+        where: {
+          status: { in: [...POLLED_STATUSES] },
+          ...(scope || cursor ? { id } : {}),
+        },
         orderBy: { id: 'asc' },
         take: ORGANISATION_PAGE,
-        select: { id: true },
+        select: { id: true, status: true },
       });
-      ids.push(...page.map((organisation) => organisation.id));
-      if (page.length < ORGANISATION_PAGE) return ids;
+      organisations.push(
+        ...page.map((organisation) => ({
+          id: organisation.id,
+          suspended: organisation.status === 'suspended',
+        })),
+      );
+      if (page.length < ORGANISATION_PAGE) return organisations;
       cursor = page.at(-1)?.id;
     }
   }
 
   /** Organisations in order, starting after the one served last. */
-  function rotated(ids: readonly string[]): string[] {
-    const start = ids.findIndex((id) => id > lastServedOrgId);
-    return start <= 0 ? [...ids] : [...ids.slice(start), ...ids.slice(0, start)];
+  function rotated(organisations: readonly PolledOrganisation[]): PolledOrganisation[] {
+    const start = organisations.findIndex((organisation) => organisation.id > lastServedOrgId);
+    return start <= 0
+      ? [...organisations]
+      : [...organisations.slice(start), ...organisations.slice(0, start)];
   }
 
-  async function claimIn(orgId: string, store: JobStore): Promise<Claimed | undefined> {
+  async function claimIn(
+    orgId: string,
+    store: JobStore,
+    kinds: readonly string[] | undefined,
+  ): Promise<Claimed | undefined> {
     for (let attempt = 0; attempt < CLAIM_TRIES; attempt += 1) {
       const now = clock();
-      const due = await store.findDue(now);
+      const due = await store.findDue(now, kinds);
       if (!due) return undefined;
       if (due.status === 'running' && due.attempts >= due.maxAttempts) {
         // Its worker died on the last attempt. Ending it is the claim's whole job.
@@ -214,7 +246,12 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
     return undefined;
   }
 
-  const listOrganisations = deps.organisationIds ?? activeOrganisations;
+  const listOrganisations = async () =>
+    pollableOrganisations(deps.organisationIds ? await deps.organisationIds() : undefined);
+  /** The kinds a suspended organisation's queue is asked for. Fixed for the runner's life. */
+  const kindsWhileSuspended = [...jobs.values()]
+    .filter((job) => job.definition.runsWhileSuspended === true)
+    .map((job) => job.definition.kind);
   const recurring = deps.recurring ?? [];
   /** When each organisation's recurring jobs were last checked, by this process. */
   const scheduledAt = new Map<string, number>();
@@ -254,11 +291,13 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
   }
 
   async function claimNext(): Promise<Claimed | undefined> {
-    for (const orgId of rotated(await listOrganisations())) {
+    for (const { id: orgId, suspended } of rotated(await listOrganisations())) {
       if (stopping) return undefined;
-      await scheduleRecurring(orgId);
+      if (suspended && kindsWhileSuspended.length === 0) continue;
+      if (!suspended) await scheduleRecurring(orgId);
+      const kinds = suspended ? kindsWhileSuspended : undefined;
       const claimed = await asSystem(orgId, POLL_REQUEST_ID, () =>
-        claimIn(orgId, createJobStore(db.tenant)),
+        claimIn(orgId, createJobStore(db.tenant), kinds),
       );
       if (claimed) {
         lastServedOrgId = orgId;
