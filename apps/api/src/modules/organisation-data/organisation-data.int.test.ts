@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { unzipSync, strFromU8 } from 'fflate';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext } from '../../platform/context';
+import { systemActor } from '../../platform/jobs';
 import { createDatabase, type Database } from '../../platform/db/database';
 import {
   adminPost,
@@ -190,6 +191,69 @@ describe('the export file', () => {
     const link = await session.request('POST', `/organisation-data-requests/${requestId}/download`);
     expect(link.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(await auditActions(organisation, requestId)).toContain('organisation.export_deleted');
+  });
+});
+
+describe('a suspended organisation', () => {
+  async function setStatus(orgId: string, status: 'active' | 'suspended') {
+    await db.global.organisation.update({
+      where: { id: orgId },
+      data: { status },
+      select: { id: true },
+    });
+  }
+
+  /** A WhatsApp send queued before the suspension, as the send route would leave it. */
+  async function queueWhatsAppSend(orgId: string): Promise<string> {
+    const job = await runWithContext({ requestId: 'test', actor: systemActor(orgId) }, () =>
+      db.tenant.job.create({
+        data: {
+          orgId,
+          kind: 'whatsapp.send',
+          payload: { messageId: '0123456789abcdef01234567' },
+          resourceType: 'message',
+          resourceId: '0123456789abcdef01234567',
+          maxAttempts: 2,
+          runAfter: new Date(Date.now() - 1_000),
+          requestId: 'test',
+        },
+        select: { id: true },
+      }),
+    );
+    return job.id;
+  }
+
+  async function jobState(orgId: string, jobId: string) {
+    return runWithContext({ requestId: 'test', actor: systemActor(orgId) }, () =>
+      db.tenant.job.findFirst({
+        where: { id: jobId },
+        select: { status: true, attempts: true },
+      }),
+    );
+  }
+
+  it('gets its export built while suspended; a WhatsApp send waits for the restore', async () => {
+    const organisation = await createTestOrganisation(
+      db,
+      `org-data-suspended-${Date.now().toString()}`,
+    );
+    const send = await queueWhatsAppSend(organisation.orgId);
+    await setStatus(organisation.orgId, 'suspended');
+    try {
+      const requestId = await requestExport(organisation);
+      await session.runJobs(organisation.orgId);
+
+      expect(session.storage.exports.has(`org/${organisation.orgId}/exports/${requestId}`)).toBe(
+        true,
+      );
+      expect(await auditActions(organisation, requestId)).toContain('organisation.export_ready');
+      expect(await jobState(organisation.orgId, send)).toEqual({ status: 'queued', attempts: 0 });
+    } finally {
+      await setStatus(organisation.orgId, 'active');
+    }
+
+    await session.runJobs(organisation.orgId);
+    expect((await jobState(organisation.orgId, send))?.attempts).toBeGreaterThan(0);
   });
 });
 

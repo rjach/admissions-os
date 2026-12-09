@@ -374,6 +374,32 @@ describe('the Dodo rail', () => {
     expect(stored).toBe(1);
   });
 
+  it('applies an event while the organisation is suspended: paying is how it comes back', async () => {
+    const setStatus = (status: 'active' | 'suspended') =>
+      db.global.organisation.update({
+        where: { id: tenant.organisationId },
+        data: { status },
+        select: { id: true },
+      });
+    const eventId = `evt_synthetic_${randomBytes(6).toString('hex')}`;
+    await setStatus('suspended');
+    try {
+      expect((await deliver(eventId)).statusCode).toBe(200);
+      expect(await runJobs()).toBe(1);
+      const applied = await runWithContext(
+        { requestId: 'test', actor: systemActor(tenant.organisationId) },
+        () =>
+          db.tenant.billingEvent.findFirst({
+            where: { providerEventId: eventId },
+            select: { outcome: true },
+          }),
+      );
+      expect(applied?.outcome).toBe('applied');
+    } finally {
+      await setStatus('active');
+    }
+  });
+
   it('keeps the subscription mirror from another organisation', async () => {
     const other = await createTenant('billing-dodo-other');
     const overview = await get(app, '/billing', other.cookie);

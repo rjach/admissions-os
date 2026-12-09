@@ -7,6 +7,8 @@ export const ORGANISATION_EXPORT_JOB = defineJob({
   resourceType: 'organisation_data_request',
   resourceKey: 'organisationDataRequestId',
   maxAttempts: 3,
+  // Exporting and paying stay open while suspended (docs/12-platform-admin.md, "Suspension").
+  runsWhileSuspended: true,
 });
 
 /** Deletes an export file once its 7 days are over. Queued, with its run time, by the export. */
@@ -16,4 +18,6 @@ export const ORGANISATION_EXPORT_EXPIRE_JOB = defineJob({
   resourceType: 'organisation_data_request',
   resourceKey: 'organisationDataRequestId',
   maxAttempts: 5,
+  // The 7-day deletion of the file must not wait for a restore.
+  runsWhileSuspended: true,
 });
