@@ -4,17 +4,24 @@ import {
   Button,
   Crumb,
   DatePicker,
+  DescriptionList,
   Field,
   Input,
   ListSkeleton,
   Page,
   PageHeader,
   Section,
+  Skeleton,
   Switch,
   toast,
   todayIso,
 } from '@aos/ui';
-import { MAX_PLATFORM_INVOICE_LINES, MAX_PLATFORM_LINE_QUANTITY } from '@aos/shared';
+import {
+  MAX_PLATFORM_INVOICE_LINES,
+  MAX_PLATFORM_LINE_QUANTITY,
+  pricePlatformLines,
+  type PlatformLineInput,
+} from '@aos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Plus, Trash2 } from 'lucide-react';
@@ -23,8 +30,13 @@ import { FormError, issueFor } from '@/components/form-error';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { tenantQuery } from '@/lib/admin-api';
-import { billingChanges, billingKeys, tenantBillingQuery } from '@/lib/billing-api';
-import { formatMoney, parseAmountToMinor } from '@/lib/format';
+import {
+  billingChanges,
+  billingKeys,
+  platformVatQuery,
+  tenantBillingQuery,
+} from '@/lib/billing-api';
+import { formatBasisPoints, formatMoney, parseAmountToMinor } from '@/lib/format';
 
 const CURRENCY = 'NPR';
 
@@ -64,6 +76,68 @@ function lineProblems(line: LineDraft): LineProblems {
 }
 
 const hasProblems = (problems: LineProblems) => Object.keys(problems).length > 0;
+
+/** The lines filled in completely enough to price; the others are left out of the figures. */
+function priceableLines(lines: readonly LineDraft[]): PlatformLineInput[] {
+  return lines.flatMap((line) => {
+    const quantity = quantityOf(line.quantity);
+    const unitAmountMinor = parseAmountToMinor(line.unitAmount);
+    if (quantity === null || unitAmountMinor === null) return [];
+    return [{ description: line.description, quantity, unitAmountMinor }];
+  });
+}
+
+/**
+ * VAT and the total of the lines entered here, worked out as the API will
+ * (half up per line, from the np pack's rate), so finance sees them before
+ * saving. The plan line is priced by the API when the draft is saved.
+ */
+function DraftTotals({ lines, planLine }: { lines: readonly LineDraft[]; planLine: boolean }) {
+  const vat = useQuery(platformVatQuery);
+  const planNote = planLine
+    ? 'The plan line is priced when the draft is saved and is not in these figures.'
+    : null;
+  if (vat.isPending) {
+    return (
+      <div role="status" aria-label="Loading the VAT rate" className="p-4 sm:p-5">
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
+  }
+  if (vat.isError) {
+    return (
+      <p role="alert" className="text-destructive p-4 text-[13px] sm:p-5">
+        Could not load the VAT rate. The draft still works it out when it is saved.
+      </p>
+    );
+  }
+  const { rateBasisPoints, packCode, packVersion } = vat.data;
+  if (rateBasisPoints === null) {
+    return (
+      <p role="alert" className="text-destructive p-4 text-[13px] sm:p-5">
+        {`The VAT rate is not in the ${packCode} country pack (version ${packVersion}) yet, so a draft cannot be saved.`}
+      </p>
+    );
+  }
+  const priced = pricePlatformLines(priceableLines(lines), rateBasisPoints);
+  return (
+    <div className="grid gap-2">
+      <DescriptionList
+        items={[
+          { label: 'Lines before VAT', value: formatMoney(priced.subtotalMinor, CURRENCY) },
+          {
+            label: `VAT at ${formatBasisPoints(rateBasisPoints)}`,
+            value: formatMoney(priced.vatMinor, CURRENCY),
+          },
+          { label: 'Total of these lines', value: formatMoney(priced.totalMinor, CURRENCY) },
+        ]}
+      />
+      <p className="text-muted-foreground px-4 pb-4 text-[13px] sm:px-5">
+        {`VAT from the ${packCode} country pack, version ${packVersion}, rounded half up on each line. ${planNote ?? ''}`.trim()}
+      </p>
+    </div>
+  );
+}
 
 function LineEditor({
   line,
@@ -214,7 +288,7 @@ function DraftForm({ organisationId, planCode }: { organisationId: string; planC
 
       <Section
         title="Lines"
-        description="Amounts are before VAT. The API adds VAT from the np country pack when the draft is saved; check it on the draft before you issue."
+        description="Amounts are before VAT. VAT and the total are worked out below as you type; check them again on the draft before you issue."
       >
         <div className="grid gap-4 p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
@@ -267,6 +341,10 @@ function DraftForm({ organisationId, planCode }: { organisationId: string; planC
             A pro-rata upgrade is entered here as a line by hand. Nothing is worked out pro rata.
           </p>
         </div>
+      </Section>
+
+      <Section title="VAT and total">
+        <DraftTotals lines={lines} planLine={planLine} />
       </Section>
 
       <div className="grid gap-4">

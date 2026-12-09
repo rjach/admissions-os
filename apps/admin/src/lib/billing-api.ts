@@ -6,6 +6,7 @@ import {
   PlatformCreditNoteResultSchema,
   PlatformInvoiceChangeResultSchema,
   PlatformPaymentResultSchema,
+  PlatformVatRateSchema,
   StartFiscalYearResultSchema,
   type PlatformInvoiceStatus,
   type PlatformPaymentStatus,
@@ -43,6 +44,7 @@ export const billingKeys = {
   tenantBilling: (organisationId: string) =>
     ['admin', 'billing', 'tenant', organisationId] as const,
   fiscalYears: ['admin', 'billing', 'fiscal-years'] as const,
+  vatRate: ['admin', 'billing', 'vat-rate'] as const,
 };
 
 export const invoicesQuery = (filters: InvoiceFilters) =>
@@ -73,6 +75,12 @@ export const tenantBillingQuery = (organisationId: string) =>
     queryFn: ({ signal }) =>
       apiRequest(`/admin/tenants/${organisationId}/billing`, AdminTenantBillingSchema, { signal }),
   });
+
+/** The VAT rate and pack version our invoices are priced at today. */
+export const platformVatQuery = queryOptions({
+  queryKey: billingKeys.vatRate,
+  queryFn: ({ signal }) => apiRequest('/admin/platform-vat', PlatformVatRateSchema, { signal }),
+});
 
 export const fiscalYearsQuery = queryOptions({
   queryKey: billingKeys.fiscalYears,

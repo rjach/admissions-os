@@ -1,6 +1,14 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fill, ownerSession, press, renderApp, supportSession } from '@/test/render-app';
+import {
+  apiError,
+  fill,
+  NEVER,
+  ownerSession,
+  press,
+  renderApp,
+  supportSession,
+} from '@/test/render-app';
 import {
   dodoTenantBilling,
   draftInvoice,
@@ -15,6 +23,9 @@ const api = {
   'GET /admin/auth/session': { body: ownerSession },
   [`GET /admin/tenants/${ORG_ID}`]: { body: tenantDetail },
   [`GET /admin/tenants/${ORG_ID}/billing`]: { body: tenantBilling },
+  'GET /admin/platform-vat': {
+    body: { rateBasisPoints: 1300, packCode: 'np', packVersion: '0.2.0-synthetic' },
+  },
 };
 const loaded = () => screen.findByRole('heading', { level: 1, name: 'New invoice' });
 
@@ -70,7 +81,9 @@ describe('draft invoice screen', () => {
     fill('Line 1 description', 'Growth plan, pro rata');
     fill('Quantity', '2');
     fill('Unit amount', '4,500.50');
-    expect(screen.getByText(/9,001\.00/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('group', { name: 'Line 1' })).getByText(/9,001\.00/),
+    ).toBeInTheDocument();
     fill('Reason', 'December invoice, upgrade mid-month');
     press('Save draft');
     expect(await screen.findByText('Draft saved')).toBeInTheDocument();
@@ -80,5 +93,54 @@ describe('draft invoice screen', () => {
       reason: 'December invoice, upgrade mid-month',
     });
     await waitFor(() => expect(router.state.location.pathname).toBe(`/invoices/${INVOICE_ID}`));
+  });
+
+  it('shows VAT and the total of the lines as they are typed, before saving', async () => {
+    const { changes } = renderApp(path, api);
+    await loaded();
+    press('Add a line');
+    fill('Quantity', '2');
+    fill('Unit amount', '4,500.50');
+    const totals = screen.getByRole('region', { name: 'VAT and total' });
+    expect(within(totals).getByText('VAT at 13%')).toBeInTheDocument();
+    expect(within(totals).getByText(/1,170\.13/)).toBeInTheDocument();
+    expect(within(totals).getByText(/10,171\.13/)).toBeInTheDocument();
+    expect(within(totals).getByText(/version 0\.2\.0-synthetic/)).toBeInTheDocument();
+    expect(
+      within(totals).getByText(/plan line is priced when the draft is saved/),
+    ).toBeInTheDocument();
+    expect(changes()).toEqual([]);
+  });
+
+  it('leaves out the plan note when there is no plan line', async () => {
+    renderApp(path, api);
+    await loaded();
+    fireEvent.click(screen.getByRole('switch', { name: 'Plan line' }));
+    const totals = screen.getByRole('region', { name: 'VAT and total' });
+    expect(within(totals).queryByText(/plan line is priced/)).not.toBeInTheDocument();
+  });
+
+  it('says when the pack has no VAT rate', async () => {
+    renderApp(path, {
+      ...api,
+      'GET /admin/platform-vat': {
+        body: { rateBasisPoints: null, packCode: 'np', packVersion: '0.2.0-synthetic' },
+      },
+    });
+    await loaded();
+    expect(await screen.findByText(/VAT rate is not in the np country pack/)).toBeInTheDocument();
+  });
+
+  it('shows a skeleton while the VAT rate loads', async () => {
+    renderApp(path, { ...api, 'GET /admin/platform-vat': NEVER });
+    await loaded();
+    expect(screen.getByLabelText('Loading the VAT rate')).toBeInTheDocument();
+  });
+
+  it('still lets the draft be saved when the VAT rate cannot be read', async () => {
+    renderApp(path, { ...api, 'GET /admin/platform-vat': apiError(500, 'internal') });
+    await loaded();
+    expect(await screen.findByText(/Could not load the VAT rate/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
   });
 });
