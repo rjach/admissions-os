@@ -20,6 +20,7 @@ import { organisationRoutes } from './modules/organisation';
 import { portalStaffRoutes, studentPortalRoutes } from './modules/portal';
 import { providerRoutes } from './modules/providers';
 import { studentRoutes } from './modules/students';
+import { supportAccessRoutes } from './modules/support-access';
 import { taskRoutes } from './modules/tasks';
 import { templateRoutes } from './modules/templates';
 import { toolRoutes } from './modules/tools';
@@ -139,6 +140,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       revokeMemberSessions: auth.revokeMemberSessions,
     }),
     ...auditRoutes(),
+    ...supportAccessRoutes({ clock, revokeSupportSessions: supportSessions.revokeForRequest }),
     ...organisationRoutes({ clock }),
     ...leadRoutes({ clock, fieldKey }),
     ...studentRoutes({ fieldKey }),
