@@ -466,7 +466,11 @@ async function portalApp(
       auth,
     }),
   });
-  const send = (method: 'GET' | 'POST', url: string, body?: Record<string, unknown>) =>
+  const send = (
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    url: string,
+    body?: Record<string, unknown>,
+  ) =>
     app.inject({
       method,
       url: `/api${url}`,
@@ -488,6 +492,54 @@ describe('portal routes need a portal session', () => {
     expect(response.statusCode).toBe(401);
     expect(auditActionsOf(fake.tenant)).toEqual([]);
   });
+});
+
+describe('a student whose organisation is suspended', () => {
+  const ITEM_ID = '222222222222222222222222';
+  const DOCUMENT_ID = '333333333333333333333333';
+  const AGREEMENT_ID = '444444444444444444444444';
+
+  async function suspendedPortal() {
+    const fake = flexibleFakeDatabase();
+    fake.directory.organisation.findUnique?.mockResolvedValue({ status: 'suspended' });
+    return portalApp(STUDENT, fake);
+  }
+
+  it.each([
+    ['PUT', '/portal/profile'],
+    ['POST', `/portal/documents/${ITEM_ID}/uploads`],
+    ['POST', `/portal/documents/uploads/${DOCUMENT_ID}/complete`],
+    ['POST', `/portal/agreement/${AGREEMENT_ID}/sign`],
+    ['POST', '/portal/messages'],
+  ] as const)('%s %s answers organisation_suspended and writes nothing', async (method, url) => {
+    const { send, fake } = await suspendedPortal();
+    const response = await send(method, url, {});
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it.each([
+    ['POST', '/portal/consent'],
+    ['POST', '/portal/consent/ai-reading'],
+    ['POST', '/portal/consent/withdraw'],
+    ['POST', '/portal/privacy/requests'],
+    ['POST', '/portal/complaints'],
+    ['PATCH', '/portal/profile/language'],
+  ] as const)('%s %s is still open', async (method, url) => {
+    const { send } = await suspendedPortal();
+    const response = await send(method, url, {});
+    expect(response.json()).not.toMatchObject({ error: { code: 'organisation_suspended' } });
+  });
+
+  it.each(['/portal/documents', '/portal/payments', '/portal/privacy', '/portal/privacy/export'])(
+    'GET %s is still open',
+    async (url) => {
+      const { send } = await suspendedPortal();
+      const response = await send('GET', url);
+      expect(response.json()).not.toMatchObject({ error: { code: 'organisation_suspended' } });
+    },
+  );
 });
 
 describe('GET /portal/me', () => {

@@ -416,6 +416,8 @@ function complianceDocumentRoutes(work: WorkFor, storage: DocumentStorage) {
       method: 'POST',
       url: '/compliance/documents/:documentId/download-link',
       action: 'compliance.read',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: ComplianceDocumentParamsSchema },
       output: DownloadLinkSchema,
       audit: { action: 'compliance_document.download', resource: documentResource },
@@ -479,6 +481,8 @@ function reportRoutes(work: WorkFor) {
       method: 'POST',
       url: '/compliance/reports/:reportId/export',
       action: 'compliance_report.manage',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: ReportParamsSchema },
       output: CsvExportSchema,
       audit: { action: 'compliance_report.export', resource: reportResource },
@@ -488,6 +492,8 @@ function reportRoutes(work: WorkFor) {
       method: 'POST',
       url: '/compliance/fee-ledger/export',
       action: 'compliance_report.manage',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { body: LedgerPeriodBodySchema },
       output: CsvExportSchema,
       audit: { action: 'fee_ledger.export', resource: organisationResource },

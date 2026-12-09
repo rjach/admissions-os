@@ -135,6 +135,8 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     method: 'POST',
     url: '/auth/switch-organisation',
     action: 'session.switch',
+    // Open while suspended: lets the person move to another organisation they belong to.
+    allowedWhileSuspended: true,
     input: { body: SwitchOrganisationBodySchema },
     output: SwitchOrganisationResultSchema,
     audit: {

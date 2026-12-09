@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { ObjectIdSchema } from './ids';
+import { ORGANISATION_STATUSES } from './organisation';
 import { ROLES } from './permissions';
 
 /** Password policy for staff. Length is what matters; no composition rules (NIST SP 800-63B). */
@@ -48,6 +49,8 @@ const OrganisationSummarySchema = z.object({ id: z.string(), name: z.string() })
 export const SessionSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   organisation: OrganisationSummarySchema,
+  /** `suspended`: reads and exports work, other changes answer `organisation_suspended`. */
+  organisationStatus: z.enum(ORGANISATION_STATUSES),
   role: z.enum(ROLES),
   /** Every organisation the person can switch to, including the current one. */
   organisations: z.array(OrganisationSummarySchema),

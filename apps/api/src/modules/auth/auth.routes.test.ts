@@ -1123,8 +1123,8 @@ describe('GET /auth/session', () => {
       ?.mockResolvedValueOnce(activeMembership)
       .mockResolvedValueOnce({ ...activeMembership, orgId: OTHER_ORG });
     fake.global.organisation.findMany?.mockResolvedValue([
-      { id: ORG, name: 'Synthetic A' },
-      { id: OTHER_ORG, name: 'Synthetic B' },
+      { id: ORG, name: 'Synthetic A', status: 'active' },
+      { id: OTHER_ORG, name: 'Synthetic B', status: 'suspended' },
     ]);
     const response = await (
       await appWith(fake.routes, actor, fake.db)
@@ -1132,12 +1132,34 @@ describe('GET /auth/session', () => {
     expect(response.json()).toEqual({
       user: { id: USER, name: SYNTHETIC.studentName, email: SYNTHETIC.email },
       organisation: { id: ORG, name: 'Synthetic A' },
+      organisationStatus: 'active',
       role: 'counsellor',
       organisations: [
         { id: ORG, name: 'Synthetic A' },
         { id: OTHER_ORG, name: 'Synthetic B' },
       ],
     });
+  });
+
+  it('says when the active organisation is suspended', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue({
+      id: USER,
+      email: SYNTHETIC.email,
+      membershipOrgIds: [ORG],
+    });
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    fake.global.organisation.findMany?.mockResolvedValue([
+      { id: ORG, name: 'Synthetic A', status: 'suspended' },
+    ]);
+    const response = await (
+      await appWith(fake.routes, actor, fake.db, 'suspended')
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ organisationStatus: 'suspended' });
+    expect(fake.global.organisation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { id: true, name: true, status: true } }),
+    );
   });
 });
 
@@ -1174,6 +1196,22 @@ describe('POST /auth/switch-organisation', () => {
     const response = await switchTo(fake, { organisationId: OTHER_ORG });
     expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
     expect(fake.global.session.update).not.toHaveBeenCalled();
+  });
+
+  it('lets a member of a suspended organisation move to another one', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findFirst?.mockResolvedValue({ ...activeMembership, orgId: OTHER_ORG });
+    fake.global.organisation.findUnique?.mockResolvedValue({ id: OTHER_ORG, name: 'Synthetic B' });
+    fake.global.session.findUnique?.mockResolvedValue(storedSession({ twoFactorVerifiedAt: NOW }));
+    const response = await (
+      await appWith(fake.routes, actor, fake.db, 'suspended')
+    ).inject({
+      method: 'POST',
+      url: '/api/auth/switch-organisation',
+      headers: withSession,
+      payload: { organisationId: OTHER_ORG },
+    });
+    expect(response.statusCode).toBe(200);
   });
 
   it('refuses an orgId field: the organisation is never taken from input', async () => {

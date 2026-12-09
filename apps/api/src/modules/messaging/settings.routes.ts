@@ -80,6 +80,8 @@ export function whatsAppSettingsRoutes(
       method: 'POST',
       url: '/settings/whatsapp/disconnect',
       action: 'whatsapp.manage',
+      // Open while suspended: removing a connection is never blocked.
+      allowedWhileSuspended: true,
       input: { body: DisconnectWhatsAppBodySchema },
       output: DisconnectWhatsAppResultSchema,
       audit: {

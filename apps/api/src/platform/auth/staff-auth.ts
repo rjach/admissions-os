@@ -440,17 +440,19 @@ export async function describeSession(
   const memberships = await findActiveMemberships(db, user.id, user.membershipOrgIds, requestId);
   const organisations = await db.global.organisation.findMany({
     where: { id: { in: memberships.map((membership) => membership.orgId) } },
-    select: { id: true, name: true },
+    select: { id: true, name: true, status: true },
     orderBy: { name: 'asc' },
   });
   const current = organisations.find((organisation) => organisation.id === actor.orgId);
   const membership = memberships.find((candidate) => candidate.orgId === actor.orgId);
   if (!current || !membership) throw signInFirst();
+  const summary = ({ id, name }: { id: string; name: string }) => ({ id, name });
   return {
     user: { id: user.id, name: membership.displayName, email: user.email },
-    organisation: current,
+    organisation: summary(current),
+    organisationStatus: current.status,
     role: actor.role,
-    organisations,
+    organisations: organisations.map(summary),
   };
 }
 

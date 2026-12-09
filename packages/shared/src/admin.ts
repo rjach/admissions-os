@@ -3,6 +3,7 @@ import { PLATFORM_ROLES } from './admin-permissions';
 import { EmailSchema, NewPasswordSchema, PersonNameSchema } from './auth';
 import { ObjectIdSchema } from './ids';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './pagination';
+import { ORGANISATION_STATUSES } from './organisation';
 import { DateOnlySchema } from './records';
 
 /**
@@ -235,7 +236,7 @@ export const TenantDetailSchema = z.object({
     id: z.string(),
     name: z.string(),
     countryCode: z.string(),
-    status: z.enum(['active', 'suspended']),
+    status: z.enum(ORGANISATION_STATUSES),
     createdAt: z.string(),
   }),
   /** The one person whose contact details the portal shows. No other member is named. */

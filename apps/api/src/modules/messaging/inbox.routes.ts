@@ -97,6 +97,8 @@ function readRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/inbox/conversations/search',
       action: 'inbox.read',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { body: ConversationSearchBodySchema },
       output: pageOf(ConversationListItemSchema),
       audit: {
@@ -141,6 +143,8 @@ function readRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: `${BASE}/read`,
       action: 'inbox.read',
+      // Open while suspended: marking a conversation read is part of reading.
+      allowedWhileSuspended: true,
       input: { params: ConversationParamsSchema },
       output: ConversationChangeResultSchema,
       audit: { action: 'conversation.mark_read', resource: conversationResource },
@@ -263,6 +267,8 @@ function changeRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: `${BASE}/opt-out`,
       action: 'inbox.update',
+      // Open while suspended: recording that a contact asked to stop messages is never blocked.
+      allowedWhileSuspended: true,
       input: { params: ConversationParamsSchema },
       output: ConversationChangeResultSchema,
       audit: { action: 'conversation.opt_out', resource: conversationResource },

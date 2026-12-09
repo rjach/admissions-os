@@ -68,6 +68,8 @@ export function leadRoutes(dependencies: LeadDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/leads/search',
       action: 'lead.search',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { body: LeadSearchBodySchema },
       output: pageOf(LeadListItemSchema),
       audit: { action: 'lead.search', resource: () => ({ type: 'lead', id: 'search' }) },

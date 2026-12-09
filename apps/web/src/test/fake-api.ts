@@ -97,6 +97,7 @@ export function fakeApi(routes: Record<string, Responder>) {
 export const OWNER_SESSION: Session = {
   user: { id: 'u-owner', name: 'Synthetic Owner', email: 'owner@synthetic.invalid' },
   organisation: { id: 'org-a', name: 'Synthetic Consultancy' },
+  organisationStatus: 'active',
   role: 'owner',
   organisations: [{ id: 'org-a', name: 'Synthetic Consultancy' }],
 };

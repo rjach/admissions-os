@@ -1,3 +1,4 @@
+import type { OrganisationStatus } from '@aos/shared';
 import { vi, type Mock } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { Actor } from '../platform/context';
@@ -58,17 +59,21 @@ export function auditedActions(tenant: { auditEvent: FakeModel }): unknown[] {
   });
 }
 
-/** The real app and pipeline, with a fixed actor (or nobody) and the given routes. */
+/**
+ * The real app and pipeline, with a fixed actor (or nobody) and the given
+ * routes. The actor's organisation is active unless the test says otherwise.
+ */
 export function appWith(
   routes: readonly RegisteredRoute[],
   actor: Actor | null,
   db: Database,
+  organisationStatus: OrganisationStatus = 'active',
 ): Promise<FastifyInstance> {
   return buildApp({
     env: { WEB_ORIGIN: TEST_WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
-    resolveSession: () => Promise.resolve(sessionOf(actor)),
+    resolveSession: () => Promise.resolve(sessionOf(actor, organisationStatus)),
     routes,
   });
 }
