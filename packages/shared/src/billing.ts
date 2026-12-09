@@ -501,6 +501,13 @@ export const BillingCheckoutSchema = z.object({
   checkoutUrl: z.nullable(z.string()),
 });
 
+/** The answer to asking for a checkout link: the state, and the subscription it is for. */
+export const BillingCheckoutRequestSchema = z.object({
+  state: z.enum(CHECKOUT_STATES),
+  checkoutUrl: z.nullable(z.string()),
+  subscriptionId: z.string(),
+});
+
 export type FiscalYear = z.infer<typeof FiscalYearSchema>;
 export type StartFiscalYearBody = z.infer<typeof StartFiscalYearBodySchema>;
 export type DraftPlatformInvoiceBody = z.infer<typeof DraftPlatformInvoiceBodySchema>;
@@ -517,6 +524,7 @@ export type BillingPageQuery = z.infer<typeof BillingPageQuerySchema>;
 export type BillingInvoiceSummary = z.infer<typeof BillingInvoiceSummarySchema>;
 export type BillingInvoiceDetail = z.infer<typeof BillingInvoiceDetailSchema>;
 export type BillingCheckout = z.infer<typeof BillingCheckoutSchema>;
+export type BillingCheckoutRequest = z.infer<typeof BillingCheckoutRequestSchema>;
 export type DodoMirror = z.infer<typeof DodoMirrorSchema>;
 export type PlatformPayment = z.infer<typeof PlatformPaymentSchema>;
 export type PlatformCreditNote = z.infer<typeof PlatformCreditNoteSchema>;
