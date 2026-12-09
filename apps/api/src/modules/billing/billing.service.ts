@@ -39,21 +39,34 @@ export interface PlanFacts {
 
 export type PlanLookup = (code: string) => Promise<PlanFacts | null>;
 
+/** Display names by plan code, read in one query. A code with no plan is missing from the map. */
+export type PlanNameLookup = (codes: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+
+/** How the billing page reads global plans. */
+export interface PlanReads {
+  findPlan: PlanLookup;
+  planNames: PlanNameLookup;
+}
+
 const MAX_RECORDS_PER_INVOICE = 100;
 const OPEN_BRANCH = { OR: [{ closedAt: { isSet: false } }, { closedAt: null }] };
 
 const toIso = (date: Date | null): string | null => (date ? date.toISOString() : null);
 
+const nameOf = (names: ReadonlyMap<string, string>, code: string | null): string | null =>
+  code === null ? null : (names.get(code) ?? null);
+
 /**
- * The plan in force, the subscription, usage and, on the Dodo rail, what Dodo last said.
+ * The plan in force, the subscription with its plan names, usage, whether
+ * card payment can be asked for and, on the Dodo rail, what Dodo last said.
  *
- * @param findPlan - Reads a global plan by code
- * @param now - Decides which plan is in force
+ * @param plans - Reads global plans: the one in force, and names by code
+ * @param context - `now` decides which plan is in force; `dodoOn` is false while Dodo is off
  */
 export async function readBillingOverview(
   db: TenantTransaction,
-  findPlan: PlanLookup,
-  now: Date,
+  plans: PlanReads,
+  context: { now: Date; dodoOn: boolean },
 ): Promise<BillingOverview> {
   const [subscription, activeMembers, openBranches] = await Promise.all([
     db.subscription.findFirst({
@@ -78,9 +91,23 @@ export async function readBillingOverview(
   ]);
   const usage = { activeMembers, openBranches };
   if (!subscription) {
-    return { plan: null, subscription: null, usage, billingRail: null, dodo: null };
+    return {
+      plan: null,
+      subscription: null,
+      usage,
+      billingRail: null,
+      cardPaymentAvailable: false,
+      dodo: null,
+    };
   }
-  const plan = await findPlan(planInForce(subscription, now));
+  const [plan, names] = await Promise.all([
+    plans.findPlan(planInForce(subscription, context.now)),
+    plans.planNames(
+      subscription.pendingPlanCode
+        ? [subscription.planCode, subscription.pendingPlanCode]
+        : [subscription.planCode],
+    ),
+  ]);
   return {
     plan: plan
       ? {
@@ -95,12 +122,14 @@ export async function readBillingOverview(
       : null,
     subscription: {
       planCode: subscription.planCode,
+      planName: nameOf(names, subscription.planCode),
       status: subscription.status,
       billingRail: subscription.billingRail,
       currency: RAIL_CURRENCY[subscription.billingRail],
       effectiveFrom: subscription.effectiveFrom.toISOString(),
       nextBillingDate: subscription.nextBillingDate.toISOString(),
       pendingPlanCode: subscription.pendingPlanCode,
+      pendingPlanName: nameOf(names, subscription.pendingPlanCode),
       customPriceMinorUnits: subscription.customPriceMinorUnits,
       customPriceEndsAt: toIso(subscription.customPriceEndsAt),
       trialEndsAt: toIso(subscription.trialEndsAt),
@@ -108,6 +137,7 @@ export async function readBillingOverview(
     },
     usage,
     billingRail: subscription.billingRail,
+    cardPaymentAvailable: subscription.billingRail === 'dodo' && context.dodoOn,
     dodo:
       subscription.billingRail === 'dodo'
         ? {
@@ -120,11 +150,15 @@ export async function readBillingOverview(
 }
 
 /**
- * The organisation's plan changes, newest first. Every one is shown as made
- * by Admissions OS support; the staff member and our internal reason are not shown.
+ * The organisation's plan changes, newest first, with each plan's name. Every
+ * one is shown as made by Admissions OS support; the staff member and our
+ * internal reason are not shown.
+ *
+ * @param planNames - Names for the page's plan codes, read in one query
  */
 export async function listBillingPlanChanges(
   db: TenantTransaction,
+  planNames: PlanNameLookup,
   query: BillingPageQuery,
 ): Promise<{ items: BillingPlanChange[]; nextCursor: string | null }> {
   const rows = await db.planChange.findMany({
@@ -145,9 +179,16 @@ export async function listBillingPlanChanges(
     },
   });
   const page = rows.slice(0, query.limit);
+  const names = await planNames(
+    page.flatMap((row) =>
+      row.fromPlanCode ? [row.fromPlanCode, row.toPlanCode] : [row.toPlanCode],
+    ),
+  );
   return {
     items: page.map((row) => ({
       ...row,
+      fromPlanName: nameOf(names, row.fromPlanCode),
+      toPlanName: nameOf(names, row.toPlanCode),
       effectiveFrom: row.effectiveFrom.toISOString(),
       customPriceEndsAt: toIso(row.customPriceEndsAt),
       pilotEndsAt: toIso(row.pilotEndsAt),

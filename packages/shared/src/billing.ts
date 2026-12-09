@@ -440,15 +440,31 @@ export const BillingPlanSchema = z.object({
   includedFilesPerMonth: z.nullable(z.number()),
 });
 
+/**
+ * The subscription as the organisation sees it: the plan codes with each
+ * plan's display name beside them. A name is null only when the plan record
+ * is missing; the page then shows the code.
+ */
+export const BillingSubscriptionSchema = z.object({
+  ...SubscriptionSchema.shape,
+  planName: z.nullable(z.string()),
+  pendingPlanName: z.nullable(z.string()),
+});
+
 export const BillingOverviewSchema = z.object({
   /** The plan in force today; null when the organisation has no subscription. */
   plan: z.nullable(BillingPlanSchema),
-  subscription: z.nullable(SubscriptionSchema),
+  subscription: z.nullable(BillingSubscriptionSchema),
   usage: z.object({
     activeMembers: z.number(),
     openBranches: z.number(),
   }),
   billingRail: z.nullable(z.enum(BILLING_RAILS)),
+  /**
+   * The owner can ask for a card payment page: the organisation pays through
+   * Dodo and Dodo is switched on for Admissions OS. False on the NPR rail.
+   */
+  cardPaymentAvailable: z.boolean(),
   dodo: z.nullable(
     z.object({
       status: z.nullable(z.enum(DODO_SUBSCRIPTION_STATUSES)),
@@ -463,7 +479,11 @@ export const BillingPlanChangeSchema = z.object({
   id: z.string(),
   kind: z.enum(PLAN_CHANGE_KINDS),
   fromPlanCode: z.nullable(z.string()),
+  /** Null when there was no earlier plan, or its record is missing. */
+  fromPlanName: z.nullable(z.string()),
   toPlanCode: z.string(),
+  /** Null only when the plan record is missing; the page then shows the code. */
+  toPlanName: z.nullable(z.string()),
   effect: z.enum(PLAN_CHANGE_EFFECTS),
   effectiveFrom: z.string(),
   customPriceMinorUnits: z.nullable(z.number()),
@@ -519,6 +539,7 @@ export type AdminPlatformInvoiceDetail = z.infer<typeof AdminPlatformInvoiceDeta
 export type AdminTenantBilling = z.infer<typeof AdminTenantBillingSchema>;
 export type BillingParty = z.infer<typeof BillingPartySchema>;
 export type BillingOverview = z.infer<typeof BillingOverviewSchema>;
+export type BillingSubscription = z.infer<typeof BillingSubscriptionSchema>;
 export type BillingPlanChange = z.infer<typeof BillingPlanChangeSchema>;
 export type BillingPageQuery = z.infer<typeof BillingPageQuerySchema>;
 export type BillingInvoiceSummary = z.infer<typeof BillingInvoiceSummarySchema>;

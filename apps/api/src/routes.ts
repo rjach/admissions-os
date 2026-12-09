@@ -13,6 +13,7 @@ import {
   adminInvoiceRoutes,
   billingRoutes,
   createPlanLookup,
+  createPlanNameLookup,
   dodoWebhookRoutes,
   type DodoSetup,
 } from './modules/billing';
@@ -159,8 +160,11 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
   const { adminAccounts, clock } = dependencies;
   const fieldKey = deriveFieldKey(dependencies.encryptionKey);
   const billing = dependencies.billing ?? BILLING_OFF;
-  // Plans are global: the module gets a lookup, never the global client.
-  const findPlan = createPlanLookup(dependencies.db.global);
+  // Plans are global: the module gets lookups, never the global client.
+  const plans = {
+    findPlan: createPlanLookup(dependencies.db.global),
+    planNames: createPlanNameLookup(dependencies.db.global),
+  };
   return [
     healthRoute,
     readyRoute(() => dependencies.db.ping()),
@@ -207,7 +211,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       portalOrigin: dependencies.portal?.origin,
       ai: dependencies.ai,
     }),
-    ...billingRoutes({ clock, findPlan, dodo: billing.dodo }),
+    ...billingRoutes({ clock, plans, dodo: billing.dodo }),
     ...dodoWebhookRoutes({ setup: billing.dodo, clock }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),

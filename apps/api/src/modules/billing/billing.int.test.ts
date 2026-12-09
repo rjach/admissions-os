@@ -400,9 +400,24 @@ describe('the Dodo rail', () => {
     }
   });
 
+  it('names the plan from the plans collection and offers card payment', async () => {
+    const overview = (await get(app, '/billing', tenant.cookie)).json<{
+      plan: { name: string };
+      subscription: { planCode: string; planName: string | null };
+      cardPaymentAvailable: boolean;
+    }>();
+    expect(overview.subscription.planCode).toBe('intl-office-monthly');
+    expect(overview.subscription.planName).toBe(overview.plan.name);
+    expect(overview.cardPaymentAvailable).toBe(true);
+  });
+
   it('keeps the subscription mirror from another organisation', async () => {
     const other = await createTenant('billing-dodo-other');
     const overview = await get(app, '/billing', other.cookie);
-    expect(overview.json()).toMatchObject({ billingRail: 'npr', dodo: null });
+    expect(overview.json()).toMatchObject({
+      billingRail: 'npr',
+      cardPaymentAvailable: false,
+      dodo: null,
+    });
   });
 });

@@ -15,14 +15,15 @@ import {
   listBillingPlanChanges,
   readBillingInvoice,
   readBillingOverview,
-  type PlanLookup,
+  type PlanReads,
 } from './billing.service';
 import { readDodoCheckout, requestDodoCheckout } from './checkout.service';
 import type { DodoSetup } from './dodo-setup';
 
 export interface BillingDependencies {
   clock: Clock;
-  findPlan: PlanLookup;
+  /** Plans are global: the module gets lookups, never the global client. */
+  plans: PlanReads;
   dodo: DodoSetup;
 }
 
@@ -33,14 +34,15 @@ export interface BillingDependencies {
  *
  * @returns The routes, for routes.ts
  */
-export function billingRoutes({ clock, findPlan, dodo }: BillingDependencies): RegisteredRoute[] {
+export function billingRoutes({ clock, plans, dodo }: BillingDependencies): RegisteredRoute[] {
   return [
     tenantRoute({
       method: 'GET',
       url: '/billing',
       action: 'billing.read',
       output: BillingOverviewSchema,
-      handler: ({ db }) => readBillingOverview(db, findPlan, clock()),
+      handler: ({ db }) =>
+        readBillingOverview(db, plans, { now: clock(), dodoOn: dodo.mode !== 'off' }),
     }),
     tenantRoute({
       method: 'GET',
@@ -48,7 +50,7 @@ export function billingRoutes({ clock, findPlan, dodo }: BillingDependencies): R
       action: 'billing.read',
       input: { query: BillingPageQuerySchema },
       output: BillingPlanChangePageSchema,
-      handler: ({ db, query }) => listBillingPlanChanges(db, query),
+      handler: ({ db, query }) => listBillingPlanChanges(db, plans.planNames, query),
     }),
     tenantRoute({
       method: 'GET',

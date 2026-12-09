@@ -35,10 +35,26 @@ const office: PlanFacts = {
   dodoProductId: null,
 };
 
+const PLAN_NAMES = new Map([
+  [office.code, office.name],
+  ['np-growth-monthly', 'Growth'],
+]);
+
 const routesWith = (dodo: DodoSetup = FAKE_DODO) =>
   billingRoutes({
     clock: () => NOW,
-    findPlan: (code) => Promise.resolve(code === office.code ? office : null),
+    plans: {
+      findPlan: (code) => Promise.resolve(code === office.code ? office : null),
+      planNames: (codes) =>
+        Promise.resolve(
+          new Map(
+            codes.flatMap((code) => {
+              const name = PLAN_NAMES.get(code);
+              return name ? [[code, name] as const] : [];
+            }),
+          ),
+        ),
+    },
     dodo,
   });
 const routes = routesWith();
@@ -127,6 +143,57 @@ describe('GET /billing', () => {
     });
     expect(response.body).not.toContain('dodoProductId');
   });
+
+  it('names the plan and the coming plan beside their codes', async () => {
+    const fake = withSubscription({ ...nprSubscription, pendingPlanCode: 'np-growth-monthly' });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/billing',
+    });
+    expect(response.json()).toMatchObject({
+      subscription: {
+        planCode: office.code,
+        planName: 'Office',
+        pendingPlanCode: 'np-growth-monthly',
+        pendingPlanName: 'Growth',
+      },
+    });
+  });
+
+  it('leaves a name null when the plan record is missing, keeping the code', async () => {
+    const fake = withSubscription({ ...nprSubscription, pendingPlanCode: 'np-retired-monthly' });
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/billing',
+    });
+    expect(response.json()).toMatchObject({
+      subscription: { pendingPlanCode: 'np-retired-monthly', pendingPlanName: null },
+    });
+  });
+
+  it.each([
+    { rail: 'dodo', dodo: FAKE_DODO, available: true },
+    { rail: 'dodo', dodo: { mode: 'off' } as const, available: false },
+    { rail: 'npr', dodo: FAKE_DODO, available: false },
+  ])(
+    'says card payment is available $available on the $rail rail with Dodo $dodo.mode',
+    async ({ rail, dodo, available }) => {
+      const fake = withSubscription({ ...nprSubscription, billingRail: rail });
+      const response = await call(routesWith(dodo), fake, actorAs('finance'), {
+        method: 'GET',
+        url: '/billing',
+      });
+      expect(response.json()).toMatchObject({ cardPaymentAvailable: available });
+    },
+  );
+
+  it('says card payment is not available without a subscription', async () => {
+    const response = await call(routes, withSubscription(null), actorAs('owner'), {
+      method: 'GET',
+      url: '/billing',
+    });
+    expect(response.json()).toMatchObject({ plan: null, cardPaymentAvailable: false });
+  });
 });
 
 describe('GET /billing/plan-changes', () => {
@@ -157,6 +224,38 @@ describe('GET /billing/plan-changes', () => {
     });
     expect(response.body).not.toContain('Synthetic internal reason');
     expect(response.body).not.toContain('dddddddddddddddddddddddd');
+  });
+
+  it('names the plans beside their codes', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.planChange?.findMany?.mockResolvedValue([
+      {
+        id: RECORD,
+        kind: 'plan',
+        fromPlanCode: null,
+        toPlanCode: 'np-office-monthly',
+        effect: 'now',
+        effectiveFrom: NOW,
+        customPriceMinorUnits: null,
+        customPriceEndsAt: null,
+        pilotEndsAt: null,
+        at: NOW,
+      },
+    ]);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/billing/plan-changes',
+    });
+    expect(response.json()).toMatchObject({
+      items: [
+        {
+          fromPlanCode: null,
+          fromPlanName: null,
+          toPlanCode: 'np-office-monthly',
+          toPlanName: 'Office',
+        },
+      ],
+    });
   });
 });
 

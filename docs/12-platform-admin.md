@@ -80,7 +80,7 @@ As built (Release 1, area 11, 9 December 2026):
 
 ### The organisation's billing page
 
-Owner and finance (`billing.read`), through the tenant client: `GET /billing` (plan in force, subscription, active members and open branches against the plan, and on the Dodo rail what Dodo last said), `GET /billing/plan-changes` (every change shown as "changed by Admissions OS support"; our staff member and internal reason are not shown), `GET /billing/invoices` and `GET /billing/invoices/:invoiceId` (issued invoices only, with payments and credit notes, as structured data the web prints). Drafts and discarded invoices are never shown. Another organisation's invoice is `not_found`.
+Owner and finance (`billing.read`), through the tenant client: `GET /billing` (plan in force, subscription with each plan's display name beside its code, active members and open branches against the plan, `cardPaymentAvailable` (true only on the Dodo rail while `DODO_MODE` is not `off`), and on the Dodo rail what Dodo last said), `GET /billing/plan-changes` (each plan's display name beside its code; every change shown as "changed by Admissions OS support"; our staff member and internal reason are not shown), `GET /billing/invoices` and `GET /billing/invoices/:invoiceId` (issued invoices only, with payments and credit notes, as structured data the web prints). Drafts and discarded invoices are never shown. Another organisation's invoice is `not_found`.
 
 ### Dodo rail (built against a fake; off in production)
 
