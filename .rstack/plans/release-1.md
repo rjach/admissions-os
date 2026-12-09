@@ -178,6 +178,7 @@ Filled in as found.
 | 11 | Session length setting | An owner may shorten the staff idle timeout (1, 4, 8 or 12 hours); never lengthen it past the 12-hour default | Fixed for everyone |
 | 11 | Allowed domains | An owner may list email domains; an invite to any other domain is refused. Existing members are not affected | |
 | 11 | Retention settings | Read-only view of the retention schedule; no per-organisation changes in Release 1 | Editable periods |
+| 11 | Our invoice numbering (founder approved `PlatformInvoiceSeries` in `GLOBAL_MODELS`, 10 December 2026) | One series per kind (invoice, credit note) and Nepali fiscal year, no gaps, increased in the issuing transaction. No sourced BS calendar exists, so finance starts the new fiscal year by hand in the admin portal (audited) | Reset by a sourced BS date |
 | 11 | Due date of an organisation's export or deletion request | 30 days from the request, our own commitment, not a legal figure | Another period after legal advice |
 | 8 | Under-18 students | Self-consent refused when the recorded date of birth (UTC day) is under 18; no date of birth recorded means allowed | Require a date of birth before consent |
 
