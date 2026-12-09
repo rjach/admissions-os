@@ -1,0 +1,209 @@
+import type {
+  BillingInvoiceDetail,
+  BillingInvoiceSummary,
+  BillingOverview,
+  BillingPageQuery,
+  BillingPlanChange,
+} from '@aos/shared';
+import type { TenantTransaction } from '../../platform/db/database';
+import { notFound } from '../../platform/errors';
+import { planInForce, RAIL_CURRENCY } from '../admin-billing';
+import {
+  CREDIT_NOTE_VIEW_FIELDS,
+  INVOICE_DETAIL_FIELDS,
+  INVOICE_SUMMARY_FIELDS,
+  PAYMENT_VIEW_FIELDS,
+  toInvoiceDetail,
+  toInvoiceSummary,
+} from './invoice-view';
+
+/**
+ * The organisation's own billing page (owner and finance): its plan, usage,
+ * plan changes, and the invoices we issued to it with their payments and
+ * credit notes. Reads only, through the tenant client, so another
+ * organisation's records are never reached. Drafts and discarded invoices
+ * are ours and never shown.
+ */
+
+/** A plan as the billing page shows it. Plans are global, read through a lookup server.ts builds. */
+export interface PlanFacts {
+  code: string;
+  name: string;
+  priceMinorUnits: number;
+  currency: string;
+  interval: 'month' | 'year';
+  includedSeats: number | null;
+  includedFilesPerMonth: number | null;
+  dodoProductId: string | null;
+}
+
+export type PlanLookup = (code: string) => Promise<PlanFacts | null>;
+
+const MAX_RECORDS_PER_INVOICE = 100;
+const OPEN_BRANCH = { OR: [{ closedAt: { isSet: false } }, { closedAt: null }] };
+
+const toIso = (date: Date | null): string | null => (date ? date.toISOString() : null);
+
+/**
+ * The plan in force, the subscription, usage and, on the Dodo rail, what Dodo last said.
+ *
+ * @param findPlan - Reads a global plan by code
+ * @param now - Decides which plan is in force
+ */
+export async function readBillingOverview(
+  db: TenantTransaction,
+  findPlan: PlanLookup,
+  now: Date,
+): Promise<BillingOverview> {
+  const [subscription, activeMembers, openBranches] = await Promise.all([
+    db.subscription.findFirst({
+      select: {
+        planCode: true,
+        status: true,
+        billingRail: true,
+        effectiveFrom: true,
+        nextBillingDate: true,
+        pendingPlanCode: true,
+        customPriceMinorUnits: true,
+        customPriceEndsAt: true,
+        trialEndsAt: true,
+        pilotEndsAt: true,
+        dodoStatus: true,
+        dodoNextBillingDate: true,
+        dodoLastPaymentStatus: true,
+      },
+    }),
+    db.membership.count({ where: { status: 'active' } }),
+    db.branch.count({ where: OPEN_BRANCH }),
+  ]);
+  const usage = { activeMembers, openBranches };
+  if (!subscription) {
+    return { plan: null, subscription: null, usage, billingRail: null, dodo: null };
+  }
+  const plan = await findPlan(planInForce(subscription, now));
+  return {
+    plan: plan
+      ? {
+          code: plan.code,
+          name: plan.name,
+          priceMinorUnits: plan.priceMinorUnits,
+          currency: plan.currency,
+          interval: plan.interval,
+          includedSeats: plan.includedSeats,
+          includedFilesPerMonth: plan.includedFilesPerMonth,
+        }
+      : null,
+    subscription: {
+      planCode: subscription.planCode,
+      status: subscription.status,
+      billingRail: subscription.billingRail,
+      currency: RAIL_CURRENCY[subscription.billingRail],
+      effectiveFrom: subscription.effectiveFrom.toISOString(),
+      nextBillingDate: subscription.nextBillingDate.toISOString(),
+      pendingPlanCode: subscription.pendingPlanCode,
+      customPriceMinorUnits: subscription.customPriceMinorUnits,
+      customPriceEndsAt: toIso(subscription.customPriceEndsAt),
+      trialEndsAt: toIso(subscription.trialEndsAt),
+      pilotEndsAt: toIso(subscription.pilotEndsAt),
+    },
+    usage,
+    billingRail: subscription.billingRail,
+    dodo:
+      subscription.billingRail === 'dodo'
+        ? {
+            status: subscription.dodoStatus,
+            nextBillingDate: toIso(subscription.dodoNextBillingDate),
+            lastPaymentStatus: subscription.dodoLastPaymentStatus,
+          }
+        : null,
+  };
+}
+
+/**
+ * The organisation's plan changes, newest first. Every one is shown as made
+ * by Admissions OS support; the staff member and our internal reason are not shown.
+ */
+export async function listBillingPlanChanges(
+  db: TenantTransaction,
+  query: BillingPageQuery,
+): Promise<{ items: BillingPlanChange[]; nextCursor: string | null }> {
+  const rows = await db.planChange.findMany({
+    where: query.cursor ? { id: { lt: query.cursor } } : {},
+    orderBy: { id: 'desc' },
+    take: query.limit + 1,
+    select: {
+      id: true,
+      kind: true,
+      fromPlanCode: true,
+      toPlanCode: true,
+      effect: true,
+      effectiveFrom: true,
+      customPriceMinorUnits: true,
+      customPriceEndsAt: true,
+      pilotEndsAt: true,
+      at: true,
+    },
+  });
+  const page = rows.slice(0, query.limit);
+  return {
+    items: page.map((row) => ({
+      ...row,
+      effectiveFrom: row.effectiveFrom.toISOString(),
+      customPriceEndsAt: toIso(row.customPriceEndsAt),
+      pilotEndsAt: toIso(row.pilotEndsAt),
+      at: row.at.toISOString(),
+      changedBy: 'admissions_os_support' as const,
+    })),
+    nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+  };
+}
+
+/** The invoices we issued to the organisation, newest first. */
+export async function listBillingInvoices(
+  db: TenantTransaction,
+  query: BillingPageQuery,
+): Promise<{ items: BillingInvoiceSummary[]; nextCursor: string | null }> {
+  const rows = await db.platformInvoice.findMany({
+    where: { status: 'issued', ...(query.cursor ? { id: { lt: query.cursor } } : {}) },
+    orderBy: { id: 'desc' },
+    take: query.limit + 1,
+    select: INVOICE_SUMMARY_FIELDS,
+  });
+  const page = rows.slice(0, query.limit);
+  return {
+    items: page.map(toInvoiceSummary),
+    nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+  };
+}
+
+/**
+ * One issued invoice with what the printable view needs. A draft, a
+ * discarded invoice or another organisation's invoice is not found.
+ *
+ * @throws AppError not_found
+ */
+export async function readBillingInvoice(
+  db: TenantTransaction,
+  invoiceId: string,
+): Promise<BillingInvoiceDetail> {
+  const invoice = await db.platformInvoice.findFirst({
+    where: { id: invoiceId, status: 'issued' },
+    select: INVOICE_DETAIL_FIELDS,
+  });
+  if (!invoice) throw notFound('Invoice', { invoiceId });
+  const [payments, creditNotes] = await Promise.all([
+    db.platformPayment.findMany({
+      where: { invoiceId },
+      orderBy: { id: 'asc' },
+      take: MAX_RECORDS_PER_INVOICE,
+      select: PAYMENT_VIEW_FIELDS,
+    }),
+    db.platformCreditNote.findMany({
+      where: { invoiceId },
+      orderBy: { id: 'asc' },
+      take: MAX_RECORDS_PER_INVOICE,
+      select: CREDIT_NOTE_VIEW_FIELDS,
+    }),
+  ]);
+  return toInvoiceDetail(invoice, payments, creditNotes);
+}
