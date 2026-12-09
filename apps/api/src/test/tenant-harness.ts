@@ -9,6 +9,7 @@ import { complianceJobs, complianceRecurringJobs } from '../modules/compliance';
 import { documentJobs } from '../modules/documents';
 import { messagingJobs, type WhatsAppSetup } from '../modules/messaging';
 import { deriveFieldKey } from '../platform/field-encryption';
+import { organisationDataJobs } from '../modules/organisation-data';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
 import { createLogger } from '../platform/logger';
 import type { Scanner } from '../platform/storage/clamav';
@@ -163,6 +164,7 @@ export async function buildSessionApp(
       ...(options.ai ? { ai: options.ai } : {}),
     }),
     ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
+    ...organisationDataJobs({ storage: storage.storage }),
     ...messagingJobs({
       setup: options.whatsApp ?? { mode: 'off' },
       fieldKey: deriveFieldKey(encryptionKey),

@@ -29,6 +29,7 @@ import { billingJobs, createDodoSetup, createPlanLookup } from './modules/billin
 import { complianceJobs, complianceRecurringJobs } from './modules/compliance';
 import { documentJobs } from './modules/documents';
 import { createWhatsAppSetup, messagingJobs } from './modules/messaging';
+import { organisationDataJobs } from './modules/organisation-data';
 import { deriveFieldKey } from './platform/field-encryption';
 import { isOnGloballyAndForTenant } from './platform/flags/feature-flags';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from './platform/jobs';
@@ -137,6 +138,7 @@ async function main(): Promise<void> {
         }),
         ...complianceJobs({ storage, scan, logger }),
         ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
+        ...organisationDataJobs({ storage }),
         ...billingJobs({
           setup: dodo,
           findPlan: createPlanLookup(db.global),

@@ -24,6 +24,10 @@ import { leadRoutes } from './modules/leads';
 import { messagingRoutes, type WhatsAppSetup } from './modules/messaging';
 import { inviteMember, memberRoutes } from './modules/members';
 import { organisationRoutes } from './modules/organisation';
+import {
+  adminOrganisationDataRequestRoutes,
+  organisationDataRoutes,
+} from './modules/organisation-data';
 import { portalStaffRoutes, studentPortalRoutes } from './modules/portal';
 import { providerRoutes } from './modules/providers';
 import { studentRoutes } from './modules/students';
@@ -135,6 +139,7 @@ function adminPortalRoutes(
     }),
     ...adminFlagRoutes(),
     ...adminSupportRoutes({ clock: dependencies.clock, supportSessions }),
+    ...adminOrganisationDataRequestRoutes({ clock: dependencies.clock }),
     ...adminAuditRoutes(),
   ];
 }
@@ -168,6 +173,11 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...auditRoutes(),
     ...supportAccessRoutes({ clock, revokeSupportSessions: supportSessions.revokeForRequest }),
     ...organisationRoutes({ clock }),
+    ...organisationDataRoutes({
+      clock,
+      storage: dependencies.storage,
+      alerts: dependencies.logger,
+    }),
     ...leadRoutes({ clock, fieldKey }),
     ...studentRoutes({ fieldKey }),
     ...taskRoutes({ clock }),
