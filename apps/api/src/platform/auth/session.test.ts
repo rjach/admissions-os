@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { currentContext } from '../context';
 import type { Database } from '../db/database';
 import { PLATFORM_SUPPORT_ACTOR_ID } from '../audit/audit';
-import { createSessionResolver, sessionIsUsable, STAFF_IDLE_TIMEOUT_MS } from './session';
+import {
+  createSessionResolver,
+  idleTimeoutMsFor,
+  sessionIsUsable,
+  STAFF_IDLE_TIMEOUT_MS,
+} from './session';
 import { SECURE_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from './session-cookie';
 import { hashToken } from './tokens';
 
@@ -32,8 +37,14 @@ function fakeDatabase(
   session: unknown,
   membership: unknown,
   organisation: unknown = { status: 'active' },
+  profile: unknown = null,
 ) {
   const membershipOrgSeen: (string | undefined)[] = [];
+  const profileOrgSeen: (string | undefined)[] = [];
+  const findProfile = vi.fn(() => {
+    profileOrgSeen.push(currentContext()?.actor?.orgId);
+    return Promise.resolve(profile);
+  });
   const findUnique = vi.fn().mockResolvedValue(session);
   const update = vi.fn().mockResolvedValue({});
   const findOrganisation = vi.fn().mockResolvedValue(organisation);
@@ -43,9 +54,18 @@ function fakeDatabase(
   });
   const db = {
     global: { session: { findUnique, update }, organisation: { findUnique: findOrganisation } },
-    tenant: { membership: { findFirst } },
+    tenant: { membership: { findFirst }, organisationProfile: { findFirst: findProfile } },
   } as unknown as Database;
-  return { db, findUnique, update, findFirst, findOrganisation, membershipOrgSeen };
+  return {
+    db,
+    findUnique,
+    update,
+    findFirst,
+    findOrganisation,
+    findProfile,
+    membershipOrgSeen,
+    profileOrgSeen,
+  };
 }
 
 const activeMembership = { role: 'counsellor', branchIds: ['dddddddddddddddddddddddd'] };
@@ -156,6 +176,67 @@ describe('createSessionResolver', () => {
   });
 });
 
+describe('the organisation idle timeout', () => {
+  const idleFor = (ms: number) => storedSession({ lastSeenAt: new Date(NOW.getTime() - ms) });
+
+  it('signs out a session idle for the organisation’s shorter timeout', async () => {
+    const { db } = fakeDatabase(idleFor(HOUR), activeMembership, undefined, {
+      staffIdleTimeoutHours: 1,
+    });
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toBeNull();
+  });
+
+  it('keeps a session one millisecond inside the organisation’s timeout', async () => {
+    const { db } = fakeDatabase(idleFor(HOUR - 1), activeMembership, undefined, {
+      staffIdleTimeoutHours: 1,
+    });
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toMatchObject({
+      userId: USER,
+    });
+  });
+
+  it('does not record activity on a session it signs out', async () => {
+    const { db, update } = fakeDatabase(idleFor(5 * HOUR), activeMembership, undefined, {
+      staffIdleTimeoutHours: 4,
+    });
+    await createSessionResolver(db, clock, false)(requestWith(TOKEN));
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no profile', null],
+    ['no timeout set', { staffIdleTimeoutHours: null }],
+  ])('keeps the 12-hour default with %s', async (_case, profile) => {
+    const { db } = fakeDatabase(idleFor(11 * HOUR), activeMembership, undefined, profile);
+    expect(await createSessionResolver(db, clock, false)(requestWith(TOKEN))).toMatchObject({
+      userId: USER,
+    });
+  });
+
+  it('reads the setting inside the session organisation', async () => {
+    const { db, findProfile, profileOrgSeen } = fakeDatabase(storedSession(), activeMembership);
+    await createSessionResolver(db, clock, false)(requestWith(TOKEN));
+    expect(profileOrgSeen).toEqual([ORG]);
+    expect(findProfile).toHaveBeenCalledWith({ select: { staffIdleTimeoutHours: true } });
+  });
+
+  it.each([
+    [1, HOUR],
+    [4, 4 * HOUR],
+    [8, 8 * HOUR],
+    [12, STAFF_IDLE_TIMEOUT_MS],
+    // Never longer than the default, whatever is stored.
+    [24, STAFF_IDLE_TIMEOUT_MS],
+    [168, STAFF_IDLE_TIMEOUT_MS],
+    // Not an allowed value: the default, never zero.
+    [0, STAFF_IDLE_TIMEOUT_MS],
+    [-1, STAFF_IDLE_TIMEOUT_MS],
+    [null, STAFF_IDLE_TIMEOUT_MS],
+  ])('a stored %s hours gives %s ms', (hours, expected) => {
+    expect(idleTimeoutMsFor(hours)).toBe(expected);
+  });
+});
+
 describe('sessionIsUsable', () => {
   it('accepts a session one millisecond before its idle limit', () => {
     const session = storedSession({
@@ -194,6 +275,7 @@ describe('createSessionResolver for a support session', () => {
     request: unknown,
     staff: unknown = { status: 'active' },
     organisation: unknown = { status: 'active' },
+    profile: unknown = null,
   ) {
     const requestOrgSeen: (string | undefined)[] = [];
     const findRequest = vi.fn(() => {
@@ -211,6 +293,7 @@ describe('createSessionResolver for a support session', () => {
       tenant: {
         supportAccessRequest: { findUnique: findRequest },
         membership: { findFirst: findMembership },
+        organisationProfile: { findFirst: vi.fn().mockResolvedValue(profile) },
       },
       admin: { platformStaff: { findUnique: findStaff } },
     } as unknown as Database;
@@ -301,6 +384,17 @@ describe('createSessionResolver for a support session', () => {
     const { db, findRequest } = supportDatabase(supportSession(change), approvedRequest());
     expect(await resolve(db)).toBeNull();
     expect(findRequest).not.toHaveBeenCalled();
+  });
+
+  it('applies the organisation’s shorter idle timeout, as for anyone', async () => {
+    const { db } = supportDatabase(
+      supportSession({ lastSeenAt: new Date(NOW.getTime() - HOUR) }),
+      approvedRequest(),
+      undefined,
+      undefined,
+      { staffIdleTimeoutHours: 1 },
+    );
+    expect(await resolve(db)).toBeNull();
   });
 
   it('records activity like a member session', async () => {

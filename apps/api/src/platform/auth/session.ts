@@ -1,4 +1,4 @@
-import type { OrganisationStatus, Role } from '@aos/shared';
+import { isStaffIdleTimeoutHours, type OrganisationStatus, type Role } from '@aos/shared';
 import type { FastifyRequest } from 'fastify';
 import { PLATFORM_SUPPORT_ACTOR_ID } from '../audit/audit';
 import type { Actor } from '../context';
@@ -104,6 +104,40 @@ export function sessionIsUsable(session: StoredSession, now: Date): boolean {
   if (session.revokedAt) return false;
   if (session.expiresAt.getTime() <= now.getTime()) return false;
   return now.getTime() - session.lastSeenAt.getTime() < STAFF_IDLE_TIMEOUT_MS;
+}
+
+/**
+ * The idle timeout an organisation's setting gives: the shorter of the
+ * default and the owner's choice. A value that is not an allowed choice
+ * (unset, zero, longer than the default) gives the default.
+ *
+ * @param hours - `OrganisationProfile.staffIdleTimeoutHours`, as stored
+ * @returns Milliseconds, never more than STAFF_IDLE_TIMEOUT_MS
+ */
+export function idleTimeoutMsFor(hours: number | null | undefined): number {
+  if (!isStaffIdleTimeoutHours(hours)) return STAFF_IDLE_TIMEOUT_MS;
+  return Math.min(STAFF_IDLE_TIMEOUT_MS, hours * HOUR_MS);
+}
+
+/**
+ * Reads the organisation's idle timeout through the tenant client, inside
+ * that organisation. A missing profile or setting means the default.
+ */
+async function organisationIdleTimeoutMs(
+  db: Database,
+  orgId: string,
+  userId: string,
+  requestId: string,
+): Promise<number> {
+  const profile = await runInOrganisation(orgId, userId, requestId, () =>
+    db.tenant.organisationProfile.findFirst({ select: { staffIdleTimeoutHours: true } }),
+  );
+  return idleTimeoutMsFor(profile?.staffIdleTimeoutHours);
+}
+
+/** Whether the session has been idle for less than the organisation's timeout. */
+function withinIdleTimeout(session: StoredSession, now: Date, timeoutMs: number): boolean {
+  return now.getTime() - session.lastSeenAt.getTime() < timeoutMs;
 }
 
 /**
@@ -227,7 +261,7 @@ async function resolveSupportSession(
 ): Promise<SupportSessionActor | null> {
   const platformStaffId = session.platformStaffId;
   if (!platformStaffId) return null;
-  const [request, organisation, staff] = await Promise.all([
+  const [request, organisation, staff, idleTimeoutMs] = await Promise.all([
     runInOrganisation(session.activeOrgId, PLATFORM_SUPPORT_ACTOR_ID, requestId, () =>
       db.tenant.supportAccessRequest.findUnique({
         where: { id: session.supportAccessRequestId },
@@ -239,9 +273,11 @@ async function resolveSupportSession(
       select: { status: true },
     }),
     db.admin.platformStaff.findUnique({ where: { id: platformStaffId }, select: { status: true } }),
+    organisationIdleTimeoutMs(db, session.activeOrgId, PLATFORM_SUPPORT_ACTOR_ID, requestId),
   ]);
   if (!supportRequestIsOpen(request, platformStaffId, now)) return null;
   if (staff?.status !== 'active' || !organisation) return null;
+  if (!withinIdleTimeout(session, now, idleTimeoutMs)) return null;
 
   await touchSession(db.global, session, now);
   return {
@@ -262,7 +298,10 @@ async function resolveSupportSession(
  * and the membership in the session's organisation is active right now, so a
  * deactivation or role change takes effect on the next request. The
  * organisation's status is read on every request too, so a suspension or a
- * restore also takes effect on the next request. A support session resolves
+ * restore also takes effect on the next request. So is the owner's idle
+ * timeout (shorter than the default, never longer), so shortening it signs out
+ * sessions already idle for longer on their next request and ends no other.
+ * A support session resolves
  * to Admissions OS support instead (resolveSupportSession).
  *
  * @param db - Both database clients
@@ -286,14 +325,18 @@ export function createSessionResolver(
 
     // Membership is a tenant model with no relation to Organisation, so the
     // status is a second read. Both run at once to keep the request short.
-    const [membership, organisation] = await Promise.all([
+    const [membership, organisation, idleTimeoutMs] = await Promise.all([
       findActiveMembership(db, session.activeOrgId, session.userId, request.id),
       db.global.organisation.findUnique({
         where: { id: session.activeOrgId },
         select: { status: true },
       }),
+      organisationIdleTimeoutMs(db, session.activeOrgId, session.userId, request.id),
     ]);
     if (!membership || !organisation) return null;
+    // The default timeout was applied above, before any organisation was known.
+    // The owner's shorter one applies here; it never lengthens a session.
+    if (!withinIdleTimeout(session, now, idleTimeoutMs)) return null;
 
     await touchSession(db.global, session, now);
     return {
