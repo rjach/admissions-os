@@ -32,6 +32,13 @@ describe('canAdmin', () => {
     ['finance', 'support_access.read', false],
     ['finance', 'support_access.manage', false],
     ['pack_editor', 'support_access.manage', false],
+    ['finance', 'billing.read', true],
+    ['finance', 'billing.manage', true],
+    ['finance', 'fiscal_year.start', true],
+    ['support', 'billing.read', false],
+    ['support', 'billing.manage', false],
+    ['support', 'fiscal_year.start', false],
+    ['pack_editor', 'billing.manage', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(canAdmin([role], action)).toBe(expected);
   });

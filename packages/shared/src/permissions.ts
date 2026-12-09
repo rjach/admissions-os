@@ -200,6 +200,11 @@ export const PERMISSIONS = {
   // approve, deny or end them. Only the owner: it opens every record, read only, for a while.
   'support_access.read': ['owner'],
   'support_access.decide': ['owner'],
+  // Our billing of the organisation (Release 1, area 11): its plan, usage against the plan,
+  // plan changes, our invoices, payments and credit notes. Money people only.
+  'billing.read': ['owner', 'finance'],
+  // Ask for a Dodo checkout link for the organisation's plan. It commits the organisation to pay.
+  'billing.checkout': ['owner'],
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,
