@@ -6,6 +6,9 @@ import {
   isEmailDomainAllowed,
   isOrganisationDataRequestOverdue,
   MAX_ALLOWED_EMAIL_DOMAINS,
+  ORGANISATION_EXPORT_EXCLUSION_KINDS,
+  ORGANISATION_EXPORT_EXCLUSIONS,
+  RETENTION_SCHEDULE_SOURCE,
   UpdateSecuritySettingsBodySchema,
 } from './organisation-data';
 
@@ -141,5 +144,29 @@ describe('isOrganisationDataRequestOverdue', () => {
     ['completed', past, false],
   ] as const)('a %s request due %s is overdue: %s', (status, dueAt, overdue) => {
     expect(isOrganisationDataRequestOverdue({ status, dueAt }, NOW)).toBe(overdue);
+  });
+});
+
+describe('ORGANISATION_EXPORT_EXCLUSIONS', () => {
+  it.each(ORGANISATION_EXPORT_EXCLUSION_KINDS)('%s says what and why in full sentences', (kind) => {
+    const { what, why } = ORGANISATION_EXPORT_EXCLUSIONS[kind];
+    expect(what).toMatch(/^[A-Z].*\.$/);
+    expect(why).toMatch(/^[A-Z].*\.$/);
+  });
+
+  it('names no internal model or field, which an owner would not know', () => {
+    const text = Object.values(ORGANISATION_EXPORT_EXCLUSIONS)
+      .map(({ what, why }) => `${what} ${why}`)
+      .join(' ');
+    expect(text).not.toMatch(/[a-z](?:Sealed|Hash|Id)\b/);
+  });
+});
+
+describe('RETENTION_SCHEDULE_SOURCE', () => {
+  it('is in plain words, with no internal file path', () => {
+    expect(RETENTION_SCHEDULE_SOURCE).not.toMatch(/docs\/|\.md\b/);
+    expect(RETENTION_SCHEDULE_SOURCE).toMatch(
+      /^Admissions OS retention schedule, \d{1,2} \w+ \d{4}\./,
+    );
   });
 });

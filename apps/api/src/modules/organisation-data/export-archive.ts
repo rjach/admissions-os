@@ -9,9 +9,10 @@ import {
   type StoredFileKind,
 } from '../../platform/storage/storage';
 import {
-  EXPORT_EXCLUDED_FIELDS,
-  EXPORT_EXCLUDED_MODELS,
   EXPORT_MODELS,
+  excludedFieldReasons,
+  excludedRecordTypeReasons,
+  exclusionReason,
   omittedFieldsOf,
   recordFileName,
 } from './export-manifest';
@@ -368,11 +369,11 @@ function manifestText(
       documents: {
         count: documentCount,
         folder: `${DOCUMENTS_FOLDER}/`,
-        note: 'Released document files only, named by document ID. Files still being checked or rejected are not included.',
+        note: `Released document files only, named by document ID. ${exclusionReason('unchecked_files')}`,
         notIncluded: skippedDocumentIds,
       },
-      excludedRecordTypes: EXPORT_EXCLUDED_MODELS,
-      excludedFields: EXPORT_EXCLUDED_FIELDS,
+      excludedRecordTypes: excludedRecordTypeReasons(),
+      excludedFields: excludedFieldReasons(),
     },
     null,
     2,

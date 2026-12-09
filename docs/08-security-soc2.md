@@ -193,7 +193,9 @@ Open risks for the founder:
 - Sealed values, left out rather than exported as ciphertext no one outside can read: date of birth and passport number on the student, checklist facts, extracted values and finding values, health examination and refusal on the visa case, funds amounts, visa history on the student profile. The unsealed originals are in the document files.
 - The Admissions OS staff ID on support access requests (our staff, not the organisation's data).
 - Our billing records about the organisation (subscription, plan changes, our invoices, payments, credit notes, Dodo deliveries) and the job queue: they are ours, or are not the organisation's records.
-- Document files that are not released: quarantined, rejected or still being checked. Their IDs are listed in the manifest.
+- Document files that are not released: quarantined, rejected or still being checked. A document marked released whose file is not in the organisation's documents folder is skipped, and its ID is listed in the manifest.
+
+The reasons are one shared list, `ORGANISATION_EXPORT_EXCLUSIONS` in `packages/shared/src/organisation-data.ts`: the export manifest maps every excluded record type and field to an entry and writes its words into `manifest.json`, and `/settings/data` lists the same entries. `export-manifest.test.ts` fails when an exclusion has no entry, or an entry is not used.
 
 **How the zip is built.** The `organisation.export` job streams the zip with `fflate` straight into `DocumentStorage.storeExport` (Cloudinary `upload_chunked_stream`, raw, authenticated). Records are read 500 at a time by ID, documents one at a time, with back-pressure: memory holds one page of rows, one document chunk, a 1 MiB buffer and the deflate window, plus the zip's central directory (a few dozen bytes per file). `fflate` writes no ZIP64, so an export is capped at 4 GiB less 64 MiB and 65,000 files; past either it fails with `export_too_large` and a report.
 

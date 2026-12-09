@@ -237,6 +237,70 @@ export const OrganisationExportLinkSchema = z.object({
   expiresInSeconds: z.number(),
 });
 
+// ---------- What the full export leaves out ----------
+
+/**
+ * Each kind of thing the full export leaves out, in plain words with the
+ * reason. The API's export manifest maps every excluded record type and field
+ * to one of these and writes the reason into the zip's `manifest.json`; the
+ * staff app lists them on `/settings/data`. One list, so the two cannot drift.
+ */
+export const ORGANISATION_EXPORT_EXCLUSION_KINDS = [
+  'sealed_sensitive',
+  'unchecked_files',
+  'hashed_secret',
+  'sealed_credential',
+  'sealed_transient',
+  'our_billing',
+  'work_queue',
+  'our_staff',
+] as const;
+export type OrganisationExportExclusionKind = (typeof ORGANISATION_EXPORT_EXCLUSION_KINDS)[number];
+
+export interface OrganisationExportExclusion {
+  /** What is left out. */
+  what: string;
+  /** Why, and where to find it instead when it can be found. */
+  why: string;
+}
+
+export const ORGANISATION_EXPORT_EXCLUSIONS: Readonly<
+  Record<OrganisationExportExclusionKind, OrganisationExportExclusion>
+> = {
+  sealed_sensitive: {
+    what: 'Sensitive values kept sealed: dates of birth, passport numbers, visa history, health examinations, visa refusals, funds amounts, the student facts behind document checklists, and what was read from documents.',
+    why: 'They are not written into a file in clear. Staff can still read them in Admissions OS through the recorded reveal, and the document files hold the originals.',
+  },
+  unchecked_files: {
+    what: 'Document files still being checked, or rejected by the check.',
+    why: 'Only files that passed the upload check are exported. The records of those documents are in the export.',
+  },
+  hashed_secret: {
+    what: 'Sign-in secrets and one-time codes.',
+    why: 'They are stored only as hashes, which are of no use outside Admissions OS.',
+  },
+  sealed_credential: {
+    what: 'Your WhatsApp connection credential.',
+    why: 'It is a credential for another service, sealed with its own key, and is never exported.',
+  },
+  sealed_transient: {
+    what: 'Sealed copies of incoming WhatsApp data waiting to be processed.',
+    why: 'They are kept only until processed. The messages themselves are in the export.',
+  },
+  our_billing: {
+    what: 'Admissions OS’s own billing records about your organisation, with our internal notes and draft invoices.',
+    why: 'They are our records. Your plan, issued invoices, payments and credit notes are on the billing page.',
+  },
+  work_queue: {
+    what: 'Admissions OS’s background work queue.',
+    why: 'It holds record IDs, attempts and timing only, nothing your organisation entered.',
+  },
+  our_staff: {
+    what: 'Which person at Admissions OS asked for support access.',
+    why: 'Our staff are not named to organisations. The request itself, with its reason and times, is in the export.',
+  },
+};
+
 // ---------- Admin: data requests across organisations ----------
 
 export const AdminOrganisationDataRequestListQuerySchema = z.strictObject({

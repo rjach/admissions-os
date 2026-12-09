@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { ORGANISATION_EXPORT_EXCLUSION_KINDS, ORGANISATION_EXPORT_EXCLUSIONS } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
 import { GLOBAL_MODELS } from '../../platform/db/tenant-scope';
 import {
   EXPORT_EXCLUDED_FIELDS,
   EXPORT_EXCLUDED_MODELS,
   EXPORT_MODELS,
+  excludedFieldReasons,
+  excludedRecordTypeReasons,
   omittedFieldsOf,
 } from './export-manifest';
 
@@ -103,5 +106,35 @@ describe('the export manifest', () => {
       passportNumberSealed: true,
     });
     expect(omittedFieldsOf('Branch')).toEqual({});
+  });
+
+  it('covers every excluded record type and field with an exclusion in the shared list', () => {
+    const kinds = [
+      ...Object.values(EXPORT_EXCLUDED_MODELS),
+      ...Object.values(EXPORT_EXCLUDED_FIELDS).flatMap((fields) => Object.values(fields)),
+    ];
+    const uncovered = kinds.filter((kind) => !(kind in ORGANISATION_EXPORT_EXCLUSIONS));
+    expect(uncovered).toEqual([]);
+  });
+
+  it('uses every shared exclusion, so the staff app lists nothing the export keeps', () => {
+    const used = new Set<string>([
+      ...Object.values(EXPORT_EXCLUDED_MODELS),
+      ...Object.values(EXPORT_EXCLUDED_FIELDS).flatMap((fields) => Object.values(fields)),
+      // Not a model or field: the document files that never passed the upload check.
+      'unchecked_files',
+    ]);
+    expect(ORGANISATION_EXPORT_EXCLUSION_KINDS.filter((kind) => !used.has(kind))).toEqual([]);
+    expect(Object.keys(ORGANISATION_EXPORT_EXCLUSIONS).sort()).toEqual(
+      [...ORGANISATION_EXPORT_EXCLUSION_KINDS].sort(),
+    );
+  });
+
+  it('writes the shared words and reason into the manifest', () => {
+    const { what, why } = ORGANISATION_EXPORT_EXCLUSIONS.our_billing;
+    expect(excludedRecordTypeReasons().PlatformInvoice).toBe(`${what} ${why}`);
+    expect(excludedFieldReasons().Student?.passportNumberSealed).toContain(
+      ORGANISATION_EXPORT_EXCLUSIONS.sealed_sensitive.why,
+    );
   });
 });
