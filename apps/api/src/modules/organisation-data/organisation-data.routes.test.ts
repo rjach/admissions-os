@@ -214,11 +214,19 @@ describe('GET /retention-schedule', () => {
       url: '/retention-schedule',
     });
     expect(response.json()).toEqual({
-      source: expect.stringContaining('docs/04-data-model.md') as unknown,
+      source: expect.stringContaining('Admissions OS retention schedule') as unknown,
       enforced: false,
       editable: false,
       rows: RETENTION_SCHEDULE,
     });
+  });
+
+  it('keeps internal references out of what the owner reads', async () => {
+    const response = await call(routes, fakeWithMember(), actorAs('owner'), {
+      method: 'GET',
+      url: '/retention-schedule',
+    });
+    expect(response.body).not.toMatch(/docs\/|\.md\b/);
   });
 });
 

@@ -784,7 +784,7 @@ Rules as built:
 |---|---|---|
 | `GET /settings/security` | `security_settings.read` (owner) | none (read) |
 | `PUT /settings/security` | `security_settings.update` (owner) | `security_settings.update` |
-| `GET /retention-schedule` | `retention.read` (owner, branch manager) | none (read). Returns the table above as shared constants, `enforced: false`, `editable: false` |
+| `GET /retention-schedule` | `retention.read` (owner, branch manager) | none (read). Returns the table above as shared constants, `enforced: false`, `editable: false`, and `source` in plain words for the owner ("Admissions OS retention schedule" with its date), never a path to this document or another internal reference |
 | `GET /organisation-data-requests` | `organisation_data_request.read` (owner) | none (read) |
 | `POST /organisation-data-requests/export` | `organisation.export` (owner); open while suspended; not for support | `organisation.export_request`; bulk export alert |
 | `POST /organisation-data-requests/:requestId/download` | `organisation.export` (owner); open while suspended; not for support | `organisation.export_download` every time; bulk export alert |

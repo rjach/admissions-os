@@ -260,11 +260,14 @@ export const AdminOrganisationDataRequestPageSchema = z.object({
 // ---------- Retention schedule (read only in Release 1) ----------
 
 /**
- * Where the schedule comes from. It is our default policy, not a country rule,
- * so it is kept here rather than in a country pack.
+ * Where the schedule comes from, as the owner reads it on `/settings/data`.
+ * Plain words for a customer: no internal file names or references. For us,
+ * the schedule is the "Retention" table in docs/04-data-model.md as of
+ * 10 December 2026, still to be confirmed with counsel. It is our default
+ * policy, not a country rule, so it is kept here rather than in a country pack.
  */
 export const RETENTION_SCHEDULE_SOURCE =
-  'docs/04-data-model.md, "Retention", as of 10 December 2026. Default schedule, to be confirmed with counsel.';
+  'Admissions OS retention schedule, 10 December 2026. These are our default periods and may change after legal review.';
 
 export const RetentionRowSchema = z.object({
   record: z.string(),
