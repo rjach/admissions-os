@@ -1,6 +1,15 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { apiError, NEVER, ownerSession, renderApp, supportSession } from '@/test/render-app';
+import {
+  apiError,
+  fill,
+  financeSession,
+  NEVER,
+  ownerSession,
+  press,
+  renderApp,
+  supportSession,
+} from '@/test/render-app';
 import { ORG_ID, tenantDetail } from '@/test/synthetic/fixtures';
 
 const path = `/tenants/${ORG_ID}`;
@@ -50,5 +59,75 @@ describe('tenant detail screen', () => {
     });
     await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
     expect(screen.queryByRole('link', { name: 'Plan and price' })).not.toBeInTheDocument();
+  });
+
+  it('shows the tabs to the platform owner', async () => {
+    renderApp(path, { ...signedIn, [detailKey]: { body: tenantDetail } });
+    const tabs = await screen.findByRole('navigation', { name: 'Tenant views' });
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(tabs).getByRole('link', { name: 'Support access' })).toBeInTheDocument();
+  });
+
+  it('hides suspend from support', async () => {
+    renderApp(path, {
+      'GET /admin/auth/session': { body: supportSession },
+      [detailKey]: { body: tenantDetail },
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
+    expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+  });
+
+  it('says what suspension blocks and keeps, and needs a reason', async () => {
+    const { changes } = renderApp(path, { ...signedIn, [detailKey]: { body: tenantDetail } });
+    await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
+    press('Suspend');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Nothing is deleted');
+    expect(dialog).toHaveTextContent('cannot add students, upload or send messages');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend tenant' }));
+    expect(await within(dialog).findByText(/Write why/)).toBeInTheDocument();
+    expect(changes()).toEqual([]);
+  });
+
+  it('suspends with a reason, as finance', async () => {
+    const { changes } = renderApp(path, {
+      'GET /admin/auth/session': { body: financeSession },
+      [detailKey]: { body: tenantDetail },
+      [`POST /admin/tenants/${ORG_ID}/suspend`]: {
+        body: { organisationId: ORG_ID, status: 'suspended' },
+      },
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
+    press('Suspend');
+    fill('Reason', 'Invoice unpaid after reminders');
+    press('Suspend tenant');
+    expect(await screen.findByText('Synthetic Consultancy suspended')).toBeInTheDocument();
+    expect(changes()[0]).toMatchObject({
+      path: `/admin/tenants/${ORG_ID}/suspend`,
+      body: { reason: 'Invoice unpaid after reminders' },
+    });
+  });
+
+  it('offers restore for a suspended tenant and shows a conflict plainly', async () => {
+    const suspended = {
+      ...tenantDetail,
+      organisation: { ...tenantDetail.organisation, status: 'suspended' },
+    };
+    renderApp(path, {
+      ...signedIn,
+      [detailKey]: { body: suspended },
+      [`POST /admin/tenants/${ORG_ID}/restore`]: apiError(409, 'conflict', {
+        message: 'This organisation is not suspended',
+      }),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
+    expect(screen.getAllByText('Suspended').length).toBeGreaterThan(0);
+    press('Restore');
+    fill('Reason', 'Payment received today');
+    press('Restore tenant');
+    expect(await screen.findByText('This organisation is not suspended')).toBeInTheDocument();
   });
 });

@@ -23,6 +23,7 @@ import { Route as AdminTenantsIndexRouteImport } from './routes/_admin/tenants/i
 import { Route as AdminTenantsNewRouteImport } from './routes/_admin/tenants/new'
 import { Route as AdminTenantsOrganisationIdIndexRouteImport } from './routes/_admin/tenants/$organisationId/index'
 import { Route as AdminTenantsOrganisationIdPlanRouteImport } from './routes/_admin/tenants/$organisationId/plan'
+import { Route as AdminTenantsOrganisationIdSupportRouteImport } from './routes/_admin/tenants/$organisationId/support'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
@@ -95,6 +96,12 @@ const AdminTenantsOrganisationIdPlanRoute =
     path: '/tenants/$organisationId/plan',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminTenantsOrganisationIdSupportRoute =
+  AdminTenantsOrganisationIdSupportRouteImport.update({
+    id: '/tenants/$organisationId/support',
+    path: '/tenants/$organisationId/support',
+    getParentRoute: () => AdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/tenants/new': typeof AdminTenantsNewRoute
   '/tenants/': typeof AdminTenantsIndexRoute
   '/tenants/$organisationId/plan': typeof AdminTenantsOrganisationIdPlanRoute
+  '/tenants/$organisationId/support': typeof AdminTenantsOrganisationIdSupportRoute
   '/tenants/$organisationId/': typeof AdminTenantsOrganisationIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -124,6 +132,7 @@ export interface FileRoutesByTo {
   '/tenants/new': typeof AdminTenantsNewRoute
   '/tenants': typeof AdminTenantsIndexRoute
   '/tenants/$organisationId/plan': typeof AdminTenantsOrganisationIdPlanRoute
+  '/tenants/$organisationId/support': typeof AdminTenantsOrganisationIdSupportRoute
   '/tenants/$organisationId': typeof AdminTenantsOrganisationIdIndexRoute
 }
 export interface FileRoutesById {
@@ -141,6 +150,7 @@ export interface FileRoutesById {
   '/_admin/tenants/new': typeof AdminTenantsNewRoute
   '/_admin/tenants/': typeof AdminTenantsIndexRoute
   '/_admin/tenants/$organisationId/plan': typeof AdminTenantsOrganisationIdPlanRoute
+  '/_admin/tenants/$organisationId/support': typeof AdminTenantsOrganisationIdSupportRoute
   '/_admin/tenants/$organisationId/': typeof AdminTenantsOrganisationIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/tenants/new'
     | '/tenants/'
     | '/tenants/$organisationId/plan'
+    | '/tenants/$organisationId/support'
     | '/tenants/$organisationId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/tenants/new'
     | '/tenants'
     | '/tenants/$organisationId/plan'
+    | '/tenants/$organisationId/support'
     | '/tenants/$organisationId'
   id:
     | '__root__'
@@ -189,6 +201,7 @@ export interface FileRouteTypes {
     | '/_admin/tenants/new'
     | '/_admin/tenants/'
     | '/_admin/tenants/$organisationId/plan'
+    | '/_admin/tenants/$organisationId/support'
     | '/_admin/tenants/$organisationId/'
   fileRoutesById: FileRoutesById
 }
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTenantsOrganisationIdPlanRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/tenants/$organisationId/support': {
+      id: '/_admin/tenants/$organisationId/support'
+      path: '/tenants/$organisationId/support'
+      fullPath: '/tenants/$organisationId/support'
+      preLoaderRoute: typeof AdminTenantsOrganisationIdSupportRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -312,6 +332,7 @@ interface AdminRouteChildren {
   AdminTenantsNewRoute: typeof AdminTenantsNewRoute
   AdminTenantsIndexRoute: typeof AdminTenantsIndexRoute
   AdminTenantsOrganisationIdPlanRoute: typeof AdminTenantsOrganisationIdPlanRoute
+  AdminTenantsOrganisationIdSupportRoute: typeof AdminTenantsOrganisationIdSupportRoute
   AdminTenantsOrganisationIdIndexRoute: typeof AdminTenantsOrganisationIdIndexRoute
 }
 
@@ -324,6 +345,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminTenantsNewRoute: AdminTenantsNewRoute,
   AdminTenantsIndexRoute: AdminTenantsIndexRoute,
   AdminTenantsOrganisationIdPlanRoute: AdminTenantsOrganisationIdPlanRoute,
+  AdminTenantsOrganisationIdSupportRoute:
+    AdminTenantsOrganisationIdSupportRoute,
   AdminTenantsOrganisationIdIndexRoute: AdminTenantsOrganisationIdIndexRoute,
 }
 
