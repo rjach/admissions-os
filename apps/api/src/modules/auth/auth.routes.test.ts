@@ -737,7 +737,7 @@ describe('POST /auth/sign-out', () => {
         data: expect.objectContaining({
           staffId: STAFF,
           action: 'support.session_sign_out',
-          targetId: SUPPORT_REQUEST,
+          targetId: ORG,
         }) as unknown,
       }),
     );

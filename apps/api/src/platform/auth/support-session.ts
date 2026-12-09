@@ -44,6 +44,7 @@ const CODE_SEPARATOR = '-';
 export const SUPPORT_SESSION_OPEN_ACTION = 'support.session_open';
 export const SUPPORT_SESSION_SIGN_OUT_ACTION = 'support.session_sign_out';
 const SUPPORT_REQUEST_RESOURCE = 'support_access_request';
+const ORGANISATION_TARGET = 'organisation';
 
 const WRONG_CODE = 'That code is not valid';
 const ACCESS_NOT_OPEN = 'This support access is not approved, or has ended';
@@ -241,12 +242,14 @@ export async function recordSupportSessionEvent(
     event.action,
     requestId,
   );
+  // Against the organisation, like every admin event about one tenant, so it shows in that
+  // tenant's admin history. The tenant's copy names the request; both share the request ID.
   await db.admin.platformAuditEvent.create({
     data: {
       staffId: event.platformStaffId,
       action: event.action,
-      targetType: SUPPORT_REQUEST_RESOURCE,
-      targetId: event.supportAccessRequestId,
+      targetType: ORGANISATION_TARGET,
+      targetId: event.orgId,
       requestId,
     },
     select: { id: true },

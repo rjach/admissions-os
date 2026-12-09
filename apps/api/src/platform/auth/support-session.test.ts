@@ -184,8 +184,8 @@ describe('startSupportSession', () => {
     expect(dataOf(adminAuditCreate)).toMatchObject({
       staffId: STAFF,
       action: 'support.session_open',
-      targetType: 'support_access_request',
-      targetId: REQUEST,
+      targetType: 'organisation',
+      targetId: ORG,
     });
     expect(JSON.stringify(auditCreate.mock.calls)).not.toContain(STAFF);
   });

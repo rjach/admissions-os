@@ -4,6 +4,7 @@ import { adminAuthRoutes } from './modules/admin-auth';
 import { adminBillingRoutes } from './modules/admin-billing';
 import { adminFlagRoutes } from './modules/admin-flags';
 import { adminStaffRoutes } from './modules/admin-staff';
+import { adminSupportRoutes } from './modules/admin-support';
 import { adminTenantRoutes } from './modules/admin-tenants';
 import { applicationRoutes } from './modules/applications';
 import { auditRoutes } from './modules/audit';
@@ -25,7 +26,7 @@ import { toolRoutes } from './modules/tools';
 import { visaRoutes } from './modules/visa';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
-import { createSupportSessions } from './platform/auth/support-session';
+import { createSupportSessions, type SupportSessions } from './platform/auth/support-session';
 import { deriveFieldKey, type FieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
 import { createPortalRoutes } from './platform/http/portal-route';
@@ -94,6 +95,7 @@ function portalRoutes(
 function adminPortalRoutes(
   dependencies: RouteListDependencies,
   adminAccounts: AdminAccounts,
+  supportSessions: SupportSessions,
 ): RegisteredRoute[] {
   return [
     ...adminAuthRoutes({ adminAccounts }),
@@ -108,6 +110,7 @@ function adminPortalRoutes(
     }),
     ...adminBillingRoutes({ clock: dependencies.clock }),
     ...adminFlagRoutes(),
+    ...adminSupportRoutes({ clock: dependencies.clock, supportSessions }),
     ...adminAuditRoutes(),
   ];
 }
@@ -167,6 +170,6 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       ai: dependencies.ai,
     }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
-    ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
+    ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),
   ];
 }
