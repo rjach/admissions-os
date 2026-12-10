@@ -213,6 +213,18 @@ describe('PUT /settings/security', () => {
     expect(fake.tenant.organisationProfile?.create).not.toHaveBeenCalled();
   });
 
+  it('runs while the organisation is suspended: it only protects the organisation', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: RECORD });
+    const response = await put(
+      fake,
+      { staffIdleTimeoutHours: 1, allowedEmailDomains: [] },
+      suspendedOwner(),
+    );
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['security_settings.update']);
+  });
+
   it('refuses Admissions OS support', async () => {
     const fake = fakeWithMember();
     const response = await put(

@@ -95,6 +95,9 @@ function securityRoutes(): RegisteredRoute[] {
       method: 'PUT',
       url: '/settings/security',
       action: 'security_settings.update',
+      // Shortening the idle timeout or limiting invite domains only protects the
+      // organisation, so a suspended one may still do it (founder's default, 10 December 2026).
+      allowedWhileSuspended: true,
       input: { body: UpdateSecuritySettingsBodySchema },
       output: SecuritySettingsChangeResultSchema,
       audit: { action: 'security_settings.update', resource: organisationResource },
