@@ -114,6 +114,8 @@ export const INVOICE_DETAIL: BillingInvoiceDetail = {
     address: 'Synthetic Street',
   },
   buyer: { name: 'Synthetic Consultancy', panNumber: null, address: 'Synthetic Town' },
+  sellerBank: null,
+  dueOn: null,
   paidAt: null,
   coveredByPayments: false,
   payments: [

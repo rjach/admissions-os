@@ -35,6 +35,9 @@ export const ERROR_CODES = [
   'support_read_only',
   // The organisation allows invites only to the email domains its owner listed.
   'email_domain_not_allowed',
+  // Our VAT invoices and credit notes are off on this server until the accountant's sign-off is
+  // recorded in configuration (PLATFORM_INVOICING_APPROVED; founder, 10 December 2026).
+  'platform_invoicing_not_approved',
   'internal',
 ] as const;
 

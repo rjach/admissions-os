@@ -223,6 +223,16 @@ export const BillingPartySchema = z.object({
   address: z.nullable(z.string()),
 });
 
+/** Our bank account as printed on an invoice, from configuration, copied at issue. */
+export const PlatformBankDetailsSchema = z.object({
+  bankName: z.string(),
+  accountName: z.string(),
+  accountNumber: z.string(),
+  branch: z.string(),
+});
+
+export type PlatformBankDetails = z.infer<typeof PlatformBankDetailsSchema>;
+
 export const PlatformInvoiceLineSchema = z.object({
   description: z.string(),
   quantity: z.number(),
@@ -287,6 +297,10 @@ const invoiceDetailShape = {
   /** Null on a draft: the details are copied when the invoice is issued. */
   seller: z.nullable(BillingPartySchema),
   buyer: z.nullable(BillingPartySchema),
+  /** Where to pay. Null on a draft, and on an invoice issued before it was printed. */
+  sellerBank: z.nullable(PlatformBankDetailsSchema),
+  /** `YYYY-MM-DD`: the issue day (UTC) plus the payment term. Null on a draft. */
+  dueOn: z.nullable(z.string()),
   paidAt: z.nullable(z.string()),
   /** Payments cover what is due, so the invoice may be marked paid. */
   coveredByPayments: z.boolean(),
@@ -409,8 +423,17 @@ export const AdminPlatformInvoicePageSchema = z.object({
   nextCursor: z.nullable(z.string()),
 });
 
+/**
+ * What finance should see before issuing a draft. `buyer_vat_number_missing`: the
+ * organisation has no PAN or VAT number in its profile, so none would be printed.
+ * Warnings never block issuing; empty on an invoice that is not a draft.
+ */
+export const PLATFORM_ISSUE_WARNINGS = ['buyer_vat_number_missing'] as const;
+export type PlatformIssueWarning = (typeof PLATFORM_ISSUE_WARNINGS)[number];
+
 export const AdminPlatformInvoiceDetailSchema = z.object({
   ...invoiceDetailShape,
+  issueWarnings: z.array(z.enum(PLATFORM_ISSUE_WARNINGS)),
   organisationId: z.string(),
   organisationName: z.string(),
   draftedByStaffId: z.string(),
