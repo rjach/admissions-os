@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-11: The website does not label its drawings as synthetic or as illustrations
+- **We believed:** every drawing on the public website should say it is synthetic ("A synthetic file, drawn for this page", "Illustration · synthetic data", "specimen") and carry asides such as "Built in Kathmandu" and a link to sources under the home page figures.
+- **We learned:** the founder wants the drawings to read as real examples: "never mention these things", "assume that is real data and not mention", "dont mention illustration as well". The same message asked to remove "Built in Kathmandu. Works with the WhatsApp your team already uses." and the home page line pointing to sources and checked-on dates.
+- **Source of correction:** founder
+- **Changed:** `apps/website/src/components/home/` (desk scene, chapter drawings, role tabs, sketches), `page-art.tsx`, `app/page.tsx`, `app/product/[slug]/page.tsx`, `app/demo/page.tsx`
+- **Rule going forward:** on the website, drawings carry no "synthetic", "specimen" or "illustration" labels and no captions about themselves. The values in them stay invented (no real person, bank, school or university), with identity numbers in a shape no real document uses. The "findings do not verify authenticity" statement is kept on the website's legal page and in the staff app; it was removed only from the home page drawing's caption, at the founder's request.
+
 ### 2026-12-06: Every route adds to the first download, even when its screen is lazy
 - **We believed:** screens load as lazy chunks, so the initial script "should barely move as the product grows" (`apps/web/scripts/check-bundle-size.mjs`).
 - **We learned:** each route still puts its configuration in the first download: `createFileRoute` with `validateSearch`, the `pendingComponent` skeleton and its crumbs, the loader stub, and one entry per split chunk in the preload table. The five area 4 routes and the Applications tab loader took the web initial script from 227.3 kB to 229.2 kB gzip (about 0.35 kB per route), 0.8 kB under the 230 kB budget. Merging the error component into the component chunk, or dropping the tab loader, saved under 0.05 kB.
