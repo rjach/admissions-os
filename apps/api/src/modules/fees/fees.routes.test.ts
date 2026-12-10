@@ -1420,3 +1420,66 @@ describe('/fees/students/search in a support session', () => {
     );
   });
 });
+
+describe('while the organisation is suspended', () => {
+  const suspended = (role: Role) => ({
+    ...actorAs(role),
+    kind: 'member' as const,
+    organisationStatus: 'suspended' as const,
+  });
+
+  function refundAt(fake: Fake, status: string): void {
+    studentInScope(fake);
+    fake.tenant.refund?.findUnique?.mockResolvedValue({ id: RECORD, studentId: STUDENT });
+    fake.tenant.refund?.findUniqueOrThrow?.mockResolvedValue({ status });
+  }
+
+  it('records a receipt (Nepali fee rules keep it open)', async () => {
+    const fake = fakeWithMember();
+    invoiceState(fake, {});
+    fake.tenant.numberSeries?.upsert?.mockResolvedValue({ next: 2 });
+    fake.tenant.receipt?.create?.mockResolvedValue({ id: RECEIPT });
+    const response = await call(routes, fake, suspended('finance'), {
+      method: 'POST',
+      url: `/invoices/${INVOICE}/receipts`,
+      body: { ...validReceipt, amountMinor: 6_000 },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['receipt.record']);
+  });
+
+  it('decides a refund', async () => {
+    const fake = fakeWithMember();
+    refundAt(fake, 'requested');
+    const response = await call(routes, fake, suspended('owner'), {
+      method: 'POST',
+      url: `/refunds/${RECORD}/decision`,
+      body: { decision: 'approved' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['refund.decide']);
+  });
+
+  it('records the payment of a refund', async () => {
+    const fake = fakeWithMember();
+    refundAt(fake, 'approved');
+    const response = await call(routes, fake, suspended('finance'), {
+      method: 'POST',
+      url: `/refunds/${RECORD}/payment`,
+      body: { paidOn: TODAY, channel: 'connect_ips', reference: 'SYNTH-REF-001' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['refund.record_payment']);
+  });
+
+  it.each([
+    ['POST', `/invoices`, validInvoice],
+    ['POST', `/receipts/${RECEIPT}/void`, { reason: 'Synthetic reason' }],
+    ['POST', `/students/${STUDENT}/refunds`, { amountMinor: 1, reasonCategory: 'overpayment' }],
+  ] as const)('still refuses %s %s', async (method, url, body) => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, suspended('owner'), { method, url, body });
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+});
