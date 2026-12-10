@@ -6,6 +6,7 @@ import {
   ConversationSchema,
   ConversationTemplatesSchema,
   DEFAULT_PAGE_SIZE,
+  HeldMessageSchema,
   InboxMessageSchema,
   InboxSuggestionSchema,
   pageOf,
@@ -26,6 +27,7 @@ import { segment, withQuery } from './query-string';
 const ConversationPageSchema = pageOf(ConversationListItemSchema);
 const MessagePageSchema = pageOf(InboxMessageSchema);
 const NotePageSchema = pageOf(ConversationNoteSchema);
+const HeldMessagePageSchema = pageOf(HeldMessageSchema);
 
 /** While a message of ours waits for the send job, ask often; otherwise now and then for new ones. */
 const QUEUED_POLL_MS = 3000;
@@ -47,6 +49,8 @@ export const inboxKeys = {
   all: () => ['inbox'] as const,
   lists: () => [...inboxKeys.all(), 'list'] as const,
   list: (filters: ConversationFilters) => [...inboxKeys.lists(), filters] as const,
+  /** Sends held after a suspension, across the inbox. Under lists, so a conversation's refresh covers it. */
+  held: () => [...inboxKeys.lists(), 'held'] as const,
   /** Under lists, so a change to a conversation refreshes search results too. */
   search: (text: string) => [...inboxKeys.lists(), 'search', text] as const,
   conversation: (conversationId: string) =>
@@ -100,6 +104,23 @@ export function conversationSearchQueryOptions(text: string) {
       apiRequest('/inbox/conversations/search', ConversationPageSchema, {
         method: 'POST',
         body: { text, limit: DEFAULT_PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) },
+        signal,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+/**
+ * Sends queued before the organisation was suspended and held since, oldest
+ * first, in the conversations the person may reply in. Few: only what was
+ * queued in the moments before a suspension.
+ */
+export function heldMessagesQueryOptions() {
+  return infiniteQueryOptions({
+    queryKey: inboxKeys.held(),
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest(withQuery('/inbox/held-messages', { cursor: pageParam }), HeldMessagePageSchema, {
         signal,
       }),
     initialPageParam: null as string | null,

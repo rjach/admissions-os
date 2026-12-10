@@ -8,6 +8,7 @@ import { ErrorState, NoRecordsState } from '@/components/states';
 import { formatDateTime } from '@/lib/format';
 import { conversationMessagesQueryOptions } from '@/lib/inbox-api';
 import { DELIVERY_STATE_LABELS, formatFileSize, SEND_FAILURE_TEXT } from '@/lib/inbox-labels';
+import { HeldMessageActions } from './held-messages';
 import { ThreadListSkeleton } from './inbox-skeletons';
 
 const DELIVERY_ICONS: Record<DeliveryState, ReactNode> = {
@@ -90,8 +91,17 @@ function MessageBody({ message }: { message: InboxMessage }) {
   return <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.text}</p>;
 }
 
-function MessageRow({ message }: { message: InboxMessage }) {
+function MessageRow({
+  message,
+  conversationId,
+  canReply,
+}: {
+  message: InboxMessage;
+  conversationId: string;
+  canReply: boolean;
+}) {
   const outbound = message.direction === 'outbound';
+  const held = outbound && message.deliveryState === 'held';
   return (
     <RecordRow className="items-start">
       <div className="grid min-w-0 flex-1 gap-1.5">
@@ -112,6 +122,9 @@ function MessageRow({ message }: { message: InboxMessage }) {
             <CircleAlert aria-hidden="true" className="mt-px size-4 shrink-0" />
             {SEND_FAILURE_TEXT[message.failure.code]}
           </p>
+        ) : null}
+        {held && canReply ? (
+          <HeldMessageActions messageId={message.id} conversationId={conversationId} />
         ) : null}
       </div>
     </RecordRow>
@@ -151,10 +164,14 @@ function ShowEarlier({ thread }: { thread: MessagePages }) {
 function ThreadMessages({
   messages,
   thread,
+  conversationId,
+  canReply,
   onShown,
 }: {
   messages: readonly InboxMessage[];
   thread: MessagePages;
+  conversationId: string;
+  canReply: boolean;
   onShown: () => void;
 }) {
   useEffect(() => onShown(), [onShown]);
@@ -163,7 +180,12 @@ function ThreadMessages({
       <ShowEarlier thread={thread} />
       <RecordList label="Messages">
         {messages.map((message) => (
-          <MessageRow key={message.id} message={message} />
+          <MessageRow
+            key={message.id}
+            message={message}
+            conversationId={conversationId}
+            canReply={canReply}
+          />
         ))}
       </RecordList>
     </div>
@@ -175,13 +197,16 @@ function ThreadMessages({
  * last, just above the reply box. The API pages newest first, so each page
  * is reversed and older pages go on top.
  *
+ * @param canReply - Whether the person may send or cancel a held message
  * @param onShown - Called when the messages are first on screen, to scroll to the latest
  */
 export function MessageList({
   conversationId,
+  canReply,
   onShown,
 }: {
   conversationId: string;
+  canReply: boolean;
   onShown: () => void;
 }) {
   const thread = useMessagePages(conversationId);
@@ -198,5 +223,13 @@ export function MessageList({
       />
     );
   }
-  return <ThreadMessages messages={messages} thread={thread} onShown={onShown} />;
+  return (
+    <ThreadMessages
+      messages={messages}
+      thread={thread}
+      conversationId={conversationId}
+      canReply={canReply}
+      onShown={onShown}
+    />
+  );
 }

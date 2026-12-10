@@ -510,7 +510,11 @@ export function ConversationThread({
         />
         {tab === 'messages' ? (
           <>
-            <MessageList conversationId={conversation.id} onShown={scrollToLatest} />
+            <MessageList
+              conversationId={conversation.id}
+              canReply={canReply}
+              onShown={scrollToLatest}
+            />
             {canReply ? (
               <ReplyArea
                 conversation={conversation}

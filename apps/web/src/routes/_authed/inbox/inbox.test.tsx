@@ -18,6 +18,7 @@ import {
   CONVERSATION_ROW,
   CONVERSATIONS_PATH,
   DEFAULT_LIST,
+  HELD_LIST,
   message,
 } from '@/test/synthetic-inbox';
 import { illustrationIn, LOOKUPS, page } from '@/test/synthetic-records';
@@ -29,6 +30,7 @@ function routes(overrides: Record<string, unknown> = {}) {
   return {
     'GET /auth/session': ok(OWNER_SESSION),
     ...LOOKUPS,
+    [HELD_LIST]: page([]),
     [DEFAULT_LIST]: page([]),
     ...overrides,
   } as Parameters<typeof fakeApi>[0];

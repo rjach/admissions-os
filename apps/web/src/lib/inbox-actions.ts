@@ -2,6 +2,7 @@ import {
   ConversationChangeResultSchema,
   type DocumentHandledBody,
   ConversationNoteSchema,
+  HeldMessageChangeResultSchema,
   RequestSuggestionResultSchema,
   SendMessageResultSchema,
   type InboxSuggestionKind,
@@ -97,4 +98,22 @@ export function requestSuggestion(conversationId: string, kind: InboxSuggestionK
     RequestSuggestionResultSchema,
     { method: 'POST', body: { kind } },
   );
+}
+
+function heldChange(messageId: string, action: 'send' | 'cancel') {
+  return apiRequest(
+    `/inbox/held-messages/${segment(messageId)}/${action}`,
+    HeldMessageChangeResultSchema,
+    { method: 'POST', body: NO_INPUT },
+  );
+}
+
+/** Sends a message held since before a suspension, under the same rules as a new send. */
+export function sendHeldMessage(messageId: string) {
+  return heldChange(messageId, 'send');
+}
+
+/** Cancels a message held since before a suspension. Final: it is never sent. */
+export function cancelHeldMessage(messageId: string) {
+  return heldChange(messageId, 'cancel');
 }
