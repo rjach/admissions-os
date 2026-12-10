@@ -108,10 +108,23 @@ describe('the security page', () => {
     );
   });
 
+  it('warns against free email providers under the domain field', async () => {
+    fakeApi(routes());
+    renderApp('/settings/security');
+    const form = await openForm();
+    expect(form.getByLabelText('Allowed email domains for invites')).toHaveAccessibleDescription(
+      /Do not add gmail.com or other free email providers: anyone with an address there could be invited./,
+    );
+  });
+
   it.each([
     ['@synthetic.invalid', /without @/],
     ['*.synthetic.invalid', /without @/],
     ['synthetic.invalid', 'This domain is already listed.'],
+    [
+      'Gmail.com',
+      'gmail.com is a free email provider: anyone with an address there could be invited. Add your consultancy’s own domain.',
+    ],
   ])('refuses the domain %s with a reason under the field', async (typed, reason) => {
     fakeApi(routes());
     renderApp('/settings/security');

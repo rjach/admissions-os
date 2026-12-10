@@ -33,6 +33,27 @@ function hoursOf(value: HoursValue): StaffIdleTimeoutHours {
 }
 
 /**
+ * Free email providers anyone can sign up to. Listing one would let an invite
+ * go to anybody, so the form refuses these. A short list, not a complete one:
+ * the hint under the field says the rule for the rest. The API does not check it.
+ */
+const FREE_EMAIL_DOMAINS: readonly string[] = [
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'live.com',
+  'icloud.com',
+  'proton.me',
+  'protonmail.com',
+  'aol.com',
+];
+
+const FREE_PROVIDER_HINT =
+  'Do not add gmail.com or other free email providers: anyone with an address there could be invited.';
+
+/**
  * Checks a domain typed into the list.
  *
  * @returns The domain as stored (trimmed, lower case), or the sentence saying why not
@@ -46,6 +67,12 @@ export function checkDomain(
     return {
       ok: false,
       error: 'Enter a domain such as consultancy.com.np, without @, * or https://.',
+    };
+  }
+  if (FREE_EMAIL_DOMAINS.includes(parsed.data)) {
+    return {
+      ok: false,
+      error: `${parsed.data} is a free email provider: anyone with an address there could be invited. Add your consultancy’s own domain.`,
     };
   }
   if (listed.includes(parsed.data)) return { ok: false, error: 'This domain is already listed.' };
@@ -176,7 +203,7 @@ export function SecurityForm({ settings }: { settings: SecuritySettings }) {
       <div className="grid gap-3">
         <Field
           label="Allowed email domains for invites"
-          hint={`New invites can go only to addresses on these domains. Leave the list empty to allow any address. Up to ${String(MAX_ALLOWED_EMAIL_DOMAINS)} domains. People already in the team are not affected.`}
+          hint={`New invites can go only to addresses on these domains. Leave the list empty to allow any address. Up to ${String(MAX_ALLOWED_EMAIL_DOMAINS)} domains. People already in the team are not affected. ${FREE_PROVIDER_HINT}`}
           error={domainError}
         >
           <Input
