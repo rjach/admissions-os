@@ -35,7 +35,7 @@ export const EXPORT_EXCLUDED_FIELDS: Readonly<Record<string, Readonly<Record<str
     codeSealed: 'sealed_credential',
   },
   ChannelAccount: { tokenSealed: 'sealed_credential' },
-  WhatsAppWebhookEvent: { batchSealed: 'sealed_transient' },
+  WhatsAppWebhookEvent: { batchSealed: 'sealed_transient', deliveryHash: 'sealed_transient' },
   Student: { dateOfBirthSealed: 'sealed_sensitive', passportNumberSealed: 'sealed_sensitive' },
   DocumentChecklist: { factsSealed: 'sealed_sensitive' },
   DocumentExtraction: { valuesSealed: 'sealed_sensitive' },

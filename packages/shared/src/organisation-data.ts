@@ -344,8 +344,8 @@ export const ORGANISATION_EXPORT_EXCLUSIONS: Readonly<
     why: 'It is a credential for another service, sealed with its own key, and is never exported.',
   },
   sealed_transient: {
-    what: 'Sealed copies of incoming WhatsApp data waiting to be processed.',
-    why: 'They are kept only until processed. The messages themselves are in the export.',
+    what: 'Sealed copies of incoming WhatsApp data waiting to be processed, and the fingerprints used to ignore a delivery sent twice.',
+    why: 'They are used only to process each delivery once. The messages themselves are in the export.',
   },
   our_billing: {
     what: 'Admissions OS’s own billing records about your organisation, with our internal notes and draft invoices.',
