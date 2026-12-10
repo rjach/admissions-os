@@ -11,9 +11,9 @@ type Organisation = TenantDetail['organisation'];
 
 /** What suspension does, from docs/12-platform-admin.md, "Suspension". */
 const SUSPEND_EFFECT =
-  'Nothing is deleted. From their next click, staff can still sign in, read, export everything and pay, but cannot add students, upload or send messages. Students keep their portal for downloads. Background work such as WhatsApp sends waits until you restore.';
+  'Nothing is deleted. From their next click, staff stay signed in and can still read, export everything, pay, record receipts and settle refunds, but cannot add students, upload or send messages. Students keep their portal for reading and for a copy of their own data. Background work waits until you restore, except the full export and payments. Incoming WhatsApp messages are stored and reach the inbox after a restore.';
 const RESTORE_EFFECT =
-  'Staff can make changes again from their next click. Work that waited while suspended, including queued WhatsApp messages, runs now.';
+  'Staff can make changes again from their next click. Work that waited runs now, and incoming WhatsApp messages reach the inbox. WhatsApp messages queued before the suspension are not sent on their own: they are held until a person sends or cancels each one.';
 
 function StatusDialog({
   organisation,

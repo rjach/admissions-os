@@ -89,6 +89,8 @@ describe('tenant detail screen', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Nothing is deleted');
     expect(dialog).toHaveTextContent('cannot add students, upload or send messages');
+    expect(dialog).toHaveTextContent('Students keep their portal for reading');
+    expect(dialog).not.toHaveTextContent('downloads');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend tenant' }));
     expect(await within(dialog).findByText(/Write why/)).toBeInTheDocument();
     expect(changes()).toEqual([]);
@@ -128,6 +130,9 @@ describe('tenant detail screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Synthetic Consultancy' });
     expect(screen.getAllByText('Suspended').length).toBeGreaterThan(0);
     press('Restore');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('are held until a person sends or cancels each one');
+    expect(dialog).toHaveTextContent('incoming WhatsApp messages reach the inbox');
     fill('Reason', 'Payment received today');
     press('Restore tenant');
     expect(await screen.findByText('This organisation is not suspended')).toBeInTheDocument();
