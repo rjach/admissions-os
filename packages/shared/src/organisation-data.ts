@@ -37,6 +37,42 @@ export const EmailDomainSchema = z
     z.regex(DOMAIN_PATTERN, 'Expected a domain such as consultancy.com.np, without @ or *'),
   );
 
+/**
+ * Free email providers anyone can sign up to. Listing one as an allowed
+ * invite domain would let an invite go to anybody, so the staff app's form
+ * and the API both refuse these. A short list, not a complete one: the form's
+ * hint says the rule for the rest.
+ */
+export const FREE_EMAIL_DOMAINS: readonly string[] = [
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'live.com',
+  'icloud.com',
+  'proton.me',
+  'protonmail.com',
+  'aol.com',
+];
+
+/**
+ * Whether a domain is one of the free providers we refuse.
+ *
+ * @param domain - A domain already trimmed and lowercased by `EmailDomainSchema`
+ */
+export function isFreeEmailDomain(domain: string): boolean {
+  return FREE_EMAIL_DOMAINS.includes(domain);
+}
+
+/** A domain an owner may list for invites: a valid domain that is not a free provider. */
+const AllowedEmailDomainSchema = EmailDomainSchema.check(
+  z.refine(
+    (domain) => !isFreeEmailDomain(domain),
+    'A free email provider cannot be listed: anyone with an address there could be invited',
+  ),
+);
+
 export const StaffIdleTimeoutHoursSchema = z.literal(STAFF_IDLE_TIMEOUT_HOURS_OPTIONS);
 
 /**
@@ -74,7 +110,7 @@ export function isEmailDomainAllowed(email: string, allowedDomains: readonly str
 /** A PUT replaces both settings. */
 export const UpdateSecuritySettingsBodySchema = z.strictObject({
   staffIdleTimeoutHours: StaffIdleTimeoutHoursSchema,
-  allowedEmailDomains: z.array(EmailDomainSchema).check(
+  allowedEmailDomains: z.array(AllowedEmailDomainSchema).check(
     z.maxLength(MAX_ALLOWED_EMAIL_DOMAINS),
     z.refine(
       (domains) => new Set(domains).size === domains.length,

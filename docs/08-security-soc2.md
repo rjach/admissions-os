@@ -185,7 +185,7 @@ Open risks for the founder:
 
 **Sessions.** The staff session resolver reads `OrganisationProfile.staffIdleTimeoutHours` through the tenant client in the session's organisation on every request and applies the shorter of it and the 12-hour default. A stored value that is not 1, 4, 8 or 12 counts as the default. Changing the setting ends no session by itself: a session idle longer than the new timeout ends at its next request, others carry on.
 
-**Allowed domains.** A new invite to an address outside a non-empty list is refused with `email_domain_not_allowed`. Members already in the organisation are not affected. An empty list means no restriction.
+**Allowed domains.** A new invite to an address outside a non-empty list is refused with `email_domain_not_allowed`. Members already in the organisation are not affected. An empty list means no restriction. `PUT /settings/security` refuses a free email provider in the list (`FREE_EMAIL_DOMAINS` in `packages/shared`, ten providers such as gmail.com, the same list the staff app's form refuses) with `invalid_input` on that domain's path; the error does not repeat the domain. The list is short, not complete: the form's hint gives the rule for the rest.
 
 **What the export contains.** One JSON file per tenant record type (`records/<Model>.json`, 57 types), every released document file under `documents/<documentId>`, and `manifest.json` with the counts and everything left out with its reason. Left out:
 

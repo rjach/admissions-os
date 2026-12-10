@@ -773,7 +773,7 @@ Product rules: `12-platform-admin.md`, "Organisation data requests". Security: `
 
 | Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
 |---|---|---|---|
-| `OrganisationProfile` (changed) | Adds `staffIdleTimeoutHours` (1, 4, 8 or 12; unset means the 12-hour default) and `allowedEmailDomains` (up to 10 lowercase hostnames, no wildcards; empty means no restriction) | none. Both `internal` | unchanged |
+| `OrganisationProfile` (changed) | Adds `staffIdleTimeoutHours` (1, 4, 8 or 12; unset means the 12-hour default) and `allowedEmailDomains` (up to 10 lowercase hostnames, no wildcards, none of the free providers in `FREE_EMAIL_DOMAINS`; empty means no restriction) | none. Both `internal` | unchanged |
 | `OrganisationDataRequest` (tenant, `orgId`) | `kind` (`export`, `deletion`), `status` (`requested`, `in_progress`, `ready`, `completed`, `withdrawn`, `failed`), the member who asked, `requestedAt`, `dueAt` (30 days on), and for an export the storage key, size, `exportReadyAt`, `exportExpiresAt` (ready plus 7 days), `exportDeletedAt`, a `failureCode` and `includeSealedValues` (the owner asked for sealed values in clear, 10 December 2026; unset means no); for a deletion the member who withdrew it and when | none. All fields `internal`. The export file itself holds the organisation's personal and sensitive data and lives only in storage | `orgId, id` (the owner's list, newest first); `orgId, kind, status, id` (one open request per kind); `orgId, status, id` (open counts on the security page) |
 
 Rules as built:

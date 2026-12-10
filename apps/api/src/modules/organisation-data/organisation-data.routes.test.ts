@@ -197,6 +197,22 @@ describe('PUT /settings/security', () => {
     },
   );
 
+  it('refuses a free email provider with invalid_input on the domain, changing nothing', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: RECORD });
+    const response = await put(fake, {
+      staffIdleTimeoutHours: 8,
+      allowedEmailDomains: ['consultancy.synthetic.invalid', 'Gmail.com'],
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.allowedEmailDomains.1' }] },
+    });
+    expect(response.body).not.toContain('Gmail.com');
+    expect(fake.tenant.organisationProfile?.update).not.toHaveBeenCalled();
+    expect(fake.tenant.organisationProfile?.create).not.toHaveBeenCalled();
+  });
+
   it('refuses Admissions OS support', async () => {
     const fake = fakeWithMember();
     const response = await put(

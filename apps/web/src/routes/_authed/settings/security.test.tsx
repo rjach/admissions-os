@@ -125,6 +125,10 @@ describe('the security page', () => {
       'Gmail.com',
       'gmail.com is a free email provider: anyone with an address there could be invited. Add your consultancy’s own domain.',
     ],
+    [
+      'proton.me',
+      'proton.me is a free email provider: anyone with an address there could be invited. Add your consultancy’s own domain.',
+    ],
   ])('refuses the domain %s with a reason under the field', async (typed, reason) => {
     fakeApi(routes());
     renderApp('/settings/security');

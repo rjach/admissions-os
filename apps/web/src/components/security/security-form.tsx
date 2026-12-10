@@ -1,5 +1,6 @@
 import {
   EmailDomainSchema,
+  isFreeEmailDomain,
   MAX_ALLOWED_EMAIL_DOMAINS,
   STAFF_IDLE_TIMEOUT_HOURS_OPTIONS,
   type SecuritySettings,
@@ -32,24 +33,6 @@ function hoursOf(value: HoursValue): StaffIdleTimeoutHours {
   return STAFF_IDLE_TIMEOUT_HOURS_OPTIONS.find((hours) => `${hours}` === value) ?? 12;
 }
 
-/**
- * Free email providers anyone can sign up to. Listing one would let an invite
- * go to anybody, so the form refuses these. A short list, not a complete one:
- * the hint under the field says the rule for the rest. The API does not check it.
- */
-const FREE_EMAIL_DOMAINS: readonly string[] = [
-  'gmail.com',
-  'googlemail.com',
-  'yahoo.com',
-  'hotmail.com',
-  'outlook.com',
-  'live.com',
-  'icloud.com',
-  'proton.me',
-  'protonmail.com',
-  'aol.com',
-];
-
 const FREE_PROVIDER_HINT =
   'Do not add gmail.com or other free email providers: anyone with an address there could be invited.';
 
@@ -69,7 +52,8 @@ export function checkDomain(
       error: 'Enter a domain such as consultancy.com.np, without @, * or https://.',
     };
   }
-  if (FREE_EMAIL_DOMAINS.includes(parsed.data)) {
+  // The API refuses the same shared list; checking here says why before saving.
+  if (isFreeEmailDomain(parsed.data)) {
     return {
       ok: false,
       error: `${parsed.data} is a free email provider: anyone with an address there could be invited. Add your consultancy’s own domain.`,

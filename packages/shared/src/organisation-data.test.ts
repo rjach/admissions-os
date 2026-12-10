@@ -3,6 +3,7 @@ import * as z from 'zod/mini';
 import {
   canMoveOrganisationDataRequest,
   emailDomainOf,
+  FREE_EMAIL_DOMAINS,
   isEmailDomainAllowed,
   isOrganisationDataRequestOverdue,
   MAX_ALLOWED_EMAIL_DOMAINS,
@@ -64,6 +65,31 @@ describe('UpdateSecuritySettingsBodySchema', () => {
       z.safeParse(UpdateSecuritySettingsBodySchema, settings({ allowedEmailDomains: [domain] }))
         .success,
     ).toBe(false);
+  });
+
+  it.each(FREE_EMAIL_DOMAINS)('refuses the free email provider %s', (domain) => {
+    expect(
+      z.safeParse(UpdateSecuritySettingsBodySchema, settings({ allowedEmailDomains: [domain] }))
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses a free email provider typed in capitals with spaces', () => {
+    expect(
+      z.safeParse(
+        UpdateSecuritySettingsBodySchema,
+        settings({ allowedEmailDomains: ['  GMail.COM '] }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it('accepts a subdomain of nothing free, such as a consultancy’s own domain', () => {
+    expect(
+      z.safeParse(
+        UpdateSecuritySettingsBodySchema,
+        settings({ allowedEmailDomains: ['mail.consultancy.synthetic.invalid'] }),
+      ).success,
+    ).toBe(true);
   });
 
   it('refuses the same domain twice, even in different case', () => {
