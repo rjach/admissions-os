@@ -326,7 +326,8 @@ describe('a support session', () => {
 
   const auditedActions = (auditCreate: ReturnType<typeof vi.fn>) =>
     auditCreate.mock.calls.map(
-      (call: unknown[]) => (call[0] as { data: { action: string; actorKind?: string } }).data,
+      (call: unknown[]) =>
+        (call[0] as { data: { action: string; actorKind?: string; resourceId?: string } }).data,
     );
 
   const documentRead = tenantRoute({
@@ -341,7 +342,7 @@ describe('a support session', () => {
   const supportReadIds = (auditCreate: ReturnType<typeof vi.fn>) =>
     auditedActions(auditCreate)
       .filter((event) => event.action === 'support.read')
-      .map((event) => (event as { resourceId?: string }).resourceId);
+      .map((event) => event.resourceId);
 
   it('runs a read and writes support.read with the route pattern and its record ID, never query values', async () => {
     const { db, auditCreate } = fakeDatabase();
@@ -423,23 +424,47 @@ describe('a support session', () => {
     expect(JSON.stringify(events)).not.toContain('Synthetic');
   });
 
-  it('refuses a change with support_read_only and runs nothing', async () => {
-    const { db, auditCreate, runTransaction } = fakeDatabase();
+  it('refuses a change with support_read_only, runs nothing and writes only support.refused', async () => {
+    const { db, auditCreate } = fakeDatabase();
     const app = await appWith([createRoute], supportActor(), db);
     const response = await app.inject({
       method: 'POST',
       url: '/api/branches',
       headers: FROM_WEB_APP,
-      payload: { name: 'Main' },
+      payload: { name: 'Synthetic refused branch' },
     });
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
-    expect(runTransaction).not.toHaveBeenCalled();
-    expect(auditCreate).not.toHaveBeenCalled();
+    expect(auditedActions(auditCreate)).toEqual([
+      {
+        orgId: ORG_A,
+        actorUserId: PLATFORM_SUPPORT_ACTOR_ID,
+        actorKind: 'platform_support',
+        action: 'support.refused',
+        resourceType: 'route',
+        resourceId: 'POST /branches',
+        requestId: expect.any(String) as unknown,
+      },
+    ]);
+    expect(JSON.stringify(auditCreate.mock.calls)).not.toContain('Synthetic refused branch');
+  });
+
+  it('still refuses when support.refused cannot be written', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    auditCreate.mockRejectedValueOnce(new Error('synthetic write failure'));
+    const app = await appWith([reveal], supportActor(), db);
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/students/${STUDENT}/reveal/passport-number`,
+      headers: FROM_WEB_APP,
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('refuses a reveal, which is open while suspended but not marked for support', async () => {
-    const { db } = fakeDatabase();
+    const { db, auditCreate } = fakeDatabase();
     const app = await appWith([reveal], supportActor(), db);
     const response = await app.inject({
       method: 'POST',
@@ -448,16 +473,22 @@ describe('a support session', () => {
     });
     expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
     expect(handler).not.toHaveBeenCalled();
+    expect(auditedActions(auditCreate).map((event) => [event.action, event.resourceId])).toEqual([
+      ['support.refused', `POST /students/:studentId/reveal/passport-number studentId=${STUDENT}`],
+    ]);
   });
 
   it('refuses a read marked as forbidden for support, and still serves it to a member', async () => {
-    const { db } = fakeDatabase();
+    const { db, auditCreate } = fakeDatabase();
     const refused = await (
       await appWith([credentialRead], supportActor(), db)
     ).inject({ method: 'GET', url: '/api/settings/credential' });
     expect(refused.statusCode).toBe(403);
     expect(refused.json()).toMatchObject({ error: { code: 'forbidden' } });
     expect(handler).not.toHaveBeenCalled();
+    expect(auditedActions(auditCreate).map((event) => [event.action, event.resourceId])).toEqual([
+      ['support.refused', 'GET /settings/credential'],
+    ]);
     const served = await (
       await appWith([credentialRead], actorWithRole('owner'), db)
     ).inject({ method: 'GET', url: '/api/settings/credential' });

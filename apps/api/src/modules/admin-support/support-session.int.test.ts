@@ -231,6 +231,11 @@ describe('a support session from request to end', () => {
           event.actorKind === 'platform_support' && event.actorUserId === PLATFORM_SUPPORT_ACTOR_ID,
       ),
     ).toBe(true);
+    const refusals = eventsA.filter((event) => event.action === 'support.refused');
+    expect(refusals.map((event) => [event.resourceId, event.actorKind])).toEqual([
+      ['POST /branches', 'platform_support'],
+    ]);
+    expect(JSON.stringify(refusals)).not.toContain('Synthetic support branch');
     expect(eventsA.map((event) => event.action)).toEqual(
       expect.arrayContaining([
         'support.request',

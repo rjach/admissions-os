@@ -13,8 +13,9 @@ import { recordAudit } from '../audit/audit';
 import type { AdminSessionResolver } from '../admin-auth/admin-session';
 import type { SessionResolver, StaffSessionActor } from '../auth/session';
 import { sessionCookieFor, type SessionCookie } from '../auth/session-cookie';
-import { runWithContext } from '../context';
+import { runWithContext, TenantContextMissingError } from '../context';
 import type { Database, DirectoryDb, TenantTransaction } from '../db/database';
+import { TenantScopeError } from '../db/tenant-scope';
 import { AppError } from '../errors';
 
 /**
@@ -23,8 +24,9 @@ import { AppError } from '../errors';
  * order below impossible to skip:
  *
  *   authenticate -> refuse an actor of unknown kind -> authorise -> keep a
- *   support session to reads -> refuse a change by a suspended organisation
- *   -> validate input -> audit a support session's request -> run inside the
+ *   support session to reads, auditing a refusal -> refuse a change by a
+ *   suspended organisation -> validate input -> audit a support session's
+ *   request -> run inside the
  *   tenant context (and a transaction, with the audit event, for changes)
  *   -> validate output
  *
@@ -43,7 +45,9 @@ const READ_METHOD: HttpMethod = 'GET';
 
 /** Written to the organisation's audit log for every request a support session runs. */
 export const SUPPORT_READ_AUDIT_ACTION = 'support.read';
-const SUPPORT_READ_RESOURCE_TYPE = 'route';
+/** Written to the organisation's audit log for every request a support session is refused. */
+export const SUPPORT_REFUSED_AUDIT_ACTION = 'support.refused';
+const SUPPORT_RESOURCE_TYPE = 'route';
 /** Written in place of a path value that is not an ID, so free text never reaches the audit log. */
 const NOT_AN_ID = 'not_an_id';
 const PATH_PARAMETER = /:([A-Za-z0-9_]+)/g;
@@ -219,19 +223,20 @@ function assertKnownActorKind(actor: StaffSessionActor): void {
  * Keeps a support session to reading. A GET runs unless the route forbids it
  * to support; any other method runs only when the route allows it to support.
  *
- * @throws AppError support_read_only for a change; forbidden for a read forbidden to support
+ * @returns null when support may run the route; otherwise the refusal to throw:
+ *   support_read_only for a change, forbidden for a read forbidden to support
  */
-export function assertSupportMayRun(
+function supportRefusal(
   method: HttpMethod,
   marks: { allowedForSupport?: true; forbiddenForSupport?: true },
   logContext: Record<string, string>,
-): void {
+): AppError | null {
   if (method === READ_METHOD) {
-    if (!marks.forbiddenForSupport) return;
-    throw new AppError('forbidden', NOT_FOR_SUPPORT, { logContext });
+    if (!marks.forbiddenForSupport) return null;
+    return new AppError('forbidden', NOT_FOR_SUPPORT, { logContext });
   }
-  if (marks.allowedForSupport) return;
-  throw new AppError('support_read_only', SUPPORT_READ_ONLY_MESSAGE, { logContext });
+  if (marks.allowedForSupport) return null;
+  return new AppError('support_read_only', SUPPORT_READ_ONLY_MESSAGE, { logContext });
 }
 
 /**
@@ -255,27 +260,49 @@ function supportResourceId(route: { method: HttpMethod; url: string }, params: u
   return parts.join(' ');
 }
 
-/**
- * Writes `support.read` for a request a support session is about to run,
- * before it runs: if the event cannot be written, nothing is read. The
- * resource is the route pattern and the record IDs in its path
- * (`supportResourceId`), never a query or body value.
- */
+/** Writes one support event in its own short transaction, before the request runs or is refused. */
 async function auditSupportRequest(
   db: Database,
   actor: StaffSessionActor,
   requestId: string,
-  resourceId: string,
+  event: { action: string; resourceId: string },
 ): Promise<void> {
   await runWithContext({ requestId, actor }, () =>
     db.tenant.$transaction((transaction) =>
       recordAudit(transaction, actor, requestId, {
-        action: SUPPORT_READ_AUDIT_ACTION,
-        resourceType: SUPPORT_READ_RESOURCE_TYPE,
-        resourceId,
+        action: event.action,
+        resourceType: SUPPORT_RESOURCE_TYPE,
+        resourceId: event.resourceId,
       }),
     ),
   );
+}
+
+/**
+ * Writes `support.refused`, then the caller throws the refusal. A refusal
+ * changes nothing, so it has no transaction of its own to join. If the event
+ * cannot be written the request is refused all the same (fail closed); the
+ * failure is logged with IDs only. A tenant guard error is never swallowed.
+ */
+async function auditSupportRefusal(
+  db: Database,
+  actor: StaffSessionActor,
+  request: FastifyRequest,
+  resourceId: string,
+): Promise<void> {
+  try {
+    await auditSupportRequest(db, actor, request.id, {
+      action: SUPPORT_REFUSED_AUDIT_ACTION,
+      resourceId,
+    });
+  } catch (error) {
+    if (error instanceof TenantScopeError || error instanceof TenantContextMissingError)
+      throw error;
+    request.log.error(
+      { event: 'support_refusal_not_audited', orgId: actor.orgId },
+      'support.refused could not be written; the request is refused anyway',
+    );
+  }
 }
 
 /**
@@ -363,11 +390,17 @@ export function tenantRoute<
             logContext: { action: definition.action, userId: actor.userId },
           });
         }
-        if (actor.kind === 'support') {
-          assertSupportMayRun(definition.method, definition, {
+        const supportResource =
+          actor.kind === 'support' ? supportResourceId(definition, request.params) : null;
+        if (supportResource !== null) {
+          const refusal = supportRefusal(definition.method, definition, {
             action: definition.action,
             orgId: actor.orgId,
           });
+          if (refusal) {
+            await auditSupportRefusal(db, actor, request, supportResource);
+            throw refusal;
+          }
         }
         assertChangeAllowed(
           definition.method,
@@ -377,13 +410,11 @@ export function tenantRoute<
         );
         const input = parseInput(definition.input, request);
         const requestId = request.id;
-        if (actor.kind === 'support') {
-          await auditSupportRequest(
-            db,
-            actor,
-            requestId,
-            supportResourceId(definition, request.params),
-          );
+        if (supportResource !== null) {
+          await auditSupportRequest(db, actor, requestId, {
+            action: SUPPORT_READ_AUDIT_ACTION,
+            resourceId: supportResource,
+          });
         }
         const shared = {
           ...input,
