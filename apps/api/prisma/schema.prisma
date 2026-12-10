@@ -975,6 +975,9 @@ model OrganisationDataRequest {
   requestedAt         DateTime                      @default(now())
   /// classification: internal. 30 days after the request: our own commitment, not a legal figure.
   dueAt               DateTime
+  /// classification: internal. Export only: the owner asked for sealed values in clear, confirming
+  /// with the organisation's name (founder, 10 December 2026). Unset means no.
+  includeSealedValues Boolean?
   /// classification: internal. `org/{orgId}/exports/{id}`: IDs only. Set when the export is ready.
   exportStorageKey    String?
   /// classification: internal
