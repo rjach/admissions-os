@@ -624,7 +624,8 @@ describe('a support session on student routes', () => {
     });
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
-    expect(auditActionsOf(fake.tenant)).toEqual([]);
+    // The refusal is audited; no reveal is.
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.refused']);
   });
 
   it('refuses a change with support_read_only', async () => {
