@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { TenantScopeError } from '../../platform/db/tenant-scope';
+import { AppError } from '../../platform/errors';
 import { deriveFieldKey } from '../../platform/field-encryption';
 import { exportKeyFor } from '../../platform/storage/storage';
 import { fakeJobRun, JOB_USER } from '../../test/fake-job-context';
@@ -157,6 +158,21 @@ describe('organisation.export', () => {
       data: { status: 'failed', failureCode: 'export_failed' },
       select: { id: true },
     });
+    expect(auditActionsOf(fake.tenant)).toEqual(['organisation.export_failed']);
+  });
+
+  it('marks the request failed on the first attempt when the runner will not retry the error', async () => {
+    const fake = withRequest();
+    const storage = createFakeStorage();
+    storage.storage.storeExport = () =>
+      Promise.reject(new AppError('storage_not_configured', 'File storage is not set up'));
+    const { run } = fakeJobRun(
+      organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
+      fake,
+      { payload, now: NOW, attempt: 1 },
+    );
+    await expect(run()).rejects.toMatchObject({ code: 'storage_not_configured' });
+    expect(statusWrites(fake)).toEqual(['in_progress', 'failed']);
     expect(auditActionsOf(fake.tenant)).toEqual(['organisation.export_failed']);
   });
 

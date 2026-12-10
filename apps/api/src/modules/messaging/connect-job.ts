@@ -2,6 +2,7 @@ import { recordAudit, recordAuditEvents, systemAuditActor } from '../../platform
 import type { TenantTransaction } from '../../platform/db/database';
 import {
   handleJob,
+  isFinalJobFailure,
   JobError,
   type JobContext,
   type JobPayload,
@@ -72,11 +73,11 @@ async function connectAtMeta(
     ({ accessToken } = await gateway.exchangeCode({ code, redirectUri: setup.redirectUri }));
   } catch (error) {
     if (!(error instanceof WhatsAppGatewayError)) throw error;
+    if (error.failure !== 'meta_unreachable') return error.failure;
     // The code is still unused when Meta could not be reached: another try may work.
-    const canRetry = context.job.attempt < context.job.maxAttempts;
-    if (error.failure === 'meta_unreachable' && canRetry) {
-      throw new JobError('meta_unreachable', true);
-    }
+    // On the last attempt the runner would not retry, so the attempt ends as failed here.
+    const retry = new JobError('meta_unreachable', true);
+    if (!isFinalJobFailure(retry, context.job)) throw retry;
     return error.failure;
   }
   try {

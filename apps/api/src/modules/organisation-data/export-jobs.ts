@@ -3,9 +3,11 @@ import { recordAudit, systemAuditActor } from '../../platform/audit/audit';
 import { TenantContextMissingError } from '../../platform/context';
 import { TenantScopeError } from '../../platform/db/tenant-scope';
 import type { FieldKey } from '../../platform/field-encryption';
+import { AppError } from '../../platform/errors';
 import {
   enqueueJob,
   handleJob,
+  isFinalJobFailure,
   JobError,
   type JobContext,
   type JobPayload,
@@ -37,16 +39,11 @@ export interface OrganisationDataJobDependencies {
   fieldKey: FieldKey;
 }
 
-/** Whether the runner will give up on the job after this failure. */
-function isFinalFailure(context: ExportJobContext, error: unknown): boolean {
-  if (error instanceof JobError && !error.retry) return true;
-  return context.job.attempt >= context.job.maxAttempts;
-}
-
 /**
- * On the last attempt, records the request as failed with a plain code, so
- * the owner sees it and can ask again. Earlier failures leave it in progress
- * for the retry. Tenant guard errors are bugs: nothing is written for them.
+ * When the runner will not try again (`isFinalJobFailure`, the runner's own
+ * decision), records the request as failed with a plain code, so the owner
+ * sees it and can ask again. Failures the runner retries leave it in progress.
+ * Tenant guard errors are bugs: nothing is written for them.
  */
 async function recordFinalFailure(
   context: ExportJobContext,
@@ -54,8 +51,9 @@ async function recordFinalFailure(
   error: unknown,
 ): Promise<void> {
   if (error instanceof TenantScopeError || error instanceof TenantContextMissingError) return;
-  if (!isFinalFailure(context, error)) return;
-  const failureCode = error instanceof JobError ? error.code : FAILED_WITHOUT_CODE;
+  if (!isFinalJobFailure(error, context.job)) return;
+  const failureCode =
+    error instanceof JobError || error instanceof AppError ? error.code : FAILED_WITHOUT_CODE;
   await context.db.$transaction(async (transaction) => {
     await context.holdLeaseIn(transaction);
     await transaction.organisationDataRequest.update({
