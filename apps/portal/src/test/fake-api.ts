@@ -46,6 +46,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   support_read_only: 403,
   email_domain_not_allowed: 409,
   platform_invoicing_not_approved: 503,
+  member_session_active: 409,
   internal: 500,
 };
 

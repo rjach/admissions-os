@@ -25,6 +25,8 @@ const handoff = { orgId: ORG, supportAccessRequestId: REQUEST, platformStaffId: 
 const context = { now: NOW, requestId: 'request-1' };
 
 interface FakeOptions {
+  /** The session the browser's cookie already names, if any. */
+  current?: Record<string, unknown> | null;
   pending?: Record<string, unknown> | null;
   request?: Record<string, unknown> | null;
   claimed?: boolean;
@@ -67,6 +69,7 @@ function fakeDatabase(options: FakeOptions = {}) {
     return Promise.resolve({ count: 1 });
   });
   const create = vi.fn().mockResolvedValue({ id: HANDOFF });
+  const findUnique = vi.fn().mockResolvedValue(options.current ?? null);
   const requestOrgSeen: (string | undefined)[] = [];
   const findRequest = vi.fn(() => {
     requestOrgSeen.push(currentContext()?.actor?.orgId);
@@ -76,7 +79,7 @@ function fakeDatabase(options: FakeOptions = {}) {
   const tenantTransaction = { auditEvent: { create: auditCreate } };
   const adminAuditCreate = vi.fn().mockResolvedValue({ id: 'admin-audit-1' });
   const db = {
-    global: { session: { findFirst, updateMany, create } },
+    global: { session: { findFirst, findUnique, updateMany, create } },
     tenant: {
       supportAccessRequest: { findUnique: findRequest },
       $transaction: vi.fn((work: (tx: unknown) => Promise<unknown>) => work(tenantTransaction)),
@@ -255,6 +258,43 @@ describe('startSupportSession', () => {
       code: 'conflict',
     });
     expect(updateMany).toHaveBeenCalledWith({ where: { id: HANDOFF }, data: { revokedAt: NOW } });
+  });
+});
+
+describe('startSupportSession with a session already in the browser', () => {
+  const MEMBER_TOKEN = 'synthetic-member-token';
+  const liveSession = (fields: Record<string, unknown>) => ({
+    id: 'ffffffffffffffffffffffff',
+    userId: 'abababababababababababab',
+    activeOrgId: ORG,
+    twoFactorVerifiedAt: NOW,
+    enrolmentStartedAt: null,
+    lastSeenAt: NOW,
+    expiresAt: ACCESS_ENDS_AT,
+    revokedAt: null,
+    supportAccessRequestId: null,
+    platformStaffId: null,
+    ...fields,
+  });
+
+  it('refuses while a member is signed in, without trying the code or replacing the session', async () => {
+    const { db, updateMany, findFirst } = fakeDatabase({ current: liveSession({}) });
+    await expect(
+      startSupportSession(db, CODE, { ...context, currentToken: MEMBER_TOKEN }),
+    ).rejects.toMatchObject({ code: 'member_session_active' });
+    expect(findFirst).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an earlier support session', { supportAccessRequestId: REQUEST, platformStaffId: STAFF }],
+    ['a member session that ended', { revokedAt: NOW }],
+    ['a sign-in still waiting for two-factor', { twoFactorVerifiedAt: null }],
+  ])('starts as usual over %s', async (_case, fields) => {
+    const { db } = fakeDatabase({ current: liveSession(fields) });
+    await expect(
+      startSupportSession(db, CODE, { ...context, currentToken: MEMBER_TOKEN }),
+    ).resolves.toMatchObject({ accessEndsAt: ACCESS_ENDS_AT });
   });
 });
 

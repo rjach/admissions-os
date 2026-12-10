@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import {
+  MEMBER_SESSION_ACTIVE_MESSAGE,
   SUPPORT_CODE_ALPHABET,
   SUPPORT_CODE_GROUP_LENGTH,
   SUPPORT_CODE_GROUPS,
@@ -10,7 +11,7 @@ import type { Database, GlobalDb } from '../db/database';
 import { AppError } from '../errors';
 import { MAX_FAILED_ATTEMPTS } from './attempt-claim';
 import { runInOrganisation } from './organisation-scope';
-import type { Clock } from './session';
+import { findUsableSession, type Clock } from './session';
 import { createToken, hashToken, tokenHashesMatch } from './tokens';
 
 /**
@@ -261,6 +262,28 @@ export async function recordSupportSessionEvent(
   });
 }
 
+/**
+ * Refuses to start a support session over a member's signed-in session in the
+ * same browser. The cookie would be replaced: the member would be signed out
+ * without asking, and our staff member would read the organisation in a
+ * browser that is someone's own account. Checked before the code, so the
+ * code is not spent and works once they have signed out. A pending sign-in or
+ * an earlier support session is replaced as before.
+ *
+ * @throws AppError member_session_active
+ */
+async function assertNoMemberSignedIn(
+  globalDb: GlobalDb,
+  currentToken: string | undefined,
+  now: Date,
+): Promise<void> {
+  const current = await findUsableSession(globalDb, currentToken, now);
+  if (!current?.twoFactorVerifiedAt || current.supportAccessRequestId) return;
+  throw new AppError('member_session_active', MEMBER_SESSION_ACTIVE_MESSAGE, {
+    logContext: { sessionId: current.id },
+  });
+}
+
 export interface StartedSupportSession {
   token: string;
   accessEndsAt: Date;
@@ -276,15 +299,18 @@ export interface StartedSupportSession {
  * @param typedCode - The code as typed, already validated by SupportCodeSchema
  * @param context - The time and the request ID
  * @returns The token for the session cookie and when access ends
- * @throws AppError unauthenticated for any wrong, used, expired or exhausted
- *   code; conflict when the code is right but the access is no longer open
+ * @throws AppError member_session_active when the browser already holds a
+ *   member's signed-in session, before the code is tried; unauthenticated for
+ *   any wrong, used, expired or exhausted code; conflict when the code is
+ *   right but the access is no longer open
  */
 export async function startSupportSession(
   db: Database,
   typedCode: string,
-  context: { now: Date; requestId: string },
+  context: { now: Date; requestId: string; currentToken?: string | undefined },
 ): Promise<StartedSupportSession> {
   const { now, requestId } = context;
+  await assertNoMemberSignedIn(db.global, context.currentToken, now);
   const code = normaliseSupportCode(typedCode);
   const handoff = await findPendingHandoff(db.global, code.slice(0, SELECTOR_LENGTH), now);
   if (!handoff) throw wrongCode();
@@ -356,8 +382,8 @@ export function createSupportSessions(dependencies: { db: Database; clock: Clock
   const { db, clock } = dependencies;
   return {
     issueHandoff: (handoff: SupportHandoff) => issueSupportHandoff(db.global, handoff, clock()),
-    start: (code: string, requestId: string) =>
-      startSupportSession(db, code, { now: clock(), requestId }),
+    start: (code: string, requestId: string, currentToken?: string) =>
+      startSupportSession(db, code, { now: clock(), requestId, currentToken }),
     revokeForRequest: (supportAccessRequestId: string) =>
       revokeSupportSessions(db.global, supportAccessRequestId, clock()),
   };

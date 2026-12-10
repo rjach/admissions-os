@@ -38,6 +38,10 @@ export const ERROR_CODES = [
   // Our VAT invoices and credit notes are off on this server until the accountant's sign-off is
   // recorded in configuration (PLATFORM_INVOICING_APPROVED; founder, 10 December 2026).
   'platform_invoicing_not_approved',
+  // A support code was typed in a browser where a member is signed in. Support signs out of
+  // their own account first; the member's session is never replaced (founder's default,
+  // 10 December 2026).
+  'member_session_active',
   'internal',
 ] as const;
 
@@ -54,6 +58,10 @@ export const SUPPORT_READ_ONLY_MESSAGE =
 /** The safe message sent with `email_domain_not_allowed`. */
 export const EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE =
   "This email address is not on your organisation's list of allowed domains. Use an address on an allowed domain, or change the list in security settings.";
+
+/** The safe message sent with `member_session_active`. */
+export const MEMBER_SESSION_ACTIVE_MESSAGE =
+  'Sign out of your own account first. A support session cannot start in a browser where you are signed in.';
 
 /** One rejected input field. Carries the path and the reason, never the value. */
 export const FieldIssueSchema = z.object({
