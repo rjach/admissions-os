@@ -189,6 +189,38 @@ describe('the full export', () => {
     );
   });
 
+  it('requests the export with sealed values when Enter is pressed in the name', async () => {
+    const api = fakeApi(routes({ [REQUESTS]: page([]), [EXPORT]: CHANGED(EXPORT_REQUEST_ID) }));
+    renderApp('/settings/data');
+    const dialog = await openExport();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /^Include sealed values/ }));
+    const name = dialog.getByLabelText('Type the organisation’s name to confirm');
+    fireEvent.change(name, { target: { value: 'Synthetic Consultancy' } });
+    // Enter in a form's only text field submits it; jsdom does not, so submit as Enter would.
+    const form = name.closest('form');
+    expect(form).not.toBeNull();
+    if (form) fireEvent.submit(form);
+    await waitFor(() =>
+      expect(api.callsTo(EXPORT)[0]?.body).toEqual({
+        includeSealedValues: true,
+        confirmOrganisationName: 'Synthetic Consultancy',
+      }),
+    );
+  });
+
+  it('clears the mismatch message as the name is corrected', async () => {
+    fakeApi(routes({ [REQUESTS]: page([]) }));
+    renderApp('/settings/data');
+    const dialog = await openExport();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /^Include sealed values/ }));
+    const name = dialog.getByLabelText('Type the organisation’s name to confirm');
+    fireEvent.change(name, { target: { value: 'Another Consultancy' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Request export' }));
+    expect(await dialog.findByText(/Type Synthetic Consultancy exactly/)).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: 'Synthetic' } });
+    expect(dialog.queryByText(/Type Synthetic Consultancy exactly/)).not.toBeInTheDocument();
+  });
+
   it('says the name did not match when the API refuses it', async () => {
     fakeApi(routes({ [REQUESTS]: page([]), [EXPORT]: apiError('invalid_input') }));
     renderApp('/settings/data');

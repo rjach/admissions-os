@@ -142,18 +142,31 @@ function ExportDialog({
         {includeSealed ? (
           <>
             <p className="text-[13px] leading-snug">{SEALED_WARNING}</p>
-            <Field
-              label="Type the organisation’s name to confirm"
-              hint={organisationName}
-              error={nameError}
+            {/* A form, so Enter in the name confirms as the button does. */}
+            <form
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                confirm();
+              }}
             >
-              <Input
-                autoComplete="off"
-                spellCheck={false}
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            </Field>
+              <Field
+                label="Type the organisation’s name to confirm"
+                hint={organisationName}
+                error={nameError}
+              >
+                <Input
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={typed}
+                  onChange={(event) => {
+                    setTyped(event.target.value);
+                    // The message was about the name as it was; it no longer applies.
+                    setNameError(undefined);
+                  }}
+                />
+              </Field>
+            </form>
           </>
         ) : null}
       </div>
