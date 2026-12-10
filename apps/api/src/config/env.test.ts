@@ -245,6 +245,45 @@ describe('loadEnv', () => {
         loadEnv({ ...production, PLATFORM_SELLER_PAN: SYNTHETIC_SELLER.PLATFORM_SELLER_PAN }),
       ).toThrow(/PLATFORM_SELLER_PAN: Is the public development placeholder/);
     });
+    it('refuses the synthetic bank account in production', () => {
+      expect(() =>
+        loadEnv({
+          ...production,
+          PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: SYNTHETIC_SELLER.PLATFORM_SELLER_BANK_ACCOUNT_NUMBER,
+        }),
+      ).toThrow(/PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: Is the public development placeholder/);
+    });
+
+    it('uses a synthetic bank account and approves invoicing outside production', () => {
+      const env = loadEnv(validEnv);
+      expect(env.PLATFORM_SELLER_BANK_ACCOUNT_NUMBER).toBe(
+        SYNTHETIC_SELLER.PLATFORM_SELLER_BANK_ACCOUNT_NUMBER,
+      );
+      expect(env.PLATFORM_INVOICING_APPROVED).toBe('yes');
+    });
+
+    it('leaves invoicing unapproved in production until the setting is made', () => {
+      expect(loadEnv(production).PLATFORM_INVOICING_APPROVED).toBeUndefined();
+      expect(
+        loadEnv({ ...production, PLATFORM_INVOICING_APPROVED: 'yes' }).PLATFORM_INVOICING_APPROVED,
+      ).toBe('yes');
+    });
+
+    it('refuses any approval value but yes', () => {
+      expect(() => loadEnv({ ...validEnv, PLATFORM_INVOICING_APPROVED: 'true' })).toThrow(
+        /PLATFORM_INVOICING_APPROVED/,
+      );
+    });
+
+    it('defaults the payment term to 15 days and bounds it', () => {
+      expect(loadEnv(validEnv).PLATFORM_INVOICE_PAYMENT_DAYS).toBe(15);
+      expect(
+        loadEnv({ ...validEnv, PLATFORM_INVOICE_PAYMENT_DAYS: '30' }).PLATFORM_INVOICE_PAYMENT_DAYS,
+      ).toBe(30);
+      expect(() => loadEnv({ ...validEnv, PLATFORM_INVOICE_PAYMENT_DAYS: '0' })).toThrow(
+        /PLATFORM_INVOICE_PAYMENT_DAYS/,
+      );
+    });
   });
 
   it('accepts real-looking secrets in production', () => {

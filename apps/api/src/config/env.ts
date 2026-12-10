@@ -176,7 +176,14 @@ export const SYNTHETIC_SELLER = {
   PLATFORM_SELLER_NAME: 'Synthetic Seller, not a real invoice',
   PLATFORM_SELLER_PAN: '000000000',
   PLATFORM_SELLER_ADDRESS: 'Synthetic address, not for use',
+  PLATFORM_SELLER_BANK_NAME: 'Synthetic Bank, not for payment',
+  PLATFORM_SELLER_BANK_ACCOUNT_NAME: 'Synthetic Seller, not for payment',
+  PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: 'SYNTHETIC-ACCOUNT-000',
+  PLATFORM_SELLER_BANK_BRANCH: 'Synthetic branch, not for payment',
 } as const;
+/** Days from the issue day to the due date printed on our invoices, when not configured. */
+const DEFAULT_INVOICE_PAYMENT_DAYS = 15;
+const MAX_INVOICE_PAYMENT_DAYS = 90;
 const SELLER_TEXT_MAX_LENGTH = 200;
 const SellerTextSchema = z.string().trim().min(1).max(SELLER_TEXT_MAX_LENGTH).optional();
 
@@ -189,20 +196,43 @@ const SellerEnvShape = {
   PLATFORM_SELLER_NAME: SellerTextSchema,
   PLATFORM_SELLER_PAN: SellerTextSchema,
   PLATFORM_SELLER_ADDRESS: SellerTextSchema,
+  // Our bank account, printed on every invoice so the consultancy knows where to pay.
+  PLATFORM_SELLER_BANK_NAME: SellerTextSchema,
+  PLATFORM_SELLER_BANK_ACCOUNT_NAME: SellerTextSchema,
+  PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: SellerTextSchema,
+  PLATFORM_SELLER_BANK_BRANCH: SellerTextSchema,
+  // The due date printed on an invoice: this many days after the issue day.
+  PLATFORM_INVOICE_PAYMENT_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INVOICE_PAYMENT_DAYS)
+    .default(DEFAULT_INVOICE_PAYMENT_DAYS),
+  // `yes` records that our accountant signed off the invoice and credit note format: the VAT
+  // registration and rate, the BS date, the heading, the total in words and the billing
+  // software rules (founder, 10 December 2026). Unset in production: issuing an invoice or a
+  // credit note is refused. Outside production it defaults to `yes`.
+  PLATFORM_INVOICING_APPROVED: z.enum(['yes']).optional(),
 };
 
-function sellerDefaults(env: {
-  NODE_ENV: 'development' | 'test' | 'production';
-  PLATFORM_SELLER_NAME?: string | undefined;
-  PLATFORM_SELLER_PAN?: string | undefined;
-  PLATFORM_SELLER_ADDRESS?: string | undefined;
-}) {
+type SellerKey = keyof typeof SYNTHETIC_SELLER;
+
+function sellerDefaults(
+  env: { NODE_ENV: 'development' | 'test' | 'production' } & Partial<
+    Record<SellerKey, string | undefined>
+  > & { PLATFORM_INVOICING_APPROVED?: 'yes' | undefined },
+) {
   if (env.NODE_ENV === 'production') return {};
+  const or = (key: SellerKey) => env[key] ?? SYNTHETIC_SELLER[key];
   return {
-    PLATFORM_SELLER_NAME: env.PLATFORM_SELLER_NAME ?? SYNTHETIC_SELLER.PLATFORM_SELLER_NAME,
-    PLATFORM_SELLER_PAN: env.PLATFORM_SELLER_PAN ?? SYNTHETIC_SELLER.PLATFORM_SELLER_PAN,
-    PLATFORM_SELLER_ADDRESS:
-      env.PLATFORM_SELLER_ADDRESS ?? SYNTHETIC_SELLER.PLATFORM_SELLER_ADDRESS,
+    PLATFORM_SELLER_NAME: or('PLATFORM_SELLER_NAME'),
+    PLATFORM_SELLER_PAN: or('PLATFORM_SELLER_PAN'),
+    PLATFORM_SELLER_ADDRESS: or('PLATFORM_SELLER_ADDRESS'),
+    PLATFORM_SELLER_BANK_NAME: or('PLATFORM_SELLER_BANK_NAME'),
+    PLATFORM_SELLER_BANK_ACCOUNT_NAME: or('PLATFORM_SELLER_BANK_ACCOUNT_NAME'),
+    PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: or('PLATFORM_SELLER_BANK_ACCOUNT_NUMBER'),
+    PLATFORM_SELLER_BANK_BRANCH: or('PLATFORM_SELLER_BANK_BRANCH'),
+    PLATFORM_INVOICING_APPROVED: env.PLATFORM_INVOICING_APPROVED ?? ('yes' as const),
   };
 }
 
