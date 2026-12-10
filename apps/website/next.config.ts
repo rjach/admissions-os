@@ -23,6 +23,7 @@ const config: NextConfig = {
   // `dist` is already ignored by the repository's lint, format, git and Docker ignore files.
   distDir: 'dist',
   poweredByHeader: false,
+  devIndicators: false,
   reactStrictMode: true,
   outputFileTracingRoot: repositoryRoot,
   turbopack: { root: repositoryRoot },

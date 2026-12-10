@@ -1,4 +1,5 @@
 import { DemoForm } from '@/components/demo-form';
+import { TeaForTwoArt } from '@/components/page-art';
 import { Eyebrow, PageHead, Ticks } from '@/components/ui';
 import { isDemoStatus } from '@/lib/demo/messages';
 import { pageMetadata } from '@/lib/metadata';
@@ -19,6 +20,7 @@ export default async function DemoPage({ searchParams }: Props) {
         eyebrow="Book a demo"
         title="Bring one student file. See what it finds."
         lede="A 30-minute demo at your office in Kathmandu, or online. Bring your documentation officer."
+        art={<TeaForTwoArt />}
       />
       <section className="section">
         <div className="wrap two-col">
@@ -30,14 +32,13 @@ export default async function DemoPage({ searchParams }: Props) {
                 items={[
                   'We reply by email to arrange a time.',
                   'We visit your office in Kathmandu, or meet online.',
-                  'We walk through a synthetic student file, and show the compliance board.',
+                  'We walk through a student file, and show the compliance board.',
                   'If it fits, we agree a 30-day pilot and the measure it must meet.',
                 ]}
               />
             </div>
             <p className="fine">
-              Until the product is ready, demos use synthetic data. Never send us a real student’s
-              documents.
+              Never send us a real student’s documents before you sign an agreement with us.
             </p>
           </aside>
         </div>

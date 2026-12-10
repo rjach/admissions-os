@@ -1,4 +1,6 @@
+import { DeskMat } from '@/components/desk-mat';
 import { FigureFact, PackStatus, RuleFact } from '@/components/pack-facts';
+import { BinderArt } from '@/components/page-art';
 import { ButtonLink, Eyebrow, Notice, PageHead } from '@/components/ui';
 import { formatNprSpoken } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
@@ -48,6 +50,7 @@ export default function Nepal2083Page() {
         eyebrow="Compliance · Nepal"
         title="Nepal’s 2083 consultancy regulations: what your office must have ready"
         lede={`Each office needs a federal licence renewed every year, a security deposit (reported as ${formatNprSpoken(deposit.amount_minor)} per office), a qualified counsellor, a written agreement with every student before any service, fees by bank only with receipts, and quarterly and annual reports. Each duty is set out below with its sources, and how Admissions OS handles it.`}
+        art={<BinderArt />}
       >
         <div className="actions">
           <ButtonLink href="/tools/compliance-self-check" arrow>
@@ -119,21 +122,17 @@ export default function Nepal2083Page() {
 
       <section className="section">
         <div className="wrap">
-          <div className="callout">
-            <h2 className="title">When the ministry calls, open one screen.</h2>
-            <p className="lede">
-              Licence, agreements, receipts and students sent, from what your office already
-              records.
-            </p>
-            <div className="actions">
-              <ButtonLink href="/demo" arrow>
-                Book a demo
-              </ButtonLink>
-              <ButtonLink href="/product/compliance" variant="secondary">
-                How compliance works
-              </ButtonLink>
-            </div>
-          </div>
+          <DeskMat
+            title="When the ministry calls, open one screen."
+            lede="Licence, agreements, receipts and students sent, from what your office already records."
+          >
+            <ButtonLink href="/demo" arrow>
+              Book a demo
+            </ButtonLink>
+            <ButtonLink href="/product/compliance" variant="secondary">
+              How compliance works
+            </ButtonLink>
+          </DeskMat>
         </div>
       </section>
     </>

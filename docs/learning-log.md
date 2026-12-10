@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-11: The website does not label its drawings as synthetic or as illustrations
+- **We believed:** every drawing on the public website should say it is synthetic ("A synthetic file, drawn for this page", "Illustration · synthetic data", "specimen") and carry asides such as "Built in Kathmandu" and a link to sources under the home page figures.
+- **We learned:** the founder wants the drawings to read as real examples: "never mention these things", "assume that is real data and not mention", "dont mention illustration as well". The same message asked to remove "Built in Kathmandu. Works with the WhatsApp your team already uses." and the home page line pointing to sources and checked-on dates.
+- **Source of correction:** founder
+- **Changed:** `apps/website/src/components/home/` (desk scene, chapter drawings, role tabs, sketches), `page-art.tsx`, `app/page.tsx`, `app/product/[slug]/page.tsx`, `app/demo/page.tsx`
+- **Rule going forward:** on the website, drawings carry no "synthetic", "specimen" or "illustration" labels and no captions about themselves. The values in them stay invented (no real person, bank, school or university), with identity numbers in a shape no real document uses. The "findings do not verify authenticity" statement is kept on the website's legal page and in the staff app; it was removed only from the home page drawing's caption, at the founder's request.
+
 ### 2026-12-10: Card billing through a merchant of record was dropped; billing is by hand
 - **We believed:** consultancies outside Nepal would pay by card through Dodo Payments as merchant of record, a second billing rail beside NPR invoices (ADR-0005; `docs/12-platform-admin.md`, "Dodo rail"; `research/integrations-research.md`, section 2). It was built against a fake and waited on Dodo's written pre-approval.
 - **We learned:** the founder does not want to approach Dodo: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Every consultancy is billed by hand: our VAT invoice in NPR, a bank transfer recorded by finance, credit notes and plan changes, all from the admin portal. Customers reach us at the support contact the founder gave for the product.

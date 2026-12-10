@@ -1,3 +1,4 @@
+import { EmptyFrameArt } from '@/components/page-art';
 import { ButtonLink, Eyebrow, PageHead, Ticks } from '@/components/ui';
 import { FOUNDING_PARTNER_OFFER } from '@/content/pricing';
 import { pageMetadata } from '@/lib/metadata';
@@ -11,6 +12,7 @@ export default function CustomersPage() {
         eyebrow="Customers"
         title="Case studies are coming."
         lede="We will publish a case study only with the customer’s name and permission, and with measured results: hours per file, files returned, commission recovered. Until then, this page has no logos and no quotes."
+        art={<EmptyFrameArt />}
       />
       <section className="section">
         <div className="wrap split">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CabinetArt } from '@/components/page-art';
 import { Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -54,6 +55,7 @@ export default function SecurityPage() {
         eyebrow="Security and data handling"
         title="We hold passports and bank statements. We treat that as the whole job."
         lede="Admissions OS is built for the documents of young people and their families. Here is what protects them, in plain words."
+        art={<CabinetArt />}
       />
 
       <section className="section" aria-labelledby="controls">

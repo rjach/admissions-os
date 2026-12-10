@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { BOILERPLATE, FOOTER_NAV, SITE_NAME } from '@/content/site';
-import { BrandMark } from './brand-mark';
+import { BOILERPLATE, FOOTER_NAV } from '@/content/site';
+import { Brand } from './brand-mark';
+import { Hills } from './home/sketches';
 
 export function SiteFooter() {
   return (
@@ -9,8 +10,7 @@ export function SiteFooter() {
         <div className="footer-grid">
           <div className="brand-col">
             <Link href="/" className="brand">
-              <BrandMark />
-              <span>{SITE_NAME}</span>
+              <Brand />
             </Link>
             <p className="small muted">{BOILERPLATE}</p>
           </div>
@@ -27,9 +27,14 @@ export function SiteFooter() {
             </nav>
           ))}
         </div>
-        <div className="footer-base fine">
-          <p>Software for consultancies. Not a visa service, and no one can promise a visa.</p>
-          <p>Built in Kathmandu.</p>
+        <div className="footer-base">
+          <p className="fine">
+            Software for consultancies. Not a visa service, and no one can promise a visa.
+          </p>
+          <p className="signoff">
+            <Hills />
+            Built in Kathmandu.
+          </p>
         </div>
       </div>
     </footer>

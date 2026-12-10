@@ -25,24 +25,36 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="eyebrow">{children}</p>;
 }
 
+/**
+ * The heading at the top of an inner page.
+ *
+ * @param eyebrow - The handwritten line above the title. May hold a link back to a parent page.
+ * @param art - A drawing shown beside the heading on wide screens. Decoration only.
+ * @param children - Anything that belongs under the lede: actions, chips or a notice.
+ */
 export function PageHead({
   eyebrow,
   title,
   lede,
+  art,
   children,
 }: {
-  eyebrow: string;
+  eyebrow: ReactNode;
   title: string;
   lede?: ReactNode;
+  art?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <header className="page-head ruled">
+    <header className={art ? 'page-head page-head-art' : 'page-head'}>
       <div className="wrap">
-        <Eyebrow>{eyebrow}</Eyebrow>
-        <h1 className="title">{title}</h1>
-        {lede ? <p className="lede">{lede}</p> : null}
-        {children}
+        <div className="page-head-copy">
+          <Eyebrow>{eyebrow}</Eyebrow>
+          <h1 className="title">{title}</h1>
+          {lede ? <p className="lede">{lede}</p> : null}
+          {children}
+        </div>
+        {art ? <div className="page-head-figure">{art}</div> : null}
       </div>
     </header>
   );

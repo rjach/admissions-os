@@ -1,7 +1,8 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Eyebrow, Notice } from '@/components/ui';
+import { AgreementArt } from '@/components/page-art';
+import { Notice, PageHead } from '@/components/ui';
 import {
   LEGAL_DOCUMENTS,
   LEGAL_DRAFT_NOTICE,
@@ -35,18 +36,16 @@ export default async function LegalDocumentPage({ params }: Props) {
 
   return (
     <>
-      <header className="page-head ruled">
-        <div className="wrap">
-          <Eyebrow>
-            <Link href="/legal">Legal</Link>
-          </Eyebrow>
-          <h1 className="title">{document.title}</h1>
-          <p className="lede">{document.summary}</p>
-          <Notice title="Draft pending counsel review">
-            <p>{LEGAL_DRAFT_NOTICE}</p>
-          </Notice>
-        </div>
-      </header>
+      <PageHead
+        eyebrow={<Link href="/legal">Legal</Link>}
+        title={document.title}
+        lede={document.summary}
+        art={<AgreementArt draft />}
+      >
+        <Notice title="Draft pending counsel review">
+          <p>{LEGAL_DRAFT_NOTICE}</p>
+        </Notice>
+      </PageHead>
       <section className="section">
         <div className="wrap two-col">
           <div className="prose">
