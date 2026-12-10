@@ -131,7 +131,7 @@ Everything else answers `support_read_only` (HTTP 403) and writes `support.refus
 
 No `GET` route today returns a document link, a credential or a value revealed in clear: those are all `POST`s. One `GET` carries `forbiddenForSupport`: `GET /billing/checkout`, the owner's live Dodo payment link. The mark closes any future read of that kind to support when it is added.
 
-**6. When it stops.** The session is checked against the request on every request. It stops at once when the owner or support ends the request, when the approved time runs out, when the person at Admissions OS is deactivated, or when they sign out. The staff idle timeout applies as for anyone. Ending a request also revokes its sessions. The next request in the browser lands on the support sign-in page, which says "Your support session has ended" (founder's default, 10 December 2026).
+**6. When it stops.** The session is checked against the request on every request. It stops at once when the owner or support ends the request, when the approved time runs out, when the person at Admissions OS is deactivated, or when they sign out. The staff idle timeout applies as for anyone. Ending a request also revokes its sessions. The next request in the browser lands on the support sign-in page, which says "Your support session has ended", on a fresh page load too: while the browser still holds the ended session's cookie, every request answers `support_session_ended` (HTTP 401) instead of `unauthenticated`. A request with no cookie, an unknown one or a member's cookie is never told anything about support (founder's default, 10 December 2026).
 
 **7. Audit.** In the organisation's own audit log, always as "Admissions OS support", never the person's name:
 
