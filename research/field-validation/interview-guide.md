@@ -67,6 +67,15 @@ Desk research cannot tell us what people will pay for. These interviews can. Aim
 
 1. How are consultancy student fees and foreign commissions booked and taxed?
 2. What does a compliant VAT invoice for a consultancy fee look like?
+   Our own subscription invoices stay off in production (`PLATFORM_INVOICING_APPROVED`) until an accountant confirms each of these against our draft invoice and credit note:
+   - Our VAT registration: that we must register, from when, and the PAN or VAT number printed as seller.
+   - The VAT rate applied, and that it is applied to the whole subscription amount.
+   - The date: whether the Bikram Sambat date is required, alongside or instead of the AD date.
+   - The heading: "Tax Invoice" or another title the rules require.
+   - The total in words: required or not, and in which language and number system.
+   - Billing software and e-billing rules: whether our software needs registration or approval, and whether invoices must be reported to the tax office's system.
+   - The credit note: its required form, heading and the reference to the original invoice.
+   - Whether the bank details and the due date we print are acceptable as shown.
 3. What records would an auditor want for the annual audited accounts the new rules require?
 
 ## What would change the plan
