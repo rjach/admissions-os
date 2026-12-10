@@ -78,6 +78,14 @@ describe('the data page', () => {
     expect(api.callsTo(REQUESTS)).toHaveLength(0);
   });
 
+  it('lets a keyboard reach the retention table to scroll it on a phone', async () => {
+    fakeApi(routes());
+    renderApp('/settings/data');
+    expect(
+      await screen.findByRole('region', { name: 'Retention schedule' }, FIRST_RENDER_WAIT),
+    ).toHaveAttribute('tabindex', '0');
+  });
+
   it('says plainly that the retention schedule is not applied yet', async () => {
     fakeApi(routes());
     renderApp('/settings/data');

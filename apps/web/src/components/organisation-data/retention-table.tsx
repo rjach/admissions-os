@@ -19,7 +19,12 @@ export function RetentionTable({ schedule }: { schedule: RetentionSchedule }) {
       }
     >
       {/* `relative`: anything absolute inside stays clipped by the strip (L-009). */}
-      <div className="relative overflow-x-auto">
+      <div
+        role="region"
+        aria-label="Retention schedule"
+        tabIndex={0}
+        className="focus-visible:ring-ring/40 relative overflow-x-auto rounded-lg outline-none focus-visible:ring-2"
+      >
         <table className="w-full min-w-[36rem] text-[13px]">
           <caption className="sr-only">Retention schedule</caption>
           <thead className="border-b">
