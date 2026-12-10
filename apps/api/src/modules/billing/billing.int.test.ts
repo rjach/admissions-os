@@ -191,16 +191,15 @@ describe('our NPR invoices', () => {
   });
 
   it('lists the new invoice as unpaid, not paid, by payment state for the tenant', async () => {
-    const ids = async (paymentStatus: string) =>
-      (
-        await get(
-          app,
-          `/admin/platform-invoices?organisationId=${tenantA.organisationId}&paymentStatus=${paymentStatus}`,
-          finance.cookie,
-        )
-      )
-        .json<{ items: { id: string }[] }>()
-        .items.map((item) => item.id);
+    const ids = async (paymentStatus: string) => {
+      const response = await get(
+        app,
+        `/admin/platform-invoices?organisationId=${tenantA.organisationId}&paymentStatus=${paymentStatus}`,
+        finance.cookie,
+      );
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+    };
     expect(await ids('unpaid')).toContain(invoiceId);
     expect(await ids('paid')).not.toContain(invoiceId);
   });
