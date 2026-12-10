@@ -60,6 +60,38 @@ const PARAMS_ECHO = {
 
 describeRouteContracts(routes, [
   {
+    name: 'GET /inbox/held-messages',
+    method: 'GET',
+    url: '/inbox/held-messages',
+    action: 'inbox.reply',
+    invalid: {
+      url: `/inbox/held-messages?cursor=${SYNTHETIC.passportNumber}`,
+      echo: SYNTHETIC.passportNumber,
+    },
+  },
+  {
+    name: 'POST held send',
+    method: 'POST',
+    url: `/inbox/held-messages/${MESSAGE}/send`,
+    action: 'inbox.reply',
+    invalid: {
+      url: `/inbox/held-messages/${SYNTHETIC.passportNumber}/send`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
+    name: 'POST held cancel',
+    method: 'POST',
+    url: `/inbox/held-messages/${MESSAGE}/cancel`,
+    action: 'inbox.reply',
+    invalid: {
+      url: `/inbox/held-messages/${SYNTHETIC.passportNumber}/cancel`,
+      echo: SYNTHETIC.passportNumber,
+    },
+    readsRecord: true,
+  },
+  {
     name: 'GET /inbox/conversations',
     method: 'GET',
     url: '/inbox/conversations',
@@ -1265,5 +1297,223 @@ describe('/inbox/conversations/search in a support session', () => {
     expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
       SYNTHETIC.studentName,
     );
+  });
+});
+
+describe('held sends', () => {
+  const HELD_AT = new Date(NOW.getTime() - 2 * HOUR_MS);
+
+  function heldRow(overrides: Record<string, unknown> = {}) {
+    return {
+      id: MESSAGE,
+      conversationId: RECORD,
+      direction: 'outbound',
+      type: 'text',
+      text: 'Synthetic reply',
+      templateName: null,
+      templateLanguage: null,
+      sentAt: HELD_AT,
+      deliveryState: 'held',
+      deliveryErrorCode: null,
+      sendFailureCode: null,
+      sentByMemberId: ME,
+      mediaMimeType: null,
+      mediaSizeBytes: null,
+      metaMessageId: `${PENDING_META_ID_PREFIX}synthetic`,
+      ...overrides,
+    };
+  }
+
+  function withHeld(
+    options: Parameters<typeof withConversation>[0] = {},
+    row: Record<string, unknown> = {},
+  ): Fake {
+    const fake = withConversation(options);
+    fake.tenant.message?.findFirst?.mockResolvedValue(heldRow(row));
+    fake.tenant.message?.updateMany?.mockResolvedValue({ count: 1 });
+    return fake;
+  }
+
+  const send = (fake: Fake, role: Role = 'counsellor') =>
+    call(routes, fake, actorAs(role), {
+      method: 'POST',
+      url: `/inbox/held-messages/${MESSAGE}/send`,
+    });
+  const cancel = (fake: Fake, role: Role = 'counsellor') =>
+    call(routes, fake, actorAs(role), {
+      method: 'POST',
+      url: `/inbox/held-messages/${MESSAGE}/cancel`,
+    });
+
+  it('lists held sends in conversations the person may see, oldest first', async () => {
+    const fake = withConversation();
+    fake.tenant.message?.findMany?.mockResolvedValue([
+      heldRow(),
+      heldRow({ id: SUGGESTION, conversationId: STUDENT }),
+    ]);
+    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: RECORD }]);
+    const response = await call(routes, fake, actorAs('counsellor'), {
+      method: 'GET',
+      url: '/inbox/held-messages?limit=5',
+    });
+    expect(response.json()).toEqual({
+      items: [
+        {
+          conversationId: RECORD,
+          message: expect.objectContaining({ id: MESSAGE, deliveryState: 'held' }) as unknown,
+        },
+      ],
+      nextCursor: null,
+    });
+    expect(response.body).not.toContain(PENDING_META_ID_PREFIX);
+    expect(fake.tenant.message?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { deliveryState: 'held', direction: 'outbound' },
+        orderBy: { id: 'asc' },
+        take: 6,
+      }),
+    );
+  });
+
+  it('pages on with the last message’s ID', async () => {
+    const fake = withConversation();
+    fake.tenant.message?.findMany?.mockResolvedValue([heldRow(), heldRow({ id: SUGGESTION })]);
+    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: RECORD }]);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/inbox/held-messages?limit=1',
+    });
+    expect(response.json()).toMatchObject({ nextCursor: MESSAGE });
+  });
+
+  it('sends a held text again inside the window: queued, a new send job, audited', async () => {
+    const fake = withHeld();
+    const response = await send(fake);
+    expect(response.json()).toEqual({ messageId: MESSAGE, deliveryState: 'queued' });
+    expect(fake.tenant.message?.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: MESSAGE, deliveryState: 'held' },
+        data: expect.objectContaining({
+          deliveryState: 'queued',
+          sentAt: NOW,
+          sentByMemberId: ME,
+        }) as unknown,
+      }),
+    );
+    expect(queuedJobKinds(fake)).toEqual(['whatsapp.send']);
+    expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp_message.send_held']);
+  });
+
+  it('refuses a held text once the 24-hour window has closed', async () => {
+    const fake = withHeld({ lastInboundAt: new Date(NOW.getTime() - 25 * HOUR_MS) });
+    const response = await send(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'whatsapp_window_closed' } });
+    expect(fake.tenant.message?.updateMany).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+
+  it('refuses a held template outside the window without an opt-in', async () => {
+    const fake = withHeld(
+      { lastInboundAt: new Date(NOW.getTime() - 25 * HOUR_MS) },
+      { type: 'template', templateName: 'synthetic_follow_up', templateLanguage: 'en_US' },
+    );
+    fake.tenant.messageTemplate?.findFirst?.mockResolvedValue({ id: TEMPLATE });
+    const response = await send(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'whatsapp_opt_in_missing' } });
+  });
+
+  it('sends a held template with an opt-in, while the template is still approved', async () => {
+    const fake = withHeld(
+      { lastInboundAt: null, optInAt: NOW },
+      { type: 'template', templateName: 'synthetic_follow_up', templateLanguage: 'en_US' },
+    );
+    fake.tenant.messageTemplate?.findFirst?.mockResolvedValue({ id: TEMPLATE });
+    const response = await send(fake);
+    expect(response.statusCode).toBe(200);
+    expect(fake.tenant.messageTemplate?.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          wabaId: WABA,
+          name: 'synthetic_follow_up',
+          language: 'en_US',
+          status: 'approved',
+        },
+      }),
+    );
+  });
+
+  it('refuses a held template that is no longer approved', async () => {
+    const fake = withHeld(
+      { optInAt: NOW },
+      { type: 'template', templateName: 'synthetic_follow_up', templateLanguage: 'en_US' },
+    );
+    fake.tenant.messageTemplate?.findFirst?.mockResolvedValue(null);
+    const response = await send(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('refuses a held send on a disconnected number', async () => {
+    const fake = withHeld({ channelStatus: 'disconnected' });
+    const response = await send(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('answers not_found for a held send in a conversation the person may not see', async () => {
+    const fake = withHeld();
+    fake.tenant.conversation?.findFirst?.mockResolvedValue(null);
+    const response = await send(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    expect(fake.tenant.message?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('only loads a held outbound message', async () => {
+    const fake = withHeld();
+    await cancel(fake);
+    expect(fake.tenant.message?.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: MESSAGE, direction: 'outbound', deliveryState: 'held' },
+      }),
+    );
+  });
+
+  it('cancels a held send, audited, and never queues it', async () => {
+    const fake = withHeld();
+    const response = await cancel(fake);
+    expect(response.json()).toEqual({ messageId: MESSAGE, deliveryState: 'cancelled' });
+    expect(fake.tenant.message?.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: MESSAGE, deliveryState: 'held' },
+        data: { deliveryState: 'cancelled', deliveryUpdatedAt: NOW },
+      }),
+    );
+    expect(queuedJobKinds(fake)).toEqual([]);
+    expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp_message.cancel_held']);
+  });
+
+  it('answers conflict when another person sent or cancelled it first', async () => {
+    const fake = withHeld();
+    fake.tenant.message?.updateMany?.mockResolvedValue({ count: 0 });
+    const response = await cancel(fake);
+    expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('refuses a held send while the organisation is suspended', async () => {
+    const fake = withHeld();
+    const response = await call(
+      routes,
+      fake,
+      { ...actorAs('owner'), kind: 'member', organisationStatus: 'suspended' },
+      { method: 'POST', url: `/inbox/held-messages/${MESSAGE}/send` },
+    );
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+  });
+
+  it('refuses a support session', async () => {
+    const fake = withHeld();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: `/inbox/held-messages/${MESSAGE}/cancel`,
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
   });
 });

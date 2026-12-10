@@ -7,6 +7,7 @@ import {
   TenantDetailSchema,
   TenantListQuerySchema,
   TenantPageSchema,
+  TENANT_SUSPEND_AUDIT_ACTION,
 } from '@aos/shared';
 import type { Clock } from '../../platform/auth/session';
 import { adminRoute } from '../../platform/http/admin-route';
@@ -99,7 +100,11 @@ export function adminTenantRoutes(dependencies: AdminTenantDependencies): Regist
     action: 'tenant.suspend',
     input: { params: OrganisationParamsSchema, body: ReasonOnlyBodySchema },
     output: OrganisationStatusChangeResultSchema,
-    audit: { action: 'tenant.suspend', target: organisationTarget, tenantCopy: organisationCopy },
+    audit: {
+      action: TENANT_SUSPEND_AUDIT_ACTION,
+      target: organisationTarget,
+      tenantCopy: organisationCopy,
+    },
     handler: ({ db, params }) => suspendTenant(db, params.organisationId),
   });
 

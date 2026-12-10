@@ -29,7 +29,8 @@ const WINDOW_CLOSED =
 const OPT_IN_MISSING =
   'Outside the 24-hour window a template needs the contact’s opt-in. Record it first';
 const NUMBER_DISCONNECTED = 'This WhatsApp number is disconnected. Connect it again in settings';
-const TEMPLATE_NOT_APPROVED =
+/** The refusal of a template Meta has not approved, or no longer approves. */
+export const TEMPLATE_NOT_APPROVED =
   'Only templates Meta has approved can be sent. Sync templates and try again';
 
 /**
@@ -101,7 +102,11 @@ interface OutboundContent {
   fromSuggestionId?: string;
 }
 
-async function loadConnectedChannel(db: TenantTransaction, channelAccountId: string) {
+/**
+ * @returns The number a conversation came in on, when it is still connected
+ * @throws AppError conflict when it is disconnected
+ */
+export async function loadConnectedChannel(db: TenantTransaction, channelAccountId: string) {
   const channel = await db.channelAccount.findUniqueOrThrow({
     where: { id: channelAccountId },
     select: { id: true, wabaId: true, status: true },
@@ -114,7 +119,8 @@ async function loadConnectedChannel(db: TenantTransaction, channelAccountId: str
   return channel;
 }
 
-function windowClosed(conversationId: string): AppError {
+/** The refusal of free text outside the 24-hour window. */
+export function windowClosed(conversationId: string): AppError {
   return new AppError('whatsapp_window_closed', WINDOW_CLOSED, { logContext: { conversationId } });
 }
 
@@ -162,6 +168,18 @@ async function queueOutbound(
     select: { id: true },
   });
   return toInboxMessage(message, await loadMemberNames(db, [viewer.memberId]));
+}
+
+/**
+ * Refuses a template outside the 24-hour window when no opt-in is recorded.
+ *
+ * @throws AppError whatsapp_opt_in_missing
+ */
+export function assertTemplatesAllowed(conversation: ConversationCore, now: Date): void {
+  if (templatesAllowed(replyWindow(conversation.lastInboundAt, now), conversation.optInAt)) return;
+  throw new AppError('whatsapp_opt_in_missing', OPT_IN_MISSING, {
+    logContext: { conversationId: conversation.id },
+  });
 }
 
 /**
@@ -221,11 +239,7 @@ async function templateContent(
       ],
     });
   }
-  if (!templatesAllowed(replyWindow(conversation.lastInboundAt, now), conversation.optInAt)) {
-    throw new AppError('whatsapp_opt_in_missing', OPT_IN_MISSING, {
-      logContext: { conversationId: conversation.id },
-    });
-  }
+  assertTemplatesAllowed(conversation, now);
   return {
     type: 'template',
     text: renderTemplate(template.bodyText, body.parameters),
