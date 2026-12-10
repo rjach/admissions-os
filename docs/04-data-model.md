@@ -724,7 +724,8 @@ Rules as built:
 | `POST /auth/support-session` | public; the code | tenant `support.session_open` as `platform_support`; admin `support.session_open` with the staff member |
 | `GET /support-access-requests` | `support_access.read` (owner) | none (read) |
 | `POST /support-access-requests/:requestId/approve`, `/deny`, `/end` | `support_access.decide` (owner); open while suspended | `support.approve`, `support.deny`, `support.end` |
-| Any route run by a support session | as the owner, read only | `support.read` with the route pattern, before it runs |
+| Any route run by a support session | as the owner, read only | `support.read` with the route pattern and the record IDs in its path, before it runs |
+| Any route refused to a support session | none | `support.refused` with the route pattern and the record IDs in its path, before the refusal |
 
 ## Built: our billing of consultancies (Release 1, area 11, 10 December 2026)
 

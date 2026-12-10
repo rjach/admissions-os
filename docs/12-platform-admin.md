@@ -125,7 +125,7 @@ These routes work while the organisation is suspended: an owner can always contr
 - every `GET` route, except any marked `forbiddenForSupport`;
 - the student, lead, fee and inbox searches (reads sent as `POST`, marked `allowedForSupport`).
 
-Everything else answers `support_read_only` (HTTP 403): "Support access is read only. Ask the organisation to make this change." That includes every change, every reveal of a sealed or sensitive field, document and compliance file download links, the funds worksheet, exports (audit log, compliance reports, fee ledger), marking a conversation read, deciding its own access, accepting an invite and switching organisation.
+Everything else answers `support_read_only` (HTTP 403) and writes `support.refused` (below): "Support access is read only. Ask the organisation to make this change." That includes every change, every reveal of a sealed or sensitive field, document and compliance file download links, the funds worksheet, exports (audit log, compliance reports, fee ledger), marking a conversation read, deciding its own access, accepting an invite and switching organisation.
 
 No `GET` route today returns a document link, a credential or a value revealed in clear: those are all `POST`s. One `GET` carries `forbiddenForSupport`: `GET /billing/checkout`, the owner's live Dodo payment link. The mark closes any future read of that kind to support when it is added.
 
@@ -138,7 +138,8 @@ No `GET` route today returns a document link, a credential or a value revealed i
 | `support.request`, `support.issue_code`, `support.end` | Support asks, opens, or ends access, from the admin portal (copies of the admin events) |
 | `support.approve`, `support.deny`, `support.end` | The owner decides or ends access (named owner) |
 | `support.session_open`, `support.session_sign_out` | The code starts a session; support signs out |
-| `support.read` | Every request the support session runs, before it runs. The resource is the route pattern, for example `GET /students/:studentId`, never a value from the path, query or body. If the event cannot be written, the request does not run |
+| `support.read` | Every request the support session runs, before it runs. The resource is the route pattern followed by each record ID in the path, in the pattern's order: `GET /students/:studentId studentId=<id>`. Only values in the ID format are kept; any other path value is written as `not_an_id`, and query and body values never are. If the event cannot be written, the request does not run. IDs since 10 December 2026; before then the pattern only |
+| `support.refused` | Every request the support session is refused: a change (`support_read_only`) or a read forbidden to support (`forbidden`). The same resource as `support.read`. Written in its own transaction before the refusal; if it cannot be written, the request is refused all the same and the failure is logged (IDs only). Since 10 December 2026 |
 
 A search also writes its own event (`student.search` and so on), as support. In the admin audit log, against the organisation: `support.request`, `support.issue_code`, `support.end` with the reason, and `support.session_open`, `support.session_sign_out`, with the person at Admissions OS. The owner's decisions are not admin events; the admin list shows them as the request's state.
 
