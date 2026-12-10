@@ -31,6 +31,8 @@
     "@fontsource-variable/ibm-plex-sans": "Self-hosted font, a choice in Appearance. Font files only, OFL. Founder approved 6 December 2026",
     "@fontsource-variable/manrope": "Self-hosted font, a choice in Appearance. Font files only, OFL. Founder approved 6 December 2026",
     "@fontsource-variable/geist-mono": "Self-hosted monospace font for IDs, codes and keys. Font files only, OFL. Founder approved 6 December 2026",
+    "@fontsource-variable/caveat": "Self-hosted handwriting font for the pen annotations on the public website. Font files only, OFL. Founder approved 10 December 2026",
+    "@fontsource-variable/bricolage-grotesque": "Self-hosted display font for headings on the public website. Font files only, OFL. Founder approved 10 December 2026",
     "next": "Public marketing website (apps/website), founder approved 6 December 2026. Pinned to 16.4.x"
   },
   "development": {

@@ -1,4 +1,6 @@
-import '@fontsource-variable/ibm-plex-sans';
+import '@fontsource-variable/inter/opsz.css';
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
+import '@fontsource-variable/caveat';
 import '@fontsource-variable/geist-mono';
 import './globals.css';
 import { type Metadata, type Viewport } from 'next';
