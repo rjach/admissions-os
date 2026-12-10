@@ -8,6 +8,9 @@ import { restrictionMessage } from '@/lib/restricted-errors';
 import { requestOrganisationDeletion } from '@/lib/security-actions';
 import { securityKeys } from '@/lib/security-api';
 
+const EXPORT_FIRST =
+  'Export your records first, from Export everything above. Visa refusals, health examinations, funds amounts, visa history and checklist facts are in no document file: they leave Admissions OS only in an export that includes sealed values.';
+
 const WHAT_HAPPENS = `Nothing is deleted now. The request is recorded with a due date ${String(ORGANISATION_DATA_REQUEST_DUE_DAYS)} days from today, and Admissions OS sees it. You can withdraw it while it is open.`;
 
 function deletionFailureText(error: unknown): string {
@@ -68,6 +71,7 @@ function DeletionDialog({
       pending={request.isPending}
       onConfirm={confirm}
     >
+      <p className="text-[13px] leading-snug">{EXPORT_FIRST}</p>
       <Field
         label="Type the organisation’s name to confirm"
         hint={organisationName}

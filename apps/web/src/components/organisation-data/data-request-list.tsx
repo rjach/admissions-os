@@ -178,9 +178,12 @@ export function OrganisationDataRequestRows({
                       ? EXPORT_STATUS_LABELS[request.status]
                       : DELETION_STATUS_LABELS[request.status]}
                   </Badge>
+                  {request.includesSealedValues ? (
+                    <Badge tone="warning">Includes sealed values</Badge>
+                  ) : null}
                   {request.overdue ? (
-                    <Badge tone="danger" dot>
-                      Overdue
+                    <Badge tone="warning" dot>
+                      Admissions OS has not completed this yet
                     </Badge>
                   ) : null}
                 </p>

@@ -137,6 +137,70 @@ describe('the full export', () => {
     expect(await screen.findByText('Export requested')).toBeInTheDocument();
   });
 
+  async function openExport() {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Request an export' }, FIRST_RENDER_WAIT),
+    );
+    return within(await screen.findByRole('alertdialog', { name: 'Request a full export?' }));
+  }
+
+  it('leaves sealed values out unless the box is ticked', async () => {
+    fakeApi(routes({ [REQUESTS]: page([]) }));
+    renderApp('/settings/data');
+    const dialog = await openExport();
+    expect(dialog.getByRole('checkbox', { name: /^Include sealed values/ })).not.toBeChecked();
+    expect(
+      dialog.queryByLabelText('Type the organisation’s name to confirm'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('warns and asks for the name again before including sealed values', async () => {
+    const api = fakeApi(routes({ [REQUESTS]: page([]), [EXPORT]: CHANGED(EXPORT_REQUEST_ID) }));
+    renderApp('/settings/data');
+    const dialog = await openExport();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /^Include sealed values/ }));
+    expect(dialog.getByText(/will contain these values unencrypted/)).toBeInTheDocument();
+    expect(
+      dialog.getByText(/recorded in your audit log as a sensitive export/),
+    ).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText('Type the organisation’s name to confirm'), {
+      target: { value: 'Another Consultancy' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Request export' }));
+    expect(await dialog.findByText(/Type Synthetic Consultancy exactly/)).toBeInTheDocument();
+    expect(api.callsTo(EXPORT)).toHaveLength(0);
+    fireEvent.change(dialog.getByLabelText('Type the organisation’s name to confirm'), {
+      target: { value: ' Synthetic Consultancy ' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Request export' }));
+    await waitFor(() =>
+      expect(api.callsTo(EXPORT)[0]?.body).toEqual({
+        includeSealedValues: true,
+        confirmOrganisationName: 'Synthetic Consultancy',
+      }),
+    );
+  });
+
+  it('says the name did not match when the API refuses it', async () => {
+    fakeApi(routes({ [REQUESTS]: page([]), [EXPORT]: apiError('invalid_input') }));
+    renderApp('/settings/data');
+    const dialog = await openExport();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /^Include sealed values/ }));
+    fireEvent.change(dialog.getByLabelText('Type the organisation’s name to confirm'), {
+      target: { value: 'Synthetic Consultancy' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Request export' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/The name does not match/);
+  });
+
+  it('marks an export that includes sealed values', async () => {
+    fakeApi(routes({ [REQUESTS]: page([exportRequest({ includesSealedValues: true })]) }));
+    renderApp('/settings/data');
+    expect(
+      await screen.findByText('Includes sealed values', {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+  });
+
   it('gives the suspension sentence when the export is refused for it', async () => {
     fakeApi(routes({ [REQUESTS]: page([]), [EXPORT]: apiError('organisation_suspended') }));
     renderApp('/settings/data');
@@ -218,6 +282,27 @@ describe('the deletion request', () => {
     const dialog = await openDeletion();
     expect(dialog.getByText(/Nothing is deleted now/)).toBeInTheDocument();
     expect(dialog.getByText(/due date 30 days from today/)).toBeInTheDocument();
+  });
+
+  it('says to export first, and which values are in no document file', async () => {
+    fakeApi(routes());
+    renderApp('/settings/data');
+    const dialog = await openDeletion();
+    expect(dialog.getByText(/Export your records first/)).toBeInTheDocument();
+    expect(
+      dialog.getByText(
+        /Visa refusals, health examinations, funds amounts, visa history and checklist facts are in no document file/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says a late request is late on our side', async () => {
+    fakeApi(routes({ [REQUESTS]: page([deletionRequest({ overdue: true })]) }));
+    renderApp('/settings/data');
+    expect(
+      await screen.findByText('Admissions OS has not completed this yet', {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
   });
 
   it('refuses a name that does not match, without asking the API', async () => {
