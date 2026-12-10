@@ -40,3 +40,17 @@ export function restrictionMessage(error: unknown): string | null {
   const code = restrictionOf(error);
   return code ? RESTRICTION_MESSAGES[code] : null;
 }
+
+/**
+ * The sentence for a failed change: the restriction's own sentence when the
+ * change was refused by a suspension or a support session, otherwise the
+ * screen's own sentence. Every failure message in the app starts here, so a
+ * form never tells a suspended organisation to check its connection.
+ *
+ * @param error - Anything a request threw
+ * @param fallback - The screen's whole sentence for any other failure
+ * @returns The sentence to show
+ */
+export function failureSentence(error: unknown, fallback: string): string {
+  return restrictionMessage(error) ?? fallback;
+}

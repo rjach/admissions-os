@@ -8,7 +8,7 @@ import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { formatDateTime, formatTime } from '@/lib/format';
-import { restrictionMessage } from '@/lib/restricted-errors';
+import { failureSentence } from '@/lib/restricted-errors';
 import { decideSupportRequest, type SupportDecision } from '@/lib/security-actions';
 import { securityKeys, supportRequestsQueryOptions } from '@/lib/security-api';
 import { sessionKeys } from '@/lib/session';
@@ -21,12 +21,13 @@ const WHAT_SUPPORT_SEES =
   'Support will see what you see as owner: students, leads, notes, fees, agreements and WhatsApp conversations. They will not see sealed values such as passport numbers, open or download document files, export, or change anything. Every page they open, and every page they are refused, is recorded in your audit log.';
 
 function decisionFailureText(error: unknown): string {
-  const restriction = restrictionMessage(error);
-  if (restriction) return restriction;
   if (error instanceof ApiError && (error.code === 'conflict' || error.code === 'not_found')) {
     return 'This request has changed since the page loaded. It may have run out or been decided already. Close this and check the list again.';
   }
-  return 'Could not save the decision. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not save the decision. Check your connection and try again.',
+  );
 }
 
 const DECISION_TOASTS: Record<SupportDecision, string> = {

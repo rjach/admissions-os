@@ -16,6 +16,7 @@ import { useState, type SubmitEvent } from 'react';
 import { MemberPicker } from '@/components/pickers';
 import { assignLead } from '@/lib/leads-actions';
 import { useLeadRefresh } from './use-lead-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const LEAD_OWNER_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
@@ -59,7 +60,10 @@ export function AssignLeadDialog({ lead, onClose }: { lead: Lead; onClose: () =>
           </Field>
           {assign.isError ? (
             <FormMessage>
-              Could not change the owner. They may no longer be active. Try again.
+              {failureSentence(
+                assign.error,
+                'Could not change the owner. They may no longer be active. Try again.',
+              )}
             </FormMessage>
           ) : null}
           <DialogFooter>

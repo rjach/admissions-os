@@ -37,6 +37,7 @@ import { OPT_IN_SOURCE_LABELS } from '@/lib/inbox-labels';
 import { LEAD_STAGE_LABELS } from '@/lib/labels';
 import { leadListQueryOptions, leadSearchQueryOptions } from '@/lib/leads-api';
 import { useConversationRefresh } from './use-conversation-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 /**
  * Roles a conversation can be assigned to (`inbox.update`). Documentation
@@ -233,7 +234,10 @@ export function LinkConversationDialog({
           )}
           {link.isError ? (
             <FormMessage>
-              Could not link the conversation. The record may no longer be yours to see. Try again.
+              {failureSentence(
+                link.error,
+                'Could not link the conversation. The record may no longer be yours to see. Try again.',
+              )}
             </FormMessage>
           ) : null}
           <DialogFooter>
@@ -323,7 +327,9 @@ export function RecordOptInDialog({
             />
           </Field>
           {record.isError ? (
-            <FormMessage>Could not record the opt-in. Try again.</FormMessage>
+            <FormMessage>
+              {failureSentence(record.error, 'Could not record the opt-in. Try again.')}
+            </FormMessage>
           ) : null}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose} disabled={record.isPending}>

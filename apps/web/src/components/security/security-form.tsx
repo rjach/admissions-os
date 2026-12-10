@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { useState, type KeyboardEvent, type SubmitEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
-import { restrictionMessage } from '@/lib/restricted-errors';
+import { failureSentence } from '@/lib/restricted-errors';
 import { updateSecuritySettings } from '@/lib/security-actions';
 import { securityKeys } from '@/lib/security-api';
 
@@ -70,12 +70,10 @@ export function checkDomain(
 }
 
 function saveFailureText(error: unknown): string {
-  const restriction = restrictionMessage(error);
-  if (restriction) return restriction;
   if (error instanceof ApiError && error.code === 'invalid_input') {
     return 'One of the domains or the timeout was not accepted. Check them and try again.';
   }
-  return 'Could not save. Check your connection and try again.';
+  return failureSentence(error, 'Could not save. Check your connection and try again.');
 }
 
 function DomainList({

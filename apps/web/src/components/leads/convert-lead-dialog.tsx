@@ -9,6 +9,7 @@ import { homeKeys } from '@/lib/home-api';
 import { convertLead } from '@/lib/leads-actions';
 import { studentKeys } from '@/lib/students-api';
 import { useLeadRefresh } from './use-lead-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const COUNSELLOR_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
@@ -19,7 +20,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'not_found') {
     return 'The counsellor chosen is not active, or you do not work in this branch.';
   }
-  return 'Could not convert the enquiry. Try again.';
+  return failureSentence(error, 'Could not convert the enquiry. Try again.');
 }
 
 /**

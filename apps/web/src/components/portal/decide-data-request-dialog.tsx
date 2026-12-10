@@ -24,6 +24,7 @@ import {
   DATA_REQUEST_KIND_LABELS,
   DELETION_DECISION_WARNING,
 } from '@/lib/portal-labels';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Decision = 'done' | 'declined';
 
@@ -44,7 +45,7 @@ function failureText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'Someone decided this request while you were looking. The list has been refreshed.';
   }
-  return 'Could not record the decision. Try again.';
+  return failureSentence(error, 'Could not record the decision. Try again.');
 }
 
 /** The owner records a decision on a correction or deletion request. Decided once. */

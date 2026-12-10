@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '@/lib/api-client';
-import { restrictionMessage } from '@/lib/restricted-errors';
+import { failureSentence } from '@/lib/restricted-errors';
 import { requestOrganisationDeletion } from '@/lib/security-actions';
 import { securityKeys } from '@/lib/security-api';
 
@@ -14,15 +14,16 @@ const EXPORT_FIRST =
 const WHAT_HAPPENS = `Nothing is deleted now. The request is recorded with a due date ${String(ORGANISATION_DATA_REQUEST_DUE_DAYS)} days from today, and Admissions OS sees it. You can withdraw it while it is open.`;
 
 function deletionFailureText(error: unknown): string {
-  const restriction = restrictionMessage(error);
-  if (restriction) return restriction;
   if (error instanceof ApiError && error.code === 'invalid_input') {
     return 'The name does not match. Type the organisation’s name exactly as shown.';
   }
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'A deletion request is already open. Withdraw it first if you want to ask again.';
   }
-  return 'Could not record the request. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not record the request. Check your connection and try again.',
+  );
 }
 
 function DeletionDialog({

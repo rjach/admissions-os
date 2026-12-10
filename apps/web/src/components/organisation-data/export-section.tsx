@@ -18,7 +18,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HardDriveDownload } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
-import { restrictionMessage } from '@/lib/restricted-errors';
+import { failureSentence } from '@/lib/restricted-errors';
 import { requestOrganisationExport } from '@/lib/security-actions';
 import { securityKeys } from '@/lib/security-api';
 
@@ -48,15 +48,16 @@ const SEALED_WARNING =
   'The file will contain these values unencrypted, in its sealed folder. Anyone with the file can read them. The request is recorded in your audit log as a sensitive export.';
 
 function exportFailureText(error: unknown): string {
-  const restriction = restrictionMessage(error);
-  if (restriction) return restriction;
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'An export is already being prepared. Wait for it to be ready, then download it.';
   }
   if (error instanceof ApiError && error.code === 'invalid_input') {
     return 'The name does not match. Type the organisation’s name exactly as shown.';
   }
-  return 'Could not ask for the export. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not ask for the export. Check your connection and try again.',
+  );
 }
 
 function FactList({ heading, items }: { heading: string; items: readonly string[] }) {

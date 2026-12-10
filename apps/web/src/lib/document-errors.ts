@@ -2,6 +2,7 @@ import { STUDENT_STAGE_GATES, type StudentStageGate } from '@aos/shared';
 import { ApiError } from './api-client';
 import { FILE_APPROVAL_BLOCKER_LABELS } from './document-labels';
 import { StorageUploadError } from './storage-upload';
+import { restrictionMessage } from './restricted-errors';
 
 /*
   Sentences for failures in the documents area. Screens switch on the error
@@ -26,6 +27,9 @@ function hasIssueAt(error: ApiError, path: string): boolean {
  * @param fallback - The whole sentence when nothing more specific applies, such as "Could not approve the document. Try again."
  */
 export function documentFailureMessage(error: unknown, fallback: string): string {
+  // A suspension or a read-only support session is said in its own words, before anything else.
+  const restriction = restrictionMessage(error);
+  if (restriction) return restriction;
   if (error instanceof StorageUploadError) {
     if (error.failure === 'aborted') return 'The upload was cancelled.';
     if (error.failure === 'refused') {

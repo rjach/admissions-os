@@ -7,6 +7,7 @@ import {
 import { Field, Textarea } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { PLACEHOLDER_LABELS } from '@/lib/document-labels';
+import { failureSentence } from '@/lib/restricted-errors';
 
 /**
  * Checks template text before it is sent: not empty, not too long, and only
@@ -34,7 +35,7 @@ export function templateFailureMessage(error: unknown, fallback: string): string
   if (error.code === 'conflict')
     return 'Someone changed this template meanwhile. Reload and try again.';
   if (error.code === 'forbidden') return 'Only the owner can change templates.';
-  return fallback;
+  return failureSentence(error, fallback);
 }
 
 /** The text of a template, with the placeholders this kind may use listed under it. */

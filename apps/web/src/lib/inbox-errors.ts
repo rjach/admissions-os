@@ -1,5 +1,6 @@
 import type { ErrorCode } from '@aos/shared';
 import { ApiError } from './api-client';
+import { failureSentence } from './restricted-errors';
 
 /*
   What a refused inbox or WhatsApp change means, in words. Screens switch on
@@ -9,7 +10,10 @@ import { ApiError } from './api-client';
 type Sentences = Partial<Record<ErrorCode, string>>;
 
 function sentenceFor(error: unknown, sentences: Sentences, fallback: string): string {
-  return (error instanceof ApiError ? sentences[error.code] : undefined) ?? fallback;
+  return (
+    (error instanceof ApiError ? sentences[error.code] : undefined) ??
+    failureSentence(error, fallback)
+  );
 }
 
 const SEND_FAILURES: Sentences = {

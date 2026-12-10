@@ -24,6 +24,7 @@ import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-sta
 import { ApiError } from '@/lib/api-client';
 import { organisationKeys, organisationQueryOptions } from '@/lib/organisation-api';
 import { updateOrganisation } from '@/lib/organisation-actions';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const crumbs = (
   <>
@@ -115,7 +116,7 @@ function saveFailureText(error: unknown): string {
   ) {
     return 'The payment instructions use wording we never show students: a promised outcome, a prediction, or a judgement on whether a document or a person is genuine. Say only how to pay.';
   }
-  return 'Could not save. Check your connection and try again.';
+  return failureSentence(error, 'Could not save. Check your connection and try again.');
 }
 
 function OrganisationForm({ organisation }: { organisation: OrganisationSettings }) {

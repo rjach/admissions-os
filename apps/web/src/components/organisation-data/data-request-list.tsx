@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { ApiError } from '@/lib/api-client';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { restrictionMessage } from '@/lib/restricted-errors';
+import { failureSentence } from '@/lib/restricted-errors';
 import { createOrganisationExportLink, withdrawOrganisationDeletion } from '@/lib/security-actions';
 import { securityKeys } from '@/lib/security-api';
 import {
@@ -23,12 +23,13 @@ function sizeText(bytes: number): string {
 }
 
 function downloadFailureText(error: unknown): string {
-  const restriction = restrictionMessage(error);
-  if (restriction) return restriction;
   if (error instanceof ApiError && (error.code === 'conflict' || error.code === 'not_found')) {
     return 'This export can no longer be downloaded. Its file may have been deleted. Request a new export.';
   }
-  return 'Could not get the download link. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not get the download link. Check your connection and try again.',
+  );
 }
 
 /**
@@ -110,10 +111,12 @@ function WithdrawDialog({
     },
   });
   const failure =
-    restrictionMessage(withdraw.error) ??
-    (withdraw.error instanceof ApiError && withdraw.error.code === 'conflict'
+    withdraw.error instanceof ApiError && withdraw.error.code === 'conflict'
       ? 'This request is no longer open, so it cannot be withdrawn.'
-      : 'Could not withdraw the request. Check your connection and try again.');
+      : failureSentence(
+          withdraw.error,
+          'Could not withdraw the request. Check your connection and try again.',
+        );
   return (
     <ConfirmDialog
       open

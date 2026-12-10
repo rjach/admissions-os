@@ -22,6 +22,7 @@ import { ApiError } from '@/lib/api-client';
 import { endOfLocalDay } from '@/lib/format';
 import { createTask } from '@/lib/tasks-actions';
 import { useTaskRefresh } from './task-row';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const DUE_PRESETS: readonly DatePreset[] = [
   { label: 'Today', days: 0 },
@@ -51,7 +52,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'forbidden') {
     return 'You can only give tasks to people on your team.';
   }
-  return 'Could not add the task. Check your connection and try again.';
+  return failureSentence(error, 'Could not add the task. Check your connection and try again.');
 }
 
 function bodyOf(

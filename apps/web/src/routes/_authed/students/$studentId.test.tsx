@@ -1,3 +1,4 @@
+import { SUPPORT_READ_ONLY_MESSAGE } from '@aos/shared';
 import { openMenu } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -125,6 +126,18 @@ describe('student record', () => {
       kind: 'advice',
       text: 'Synthetic advice: compare two courses.',
     });
+  });
+
+  it('tells a support session the note was refused because access is read only', async () => {
+    fakeApi(studentRoutes({ [`POST ${PATH}/notes`]: apiError('support_read_only') }));
+    renderApp(`${PATH}/timeline`);
+    fireEvent.change(await screen.findByLabelText('Note'), {
+      target: { value: 'Synthetic note.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect((await screen.findAllByText(SUPPORT_READ_ONLY_MESSAGE)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Could not save the note. Try again.')).not.toBeInTheDocument();
   });
 
   it('names portal actions on the timeline', async () => {

@@ -8,6 +8,7 @@ import { ErrorState, NoRecordsState } from '@/components/states';
 import { formatDateTime } from '@/lib/format';
 import { portalKeys, studentMessagesQueryOptions } from '@/lib/portal-api';
 import { replyToStudent } from '@/lib/portal-actions';
+import { failureSentence } from '@/lib/restricted-errors';
 
 /** The reply box. Its own component, so typing does not re-render the thread. */
 function ReplyForm({ studentId }: { studentId: string }) {
@@ -54,7 +55,11 @@ function ReplyForm({ studentId }: { studentId: string }) {
           onChange={(event) => setText(event.target.value)}
         />
       </Field>
-      {send.isError ? <FormMessage>Could not send the message. Try again.</FormMessage> : null}
+      {send.isError ? (
+        <FormMessage>
+          {failureSentence(send.error, 'Could not send the message. Try again.')}
+        </FormMessage>
+      ) : null}
       <div className="flex items-center justify-between gap-3">
         <p className="text-faint-foreground text-xs">Messages cannot be edited once sent.</p>
         <Button type="submit" size="sm" pending={send.isPending}>

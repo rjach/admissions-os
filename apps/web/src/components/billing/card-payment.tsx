@@ -5,15 +5,13 @@ import { ComingLaterState, ErrorState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { requestCardCheckout } from '@/lib/billing-actions';
 import { billingCheckoutQueryOptions, billingKeys, isPaymentPageUrl } from '@/lib/billing-api';
-import { restrictionMessage } from '@/lib/restricted-errors';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const NOT_SWITCHED_ON =
   'Card payment is not switched on for Admissions OS yet. Pay by bank transfer against your invoice, or contact Admissions OS.';
 
 /** The sentence for a refused request for a payment page. */
 function checkoutFailureText(error: unknown): string {
-  const restriction = restrictionMessage(error);
-  if (restriction) return restriction;
   if (error instanceof ApiError && error.code === 'unavailable') return NOT_SWITCHED_ON;
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'Your organisation pays by bank transfer against our VAT invoice, not by card.';
@@ -21,7 +19,10 @@ function checkoutFailureText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'not_found') {
     return 'No plan is set up yet, so there is nothing to pay by card.';
   }
-  return 'Could not ask for the payment page. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not ask for the payment page. Check your connection and try again.',
+  );
 }
 
 /** On the card rail while card payment is switched off for Admissions OS. */

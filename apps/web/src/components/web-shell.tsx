@@ -52,6 +52,7 @@ import type { ReactNode } from 'react';
 import { SessionBanners } from '@/components/session-banners';
 import { signOut, switchOrganisation } from '@/lib/auth-api';
 import { ROLE_LABELS } from '@/lib/roles';
+import { restrictionOf } from '@/lib/restricted-errors';
 
 type Place =
   | '/today'
@@ -310,7 +311,10 @@ function useOrganisationSwitch() {
       await router.navigate({ to: '/today' });
       await router.invalidate();
     },
-    onError: () => toast.error('Could not switch organisation. Try again.'),
+    onError: (error) => {
+      // A suspension or a support session already has its own toast.
+      if (!restrictionOf(error)) toast.error('Could not switch organisation. Try again.');
+    },
   });
 }
 

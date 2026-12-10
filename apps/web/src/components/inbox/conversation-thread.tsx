@@ -56,6 +56,7 @@ import { ConversationNotes } from './conversation-notes';
 import { MessageList } from './message-list';
 import { ReplyArea } from './reply-area';
 import { useConversationRefresh } from './use-conversation-refresh';
+import { failureSentence, restrictionOf } from '@/lib/restricted-errors';
 
 type OpenDialog = 'assign' | 'link' | 'unlink' | 'opt-in' | 'opt-out' | 'document-handled' | null;
 type ThreadTab = 'messages' | 'notes';
@@ -250,7 +251,10 @@ function ThreadHeader({
       );
       await refresh();
     },
-    onError: () => toast.error('Could not change the conversation. Try again.'),
+    onError: (error) => {
+      // A suspension or a support session already has its own toast.
+      if (!restrictionOf(error)) toast.error('Could not change the conversation. Try again.');
+    },
   });
   const name = contactNameOf(conversation);
   return (
@@ -314,7 +318,11 @@ function UnlinkDialog({
       pending={unlink.isPending}
       onConfirm={() => unlink.mutate()}
     >
-      {unlink.isError ? <FormMessage>Could not remove the link. Try again.</FormMessage> : null}
+      {unlink.isError ? (
+        <FormMessage>
+          {failureSentence(unlink.error, 'Could not remove the link. Try again.')}
+        </FormMessage>
+      ) : null}
     </ConfirmDialog>
   );
 }
@@ -347,7 +355,11 @@ function OptOutDialog({
       pending={optOut.isPending}
       onConfirm={() => optOut.mutate()}
     >
-      {optOut.isError ? <FormMessage>Could not record the opt-out. Try again.</FormMessage> : null}
+      {optOut.isError ? (
+        <FormMessage>
+          {failureSentence(optOut.error, 'Could not record the opt-out. Try again.')}
+        </FormMessage>
+      ) : null}
     </ConfirmDialog>
   );
 }
@@ -397,7 +409,9 @@ function DocumentHandledDialog({
         />
       </Field>
       {handled.isError ? (
-        <FormMessage>Could not mark the document as handled. Try again.</FormMessage>
+        <FormMessage>
+          {failureSentence(handled.error, 'Could not mark the document as handled. Try again.')}
+        </FormMessage>
       ) : null}
     </ConfirmDialog>
   );
