@@ -395,6 +395,36 @@ export const ConversationChangeResultSchema = z.object({ conversationId: z.strin
 /** `POST .../messages` and `POST .../upload-link`: the message, saved as `queued`. */
 export const SendMessageResultSchema = InboxMessageSchema;
 
+/**
+ * A send held because it was queued before the organisation was suspended (founder,
+ * 10 December 2026). It is not sent until a person sends or cancels it.
+ * `GET /inbox/held-messages`.
+ */
+export const HeldMessageSchema = z.object({
+  conversationId: z.string(),
+  message: InboxMessageSchema,
+});
+
+export type HeldMessage = z.infer<typeof HeldMessageSchema>;
+
+export const HeldMessageParamsSchema = z.strictObject({ messageId: ObjectIdSchema });
+
+/** `GET /inbox/held-messages`: oldest first; the cursor is the last message's ID. */
+export const HeldMessagesQuerySchema = z.strictObject({
+  ...PageQuerySchema.shape,
+  cursor: z.optional(ObjectIdSchema),
+});
+
+export type HeldMessagesQuery = z.infer<typeof HeldMessagesQuerySchema>;
+
+/** `POST /inbox/held-messages/:messageId/send` and `/cancel`. */
+export const HeldMessageChangeResultSchema = z.object({
+  messageId: z.string(),
+  deliveryState: z.enum(DELIVERY_STATES),
+});
+
+export type HeldMessageChangeResult = z.infer<typeof HeldMessageChangeResultSchema>;
+
 export const INBOX_SUGGESTION_KINDS = ['reply', 'summary'] as const;
 export type InboxSuggestionKind = (typeof INBOX_SUGGESTION_KINDS)[number];
 

@@ -16,6 +16,8 @@ const DELIVERY_ICONS: Record<DeliveryState, ReactNode> = {
   delivered: <CheckCheck aria-hidden="true" className="size-3.5" />,
   read: <CheckCheck aria-hidden="true" className="text-primary-ink size-3.5" />,
   failed: <CircleAlert aria-hidden="true" className="text-destructive size-3.5" />,
+  held: <CircleAlert aria-hidden="true" className="size-3.5" />,
+  cancelled: <CircleAlert aria-hidden="true" className="size-3.5" />,
 };
 
 /** The state in words, with an icon that only repeats it. */

@@ -35,8 +35,19 @@ export type MessageType = (typeof MESSAGE_TYPES)[number];
 /**
  * Outbound only. `queued`: saved when a person pressed send, waiting for the send job.
  * Moves forward: queued, sent, delivered, read; failed from queued, sent or delivered.
+ * `held`: queued before the organisation was suspended and not sent; after a restore a
+ * person sends it (back to `queued`) or cancels it (`cancelled`, final). Founder, 10
+ * December 2026.
  */
-export const DELIVERY_STATES = ['queued', 'sent', 'delivered', 'read', 'failed'] as const;
+export const DELIVERY_STATES = [
+  'queued',
+  'sent',
+  'delivered',
+  'read',
+  'failed',
+  'held',
+  'cancelled',
+] as const;
 export type DeliveryState = (typeof DELIVERY_STATES)[number];
 
 /**

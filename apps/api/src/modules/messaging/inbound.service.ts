@@ -398,6 +398,9 @@ const EARLIER_STATES: Record<DeliveryState, readonly DeliveryState[]> = {
   delivered: ['sent'],
   read: ['sent', 'delivered'],
   failed: ['sent', 'delivered'],
+  // Set by the send job and by a person after a suspension, never by a status from Meta.
+  held: [],
+  cancelled: [],
 };
 /** Applied in this order, so a delivery holding both delivered and read ends at read. */
 const FORWARD_ORDER: readonly DeliveryState[] = ['delivered', 'read'];
