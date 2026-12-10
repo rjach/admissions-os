@@ -41,7 +41,8 @@ export const plans = {
       active: true,
     },
     {
-      code: 'intl-office-monthly',
+      // Not in NPR, so never offered: we bill only by NPR invoice.
+      code: 'synthetic-usd-monthly',
       name: 'Office (USD)',
       priceMinorUnits: 19900,
       currency: 'USD',
@@ -69,7 +70,6 @@ export const tenantDetail = {
     planCode: 'np-office-monthly',
     planName: 'Synthetic Office',
     status: 'pilot',
-    billingRail: 'npr',
     currency: 'NPR',
     effectiveFrom: '2026-11-01T00:00:00.000Z',
     nextBillingDate: '2027-01-31T00:00:00.000Z',
@@ -138,28 +138,6 @@ export const INVOICE_ID = 'f10000000000000000000001';
 export const tenantBilling = {
   organisationId: ORG_ID,
   subscription: tenantDetail.subscription,
-  dodo: null,
-  dodoMismatch: false,
-  dodoMismatchReasons: [],
-};
-
-export const dodoTenantBilling = {
-  ...tenantBilling,
-  subscription: { ...tenantDetail.subscription, billingRail: 'dodo', currency: 'USD' },
-  dodo: {
-    subscriptionId: 'sub_synthetic_1',
-    status: 'active',
-    productId: 'pdt_synthetic_other',
-    quantity: 1,
-    amountMinor: 19900,
-    currency: 'USD',
-    nextBillingDate: '2027-01-31T00:00:00.000Z',
-    lastEventAt: '2026-12-01T00:00:00.000Z',
-    lastPaymentStatus: 'succeeded',
-    lastPaymentAt: '2026-12-01T00:00:00.000Z',
-  },
-  dodoMismatch: true,
-  dodoMismatchReasons: ['plan'],
 };
 
 const syntheticSeller = {

@@ -1,7 +1,5 @@
 import type {
   PlatformIssueWarning,
-  DodoMismatchReason,
-  DodoSubscriptionStatus,
   PlatformInvoiceStatus,
   PlatformPaymentStatus,
 } from '@aos/shared';
@@ -53,20 +51,3 @@ export function invoiceStanding(invoice: {
     tone: invoice.status === 'draft' ? 'neutral' : 'danger',
   };
 }
-
-export const DODO_STATUS_LABELS: Record<DodoSubscriptionStatus, string> = {
-  pending: 'Waiting for the first payment',
-  active: 'Active',
-  on_hold: 'On hold',
-  paused: 'Paused',
-  cancelled: 'Cancelled',
-  failed: 'Payment failed',
-  expired: 'Expired',
-  past_due: 'Payment overdue',
-};
-
-/** Why what Dodo bills differs from our subscription (docs/12, "Manual plan changes"). */
-export const DODO_MISMATCH_LABELS: Record<DodoMismatchReason, string> = {
-  plan: 'Dodo bills a different product from the plan in force here.',
-  price: 'Dodo’s amount is not our per-branch price times the number of branches Dodo bills for.',
-};

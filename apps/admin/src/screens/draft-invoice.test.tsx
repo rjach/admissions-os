@@ -10,7 +10,6 @@ import {
   supportSession,
 } from '@/test/render-app';
 import {
-  dodoTenantBilling,
   draftInvoice,
   INVOICE_ID,
   ORG_ID,
@@ -37,13 +36,15 @@ describe('draft invoice screen', () => {
     ).toBeInTheDocument();
   });
 
-  it('says a Dodo tenant is not billed by NPR invoice', async () => {
+  it('says a tenant with no subscription cannot be invoiced yet', async () => {
     renderApp(path, {
       ...api,
-      [`GET /admin/tenants/${ORG_ID}/billing`]: { body: dodoTenantBilling },
+      [`GET /admin/tenants/${ORG_ID}/billing`]: {
+        body: { organisationId: ORG_ID, subscription: null },
+      },
     });
     expect(
-      await screen.findByRole('heading', { name: 'This tenant is not billed by NPR invoice' }),
+      await screen.findByRole('heading', { name: 'This tenant has no subscription' }),
     ).toBeInTheDocument();
   });
 

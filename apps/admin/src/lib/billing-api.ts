@@ -17,8 +17,8 @@ import { apiRequest } from './api-client';
 
 /**
  * Our billing of consultancies, as TanStack Query definitions and changes:
- * invoices across tenants, one invoice, one tenant's subscription beside the
- * Dodo mirror, and the fiscal year number series.
+ * invoices across tenants, one invoice, one tenant's subscription, and the
+ * fiscal year number series.
  */
 
 export interface InvoiceFilters {

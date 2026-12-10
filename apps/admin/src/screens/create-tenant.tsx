@@ -15,6 +15,7 @@ import {
   todayIso,
   type DatePreset,
 } from '@aos/ui';
+import { PLATFORM_CURRENCY } from '@aos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, CircleCheck } from 'lucide-react';
@@ -25,10 +26,7 @@ import { ErrorState, NoRecordsState } from '@/components/states';
 import { adminChanges, adminKeys, plansQuery } from '@/lib/admin-api';
 import { formatMoney, label } from '@/lib/format';
 
-type Rail = 'npr' | 'dodo';
 type Status = 'trial' | 'pilot' | 'active';
-
-const RAIL_CURRENCY: Record<Rail, string> = { npr: 'NPR', dodo: 'USD' };
 
 /** The corridor's two ends. Other countries are not offered yet (vision and scope, "Not now"). */
 const COUNTRIES = ['NP', 'AU'] as const;
@@ -45,7 +43,6 @@ interface Draft {
   organisationName: string;
   countryCode: string;
   branchName: string;
-  billingRail: Rail;
   planCode: string;
   status: Status;
   endsOn: string;
@@ -58,7 +55,6 @@ const EMPTY: Draft = {
   organisationName: '',
   countryCode: 'NP',
   branchName: 'Main branch',
-  billingRail: 'npr',
   planCode: '',
   status: 'pilot',
   endsOn: '',
@@ -171,8 +167,9 @@ export function CreateTenantScreen() {
     );
   }
 
-  const railPlans = plans.data.items.filter(
-    (plan) => plan.active && plan.currency === RAIL_CURRENCY[draft.billingRail],
+  // We bill only by NPR invoice, so only NPR plans can be chosen.
+  const nprPlans = plans.data.items.filter(
+    (plan) => plan.active && plan.currency === PLATFORM_CURRENCY,
   );
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -222,29 +219,14 @@ export function CreateTenantScreen() {
           </div>
         </FieldGroup>
 
-        <FieldGroup
-          title="Plan"
-          description="Billing rail decides the currency and the plans offered."
-        >
-          <Field label="Billing" error={error('billingRail')}>
-            <SegmentedControl
-              value={draft.billingRail}
-              onChange={(billingRail) =>
-                setDraft((current) => ({ ...current, billingRail, planCode: '' }))
-              }
-              options={[
-                { value: 'npr', label: label('npr') },
-                { value: 'dodo', label: label('dodo') },
-              ]}
-            />
-          </Field>
+        <FieldGroup title="Plan" description="Billed by NPR invoice and bank transfer.">
           <Field label="Plan" error={error('planCode')}>
             <Select
               value={draft.planCode}
               onChange={set('planCode')}
-              placeholder={railPlans.length ? 'Choose a plan' : 'No plan in this currency'}
-              disabled={railPlans.length === 0}
-              options={railPlans.map((plan) => ({
+              placeholder={nprPlans.length ? 'Choose a plan' : 'No plan priced in NPR'}
+              disabled={nprPlans.length === 0}
+              options={nprPlans.map((plan) => ({
                 value: plan.code,
                 label: plan.name,
                 description: `${formatMoney(plan.priceMinorUnits, plan.currency)} per branch per ${plan.interval}`,

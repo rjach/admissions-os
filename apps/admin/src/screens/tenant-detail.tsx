@@ -82,7 +82,6 @@ function TenantOverview({ tenant }: { tenant: TenantDetail }) {
           ),
         },
         { label: 'Status', value: label(subscription.status) },
-        { label: 'Billing', value: label(subscription.billingRail) },
         { label: 'Next billing date', value: formatDate(subscription.nextBillingDate) },
         ...(subscription.pilotEndsAt
           ? [{ label: 'Pilot ends', value: formatDate(subscription.pilotEndsAt) }]

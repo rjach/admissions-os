@@ -417,19 +417,15 @@ export function DraftInvoiceScreen({ organisationId }: { organisationId: string 
         title="New invoice"
         description={`A draft VAT invoice to ${name}, in NPR. It gets a number only when you issue it.`}
       />
-      {subscription?.billingRail === 'npr' ? (
+      {subscription ? (
         <DraftForm
           organisationId={organisationId}
           planLabel={subscription.planName ?? subscription.planCode}
         />
       ) : (
         <NoRecordsState
-          title="This tenant is not billed by NPR invoice"
-          description={
-            subscription
-              ? 'It pays by card through Dodo. Dodo sends its own receipts.'
-              : 'It has no subscription. Set a plan before drafting an invoice.'
-          }
+          title="This tenant has no subscription"
+          description="Set a plan before drafting an invoice."
         />
       )}
     </Page>

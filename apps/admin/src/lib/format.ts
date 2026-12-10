@@ -85,8 +85,6 @@ export const LABELS: Record<string, string> = {
   suspended: 'Suspended',
   invited: 'Invited',
   deactivated: 'Deactivated',
-  npr: 'NPR invoice',
-  dodo: 'Dodo Payments',
   initial: 'First plan',
   plan: 'Plan change',
   custom_price: 'Custom price',

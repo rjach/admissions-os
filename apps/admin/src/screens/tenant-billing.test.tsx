@@ -2,7 +2,6 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, NEVER, ownerSession, renderApp, supportSession } from '@/test/render-app';
 import {
-  dodoTenantBilling,
   issuedInvoiceSummary,
   ORG_ID,
   page,
@@ -63,18 +62,22 @@ describe('tenant billing tab', () => {
     expect(screen.getByRole('link', { name: 'New invoice' })).toBeInTheDocument();
   });
 
-  it('warns when what Dodo bills differs, and offers no NPR invoice', async () => {
+  it('offers no new invoice for a tenant with no subscription', async () => {
     renderApp(path, {
       ...api,
-      [`GET /admin/tenants/${ORG_ID}/billing`]: { body: dodoTenantBilling },
+      [`GET /admin/tenants/${ORG_ID}/billing`]: {
+        body: { organisationId: ORG_ID, subscription: null },
+      },
       'GET /admin/platform-invoices': { body: page([]) },
     });
-    const warning = await screen.findByRole('alert');
-    expect(warning).toHaveTextContent('What Dodo bills differs from our subscription');
-    expect(warning).toHaveTextContent('different product');
-    expect(screen.getByRole('region', { name: 'What Dodo last told us' })).toHaveTextContent(
-      'pdt_synthetic_other',
-    );
+    expect(await screen.findByRole('heading', { name: 'No subscription' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'New invoice' })).not.toBeInTheDocument();
+  });
+
+  it('shows the subscription without a billing method or anything about card payment', async () => {
+    renderApp(path, api);
+    const subscription = await screen.findByRole('region', { name: 'Subscription' });
+    expect(within(subscription).queryByText('Billing')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
