@@ -183,7 +183,7 @@ export function DodoFacts({ dodo }: { dodo: NonNullable<BillingOverview['dodo']>
         },
         {
           label: 'Next card payment',
-          value: dodo.nextBillingDate ? formatDate(dodo.nextBillingDate) : 'Not set',
+          value: dodo.nextBillingDate ? formatDate(dodo.nextBillingDate) : 'No payment scheduled',
         },
         { label: 'Last payment', value: dodo.lastPaymentStatus ?? 'None yet' },
       ]}

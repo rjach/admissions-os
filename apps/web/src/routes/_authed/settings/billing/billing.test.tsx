@@ -232,6 +232,23 @@ describe('the billing page', () => {
     expect(screen.queryByText(/\+ VAT/)).not.toBeInTheDocument();
   });
 
+  it('says no card payment is scheduled when Dodo has given no date, never Not set', async () => {
+    fakeApi(
+      routes({
+        [OVERVIEW]: ok({
+          ...DODO_OVERVIEW,
+          dodo: { status: 'pending', nextBillingDate: null, lastPaymentStatus: null },
+        }),
+        [CHECKOUT_GET]: ok({ state: 'none', checkoutUrl: null }),
+      }),
+    );
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByText('No payment scheduled', {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Not set')).not.toBeInTheDocument();
+  });
+
   it('says there are no invoices yet, with a picture', async () => {
     fakeApi(routes({ [INVOICES]: page([]) }));
     renderApp('/settings/billing');
