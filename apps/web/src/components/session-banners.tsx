@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert, Eye, LogOut } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { SupportContactLinks } from '@/components/support-contact';
 import { signOut } from '@/lib/auth-api';
 import { formatDateTime } from '@/lib/format';
 import { sessionQueryOptions } from '@/lib/session';
@@ -52,14 +53,24 @@ function Banner({
 const SUSPENDED_DETAIL =
   'Students cannot upload or message in their portal. Incoming WhatsApp messages are kept and handled after the account is restored. Messages queued before the suspension wait for someone to send or cancel them.';
 
-/** Says the organisation is suspended: billing for those who can pay, the owner for the rest. */
+/**
+ * Says the organisation is suspended. Those who handle billing get Admissions
+ * OS support's contact and the billing page; the rest are sent to the owner.
+ */
 export function SuspendedBanner({ role }: { role: Session['role'] }) {
+  const handlesBilling = can(role, 'billing.read');
   return (
     <Banner label="Account suspended" tone="warning" icon={<CircleAlert />}>
       <p className="min-w-0 flex-1 basis-64 leading-snug">
         {`${ORGANISATION_SUSPENDED_MESSAGE} ${SUSPENDED_DETAIL}`}
+        {handlesBilling ? (
+          <>
+            {' '}
+            To restore the account, contact Admissions OS support at <SupportContactLinks />.
+          </>
+        ) : null}
       </p>
-      {can(role, 'billing.read') ? (
+      {handlesBilling ? (
         <Link
           to="/settings/billing"
           className="text-primary-ink shrink-0 font-medium underline-offset-4 hover:underline"

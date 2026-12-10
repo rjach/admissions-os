@@ -1,4 +1,10 @@
-import { ORGANISATION_SUSPENDED_MESSAGE, SUPPORT_READ_ONLY_MESSAGE } from '@aos/shared';
+import {
+  ORGANISATION_SUSPENDED_MESSAGE,
+  SUPPORT_CONTACT,
+  SUPPORT_EMAIL_HREF,
+  SUPPORT_PHONE_HREF,
+  SUPPORT_READ_ONLY_MESSAGE,
+} from '@aos/shared';
 import { chooseOption } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -36,13 +42,36 @@ describe('the suspended banner', () => {
     );
   });
 
-  it('offers no billing link to a counsellor', async () => {
+  it.each(['owner', 'finance'] as const)(
+    'gives the %s Admissions OS support’s email and phone as links',
+    async (role) => {
+      fakeApi(today(sessionAs({ organisationStatus: 'suspended', role })));
+      renderApp('/today');
+      const banner = within(
+        await screen.findByRole('region', { name: 'Account suspended' }, FIRST_RENDER_WAIT),
+      );
+      expect(
+        banner.getByText(/To restore the account, contact Admissions OS support/),
+      ).toBeInTheDocument();
+      expect(banner.getByRole('link', { name: SUPPORT_CONTACT.email })).toHaveAttribute(
+        'href',
+        SUPPORT_EMAIL_HREF,
+      );
+      expect(banner.getByRole('link', { name: SUPPORT_CONTACT.phone })).toHaveAttribute(
+        'href',
+        SUPPORT_PHONE_HREF,
+      );
+    },
+  );
+
+  it('offers no billing link or support contact to a counsellor', async () => {
     fakeApi(today(sessionAs({ organisationStatus: 'suspended', role: 'counsellor' })));
     renderApp('/today');
     const banner = within(
       await screen.findByRole('region', { name: 'Account suspended' }, FIRST_RENDER_WAIT),
     );
     expect(banner.queryByRole('link', { name: 'Go to billing' })).not.toBeInTheDocument();
+    expect(banner.queryByRole('link', { name: SUPPORT_CONTACT.email })).not.toBeInTheDocument();
     expect(banner.getByText('Ask your organisation’s owner.')).toBeInTheDocument();
   });
 

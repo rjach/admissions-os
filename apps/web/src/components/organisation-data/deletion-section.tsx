@@ -3,6 +3,7 @@ import { Button, ConfirmDialog, Field, FormMessage, Input, Section, toast } from
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { SupportContactLinks } from '@/components/support-contact';
 import { ApiError } from '@/lib/api-client';
 import { failureSentence } from '@/lib/restricted-errors';
 import { requestOrganisationDeletion } from '@/lib/security-actions';
@@ -126,6 +127,9 @@ export function DeletionSection({
     >
       <div className="grid gap-3 p-4">
         <p className="text-[13px] leading-snug">{WHAT_HAPPENS}</p>
+        <p className="text-[13px] leading-snug">
+          To ask about a deletion request, contact Admissions OS support at <SupportContactLinks />.
+        </p>
         {open ? (
           <p className="text-muted-foreground text-[13px]">
             A deletion request is open. It is listed above, where you can withdraw it.

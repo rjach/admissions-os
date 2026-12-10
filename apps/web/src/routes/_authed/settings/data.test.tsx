@@ -2,6 +2,9 @@ import {
   ORGANISATION_EXPORT_EXCLUSION_KINDS,
   ORGANISATION_EXPORT_EXCLUSIONS,
   ORGANISATION_SUSPENDED_MESSAGE,
+  SUPPORT_CONTACT,
+  SUPPORT_EMAIL_HREF,
+  SUPPORT_PHONE_HREF,
 } from '@aos/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -315,6 +318,24 @@ describe('the deletion request', () => {
       await screen.findByRole('alertdialog', { name: 'Ask to delete your organisation?' }),
     );
   }
+
+  it('gives Admissions OS support’s email and phone to ask about a deletion request', async () => {
+    fakeApi(routes());
+    renderApp('/settings/data');
+    const section = (
+      await screen.findByRole('heading', { name: 'Delete the organisation' }, FIRST_RENDER_WAIT)
+    ).closest('section');
+    if (!section) throw new Error('the deletion heading is in a section');
+    expect(within(section).getByText(/To ask about a deletion request/)).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: SUPPORT_CONTACT.email })).toHaveAttribute(
+      'href',
+      SUPPORT_EMAIL_HREF,
+    );
+    expect(within(section).getByRole('link', { name: SUPPORT_CONTACT.phone })).toHaveAttribute(
+      'href',
+      SUPPORT_PHONE_HREF,
+    );
+  });
 
   it('says nothing is deleted at once', async () => {
     fakeApi(routes());
