@@ -9,6 +9,7 @@ import {
   type BillingParty,
   type DraftPlatformInvoiceBody,
   type IssuePlatformCreditNoteBody,
+  type PlatformBankDetails,
   type PlatformLineInput,
   type RecordPlatformPaymentBody,
 } from '@aos/shared';
@@ -29,6 +30,36 @@ import { platformVatTerms } from './platform-vat';
  */
 
 const DESCRIPTION_MAX_LENGTH = 200;
+const DAY_MS = 24 * 60 * 60_000;
+const DATE_ONLY_LENGTH = 10;
+
+/**
+ * How this server issues our invoices, from configuration. `approved` records our
+ * accountant's sign-off (PLATFORM_INVOICING_APPROVED): until then, in production,
+ * no invoice or credit note is issued (founder, 10 December 2026).
+ */
+export interface PlatformInvoicing {
+  approved: boolean;
+  /** Our name, PAN and address. Null: issuing is refused. */
+  seller: BillingParty | null;
+  /** Where the consultancy pays. Null: issuing is refused. */
+  bank: PlatformBankDetails | null;
+  /** The due date is this many days after the issue day. */
+  paymentDays: number;
+}
+
+function notApproved(): AppError {
+  return new AppError(
+    'platform_invoicing_not_approved',
+    'Our invoices are not issued from this server until the accountant has signed off the format (PLATFORM_INVOICING_APPROVED)',
+  );
+}
+
+/** The due date: midnight UTC of the issue day, plus the payment term. */
+export function dueDateOf(issuedAt: Date, paymentDays: number): Date {
+  const issueDay = new Date(`${issuedAt.toISOString().slice(0, DATE_ONLY_LENGTH)}T00:00:00.000Z`);
+  return new Date(issueDay.getTime() + paymentDays * DAY_MS);
+}
 
 export interface InvoiceChangeContext {
   staffId: string;
@@ -215,6 +246,14 @@ async function buyerOf(db: AdminTransaction, organisationId: string): Promise<Bi
   };
 }
 
+function bankMissing(): AppError {
+  return new AppError(
+    'unavailable',
+    'Our bank details are not set on this server (PLATFORM_SELLER_BANK_NAME, PLATFORM_SELLER_BANK_ACCOUNT_NAME, PLATFORM_SELLER_BANK_ACCOUNT_NUMBER, PLATFORM_SELLER_BANK_BRANCH), so an invoice cannot be issued',
+    { issues: [{ path: 'bank', message: 'bank_details_missing' }] },
+  );
+}
+
 function sellerMissing(): AppError {
   return new AppError(
     'unavailable',
@@ -225,23 +264,28 @@ function sellerMissing(): AppError {
 
 /**
  * Issues a draft: takes the next invoice number of the current fiscal year
- * and copies the seller and buyer as printed. The VAT rate must still be the
- * one the draft was priced at, so what finance checked is what is issued.
+ * and copies the seller, our bank account, the buyer and the due date as
+ * printed. The VAT rate must still be the one the draft was priced at, so
+ * what finance checked is what is issued.
  *
- * @param seller - Our details from configuration; null refuses the issue
- * @throws AppError not_found; conflict for a non-draft, a changed VAT rate or no fiscal year;
- *   unavailable when our seller details are not set
+ * @param context - The time, the staff member, the packs and how this server issues invoices
+ * @throws AppError platform_invoicing_not_approved before the accountant's sign-off;
+ *   not_found; conflict for a non-draft, a changed VAT rate or no fiscal year;
+ *   unavailable when our seller or bank details are not set
  */
 export async function issuePlatformInvoice(
   db: AdminTransaction,
   invoiceId: string,
-  context: InvoiceChangeContext & { packs: PackLibrary; seller: BillingParty | null },
+  context: InvoiceChangeContext & { packs: PackLibrary; invoicing: PlatformInvoicing },
 ): Promise<InvoiceChange> {
+  const { invoicing } = context;
+  if (!invoicing.approved) throw notApproved();
   const invoice = await requireInvoice(db, invoiceId);
   if (invoice.status !== 'draft') {
     throw refuse('Only a draft can be issued', 'status', invoice.status);
   }
-  if (!context.seller) throw sellerMissing();
+  if (!invoicing.seller) throw sellerMissing();
+  if (!invoicing.bank) throw bankMissing();
   const vat = platformVatTerms(context.packs);
   if (vat.rateBasisPoints !== invoice.vatRateBasisPoints) {
     throw refuse(
@@ -258,8 +302,10 @@ export async function issuePlatformInvoice(
       status: 'issued',
       number,
       fiscalYearLabel,
-      seller: context.seller,
+      seller: invoicing.seller,
+      sellerBank: invoicing.bank,
       buyer,
+      dueOn: dueDateOf(context.now, invoicing.paymentDays),
       vatPackVersion: vat.packVersion,
       issuedByStaffId: context.staffId,
       issuedAt: context.now,
@@ -378,15 +424,16 @@ export async function markPlatformInvoicePaid(
  * earlier credit notes, paid or not. The amount includes VAT and is split in
  * the invoice's proportion. It takes the next credit note number.
  *
- * @throws AppError not_found; conflict for an invoice not issued, an amount above
- *   the room left, or no fiscal year
+ * @throws AppError platform_invoicing_not_approved before the accountant's sign-off;
+ *   not_found; conflict for an invoice not issued, an amount above the room left, or no fiscal year
  */
 export async function issuePlatformCreditNote(
   db: AdminTransaction,
   invoiceId: string,
   body: IssuePlatformCreditNoteBody,
-  context: InvoiceChangeContext,
+  context: InvoiceChangeContext & { invoicing: Pick<PlatformInvoicing, 'approved'> },
 ): Promise<InvoiceChange & { creditNoteId: string; number: string }> {
+  if (!context.invoicing.approved) throw notApproved();
   const invoice = await requireIssued(db, invoiceId);
   if (body.amountMinor > platformCreditRoomMinor(invoice.totalMinor, invoice.creditedMinor)) {
     throw refuse(

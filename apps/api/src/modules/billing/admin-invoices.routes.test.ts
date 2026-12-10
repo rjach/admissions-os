@@ -19,6 +19,13 @@ const NOW = new Date('2027-01-10T08:00:00.000Z');
 const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const SELLER = { name: 'Synthetic Seller', panNumber: '000000000', address: 'Synthetic address' };
+const BANK = {
+  bankName: 'Synthetic Bank',
+  accountName: 'Synthetic Seller',
+  accountNumber: 'SYNTH-ACCOUNT-000',
+  branch: 'Synthetic branch',
+};
+const INVOICING = { approved: true, seller: SELLER, bank: BANK, paymentDays: 15 };
 
 const issued = {
   id: INVOICE,
@@ -76,14 +83,19 @@ function fakeDatabase() {
   return { db, transaction, platformAuditCreate, tenantAuditCreate };
 }
 
-function appWith(db: Database, admin: AdminActor | null, library: PackLibrary = packs) {
+function appWith(
+  db: Database,
+  admin: AdminActor | null,
+  library: PackLibrary = packs,
+  invoicing = INVOICING,
+) {
   return buildApp({
     env: { WEB_ORIGIN, ADMIN_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
     resolveSession: () => Promise.resolve(sessionOf(null)),
     resolveAdminSession: () => Promise.resolve(admin),
-    routes: adminInvoiceRoutes({ clock: () => NOW, packs: library, seller: SELLER }),
+    routes: adminInvoiceRoutes({ clock: () => NOW, packs: library, invoicing }),
   });
 }
 
@@ -384,5 +396,104 @@ describe('GET /admin/platform-invoices', () => {
     const response = await list('?paymentStatus=SYNTH-ECHO-STATUS');
     expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
     expect(response.body).not.toContain('SYNTH-ECHO-STATUS');
+  });
+});
+
+describe('before the accountant’s sign-off', () => {
+  const notApproved = { ...INVOICING, approved: false };
+
+  it.each([
+    [`/admin/platform-invoices/${INVOICE}/issue`, { reason: 'Checked' }],
+    [
+      `/admin/platform-invoices/${INVOICE}/credit-notes`,
+      { amountMinor: 1_000, reason: 'Overcharged' },
+    ],
+  ])('refuses POST %s with its own code, writing nothing', async (url, body) => {
+    const { db, transaction, platformAuditCreate } = fakeDatabase();
+    const app = await appWith(db, adminWith('finance'), packs, notApproved);
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api${url}`,
+      headers: FROM_ADMIN,
+      payload: body,
+    });
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({ error: { code: 'platform_invoicing_not_approved' } });
+    expect(transaction.platformInvoiceSeries.update).not.toHaveBeenCalled();
+    expect(platformAuditCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /admin/platform-invoices/:invoiceId', () => {
+  const draftRow = {
+    ...issued,
+    status: 'draft',
+    number: null,
+    fiscalYearLabel: null,
+    periodStart: new Date('2027-01-01T00:00:00.000Z'),
+    periodEnd: new Date('2027-01-31T00:00:00.000Z'),
+    subtotalMinor: 100_000,
+    issuedAt: null,
+    lines: [],
+    vatPackCode: 'np',
+    vatPackVersion: '1.0.0',
+    seller: null,
+    buyer: null,
+    sellerBank: null,
+    dueOn: null,
+    paidAt: null,
+    draftedByStaffId: STAFF,
+    issuedByStaffId: null,
+    paidByStaffId: null,
+  };
+
+  async function read(row: object, vatNumber: string | null) {
+    const fake = fakeDatabase();
+    Object.assign(fake.db.admin, {
+      platformInvoice: { findUnique: vi.fn().mockResolvedValue(row) },
+      organisation: { findUnique: vi.fn().mockResolvedValue({ name: 'Synthetic Consultancy' }) },
+      organisationProfile: { findFirst: vi.fn().mockResolvedValue({ vatNumber }) },
+      platformPayment: { findMany: vi.fn().mockResolvedValue([]) },
+      platformCreditNote: { findMany: vi.fn().mockResolvedValue([]) },
+    });
+    const app = await appWith(fake.db, adminWith('finance'));
+    return app.inject({
+      method: 'GET',
+      url: `/api/admin/platform-invoices/${INVOICE}`,
+      headers: FROM_ADMIN,
+    });
+  }
+
+  it('warns finance on a draft when the buyer has no PAN or VAT number', async () => {
+    const response = await read(draftRow, null);
+    expect(response.json()).toMatchObject({ issueWarnings: ['buyer_vat_number_missing'] });
+  });
+
+  it('gives no warning when the buyer has a VAT number', async () => {
+    const response = await read(draftRow, 'SYNTH-VAT-000');
+    expect(response.json()).toMatchObject({ issueWarnings: [] });
+  });
+
+  it('gives our bank details and the due date on an issued invoice, and no warning', async () => {
+    const response = await read(
+      {
+        ...draftRow,
+        status: 'issued',
+        number: 'AOS-2083/84-000001',
+        fiscalYearLabel: '2083/84',
+        issuedAt: NOW,
+        issuedByStaffId: STAFF,
+        seller: SELLER,
+        buyer: { name: 'Synthetic Consultancy', panNumber: null, address: null },
+        sellerBank: BANK,
+        dueOn: new Date('2027-01-25T00:00:00.000Z'),
+      },
+      null,
+    );
+    expect(response.json()).toMatchObject({
+      sellerBank: BANK,
+      dueOn: '2027-01-25',
+      issueWarnings: [],
+    });
   });
 });

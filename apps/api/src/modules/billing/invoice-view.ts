@@ -4,6 +4,7 @@ import {
   type BillingInvoiceDetail,
   type BillingInvoiceSummary,
   type BillingParty,
+  type PlatformBankDetails,
   type PlatformCreditNote,
   type PlatformPayment,
 } from '@aos/shared';
@@ -50,6 +51,8 @@ export const INVOICE_DETAIL_FIELDS = {
   vatPackVersion: true,
   seller: true,
   buyer: true,
+  sellerBank: true,
+  dueOn: true,
   paidAt: true,
 } as const;
 
@@ -109,6 +112,8 @@ export interface InvoiceDetailRow extends InvoiceSummaryRow {
   vatPackVersion: string;
   seller: PartyRow | null;
   buyer: PartyRow | null;
+  sellerBank: PlatformBankDetails | null;
+  dueOn: Date | null;
   paidAt: Date | null;
 }
 
@@ -214,6 +219,15 @@ export function toInvoiceDetail(
     vatPackVersion: row.vatPackVersion,
     seller: row.seller ? toParty(row.seller) : null,
     buyer: row.buyer ? toParty(row.buyer) : null,
+    sellerBank: row.sellerBank
+      ? {
+          bankName: row.sellerBank.bankName,
+          accountName: row.sellerBank.accountName,
+          accountNumber: row.sellerBank.accountNumber,
+          branch: row.sellerBank.branch,
+        }
+      : null,
+    dueOn: row.dueOn ? toDateOnly(row.dueOn) : null,
     paidAt: toIso(row.paidAt),
     coveredByPayments: platformCoveredByPayments(
       row.totalMinor,

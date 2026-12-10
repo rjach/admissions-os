@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { ConfigurationError, loadEnv } from './config/env';
+import { ConfigurationError, loadEnv, type Env } from './config/env';
 import { createAdminAccounts } from './platform/admin-auth/admin-accounts';
 import {
   createAdminSessionResolver,
@@ -25,7 +25,12 @@ import {
   unconfiguredStorage,
 } from './platform/storage/cloudinary-storage';
 import { createAiGatewayDeps } from './modules/ai';
-import { billingJobs, createDodoSetup, createPlanLookup } from './modules/billing';
+import {
+  billingJobs,
+  createDodoSetup,
+  createPlanLookup,
+  type PlatformInvoicing,
+} from './modules/billing';
 import { complianceJobs, complianceRecurringJobs } from './modules/compliance';
 import { documentJobs } from './modules/documents';
 import { createWhatsAppSetup, messagingJobs } from './modules/messaging';
@@ -116,14 +121,8 @@ async function main(): Promise<void> {
   const dodo = createDodoSetup(env, fetch);
   logger.info({ dodoMode: dodo.mode }, 'dodo configured');
   // Required in production (config/env.ts); synthetic values elsewhere.
-  const seller =
-    env.PLATFORM_SELLER_NAME && env.PLATFORM_SELLER_PAN && env.PLATFORM_SELLER_ADDRESS
-      ? {
-          name: env.PLATFORM_SELLER_NAME,
-          panNumber: env.PLATFORM_SELLER_PAN,
-          address: env.PLATFORM_SELLER_ADDRESS,
-        }
-      : null;
+  const invoicing = platformInvoicingFrom(env);
+  logger.info({ platformInvoicingApproved: invoicing.approved }, 'our invoicing configured');
   const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const jobRunner = createJobRunner(
     {
@@ -169,7 +168,7 @@ async function main(): Promise<void> {
     checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
     whatsApp,
-    billing: { dodo, seller },
+    billing: { dodo, invoicing },
     ...(adminAccounts ? { adminAccounts } : {}),
     portal: {
       origin: env.PORTAL_ORIGIN,
@@ -224,3 +223,37 @@ main().catch((error: unknown) => {
   process.stderr.write(`Failed to start: ${detail}\n`);
   process.exit(1);
 });
+
+/**
+ * Our invoicing from configuration (docs/12-platform-admin.md, "Payments (NPR)").
+ * Seller and bank are null unless every field of each is set; issuing then answers
+ * `unavailable`. Not approved until PLATFORM_INVOICING_APPROVED is `yes`.
+ */
+function platformInvoicingFrom(env: Env): PlatformInvoicing {
+  const seller =
+    env.PLATFORM_SELLER_NAME && env.PLATFORM_SELLER_PAN && env.PLATFORM_SELLER_ADDRESS
+      ? {
+          name: env.PLATFORM_SELLER_NAME,
+          panNumber: env.PLATFORM_SELLER_PAN,
+          address: env.PLATFORM_SELLER_ADDRESS,
+        }
+      : null;
+  const bank =
+    env.PLATFORM_SELLER_BANK_NAME &&
+    env.PLATFORM_SELLER_BANK_ACCOUNT_NAME &&
+    env.PLATFORM_SELLER_BANK_ACCOUNT_NUMBER &&
+    env.PLATFORM_SELLER_BANK_BRANCH
+      ? {
+          bankName: env.PLATFORM_SELLER_BANK_NAME,
+          accountName: env.PLATFORM_SELLER_BANK_ACCOUNT_NAME,
+          accountNumber: env.PLATFORM_SELLER_BANK_ACCOUNT_NUMBER,
+          branch: env.PLATFORM_SELLER_BANK_BRANCH,
+        }
+      : null;
+  return {
+    approved: env.PLATFORM_INVOICING_APPROVED === 'yes',
+    seller,
+    bank,
+    paymentDays: env.PLATFORM_INVOICE_PAYMENT_DAYS,
+  };
+}

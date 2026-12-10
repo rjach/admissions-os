@@ -16,7 +16,6 @@ import {
   RecordPlatformPaymentBodySchema,
   StartFiscalYearBodySchema,
   StartFiscalYearResultSchema,
-  type BillingParty,
 } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 import type { Clock } from '../../platform/auth/session';
@@ -38,13 +37,14 @@ import {
   markPlatformInvoicePaid,
   recordPlatformPayment,
   type InvoiceChange,
+  type PlatformInvoicing,
 } from './platform-invoices.service';
 
 export interface AdminInvoiceDependencies {
   clock: Clock;
   packs: PackLibrary;
-  /** Our own name, PAN and address, printed on every invoice. Null: issuing is refused. */
-  seller: BillingParty | null;
+  /** Our seller and bank details, the payment term and the accountant's sign-off. */
+  invoicing: PlatformInvoicing;
 }
 
 const organisationTarget = (result: { organisationId: string }) => ({
@@ -77,7 +77,7 @@ const creditNoteCopy = (result: InvoiceChange & { creditNoteId: string }) => ({
  * @returns The routes, for routes.ts
  */
 export function adminInvoiceRoutes(dependencies: AdminInvoiceDependencies): RegisteredRoute[] {
-  const { clock, packs, seller } = dependencies;
+  const { clock, packs, invoicing } = dependencies;
   const reads = [
     adminRoute({
       method: 'GET',
@@ -153,7 +153,7 @@ export function adminInvoiceRoutes(dependencies: AdminInvoiceDependencies): Regi
             staffId: actor.staffId,
             now: clock(),
             packs,
-            seller,
+            invoicing,
           }),
         ),
     }),
@@ -216,6 +216,7 @@ export function adminInvoiceRoutes(dependencies: AdminInvoiceDependencies): Regi
           issuePlatformCreditNote(db, params.invoiceId, body, {
             staffId: actor.staffId,
             now: clock(),
+            invoicing,
           }),
         ),
     }),

@@ -4,6 +4,7 @@ import type {
   AdminPlatformInvoiceSummary,
   AdminTenantBilling,
   DodoMismatchReason,
+  PlatformIssueWarning,
 } from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { notFound } from '../../platform/errors';
@@ -93,8 +94,9 @@ export async function readPlatformInvoice(
     },
   });
   if (!invoice) throw notFound('Invoice', { invoiceId });
-  const [organisation, payments, creditNotes] = await Promise.all([
+  const [organisation, issueWarnings, payments, creditNotes] = await Promise.all([
     db.organisation.findUnique({ where: { id: invoice.orgId }, select: { name: true } }),
+    issueWarningsFor(db, invoice),
     db.platformPayment.findMany({
       where: { orgId: invoice.orgId, invoiceId },
       orderBy: { id: 'asc' },
@@ -115,7 +117,25 @@ export async function readPlatformInvoice(
     draftedByStaffId: invoice.draftedByStaffId,
     issuedByStaffId: invoice.issuedByStaffId,
     paidByStaffId: invoice.paidByStaffId,
+    issueWarnings,
   };
+}
+
+/**
+ * What finance should see before issuing a draft. The buyer's VAT number is read
+ * from the same place issuing copies it from; a draft without one is still issued
+ * if finance chooses, with no number printed.
+ */
+async function issueWarningsFor(
+  db: AdminTransaction,
+  invoice: { orgId: string; status: string },
+): Promise<PlatformIssueWarning[]> {
+  if (invoice.status !== 'draft') return [];
+  const profile = await db.organisationProfile.findFirst({
+    where: { orgId: invoice.orgId },
+    select: { vatNumber: true },
+  });
+  return profile?.vatNumber ? [] : ['buyer_vat_number_missing'];
 }
 
 export interface DodoComparison {

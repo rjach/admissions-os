@@ -16,6 +16,7 @@ import {
   createPlanNameLookup,
   dodoWebhookRoutes,
   type DodoSetup,
+  type PlatformInvoicing,
 } from './modules/billing';
 import { complianceRoutes } from './modules/compliance';
 import { agreementRoutes, documentRoutes } from './modules/documents';
@@ -50,7 +51,6 @@ import type { RegisteredRoute } from './platform/http/route';
 import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
 import type { UploadCheckDependencies } from './platform/storage/check-upload';
 import type { DocumentStorage } from './platform/storage/storage';
-import type { BillingParty } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 
 export interface RouteListDependencies extends StaffAuthDependencies {
@@ -81,11 +81,14 @@ export interface RouteListDependencies extends StaffAuthDependencies {
 
 export interface BillingSetup {
   dodo: DodoSetup;
-  /** Our own details for invoices, from configuration. Null: issuing an invoice is refused. */
-  seller: BillingParty | null;
+  /** How our invoices are issued, from configuration. */
+  invoicing: PlatformInvoicing;
 }
 
-const BILLING_OFF: BillingSetup = { dodo: { mode: 'off' }, seller: null };
+const BILLING_OFF: BillingSetup = {
+  dodo: { mode: 'off' },
+  invoicing: { approved: false, seller: null, bank: null, paymentDays: 0 },
+};
 
 export interface StudentPortalSetup {
   /** PORTAL_ORIGIN. Invite links point at it. Undefined: staff cannot invite students. */
@@ -136,7 +139,7 @@ function adminPortalRoutes(
     ...adminInvoiceRoutes({
       clock: dependencies.clock,
       packs: dependencies.packs,
-      seller: (dependencies.billing ?? BILLING_OFF).seller,
+      invoicing: (dependencies.billing ?? BILLING_OFF).invoicing,
     }),
     ...adminFlagRoutes(),
     ...adminSupportRoutes({

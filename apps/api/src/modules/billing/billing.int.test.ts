@@ -37,6 +37,12 @@ const SELLER = {
   panNumber: '000000000',
   address: 'Synthetic address, not for use',
 };
+const BANK = {
+  bankName: 'Synthetic Bank',
+  accountName: 'Synthetic Seller',
+  accountNumber: 'SYNTH-ACCOUNT-000',
+  branch: 'Synthetic branch',
+};
 const CENTURY = 100;
 
 /**
@@ -66,7 +72,7 @@ beforeAll(async () => {
       webhookKey: WEBHOOK_KEY,
       returnUrl: 'http://localhost:5173/settings/billing',
     },
-    seller: SELLER,
+    invoicing: { approved: true, seller: SELLER, bank: BANK, paymentDays: 15 },
   };
   app = await buildAdminApp(db, clock, { billing });
   owner = await signedInAdmin(app, db, clock, ['platform_owner']);
@@ -168,6 +174,31 @@ describe('our NPR invoices', () => {
     expect(detail.json()).toMatchObject({
       seller: SELLER,
       buyer: { name: 'Synthetic billing-a' },
+      sellerBank: BANK,
+      dueOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown,
+    });
+  });
+
+  it('warns finance on a draft for an organisation with no VAT number', async () => {
+    const drafted = await adminPost(
+      app,
+      `/admin/tenants/${tenantB.organisationId}/platform-invoices`,
+      {
+        periodStart: '2027-01-01',
+        periodEnd: '2027-01-31',
+        planLine: true,
+        lines: [],
+        reason: 'Monthly invoice',
+      },
+      finance.cookie,
+    );
+    const draftId = drafted.json<{ invoiceId: string }>().invoiceId;
+    const draft = await get(app, `/admin/platform-invoices/${draftId}`, finance.cookie);
+    expect(draft.json()).toMatchObject({
+      status: 'draft',
+      sellerBank: null,
+      dueOn: null,
+      issueWarnings: ['buyer_vat_number_missing'],
     });
   });
 

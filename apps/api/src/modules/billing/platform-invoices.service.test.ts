@@ -24,6 +24,14 @@ const SYNTHETIC_RATE_BPS = 1300;
 
 const SELLER = { name: 'Synthetic Seller', panNumber: '000000000', address: 'Synthetic address' };
 const BUYER = { name: 'Synthetic Consultancy', panNumber: null, address: null };
+const BANK = {
+  bankName: 'Synthetic Bank',
+  accountName: 'Synthetic Seller',
+  accountNumber: 'SYNTH-ACCOUNT-000',
+  branch: 'Synthetic branch',
+};
+const INVOICING = { approved: true, seller: SELLER, bank: BANK, paymentDays: 15 };
+const creditContext = () => ({ ...context, invoicing: INVOICING });
 
 function packsWithVat(figure: Figure | null): PackLibrary {
   const np = packs.countries.get('np');
@@ -228,7 +236,7 @@ describe('draftPlatformInvoice', () => {
 });
 
 describe('issuePlatformInvoice', () => {
-  const issueContext = { ...context, packs: vatPacks, seller: SELLER };
+  const issueContext = { ...context, packs: vatPacks, invoicing: INVOICING };
 
   it('takes the next number and copies the seller and buyer as issued', async () => {
     const { db, fakes } = fakeDb({ invoice: draft });
@@ -259,9 +267,47 @@ describe('issuePlatformInvoice', () => {
   it('refuses without our seller details', async () => {
     const { db, fakes } = fakeDb({ invoice: draft });
     await expect(
-      issuePlatformInvoice(db, INVOICE, { ...issueContext, seller: null }),
+      issuePlatformInvoice(db, INVOICE, {
+        ...issueContext,
+        invoicing: { ...INVOICING, seller: null },
+      }),
     ).rejects.toMatchObject({ code: 'unavailable' });
     expect(fakes.platformInvoiceSeries.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses without our bank details', async () => {
+    const { db, fakes } = fakeDb({ invoice: draft });
+    await expect(
+      issuePlatformInvoice(db, INVOICE, {
+        ...issueContext,
+        invoicing: { ...INVOICING, bank: null },
+      }),
+    ).rejects.toMatchObject({
+      code: 'unavailable',
+      issues: [{ path: 'bank', message: 'bank_details_missing' }],
+    });
+    expect(fakes.platformInvoiceSeries.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses until the accountant’s sign-off is recorded, taking no number', async () => {
+    const { db, fakes } = fakeDb({ invoice: draft });
+    await expect(
+      issuePlatformInvoice(db, INVOICE, {
+        ...issueContext,
+        invoicing: { ...INVOICING, approved: false },
+      }),
+    ).rejects.toMatchObject({ code: 'platform_invoicing_not_approved' });
+    expect(fakes.platformInvoiceSeries.update).not.toHaveBeenCalled();
+    expect(fakes.platformInvoice.update).not.toHaveBeenCalled();
+  });
+
+  it('copies our bank details and a due date the payment term after the issue day', async () => {
+    const { db, fakes } = fakeDb({ invoice: draft });
+    await issuePlatformInvoice(db, INVOICE, issueContext);
+    expect(firstCallData(fakes.platformInvoice.update)).toMatchObject({
+      sellerBank: BANK,
+      dueOn: dateOnly('2027-01-25'),
+    });
   });
 
   it('refuses when the VAT rate changed since the draft', async () => {
@@ -409,13 +455,26 @@ describe('markPlatformInvoicePaid', () => {
 });
 
 describe('issuePlatformCreditNote', () => {
+  it('refuses until the accountant’s sign-off is recorded, taking no number', async () => {
+    const { db, fakes } = fakeDb({ invoice: issued });
+    await expect(
+      issuePlatformCreditNote(
+        db,
+        INVOICE,
+        { amountMinor: 1, reason: 'Synthetic reason' },
+        { ...context, invoicing: { ...INVOICING, approved: false } },
+      ),
+    ).rejects.toMatchObject({ code: 'platform_invoicing_not_approved' });
+    expect(fakes.platformInvoiceSeries.update).not.toHaveBeenCalled();
+  });
+
   it('splits the credit in the invoice proportion and takes a credit note number', async () => {
     const { db, fakes } = fakeDb({ invoice: issued });
     const result = await issuePlatformCreditNote(
       db,
       INVOICE,
       { amountMinor: 113_000, reason: 'Wrong branch count' },
-      context,
+      creditContext(),
     );
     expect(result.number).toBe('AOS-CN-2083/84-000007');
     expect(firstCallData(fakes.platformCreditNote.create)).toMatchObject({
@@ -432,14 +491,24 @@ describe('issuePlatformCreditNote', () => {
   it('allows up to the total less earlier credit notes', async () => {
     const { db } = fakeDb({ invoice: { ...issued, creditedMinor: 13_000 } });
     await expect(
-      issuePlatformCreditNote(db, INVOICE, { amountMinor: 100_000, reason: 'Rest' }, context),
+      issuePlatformCreditNote(
+        db,
+        INVOICE,
+        { amountMinor: 100_000, reason: 'Rest' },
+        creditContext(),
+      ),
     ).resolves.toMatchObject({ creditNoteId: 'c1' });
   });
 
   it('refuses one paisa more than the room left', async () => {
     const { db, fakes } = fakeDb({ invoice: { ...issued, creditedMinor: 13_000 } });
     await expect(
-      issuePlatformCreditNote(db, INVOICE, { amountMinor: 100_001, reason: 'Too much' }, context),
+      issuePlatformCreditNote(
+        db,
+        INVOICE,
+        { amountMinor: 100_001, reason: 'Too much' },
+        creditContext(),
+      ),
     ).rejects.toMatchObject({ issues: [{ path: 'amount', message: 'exceeds_credit_room' }] });
     expect(fakes.platformInvoiceSeries.update).not.toHaveBeenCalled();
   });
@@ -447,7 +516,7 @@ describe('issuePlatformCreditNote', () => {
   it('refuses a draft', async () => {
     const { db } = fakeDb({ invoice: draft });
     await expect(
-      issuePlatformCreditNote(db, INVOICE, { amountMinor: 1, reason: 'Draft' }, context),
+      issuePlatformCreditNote(db, INVOICE, { amountMinor: 1, reason: 'Draft' }, creditContext()),
     ).rejects.toMatchObject({ code: 'conflict' });
   });
 });
