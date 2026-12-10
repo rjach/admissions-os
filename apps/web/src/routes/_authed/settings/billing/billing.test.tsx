@@ -254,6 +254,52 @@ describe('one invoice from Admissions OS', () => {
     expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument();
   });
 
+  it('prints where to pay and the due date', async () => {
+    fakeApi(
+      routes(
+        {
+          [DETAIL]: ok({
+            ...INVOICE_DETAIL,
+            sellerBank: {
+              bankName: 'Synthetic Bank',
+              accountName: 'Synthetic Seller Account',
+              accountNumber: 'SYNTHETIC-ACCOUNT-000',
+              branch: 'Synthetic Branch',
+            },
+            dueOn: '2026-12-31',
+          }),
+        },
+        FINANCE,
+      ),
+    );
+    renderApp(`/settings/billing/invoices/${INVOICE_ID}`);
+    const invoice = await screen.findByRole(
+      'article',
+      { name: 'Invoice AOS-2083/84-000001' },
+      FIRST_RENDER_WAIT,
+    );
+    expect(within(invoice).getByText('Pay to')).toBeInTheDocument();
+    expect(within(invoice).getByText('Synthetic Seller Account')).toBeInTheDocument();
+    expect(within(invoice).getByText('Synthetic Bank, Synthetic Branch')).toBeInTheDocument();
+    expect(within(invoice).getByText('Account number: SYNTHETIC-ACCOUNT-000')).toBeInTheDocument();
+    expect(within(invoice).getByText('Due')).toBeInTheDocument();
+    expect(within(invoice).getByText('31 Dec 2026')).toBeInTheDocument();
+  });
+
+  it('never prints Not set, a missing buyer PAN or the country pack version', async () => {
+    fakeApi(routes({ [DETAIL]: ok(INVOICE_DETAIL) }, FINANCE));
+    renderApp(`/settings/billing/invoices/${INVOICE_ID}`);
+    const invoice = await screen.findByRole(
+      'article',
+      { name: 'Invoice AOS-2083/84-000001' },
+      FIRST_RENDER_WAIT,
+    );
+    expect(within(invoice).queryByText(/Not set/)).not.toBeInTheDocument();
+    expect(within(invoice).getAllByText(/^PAN:/)).toHaveLength(1);
+    expect(within(invoice).queryByText(/country pack/)).not.toBeInTheDocument();
+    expect(within(invoice).queryByText('Pay to')).not.toBeInTheDocument();
+  });
+
   it('says an invoice that is not the organisation’s is not available, with a picture', async () => {
     fakeApi(routes({ [DETAIL]: apiError('not_found') }));
     renderApp(`/settings/billing/invoices/${INVOICE_ID}`);

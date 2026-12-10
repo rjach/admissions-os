@@ -1,4 +1,8 @@
-import { type BillingInvoiceDetail, type BillingParty } from '@aos/shared';
+import {
+  type BillingInvoiceDetail,
+  type BillingParty,
+  type PlatformBankDetails,
+} from '@aos/shared';
 import { formatIsoDate } from '@aos/ui';
 import { formatBasisPoints } from '@/lib/fees-labels';
 import { formatDate } from '@/lib/format';
@@ -7,18 +11,52 @@ import { PAYMENT_STATUS_LABELS } from '@/lib/billing-labels';
 
 const CELL = 'px-3 py-2 text-right tabular';
 const HEAD = 'text-muted-foreground px-3 py-2 text-right text-xs font-medium';
-const NOT_SET = 'Not set';
-
-/** A seller or buyer as printed on the invoice when it was issued; never today's details. */
+/**
+ * A seller or buyer as printed on the invoice when it was issued; never today's
+ * details. A detail that is missing is left out: a printed invoice never says "Not set".
+ */
 function PartyBlock({ heading, party }: { heading: string; party: BillingParty | null }) {
+  if (!party) return null;
   return (
     <div className="grid gap-0.5 text-[13px]">
       <p className="text-muted-foreground text-xs">{heading}</p>
-      <p className="font-semibold break-words">{party?.name ?? NOT_SET}</p>
-      <p>{`PAN: ${party?.panNumber ?? NOT_SET}`}</p>
-      {party?.address ? <p className="break-words whitespace-pre-wrap">{party.address}</p> : null}
+      <p className="font-semibold break-words">{party.name}</p>
+      {party.panNumber ? <p>{`PAN: ${party.panNumber}`}</p> : null}
+      {party.address ? <p className="break-words whitespace-pre-wrap">{party.address}</p> : null}
     </div>
   );
+}
+
+/** Our bank account as copied onto the invoice when it was issued. */
+function PayTo({ bank }: { bank: PlatformBankDetails }) {
+  return (
+    <div className="grid gap-0.5 text-[13px]">
+      <p className="text-muted-foreground text-xs">Pay to</p>
+      <p className="font-semibold break-words">{bank.accountName}</p>
+      <p className="break-words">{`${bank.bankName}, ${bank.branch}`}</p>
+      <p className="tabular">{`Account number: ${bank.accountNumber}`}</p>
+    </div>
+  );
+}
+
+interface InvoiceFact {
+  label: string;
+  value: string;
+}
+
+/** Date, due date, period and status, leaving out what the invoice does not have yet. */
+function factsOf(invoice: BillingInvoiceDetail): InvoiceFact[] {
+  const facts: InvoiceFact[] = [];
+  if (invoice.issuedAt) facts.push({ label: 'Date', value: formatDate(invoice.issuedAt) });
+  if (invoice.dueOn) facts.push({ label: 'Due', value: formatIsoDate(invoice.dueOn) });
+  facts.push(
+    {
+      label: 'Period',
+      value: `${formatIsoDate(invoice.periodStart)} to ${formatIsoDate(invoice.periodEnd)}`,
+    },
+    { label: 'Status', value: PAYMENT_STATUS_LABELS[invoice.paymentStatus] },
+  );
+  return facts;
 }
 
 function TotalRow({
@@ -164,16 +202,12 @@ export function PlatformInvoice({ invoice }: { invoice: BillingInvoiceDetail }) 
           <p className="tabular text-[13px]">{number}</p>
         </div>
       </header>
-      <PartyBlock heading="To" party={invoice.buyer} />
-      <dl className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-3">
-        {[
-          { label: 'Date', value: invoice.issuedAt ? formatDate(invoice.issuedAt) : NOT_SET },
-          {
-            label: 'Period',
-            value: `${formatIsoDate(invoice.periodStart)} to ${formatIsoDate(invoice.periodEnd)}`,
-          },
-          { label: 'Status', value: PAYMENT_STATUS_LABELS[invoice.paymentStatus] },
-        ].map((fact) => (
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <PartyBlock heading="To" party={invoice.buyer} />
+        {invoice.sellerBank ? <PayTo bank={invoice.sellerBank} /> : null}
+      </div>
+      <dl className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-4">
+        {factsOf(invoice).map((fact) => (
           <div key={fact.label} className="grid gap-0.5">
             <dt className="text-muted-foreground text-xs">{fact.label}</dt>
             <dd className="tabular break-words">{fact.value}</dd>
@@ -181,9 +215,6 @@ export function PlatformInvoice({ invoice }: { invoice: BillingInvoiceDetail }) 
         ))}
       </dl>
       <InvoiceLines invoice={invoice} />
-      <p className="text-muted-foreground text-xs">
-        {`VAT rate from the ${invoice.vatPackCode} country pack, version ${invoice.vatPackVersion}, as it was when the invoice was issued.`}
-      </p>
       <Payments invoice={invoice} />
       <CreditNotes invoice={invoice} />
     </article>
