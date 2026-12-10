@@ -50,7 +50,13 @@ ENV_ENTRY_POINTS = ("apps/api/src/server.ts", "apps/api/scripts/", "apps/website
 
 # Appearance preferences are the one thing kept in browser storage: per device, never personal
 # data (founder decision, 6 December 2026). One module writes them; the boot script reads them.
-APPEARANCE_STORAGE = ("packages/ui/src/preferences/store.ts", "packages/ui/vite/appearance-boot.js")
+# The website cannot import that module, so its light or dark choice has one file of its own
+# (founder decision, 11 December 2026).
+APPEARANCE_STORAGE = (
+    "packages/ui/src/preferences/store.ts",
+    "packages/ui/vite/appearance-boot.js",
+    "apps/website/src/lib/theme.ts",
+)
 
 # (pattern, path fragment or fragments where it is allowed, message)
 BOUNDARY_RULES = [

@@ -100,6 +100,8 @@ EDIT_CASES = [
     ("apps/web/src/routes/students.tsx", "import * as z from 'zod/mini';\n", CLEAN),
     ("apps/web/src/routes/students.tsx", "import axios from 'axios';\n", REPORTED),
     ("apps/web/src/routes/students.tsx", "localStorage.setItem('token', token);\n", REPORTED),
+    ("apps/website/src/lib/theme.ts", "window.localStorage.setItem(THEME_STORAGE_KEY, theme);\n", CLEAN),
+    ("apps/website/src/components/demo-form.tsx", "localStorage.setItem('draft', email);\n", REPORTED),
     ("apps/web/src/components/badge.tsx", "const tone = '#ff0000';\n", REPORTED),
     ("apps/web/src/components/badge.tsx", "export const tone = 'text-muted-foreground';\n", CLEAN),
     ("apps/web/src/icons/arrow.svg", SMALL_ICON, CLEAN),
