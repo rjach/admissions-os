@@ -116,61 +116,6 @@ function whatsAppDefaults(env: {
   };
 }
 
-/**
- * Placeholder for the Dodo fake (`DODO_MODE=fake`). Public, and the fake is refused in
- * production, so it never protects a real payment. The `whsec_` form is Dodo's (Standard Webhooks).
- */
-export const DEVELOPMENT_DODO_WEBHOOK_SECRET = `whsec_${Buffer.from(
-  'local-development-dodo-webhook-key',
-).toString('base64')}`;
-const WEBHOOK_SECRET_PREFIX = 'whsec_';
-const MIN_WEBHOOK_KEY_BYTES = 16;
-const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
-
-/** A Standard Webhooks secret, `whsec_<base64>`, read as the signing key bytes. */
-const WebhookSecretSchema = z.string().transform((value, context) => {
-  const encoded = value.startsWith(WEBHOOK_SECRET_PREFIX)
-    ? value.slice(WEBHOOK_SECRET_PREFIX.length)
-    : '';
-  const key = BASE64_PATTERN.test(encoded) ? Buffer.from(encoded, 'base64') : Buffer.alloc(0);
-  if (key.length >= MIN_WEBHOOK_KEY_BYTES) return key;
-  context.addIssue({ code: 'custom', message: 'Must be whsec_ followed by a base64 key' });
-  return z.NEVER;
-});
-
-/**
- * Dodo Payments, the billing rail outside Nepal (Release 1, area 11). `fake`: an in-memory
- * gateway, the default outside production, refused in production. `test` and `live`: Dodo's
- * test and live API hosts; the key and the webhook secret are then required. Unset in
- * production: Dodo is off until its written pre-approval and the keys exist, and every Dodo
- * route answers `unavailable`.
- */
-const DodoEnvShape = {
-  DODO_MODE: z.enum(['fake', 'test', 'live']).optional(),
-  DODO_API_KEY: z.string().min(1).optional(),
-  DODO_WEBHOOK_SECRET: WebhookSecretSchema.optional(),
-};
-
-const DODO_KEYS_REQUIRED = ['DODO_API_KEY', 'DODO_WEBHOOK_SECRET'] as const;
-
-/** `off`: Dodo is not set up on this server. */
-export type DodoMode = 'fake' | 'test' | 'live' | 'off';
-
-function dodoDefaults(env: {
-  NODE_ENV: 'development' | 'test' | 'production';
-  DODO_MODE?: 'fake' | 'test' | 'live' | undefined;
-  DODO_WEBHOOK_SECRET?: Buffer | undefined;
-}) {
-  const mode: DodoMode = env.DODO_MODE ?? (env.NODE_ENV === 'production' ? 'off' : 'fake');
-  if (mode !== 'fake') return { DODO_MODE: mode };
-  return {
-    DODO_MODE: mode,
-    DODO_WEBHOOK_SECRET:
-      env.DODO_WEBHOOK_SECRET ??
-      Buffer.from(DEVELOPMENT_DODO_WEBHOOK_SECRET.slice(WEBHOOK_SECRET_PREFIX.length), 'base64'),
-  };
-}
-
 /** What we print as the seller on our own invoices outside production, when nothing is set. */
 export const SYNTHETIC_SELLER = {
   PLATFORM_SELLER_NAME: 'Synthetic Seller, not a real invoice',
@@ -281,7 +226,6 @@ const EnvSchema = z
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
     ...AiEnvShape,
     ...WhatsAppEnvShape,
-    ...DodoEnvShape,
     ...SellerEnvShape,
 
     // clamd, the malware scanner. Without it every upload stays in quarantine.
@@ -320,36 +264,7 @@ const EnvSchema = z
         }
       }
     }
-    if (env.DODO_MODE === 'test' || env.DODO_MODE === 'live') {
-      for (const key of DODO_KEYS_REQUIRED) {
-        if (env[key] === undefined) {
-          context.addIssue({
-            code: 'custom',
-            path: [key],
-            message: `Required when DODO_MODE is ${env.DODO_MODE}`,
-          });
-        }
-      }
-    }
     if (env.NODE_ENV !== 'production') return;
-    if (env.DODO_MODE === 'fake') {
-      context.addIssue({
-        code: 'custom',
-        path: ['DODO_MODE'],
-        message: 'The Dodo fake is for development only',
-      });
-    }
-    const developmentDodoKey = Buffer.from(
-      DEVELOPMENT_DODO_WEBHOOK_SECRET.slice(WEBHOOK_SECRET_PREFIX.length),
-      'base64',
-    );
-    if (env.DODO_WEBHOOK_SECRET?.equals(developmentDodoKey)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['DODO_WEBHOOK_SECRET'],
-        message: PLACEHOLDER_IN_PRODUCTION,
-      });
-    }
     for (const [key, placeholder] of Object.entries(SYNTHETIC_SELLER)) {
       if (env[key as keyof typeof SYNTHETIC_SELLER] === placeholder) {
         context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });
@@ -430,7 +345,6 @@ const EnvSchema = z
   .transform((env) => ({
     ...env,
     ...whatsAppDefaults(env),
-    ...dodoDefaults(env),
     ...sellerDefaults(env),
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
     JOB_WORKERS: env.JOB_WORKERS ?? ('on' as const),

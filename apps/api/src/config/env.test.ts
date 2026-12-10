@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ConfigurationError,
   DEVELOPMENT_COOKIE_SECRET,
-  DEVELOPMENT_DODO_WEBHOOK_SECRET,
   DEVELOPMENT_ENCRYPTION_KEY,
   DEVELOPMENT_WHATSAPP_APP_SECRET,
   SYNTHETIC_SELLER,
@@ -163,67 +162,6 @@ describe('loadEnv', () => {
         expect(String(error)).toContain('WHATSAPP_TOKEN_KEY');
         expect(String(error)).not.toContain(shortKey);
       }
-    });
-  });
-
-  describe('Dodo', () => {
-    const liveSettings = {
-      DODO_MODE: 'live',
-      DODO_API_KEY: 'synthetic-dodo-api-key',
-      DODO_WEBHOOK_SECRET: `whsec_${randomBytes(24).toString('base64')}`,
-    };
-
-    it('uses the fake with its placeholder secret by default outside production', () => {
-      const env = loadEnv(validEnv);
-      expect(env.DODO_MODE).toBe('fake');
-      expect(env.DODO_WEBHOOK_SECRET?.length).toBeGreaterThanOrEqual(16);
-    });
-
-    it('leaves Dodo off by default in production', () => {
-      const env = loadEnv(production);
-      expect(env.DODO_MODE).toBe('off');
-      expect(env.DODO_WEBHOOK_SECRET).toBeUndefined();
-    });
-
-    it('refuses the fake in production', () => {
-      expect(() => loadEnv({ ...production, DODO_MODE: 'fake' })).toThrow(
-        /DODO_MODE: The Dodo fake is for development only/,
-      );
-    });
-
-    it.each(['DODO_API_KEY', 'DODO_WEBHOOK_SECRET'])(
-      'stops start-up in live mode without %s',
-      (key) => {
-        const settings = Object.fromEntries(
-          Object.entries({ ...production, ...liveSettings }).filter(([name]) => name !== key),
-        );
-        expect(() => loadEnv(settings)).toThrow(new RegExp(`${key}: Required when DODO_MODE`));
-      },
-    );
-
-    it('refuses the fake’s webhook secret in production', () => {
-      expect(() =>
-        loadEnv({
-          ...production,
-          ...liveSettings,
-          DODO_WEBHOOK_SECRET: DEVELOPMENT_DODO_WEBHOOK_SECRET,
-        }),
-      ).toThrow(/DODO_WEBHOOK_SECRET: Is the public development placeholder/);
-    });
-
-    it('rejects a webhook secret without the whsec_ prefix, without printing it', () => {
-      const bare = randomBytes(24).toString('base64');
-      try {
-        loadEnv({ ...validEnv, DODO_WEBHOOK_SECRET: bare });
-        expect.unreachable('loadEnv should have thrown');
-      } catch (error) {
-        expect(String(error)).toContain('DODO_WEBHOOK_SECRET');
-        expect(String(error)).not.toContain(bare);
-      }
-    });
-
-    it('accepts live mode with both keys in production', () => {
-      expect(loadEnv({ ...production, ...liveSettings }).DODO_MODE).toBe('live');
     });
   });
 
