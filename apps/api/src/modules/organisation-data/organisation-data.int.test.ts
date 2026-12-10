@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { unzipSync, strFromU8 } from 'fflate';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext } from '../../platform/context';
+import { AppError } from '../../platform/errors';
 import { systemActor } from '../../platform/jobs';
 import { createDatabase, type Database } from '../../platform/db/database';
 import {
@@ -191,6 +192,56 @@ describe('the export file', () => {
     const link = await session.request('POST', `/organisation-data-requests/${requestId}/download`);
     expect(link.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(await auditActions(organisation, requestId)).toContain('organisation.export_deleted');
+  });
+});
+
+describe('an export that fails', () => {
+  async function requestStatus(org: TestOrganisation, requestId: string) {
+    session.signInAs(org.owner);
+    const list = await session.request('GET', '/organisation-data-requests');
+    return list
+      .json<{ items: { id: string; status: string }[] }>()
+      .items.find((item) => item.id === requestId)?.status;
+  }
+
+  it('is failed at once when storage is not set up, and a new export is accepted', async () => {
+    const organisation = await createTestOrganisation(
+      db,
+      `org-data-unstored-${Date.now().toString()}`,
+    );
+    const storeExport = session.storage.storage.storeExport;
+    session.storage.storage.storeExport = () =>
+      Promise.reject(new AppError('storage_not_configured', 'File storage is not set up'));
+    let requestId: string;
+    try {
+      requestId = await requestExport(organisation);
+      await session.runJobs(organisation.orgId);
+    } finally {
+      session.storage.storage.storeExport = storeExport;
+    }
+
+    expect(await requestStatus(organisation, requestId)).toBe('failed');
+    expect(await auditActions(organisation, requestId)).toContain('organisation.export_failed');
+    await requestExport(organisation);
+  });
+
+  it('whose job failed without recording it shows as failed and does not block a new export', async () => {
+    const organisation = await createTestOrganisation(
+      db,
+      `org-data-stuck-${Date.now().toString()}`,
+    );
+    const stuck = await requestExport(organisation);
+    // A worker that died on its last attempt: the runner fails the job, the request is never told.
+    await runWithContext({ requestId: 'test', actor: systemActor(organisation.orgId) }, () =>
+      db.tenant.job.updateMany({
+        where: { resourceId: stuck, kind: 'organisation.export' },
+        data: { status: 'failed', lastErrorCode: 'lease_expired' },
+      }),
+    );
+
+    expect(await requestStatus(organisation, stuck)).toBe('failed');
+    await requestExport(organisation);
+    expect(await auditActions(organisation, stuck)).toContain('organisation.export_failed');
   });
 });
 
