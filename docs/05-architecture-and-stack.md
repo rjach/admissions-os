@@ -21,7 +21,7 @@ The stack below was chosen by the founder on 6 December 2026 (ADR-0013) and repl
 | Student documents | Cloudinary, `authenticated` delivery, behind an interface | Founder's choice, against the earlier recommendation. See "Files" |
 | Containers | Docker: MongoDB, API, web behind nginx | One command runs the whole stack |
 | Tests | Vitest unit tests | No end-to-end tests yet |
-| Billing | Dodo Payments outside Nepal; NPR invoices by bank transfer in Nepal | ADR-0005. Built in `modules/billing` (area 11, 10 December 2026): NPR invoices, payments and credit notes from the admin portal; Dodo behind a `DodoGateway` interface (REST over `fetch`, no SDK) with a fake, `DODO_MODE` off in production until Dodo's pre-approval |
+| Billing | By hand: NPR invoices paid by bank transfer, recorded in the admin portal | Built in `modules/billing` (area 11, 10 December 2026): NPR invoices, payments, credit notes and plan changes from the admin portal. No payment provider: card payment through Dodo was dropped by the founder on 10 December 2026 (ADR-0005, superseded) |
 | Messaging | WhatsApp Cloud API as a Tech Provider | ADR-0008. Not built |
 | AI | Anthropic API through one gateway module | Built in area 3; model calls run in background jobs |
 | Background jobs | A job runner on MongoDB in `platform/jobs`, no queue package or broker | See "Background jobs" below |
@@ -175,7 +175,7 @@ Work that is slow, talks to a vendor or must survive a restart runs as a job, no
 - **Shutdown.** On SIGTERM the runner stops claiming, waits up to 25 seconds for running jobs, then gives back the leases of any still running so another worker picks them up without waiting for the lease to run out.
 - **Where it runs.** In the API process when `JOB_WORKERS=on` (the default outside production; production must say). `JOB_CONCURRENCY` sets jobs at a time per process (default 2). Several API processes can all run workers.
 
-Limits as built: every worker polls every active organisation every 2 seconds, one query each, which is fine for tens of organisations and not for thousands. Retries have no jitter. A suspended organisation's queue is asked only for kinds whose definition says `runsWhileSuspended: true` (since 10 December 2026: `organisation.export`, `organisation.export_expire`, `billing.dodo_event`, `billing.dodo_checkout`); every other kind, and any kind without the mark, waits queued until a restore, and no recurring job is scheduled for it. `job-kinds.test.ts` pins the marked list. There is no separate worker process yet.
+Limits as built: every worker polls every active organisation every 2 seconds, one query each, which is fine for tens of organisations and not for thousands. Retries have no jitter. A suspended organisation's queue is asked only for kinds whose definition says `runsWhileSuspended: true` (since 10 December 2026: `organisation.export` and `organisation.export_expire`); every other kind, and any kind without the mark, waits queued until a restore, and no recurring job is scheduled for it. `job-kinds.test.ts` pins the marked list. There is no separate worker process yet.
 
 ## Performance
 

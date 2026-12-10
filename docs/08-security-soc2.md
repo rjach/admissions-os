@@ -194,7 +194,7 @@ Open risks for the founder:
 
 **Sealed values, when asked for.** The owner sets `includeSealedValues` and types the organisation's name again. The job opens each sealed value with the field key bound to this organisation, model and field, and writes `sealed/<Model>.json`, keyed by record ID; the record files keep no sealed text. A value that will not open (a binding for another organisation, or damage) is listed by model, record and field in the manifest's `sealedValues.notOpened`, and the job logs a count. Default off.
 - The Admissions OS staff ID on support access requests (our staff, not the organisation's data).
-- Our billing records about the organisation (subscription, plan changes, our invoices, payments, credit notes, Dodo deliveries) and the job queue: they are ours, or are not the organisation's records.
+- Our billing records about the organisation (subscription, plan changes, our invoices, payments, credit notes) and the job queue: they are ours, or are not the organisation's records.
 - Document files that are not released: quarantined, rejected or still being checked. A document marked released whose file is not in the organisation's documents folder is skipped, and its ID is listed in the manifest.
 
 The reasons are one shared list, `ORGANISATION_EXPORT_EXCLUSIONS` in `packages/shared/src/organisation-data.ts`: the export manifest maps every excluded record type and field to an entry and writes its words into `manifest.json`, and `/settings/data` lists the same entries. `export-manifest.test.ts` fails when an exclusion has no entry, or an entry is not used.
