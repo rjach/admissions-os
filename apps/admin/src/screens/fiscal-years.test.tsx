@@ -108,9 +108,7 @@ describe('fiscal years screen', () => {
     const sentence =
       'Only 2084/85 can be started: it is the year after 2083/84, the latest one started.';
     expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Fiscal year')).toHaveAccessibleDescription(
-      new RegExp(sentence.replace(/[/.]/g, '\\$&')),
-    );
+    expect(within(dialog).getByLabelText('Fiscal year')).toHaveAccessibleDescription(sentence);
     expect(within(dialog).getAllByText(/Only 2084\/85 can be started/)).toHaveLength(1);
   });
 });
