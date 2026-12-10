@@ -9,6 +9,7 @@ import {
   handleJob,
   JobError,
   type JobContext,
+  type JobFailureHook,
   type JobPayload,
 } from './job-definition';
 import { createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS, type JobRunnerOptions } from './job-runner';
@@ -38,7 +39,13 @@ class Clock {
   }
 }
 
-function setUp(run: Run, options: Partial<JobRunnerOptions> = {}) {
+type OnFailed = JobFailureHook<JobPayload<'documentId'>>;
+
+function setUp(
+  run: Run,
+  options: Partial<JobRunnerOptions> = {},
+  hooks: { onFailed?: OnFailed } = {},
+) {
   const fake = createFakeJobDatabase([ORG_A, ORG_B]);
   const clock = new Clock();
   const reportError = vi.fn(() => Promise.resolve());
@@ -46,7 +53,7 @@ function setUp(run: Run, options: Partial<JobRunnerOptions> = {}) {
   const runner = createJobRunner(
     {
       db: fake.db,
-      jobs: createJobRegistry([handleJob(CHECK, handler)]),
+      jobs: createJobRegistry([handleJob(CHECK, handler, hooks)]),
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       reportError,
       clock: clock.now,
@@ -277,6 +284,76 @@ describe('failures', () => {
     const job = seed();
     await runner.runDue();
     expect(job).toMatchObject({ status: 'running', leaseOwner: 'other-worker:lease' });
+  });
+});
+
+describe('a job that fails for good', () => {
+  function watchFailures(seen: { code: string; status?: string; documentId: string }[]) {
+    const onFailed: OnFailed = (context) => {
+      const job = seenJob.current;
+      seen.push({
+        code: context.code,
+        documentId: context.payload.documentId,
+        ...(job ? { status: job.status } : {}),
+      });
+      expect(context.actor.userId).toBe(SYSTEM_ACTOR_ID);
+      expect(context.requestId).toBe(`job:${context.job.id}`);
+      return Promise.resolve();
+    };
+    return onFailed;
+  }
+  const seenJob: { current?: FakeJobRow } = {};
+
+  it('tells the kind, in the transaction that ends the job, with the code it failed with', async () => {
+    const seen: { code: string; status?: string; documentId: string }[] = [];
+    const { runner, seed } = setUp(
+      () => Promise.reject(new JobError('not_found', false)),
+      {},
+      { onFailed: watchFailures(seen) },
+    );
+    seenJob.current = seed();
+    await runner.runDue();
+    expect(seen).toEqual([{ code: 'not_found', status: 'failed', documentId: DOCUMENT }]);
+  });
+
+  it('does not tell the kind about an attempt that will be retried', async () => {
+    const onFailed = vi.fn(() => Promise.resolve());
+    const { runner, seed } = setUp(
+      () => Promise.reject(new JobError('check_unfinished', true)),
+      {},
+      { onFailed },
+    );
+    const job = seed();
+    await runner.runDue();
+    expect(job.status).toBe('queued');
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+
+  it('tells the kind when a worker died on the last attempt', async () => {
+    const seen: { code: string; status?: string; documentId: string }[] = [];
+    const { runner, seed, handler } = setUp(succeed, {}, { onFailed: watchFailures(seen) });
+    seenJob.current = seed({
+      status: 'running',
+      attempts: 3,
+      leaseOwner: 'dead-worker:lease',
+      leaseExpiresAt: new Date(START.getTime() - 1),
+    });
+    await runner.runDue();
+    expect(handler).not.toHaveBeenCalled();
+    expect(seen).toEqual([{ code: 'lease_expired', status: 'failed', documentId: DOCUMENT }]);
+  });
+
+  it('still ends the job and reports it when the kind cannot record the failure', async () => {
+    const broken = new Error('synthetic hook failure');
+    const { runner, seed, reportError } = setUp(
+      () => Promise.reject(new JobError('not_found', false)),
+      {},
+      { onFailed: () => Promise.reject(broken) },
+    );
+    const job = seed();
+    await runner.runDue();
+    expect(job).toMatchObject({ status: 'failed', lastErrorCode: 'not_found' });
+    expect(reportError).toHaveBeenCalledWith(broken, CHECK.kind);
   });
 });
 

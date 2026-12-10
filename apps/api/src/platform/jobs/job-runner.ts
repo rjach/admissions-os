@@ -10,7 +10,13 @@ import {
 } from './job-definition';
 import { jobOutcomeOf } from './job-outcome';
 import { ensureJobQueued, type RecurringJob } from './job-queue';
-import { createJobStore, isScheduleRace, type DueJob, type JobStore } from './job-store';
+import {
+  createJobStore,
+  isScheduleRace,
+  type AlsoOnFailure,
+  type DueJob,
+  type JobStore,
+} from './job-store';
 import { retryDelayMs } from './retry-policy';
 import { systemActor } from './system-actor';
 
@@ -176,6 +182,49 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
       : [...organisations.slice(start), ...organisations.slice(0, start)];
   }
 
+  /**
+   * The kind's `onFailed` hook for one job, bound to its payload, or nothing
+   * when the kind has none or the payload does not parse.
+   */
+  function failureHookFor(
+    job: Pick<DueJob, 'id' | 'kind' | 'payload' | 'enqueuedByUserId'>,
+    orgId: string,
+    code: string,
+  ): AlsoOnFailure | undefined {
+    const registered = jobs.get(job.kind);
+    if (!registered?.onFailed) return undefined;
+    const payload = parseJobPayload(registered.definition, job.payload);
+    if (!payload) return undefined;
+    const context = {
+      job: { id: job.id, kind: job.kind, orgId },
+      payload,
+      enqueuedByUserId: job.enqueuedByUserId,
+      actor: systemActor(orgId),
+      requestId: `job:${job.id}`,
+      code,
+    };
+    return (transaction) => registered.onFailed?.(context, transaction) ?? Promise.resolve();
+  }
+
+  /**
+   * Fails a job together with its kind's record of the failure. If that record
+   * cannot be written, the job still ends, and the error is reported so a
+   * person can put the record right.
+   */
+  async function failWithHook(
+    kind: string,
+    hook: AlsoOnFailure | undefined,
+    fail: (alsoIn?: AlsoOnFailure) => Promise<boolean>,
+  ): Promise<boolean> {
+    if (!hook) return fail();
+    try {
+      return await fail(hook);
+    } catch (error) {
+      await deps.reportError(error, kind);
+      return fail();
+    }
+  }
+
   async function claimIn(
     orgId: string,
     store: JobStore,
@@ -187,7 +236,12 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
       if (!due) return undefined;
       if (due.status === 'running' && due.attempts >= due.maxAttempts) {
         // Its worker died on the last attempt. Ending it is the claim's whole job.
-        if (await store.failAbandoned(due, now, RUNNER_ERROR_CODES.leaseExpired)) {
+        const code = RUNNER_ERROR_CODES.leaseExpired;
+        const hook = failureHookFor(due, orgId, code);
+        const ended = await failWithHook(due.kind, hook, (alsoIn) =>
+          store.failAbandoned(due, now, code, alsoIn),
+        );
+        if (ended) {
           logger.warn(
             { jobId: due.id, kind: due.kind, orgId, code: RUNNER_ERROR_CODES.leaseExpired },
             'job failed',
@@ -283,7 +337,9 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
           new Date(now.getTime() + retryDelayMs(job.attempts)),
           outcome.code,
         )
-      : await store.fail(job.id, owner, now, outcome.code);
+      : await failWithHook(job.kind, failureHookFor(job, orgId, outcome.code), (alsoIn) =>
+          store.fail(job.id, owner, now, outcome.code, alsoIn),
+        );
     const level = !retry && outcome.unexpected ? 'error' : 'warn';
     logger[level](
       { ...fields, code: outcome.code, retry, recorded },

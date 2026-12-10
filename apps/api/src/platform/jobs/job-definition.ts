@@ -120,10 +120,42 @@ export interface JobContext<TPayload> {
   holdLeaseIn(transaction: TenantTransaction): Promise<void>;
 }
 
+/** What a kind's failure hook is told about a job that has failed for good. */
+export interface FailedJobContext<TPayload> {
+  job: { id: string; kind: string; orgId: string };
+  payload: TPayload;
+  /** The user whose request queued the job, or null. */
+  enqueuedByUserId: string | null;
+  /** The system actor of the job's organisation. */
+  actor: Actor;
+  /** `job:<id>`: written on the hook's audit events. */
+  requestId: string;
+  /** The code the job failed with, as the runner records it. */
+  code: string;
+}
+
+/**
+ * Records a job's final failure on the record it works on, inside the
+ * transaction that marks the job failed, so the two cannot disagree.
+ */
+export type JobFailureHook<TPayload> = (
+  context: FailedJobContext<TPayload>,
+  transaction: TenantTransaction,
+) => Promise<void>;
+
 /** A handler with its definition, ready for the runner. */
 export interface RegisteredJob {
   definition: JobDefinition<string>;
   run(context: JobContext<JobPayload<string>>): Promise<void>;
+  /**
+   * Runs when the job fails for good, whichever way: a failure that is not
+   * retried, the last attempt, or a worker that died on the last attempt.
+   * Never for a payload that does not parse.
+   */
+  onFailed?(
+    context: FailedJobContext<JobPayload<string>>,
+    transaction: TenantTransaction,
+  ): Promise<void>;
 }
 
 /**
@@ -175,13 +207,16 @@ export function parseJobPayload<TKey extends string>(
  *
  * @param definition - The kind
  * @param run - The work. Throw `JobError` for an expected failure
+ * @param hooks - `onFailed`: records the final failure on the job's record
  * @returns The job, for the runner's list
  */
 export function handleJob<TKey extends string>(
   definition: JobDefinition<TKey>,
   run: (context: JobContext<JobPayload<TKey>>) => Promise<void>,
+  hooks: { onFailed?: JobFailureHook<JobPayload<TKey>> } = {},
 ): RegisteredJob {
-  return { definition, run };
+  const { onFailed } = hooks;
+  return onFailed ? { definition, run, onFailed } : { definition, run };
 }
 
 /**

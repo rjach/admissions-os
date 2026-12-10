@@ -9,7 +9,9 @@ import {
   createJobRegistry,
   defineJob,
   handleJob,
+  JobError,
   type JobContext,
+  type JobFailureHook,
   type JobPayload,
 } from './job-definition';
 import { enqueueJob } from './job-queue';
@@ -56,12 +58,13 @@ function runnerFor(
   orgIds: string[],
   run: (context: ProbeContext) => Promise<void>,
   workerId = 'worker',
+  hooks: { onFailed?: JobFailureHook<JobPayload<'studentId'>> } = {},
 ) {
   const faults: unknown[] = [];
   const runner = createJobRunner(
     {
       db,
-      jobs: createJobRegistry([handleJob(PROBE, run)]),
+      jobs: createJobRegistry([handleJob(PROBE, run, hooks)]),
       logger: createLogger({ level: 'silent', pretty: false }),
       reportError: (error) => {
         faults.push(error);
@@ -267,6 +270,49 @@ describe('leases', () => {
     );
     expect(branches).toBe(0);
     expect((await jobsOf(orgA, ids))[0]?.status).toBe('running');
+  });
+});
+
+describe('a job that fails for good', () => {
+  const failWithNoRetry = () => Promise.reject(new JobError('synthetic_final', false));
+  const branchesNamed = (name: string) =>
+    runWithContext({ requestId: 'test', actor: systemActor(orgA) }, () =>
+      db.tenant.branch.count({ where: { name } }),
+    );
+
+  it('commits the kind’s record of the failure with the job’s end', async () => {
+    const ids = await enqueue(orgA, 1);
+    const { runner } = runnerFor([orgA], failWithNoRetry, 'worker', {
+      onFailed: async (context, transaction) => {
+        await transaction.branch.create({
+          data: { orgId: context.job.orgId, name: `Synthetic failed ${context.job.id}` },
+          select: { id: true },
+        });
+      },
+    });
+    await runner.runDue();
+    expect((await jobsOf(orgA, ids))[0]?.status).toBe('failed');
+    expect(await branchesNamed(`Synthetic failed ${ids[0] ?? ''}`)).toBe(1);
+  });
+
+  it('rolls the record back when it cannot finish, ends the job anyway and reports it', async () => {
+    const ids = await enqueue(orgA, 1);
+    const { runner, faults } = runnerFor([orgA], failWithNoRetry, 'worker', {
+      onFailed: async (context, transaction) => {
+        await transaction.branch.create({
+          data: { orgId: context.job.orgId, name: `Synthetic half ${context.job.id}` },
+          select: { id: true },
+        });
+        throw new Error('synthetic hook failure');
+      },
+    });
+    await runner.runDue();
+    expect((await jobsOf(orgA, ids))[0]).toMatchObject({
+      status: 'failed',
+      lastErrorCode: 'synthetic_final',
+    });
+    expect(await branchesNamed(`Synthetic half ${ids[0] ?? ''}`)).toBe(0);
+    expect(faults).toHaveLength(1);
   });
 });
 

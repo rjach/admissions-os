@@ -53,6 +53,9 @@ export function isScheduleRace(error: unknown): boolean {
 
 const NOT_RUNNING = { leaseOwner: null, leaseExpiresAt: null };
 
+/** More work that commits with a job's final failure, or not at all. */
+export type AlsoOnFailure = (transaction: TenantTransaction) => Promise<void>;
+
 /**
  * The queue for the organisation in the current context.
  *
@@ -85,9 +88,14 @@ export function createJobStore(db: TenantDb) {
     jobId: string,
     owner: string,
     data: Record<string, unknown>,
+    alsoIn?: AlsoOnFailure,
   ): Promise<boolean> {
     try {
-      return await db.$transaction((transaction) => writeHeldIn(transaction, jobId, owner, data));
+      return await db.$transaction(async (transaction) => {
+        const written = await writeHeldIn(transaction, jobId, owner, data);
+        if (written && alsoIn) await alsoIn(transaction);
+        return written;
+      });
     } catch (error) {
       if (isWriteConflict(error)) return false;
       throw error;
@@ -156,10 +164,15 @@ export function createJobStore(db: TenantDb) {
     },
 
     /** Ends a running job whose lease ran out and has no attempt left. */
-    async failAbandoned(job: DueJob, now: Date, code: string): Promise<boolean> {
+    async failAbandoned(
+      job: DueJob,
+      now: Date,
+      code: string,
+      alsoIn?: AlsoOnFailure,
+    ): Promise<boolean> {
       try {
-        const result = await db.$transaction((transaction) =>
-          transaction.job.updateMany({
+        return await db.$transaction(async (transaction) => {
+          const result = await transaction.job.updateMany({
             where: {
               id: job.id,
               attempts: job.attempts,
@@ -167,9 +180,10 @@ export function createJobStore(db: TenantDb) {
               leaseExpiresAt: { lt: now },
             },
             data: { status: 'failed', lastErrorCode: code, finishedAt: now, ...NOT_RUNNING },
-          }),
-        );
-        return result.count === 1;
+          });
+          if (result.count === 1 && alsoIn) await alsoIn(transaction);
+          return result.count === 1;
+        });
       } catch (error) {
         if (isWriteConflict(error)) return false;
         throw error;
@@ -240,13 +254,19 @@ export function createJobStore(db: TenantDb) {
     },
 
     /** Ends the job as failed. */
-    fail(jobId: string, owner: string, now: Date, code: string): Promise<boolean> {
-      return writeHeld(jobId, owner, {
-        status: 'failed',
-        finishedAt: now,
-        lastErrorCode: code,
-        ...NOT_RUNNING,
-      });
+    fail(
+      jobId: string,
+      owner: string,
+      now: Date,
+      code: string,
+      alsoIn?: AlsoOnFailure,
+    ): Promise<boolean> {
+      return writeHeld(
+        jobId,
+        owner,
+        { status: 'failed', finishedAt: now, lastErrorCode: code, ...NOT_RUNNING },
+        alsoIn,
+      );
     },
 
     /**
