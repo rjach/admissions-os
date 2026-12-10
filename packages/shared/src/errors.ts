@@ -45,7 +45,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The safe message sent with `organisation_suspended`, by the staff app and the portal alike. */
 export const ORGANISATION_SUSPENDED_MESSAGE =
-  "Your organisation's account is suspended. You can read and export your records. Contact Admissions OS to restore it.";
+  "Your organisation's account is suspended. Reading, exporting, paying, receipts and refunds still work. New students, uploads and messages are paused.";
 
 /** The safe message sent with `support_read_only`. */
 export const SUPPORT_READ_ONLY_MESSAGE =

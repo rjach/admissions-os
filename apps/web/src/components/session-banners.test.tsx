@@ -23,8 +23,13 @@ describe('the suspended banner', () => {
     const banner = within(
       await screen.findByRole('region', { name: 'Account suspended' }, FIRST_RENDER_WAIT),
     );
-    expect(banner.getByText(/read your records, export them and pay/)).toBeInTheDocument();
-    expect(banner.getByText(/other changes are blocked/)).toBeInTheDocument();
+    const text = banner.getByText(/account is suspended/);
+    expect(text).toHaveTextContent(ORGANISATION_SUSPENDED_MESSAGE);
+    expect(text).toHaveTextContent(/Reading, exporting, paying, receipts and refunds still work/);
+    expect(text).toHaveTextContent(/New students, uploads and messages are paused/);
+    expect(text).toHaveTextContent(/Students cannot upload or message in their portal/);
+    expect(text).toHaveTextContent(/Incoming WhatsApp messages are kept/);
+    expect(text).toHaveTextContent(/wait for someone to send or cancel them/);
     expect(banner.getByRole('link', { name: 'Go to billing' })).toHaveAttribute(
       'href',
       '/settings/billing',
@@ -38,6 +43,7 @@ describe('the suspended banner', () => {
       await screen.findByRole('region', { name: 'Account suspended' }, FIRST_RENDER_WAIT),
     );
     expect(banner.queryByRole('link', { name: 'Go to billing' })).not.toBeInTheDocument();
+    expect(banner.getByText('Ask your organisation’s owner.')).toBeInTheDocument();
   });
 
   it('is not shown for an active organisation', async () => {

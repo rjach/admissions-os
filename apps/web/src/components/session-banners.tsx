@@ -1,4 +1,4 @@
-import { can, type Session } from '@aos/shared';
+import { can, ORGANISATION_SUSPENDED_MESSAGE, type Session } from '@aos/shared';
 import { Button, cn, ConfirmDialog, FormMessage } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -45,14 +45,20 @@ function Banner({
   );
 }
 
-const SUSPENDED_TEXT =
-  'Your organisation’s account is suspended. You can still sign in, read your records, export them and pay. Adding, uploading, sending and other changes are blocked until Admissions OS restores the account.';
+/**
+ * After the shared sentence every refusal carries: what is paused for students
+ * and what happens to WhatsApp (founder, 10 December 2026).
+ */
+const SUSPENDED_DETAIL =
+  'Students cannot upload or message in their portal. Incoming WhatsApp messages are kept and handled after the account is restored. Messages queued before the suspension wait for someone to send or cancel them.';
 
-/** Says the organisation is suspended, and where to pay for those who can. */
+/** Says the organisation is suspended: billing for those who can pay, the owner for the rest. */
 export function SuspendedBanner({ role }: { role: Session['role'] }) {
   return (
     <Banner label="Account suspended" tone="warning" icon={<CircleAlert />}>
-      <p className="min-w-0 flex-1 basis-64 leading-snug">{SUSPENDED_TEXT}</p>
+      <p className="min-w-0 flex-1 basis-64 leading-snug">
+        {`${ORGANISATION_SUSPENDED_MESSAGE} ${SUSPENDED_DETAIL}`}
+      </p>
       {can(role, 'billing.read') ? (
         <Link
           to="/settings/billing"
@@ -60,7 +66,9 @@ export function SuspendedBanner({ role }: { role: Session['role'] }) {
         >
           Go to billing
         </Link>
-      ) : null}
+      ) : (
+        <p className="shrink-0">Ask your organisation’s owner.</p>
+      )}
     </Banner>
   );
 }

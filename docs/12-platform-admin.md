@@ -8,33 +8,33 @@ Our own back office, at `admin.` subdomain. Used by us, never by customers. Deci
 
 The portal controls **accounts**. It does not open **student data**.
 
-| We can see and change without asking | We cannot see without the customer's approval |
-|---|---|
+| We can see and change without asking                                             | We cannot see without the customer's approval                                |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Organisation name, branches, licence numbers the customer entered, owner contact | Students, leads, documents, messages, agreements, receipts, commission lines |
-| Plan, price, billing state, invoices we issued to them | Anything inside a student's file |
-| Usage counts: seats, files this month, AI cost, WhatsApp numbers | AI findings and extracted text |
-| Feature flags and kill switches | Their audit log entries about student records |
-| Health: failed jobs, webhook errors, by ID only | |
+| Plan, price, billing state, invoices we issued to them                           | Anything inside a student's file                                             |
+| Usage counts: seats, files this month, AI cost, WhatsApp numbers                 | AI findings and extracted text                                               |
+| Feature flags and kill switches                                                  | Their audit log entries about student records                                |
+| Health: failed jobs, webhook errors, by ID only                                  |                                                                              |
 
 Reading student data needs a support session: requested by us with a reason, approved by the customer's owner, limited in time, and written to the customer's own audit log. This is what we promise on the security page and it is what a SOC 2 auditor will test.
 
 ## Pages
 
-| Page | What it does | Release |
-|---|---|---|
-| Tenants | List with plan, branches, billing state, usage against plan, last activity. Search by name | R0 |
-| Tenant detail | Profile, branches, plan history, invoices, usage, flags, admin action history | R0 |
-| Create tenant | Organisation, first branch, owner invite, country, billing rail (NPR or Dodo), plan, trial or pilot dates | R0 |
-| Plan and price | Change plan per branch, set a custom price or discount with an end date, apply the founding-partner terms, extend a pilot | R0 |
-| Payments (NPR) | Issue a VAT invoice, record a bank transfer against it with the bank reference, mark paid, issue a credit note | R1 |
-| Suspend and restore | Suspend for non-payment or a terms breach; restore | R1 |
-| Feature flags | Turn a feature on or off per tenant; AI kill switch per feature and tenant. Each feature in `KNOWN_FEATURE_FLAGS` (`packages/shared/src/feature-flags.ts`) has its own switch, for everyone on the flags page and for one tenant on that tenant's flags page. AI features run only when both are on (founder, 6 December 2026). Every change needs a reason and is audited as `flag.set` | R0 |
-| Support sessions | Request access, see approval state, open the session, end it early | R1 |
-| Country packs | Edit a draft, second-person review, publish a version | R0 |
-| AI evaluations | Results per feature, model and prompt version; cost per tenant | R0 |
-| Data requests | Export and deletion requests, status, due dates | R1 |
-| Admin users | Our staff, their roles, two-factor state, sessions | R0 |
-| Admin audit | Every action taken in this portal; cannot be edited | R0 |
+| Page                | What it does                                                                                                                                                                                                                                                                                                                                                                             | Release |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Tenants             | List with plan, branches, billing state, usage against plan, last activity. Search by name                                                                                                                                                                                                                                                                                               | R0      |
+| Tenant detail       | Profile, branches, plan history, invoices, usage, flags, admin action history                                                                                                                                                                                                                                                                                                            | R0      |
+| Create tenant       | Organisation, first branch, owner invite, country, billing rail (NPR or Dodo), plan, trial or pilot dates                                                                                                                                                                                                                                                                                | R0      |
+| Plan and price      | Change plan per branch, set a custom price or discount with an end date, apply the founding-partner terms, extend a pilot                                                                                                                                                                                                                                                                | R0      |
+| Payments (NPR)      | Issue a VAT invoice, record a bank transfer against it with the bank reference, mark paid, issue a credit note                                                                                                                                                                                                                                                                           | R1      |
+| Suspend and restore | Suspend for non-payment or a terms breach; restore                                                                                                                                                                                                                                                                                                                                       | R1      |
+| Feature flags       | Turn a feature on or off per tenant; AI kill switch per feature and tenant. Each feature in `KNOWN_FEATURE_FLAGS` (`packages/shared/src/feature-flags.ts`) has its own switch, for everyone on the flags page and for one tenant on that tenant's flags page. AI features run only when both are on (founder, 6 December 2026). Every change needs a reason and is audited as `flag.set` | R0      |
+| Support sessions    | Request access, see approval state, open the session, end it early                                                                                                                                                                                                                                                                                                                       | R1      |
+| Country packs       | Edit a draft, second-person review, publish a version                                                                                                                                                                                                                                                                                                                                    | R0      |
+| AI evaluations      | Results per feature, model and prompt version; cost per tenant                                                                                                                                                                                                                                                                                                                           | R0      |
+| Data requests       | Export and deletion requests, status, due dates                                                                                                                                                                                                                                                                                                                                          | R1      |
+| Admin users         | Our staff, their roles, two-factor state, sessions                                                                                                                                                                                                                                                                                                                                       | R0      |
+| Admin audit         | Every action taken in this portal; cannot be edited                                                                                                                                                                                                                                                                                                                                      | R0      |
 
 ## Manual plan changes
 
@@ -52,7 +52,7 @@ As built (Release 1, area 11, 9 December 2026):
 
 - **Who.** `POST /admin/tenants/:organisationId/suspend` and `/restore`, permission `tenant.suspend`: platform owner and finance. Support and pack editors cannot. Each needs a reason (5 to 500 characters), writes an admin audit event (`tenant.suspend` or `tenant.restore`) and a copy in the tenant's audit log as "Admissions OS support". Suspending a suspended organisation, or restoring an active one, answers `conflict`.
 - **When it takes effect.** On the tenant's next request. The staff session reads the organisation's status on every request; sessions are not ended, so staff stay signed in.
-- **Staff app.** Every read (`GET`) works. Every other request answers `organisation_suspended` (HTTP 403) with "Your organisation's account is suspended. You can read and export your records. Contact Admissions OS to restore it.", except routes marked as allowed while suspended:
+- **Staff app.** Every read (`GET`) works. Every other request answers `organisation_suspended` (HTTP 403) with "Your organisation's account is suspended. Reading, exporting, paying, receipts and refunds still work. New students, uploads and messages are paused." (the staff app's banner says the same, then what is paused for students and WhatsApp), except routes marked as allowed while suspended:
   - reads sent as `POST`: student, lead, fee and inbox searches; reveals of sealed or sensitive fields; document and compliance file download links; the audit log, compliance report and fee ledger exports; marking a conversation read;
   - switching to another organisation (`POST /auth/switch-organisation`);
   - deciding a student's data request (`POST /data-requests/:dataRequestId/decide`);
@@ -60,7 +60,7 @@ As built (Release 1, area 11, 9 December 2026):
   - asking for a Dodo checkout link (`POST /billing/checkout`), so a suspended organisation can pay;
   - money students have already paid or are owed: recording a receipt against an invoice (`POST /invoices/:invoiceId/receipts`), deciding a refund (`POST /refunds/:refundId/decision`) and recording a refund paid (`POST /refunds/:refundId/payment`). Issuing an invoice, voiding a receipt, asking for a refund and handling a complaint stay refused (founder's decision, 10 December 2026);
   - the organisation's own data requests: asking for the full export and its download link, asking for deletion and withdrawing it (see "Organisation data requests").
-  Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The export job runs while suspended (below).
+    Sign-in, two-factor and sign-out are public routes and are not affected. The billing page is reads, so it is open. The export job runs while suspended (below).
 - **`GET /auth/session`** returns `organisationStatus` (`active` or `suspended`) so the staff app can say so.
 - **Student portal.** Every page reads, and the student's copy of their own data (`GET /portal/privacy/export`) works. The portal has no document file download, so there is none to keep open. Profile edits, uploads, signing an agreement and messages answer `organisation_suspended`. Giving, changing and withdrawing consent, data requests, complaints and the portal language still work.
 - **Jobs.** For a suspended organisation the job runner claims only kinds marked `runsWhileSuspended` where the kind is defined: the full export and its 7-day deletion (`organisation.export`, `organisation.export_expire`) and paying (`billing.dodo_event`, `billing.dodo_checkout`). Every other kind waits, queued: nothing is sent to WhatsApp, no upload is checked, no AI runs, no daily compliance run is scheduled. A kind without the mark never runs while suspended (fail closed). A job already running when the suspension lands finishes. Parked jobs run after a restore, except WhatsApp sends (below). Since 10 December 2026; tests: `job-runner.test.ts`, `job-runner.int.test.ts`, `job-kinds.test.ts`, `organisation-data.int.test.ts`, `billing.int.test.ts`.
@@ -69,7 +69,7 @@ As built (Release 1, area 11, 9 December 2026):
   - `GET /inbox/held-messages`: a page of held messages, oldest first, with their conversation. A page can hold fewer than the limit, because messages outside the person's conversations are left out after reading.
   - `POST /inbox/held-messages/:messageId/send`: queues it again through the normal send path, audited as `whatsapp_message.send_held`. The same rules as a new send apply: a connected number, the 24-hour window for text, an approved template and the contact's opt-in for a template. Otherwise the answer is the same error as for a new send and the message stays held.
   - `POST /inbox/held-messages/:messageId/cancel`: marks it `cancelled`, audited as `whatsapp_message.cancel_held`. Nothing is sent.
-  None of the three is open while suspended or to a support session. A message already decided answers `conflict`; one outside the person's conversations or organisation answers `not_found`. If the audit copy of a suspension was written but the suspension itself failed, a send is held that could have gone; a person sends it. Founder's decision, 10 December 2026; tests: `send-job.test.ts`, `inbox.routes.test.ts`, `whatsapp.int.test.ts`.
+    None of the three is open while suspended or to a support session. A message already decided answers `conflict`; one outside the person's conversations or organisation answers `not_found`. If the audit copy of a suspension was written but the suspension itself failed, a send is held that could have gone; a person sends it. Founder's decision, 10 December 2026; tests: `send-job.test.ts`, `inbox.routes.test.ts`, `whatsapp.int.test.ts`.
 - **Dodo webhook.** Events for a suspended organisation are accepted and stored, because paying is how it comes back. The `billing.dodo_event` job applies them while the organisation is suspended (see "Billing, as built").
 
 ## Billing, as built (Release 1, area 11, 10 December 2026)
@@ -133,13 +133,13 @@ No `GET` route today returns a document link, a credential or a value revealed i
 
 **7. Audit.** In the organisation's own audit log, always as "Admissions OS support", never the person's name:
 
-| Event | When |
-|---|---|
-| `support.request`, `support.issue_code`, `support.end` | Support asks, opens, or ends access, from the admin portal (copies of the admin events) |
-| `support.approve`, `support.deny`, `support.end` | The owner decides or ends access (named owner) |
-| `support.session_open`, `support.session_sign_out` | The code starts a session; support signs out |
-| `support.read` | Every request the support session runs, before it runs. The resource is the route pattern followed by each record ID in the path, in the pattern's order: `GET /students/:studentId studentId=<id>`. Only values in the ID format are kept; any other path value is written as `not_an_id`, and query and body values never are. If the event cannot be written, the request does not run. IDs since 10 December 2026; before then the pattern only |
-| `support.refused` | Every request the support session is refused: a change (`support_read_only`) or a read forbidden to support (`forbidden`). The same resource as `support.read`. Written in its own transaction before the refusal; if it cannot be written, the request is refused all the same and the failure is logged (IDs only). Since 10 December 2026 |
+| Event                                                  | When                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `support.request`, `support.issue_code`, `support.end` | Support asks, opens, or ends access, from the admin portal (copies of the admin events)                                                                                                                                                                                                                                                                                                                                                             |
+| `support.approve`, `support.deny`, `support.end`       | The owner decides or ends access (named owner)                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `support.session_open`, `support.session_sign_out`     | The code starts a session; support signs out                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `support.read`                                         | Every request the support session runs, before it runs. The resource is the route pattern followed by each record ID in the path, in the pattern's order: `GET /students/:studentId studentId=<id>`. Only values in the ID format are kept; any other path value is written as `not_an_id`, and query and body values never are. If the event cannot be written, the request does not run. IDs since 10 December 2026; before then the pattern only |
+| `support.refused`                                      | Every request the support session is refused: a change (`support_read_only`) or a read forbidden to support (`forbidden`). The same resource as `support.read`. Written in its own transaction before the refusal; if it cannot be written, the request is refused all the same and the failure is logged (IDs only). Since 10 December 2026                                                                                                        |
 
 A search also writes its own event (`student.search` and so on), as support. In the admin audit log, against the organisation: `support.request`, `support.issue_code`, `support.end` with the reason, and `support.session_open`, `support.session_sign_out`, with the person at Admissions OS. The owner's decisions are not admin events; the admin list shows them as the request's state.
 
@@ -162,12 +162,12 @@ A consultancy's own requests about its account, kept apart from a student's data
 
 ## Admin roles
 
-| Role | Can |
-|---|---|
-| Platform owner | Everything, including admin users and custom prices |
-| Support | Tenants (read), flags, support sessions, organisation data requests (read) |
-| Finance | Invoices, payments, plan changes |
-| Pack editor | Country packs and evaluations only |
+| Role           | Can                                                                        |
+| -------------- | -------------------------------------------------------------------------- |
+| Platform owner | Everything, including admin users and custom prices                        |
+| Support        | Tenants (read), flags, support sessions, organisation data requests (read) |
+| Finance        | Invoices, payments, plan changes                                           |
+| Pack editor    | Country packs and evaluations only                                         |
 
 While the team is one person, the founder holds all roles. Add a second approver for custom prices as soon as there are two staff.
 
