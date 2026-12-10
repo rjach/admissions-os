@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AgreementArt } from '@/components/page-art';
 import { CardLink, Notice, PageHead } from '@/components/ui';
 import { LEGAL_DOCUMENTS, LEGAL_DRAFT_NOTICE } from '@/content/legal';
 import { pageMetadata } from '@/lib/metadata';
@@ -12,6 +13,7 @@ export default function LegalIndexPage() {
         eyebrow="Legal"
         title="Legal documents"
         lede="Written in plain words, so you know what you are agreeing to."
+        art={<AgreementArt draft />}
       >
         <Notice title="Drafts">
           <p>{LEGAL_DRAFT_NOTICE}</p>

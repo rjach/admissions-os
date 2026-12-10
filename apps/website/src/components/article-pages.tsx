@@ -1,13 +1,13 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { FileText } from 'lucide-react';
 import { articleBySlug, articlesOfKind, type Article } from '@/content/articles';
 import { formatDate } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
 import { ArticleBody } from './article-body';
 import { PackStatus } from './pack-facts';
-import { ButtonLink, Chip, Eyebrow, PageHead } from './ui';
+import { NotebookArt } from './page-art';
+import { ButtonLink, Chip, PageHead } from './ui';
 
 const KIND = {
   guide: { base: '/guides', label: 'Guides' },
@@ -27,12 +27,11 @@ export function ArticleIndex({
   const articles = articlesOfKind(kind);
   return (
     <>
-      <PageHead eyebrow={KIND[kind].label} title={title} lede={lede} />
+      <PageHead eyebrow={KIND[kind].label} title={title} lede={lede} art={<NotebookArt />} />
       <section className="section">
         <div className="wrap">
           {articles.length === 0 ? (
             <div className="empty">
-              <FileText aria-hidden="true" />
               <h2 className="subheading">Nothing published yet</h2>
               <p className="small muted">
                 We publish only what we can source and date. The first posts are being written.
@@ -76,19 +75,17 @@ export function ArticleView({ kind, slug }: { kind: Article['kind']; slug: strin
   if (!article) notFound();
   return (
     <>
-      <header className="page-head ruled">
-        <div className="wrap">
-          <Eyebrow>
-            <Link href={KIND[kind].base}>{KIND[kind].label}</Link>
-          </Eyebrow>
-          <h1 className="title">{article.title}</h1>
-          <p className="lede">{article.description}</p>
-          <div className="article-meta">
-            <Chip>Published {formatDate(article.publishedOn)}</Chip>
-            <Chip>For {article.audience.toLowerCase()}</Chip>
-          </div>
+      <PageHead
+        eyebrow={<Link href={KIND[kind].base}>{KIND[kind].label}</Link>}
+        title={article.title}
+        lede={article.description}
+        art={<NotebookArt />}
+      >
+        <div className="article-meta">
+          <Chip>Published {formatDate(article.publishedOn)}</Chip>
+          <Chip>For {article.audience.toLowerCase()}</Chip>
         </div>
-      </header>
+      </PageHead>
       <section className="section">
         <div className="wrap two-col">
           <article>

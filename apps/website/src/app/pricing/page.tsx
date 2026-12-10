@@ -1,3 +1,4 @@
+import { InvoiceArt } from '@/components/page-art';
 import { ButtonLink, Chip, Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
 import {
   FOUNDING_PARTNER_OFFER,
@@ -13,6 +14,15 @@ import { pageMetadata } from '@/lib/metadata';
 
 export const metadata = pageMetadata('/pricing');
 
+/** A paperclip over the top edge of the suggested plan, the way a person marks one sheet. */
+function PlanClip() {
+  return (
+    <svg className="plan-clip" viewBox="0 0 22 60" aria-hidden="true">
+      <path d="M4 10v36a7 7 0 0 0 14 0V8a5.5 5.5 0 0 0-11 0v35a2.6 2.6 0 0 0 5.2 0V14" />
+    </svg>
+  );
+}
+
 export default function PricingPage() {
   return (
     <>
@@ -20,6 +30,7 @@ export default function PricingPage() {
         eyebrow="Pricing"
         title="Per office. Never per visa."
         lede="One price for each office, with staff seats included, so nobody shares a login. Rupee prices for Nepal; dollar prices elsewhere."
+        art={<InvoiceArt />}
       >
         <Notice title={PRICING_STATUS.label}>
           <p>{PRICING_STATUS.text}</p>
@@ -41,20 +52,24 @@ export default function PricingPage() {
                 className={`plan${plan.featured ? ' plan-featured' : ''}`}
                 aria-labelledby={`plan-${plan.name}`}
               >
-                <div className="stack">
-                  <h3 id={`plan-${plan.name}`} className="heading">
+                {plan.featured ? <PlanClip /> : null}
+                <header className="plan-head">
+                  <h3 id={`plan-${plan.name}`} className="heading plan-name">
                     {plan.name}
+                    {plan.featured ? <span className="hand plan-pick">our suggestion</span> : null}
                   </h3>
                   <p className="small muted">{plan.for}</p>
+                </header>
+                <div className="plan-cost">
+                  <p className="plan-price">
+                    <strong>{formatMoney(plan.nprMonthlyMinor, 'NPR')}</strong>
+                    <span className="small muted">per office per month</span>
+                  </p>
+                  <p className="fine">
+                    Outside Nepal: {formatMoney(plan.usdMonthlyMinor, 'USD')} per office per month
+                    {plan.usdNote ? `, ${plan.usdNote}` : ''}.
+                  </p>
                 </div>
-                <p className="plan-price">
-                  <strong>{formatMoney(plan.nprMonthlyMinor, 'NPR')}</strong>
-                  <span className="small muted">per office per month</span>
-                </p>
-                <p className="fine">
-                  Outside Nepal: {formatMoney(plan.usdMonthlyMinor, 'USD')} per office per month
-                  {plan.usdNote ? `, ${plan.usdNote}` : ''}.
-                </p>
                 <Ticks items={plan.includes} />
                 <ButtonLink href="/demo" variant={plan.featured ? 'primary' : 'secondary'}>
                   Talk to us about {plan.name}

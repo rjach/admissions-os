@@ -1,7 +1,8 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ButtonLink, Chip, Eyebrow, Notice, Ticks } from '@/components/ui';
+import { PRODUCT_ART } from '@/components/page-art';
+import { ButtonLink, Chip, Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
 import { PRODUCT_MODULES, productBySlug, RELEASE_LABEL } from '@/content/products';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -25,24 +26,27 @@ export default async function ProductModulePage({ params }: Props) {
   const productModule = productBySlug(slug);
   if (!productModule) notFound();
   const others = PRODUCT_MODULES.filter((other) => other.slug !== productModule.slug);
+  const Art = PRODUCT_ART[productModule.slug];
 
   return (
     <>
-      <header className="page-head ruled">
-        <div className="wrap">
-          <Eyebrow>
+      <PageHead
+        eyebrow={
+          <>
             <Link href="/product">Product</Link> / {productModule.name}
-          </Eyebrow>
-          <h1 className="title">{productModule.headline}</h1>
-          <p className="lede">{productModule.summary}</p>
-          <div className="actions">
-            <Chip tone={productModule.release === 'first' ? 'ok' : undefined}>
-              {RELEASE_LABEL[productModule.release]}
-            </Chip>
-            <Chip>From the {productModule.plan} plan</Chip>
-          </div>
+          </>
+        }
+        title={productModule.headline}
+        lede={productModule.summary}
+        art={Art ? <Art /> : undefined}
+      >
+        <div className="actions">
+          <Chip tone={productModule.release === 'first' ? 'ok' : undefined}>
+            {RELEASE_LABEL[productModule.release]}
+          </Chip>
+          <Chip>From the {productModule.plan} plan</Chip>
         </div>
-      </header>
+      </PageHead>
 
       <section className="section">
         <div className="wrap split">
@@ -54,7 +58,6 @@ export default async function ProductModulePage({ params }: Props) {
             <figure className="slip">
               <div className="slip-head">
                 <span>{productModule.example.label}</span>
-                <span aria-hidden="true">Illustration</span>
               </div>
               <p className="finding-plain">{productModule.example.text}</p>
             </figure>

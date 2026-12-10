@@ -4,6 +4,7 @@ import '@fontsource-variable/caveat';
 import '@fontsource-variable/geist-mono';
 import './globals.css';
 import './home.css';
+import './art.css';
 import { type Metadata, type Viewport } from 'next';
 import { connection } from 'next/server';
 import { type ReactNode } from 'react';

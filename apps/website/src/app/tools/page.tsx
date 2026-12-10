@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PenPotArt, TOOL_ART } from '@/components/page-art';
 import { CardLink, Chip, Eyebrow, PageHead } from '@/components/ui';
 import { TOOLS } from '@/content/tools';
 import { pageMetadata } from '@/lib/metadata';
@@ -15,23 +16,34 @@ export default function ToolsPage() {
         eyebrow="Free tools"
         title="Small tools that do one job well."
         lede="No account, no uploads, no identity numbers. They run in your browser and send nothing to us. Figures come from our country packs, with their sources and dates."
+        art={<PenPotArt />}
       />
-      <section className="section">
-        <div className="wrap stack-lg">
+      <section className="section" aria-label="Tools you can use today">
+        <div className="wrap">
           <div className="cards cards-3">
-            {available.map((tool) => (
-              <Link key={tool.slug} href={`/tools/${tool.slug}`} className="card">
-                <Chip tone="ok">{tool.audience}</Chip>
-                <h2 className="subheading">{tool.name}</h2>
-                <p className="small muted">{tool.summary}</p>
-                <CardLink>Open</CardLink>
-              </Link>
-            ))}
+            {available.map((tool) => {
+              const Art = TOOL_ART[tool.slug];
+              return (
+                <Link key={tool.slug} href={`/tools/${tool.slug}`} className="card tool-card">
+                  {Art ? <Art /> : null}
+                  <p className="tool-audience">For {tool.audience.toLowerCase()}</p>
+                  <h2 className="subheading">{tool.name}</h2>
+                  <p className="small muted">{tool.summary}</p>
+                  <CardLink>Open</CardLink>
+                </Link>
+              );
+            })}
           </div>
+        </div>
+      </section>
 
+      <section className="section" aria-labelledby="coming-soon">
+        <div className="wrap">
           <div className="section-head">
             <Eyebrow>Coming soon</Eyebrow>
-            <h2 className="heading">Waiting on a fact we have not yet confirmed.</h2>
+            <h2 id="coming-soon" className="heading">
+              Waiting on a fact we have not yet confirmed.
+            </h2>
             <p className="muted">
               A tool with a wrong number is worse than no tool. Each of these says what it needs
               first. No dates are promised.
@@ -39,7 +51,7 @@ export default function ToolsPage() {
           </div>
           <div className="cards cards-3">
             {comingSoon.map((tool) => (
-              <article key={tool.slug} className="card card-muted">
+              <article key={tool.slug} className="card card-ghost">
                 <Chip>Coming soon</Chip>
                 <h3 className="subheading">{tool.name}</h3>
                 <p className="small muted">{tool.summary}</p>

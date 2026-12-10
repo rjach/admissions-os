@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Eyebrow, Notice } from '@/components/ui';
+import { AgreementArt } from '@/components/page-art';
+import { Notice, PageHead } from '@/components/ui';
 import { LEGAL_DRAFT_NOTICE, SUBPROCESSORS, SUBPROCESSORS_NOTE } from '@/content/legal';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -8,22 +9,16 @@ export const metadata = pageMetadata('/legal/subprocessors');
 export default function SubprocessorsPage() {
   return (
     <>
-      <header className="page-head ruled">
-        <div className="wrap">
-          <Eyebrow>
-            <Link href="/legal">Legal</Link>
-          </Eyebrow>
-          <h1 className="title">Subprocessors</h1>
-          <p className="lede">
-            Every outside service that receives data from Admissions OS: what it is for, what it
-            receives and where it runs. No customer data reaches a service before it has a data
-            processing agreement with us.
-          </p>
-          <Notice title="Draft pending counsel review">
-            <p>{LEGAL_DRAFT_NOTICE}</p>
-          </Notice>
-        </div>
-      </header>
+      <PageHead
+        eyebrow={<Link href="/legal">Legal</Link>}
+        title="Subprocessors"
+        lede="Every outside service that receives data from Admissions OS: what it is for, what it receives and where it runs. No customer data reaches a service before it has a data processing agreement with us."
+        art={<AgreementArt draft />}
+      >
+        <Notice title="Draft pending counsel review">
+          <p>{LEGAL_DRAFT_NOTICE}</p>
+        </Notice>
+      </PageHead>
       <section className="section">
         <div className="wrap stack-lg">
           <div className="table-wrap">
