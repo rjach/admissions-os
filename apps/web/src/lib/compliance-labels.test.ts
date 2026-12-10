@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { supportRouteOf } from './compliance-labels';
+import { auditActionLabel, supportRouteOf } from './compliance-labels';
 
 describe('supportRouteOf', () => {
   it.each([
@@ -18,5 +18,11 @@ describe('supportRouteOf', () => {
 
   it('has no route for a value that is not a route', () => {
     expect(supportRouteOf('00000000000000000000a001')).toBeNull();
+  });
+});
+
+describe('auditActionLabel', () => {
+  it('names two-factor setup in words', () => {
+    expect(auditActionLabel('auth.two_factor_enrol')).toBe('Set up two-factor');
   });
 });

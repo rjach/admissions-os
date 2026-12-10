@@ -177,6 +177,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'auth.sign_in': 'Signed in',
   'auth.sign_in_failed': 'Sign-in failed',
   'auth.sign_out': 'Signed out',
+  'auth.two_factor_enrol': 'Set up two-factor',
   'member.invite': 'Invited a colleague',
   'member.role_change': 'Changed a role',
   'member.deactivate': 'Deactivated a colleague',
