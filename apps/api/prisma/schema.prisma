@@ -66,11 +66,6 @@ enum SubscriptionStatus {
   active
 }
 
-enum BillingRail {
-  npr
-  dodo
-}
-
 /// Mirrors SUPPORT_ACCESS_STATUSES in @aos/shared. Whether approved access has run out is worked
 /// out from `accessEndsAt`, never stored.
 enum SupportAccessStatus {
@@ -410,24 +405,6 @@ enum PlatformSeriesKind {
   credit_note
 }
 
-/// Dodo's subscription statuses (docs.dodopayments.com, Get Subscription, read 10 December 2026).
-enum DodoSubscriptionStatus {
-  pending
-  active
-  on_hold
-  paused
-  cancelled
-  failed
-  expired
-  past_due
-}
-
-/// What became of one billing provider event.
-enum BillingEventOutcome {
-  applied
-  ignored
-}
-
 /// A seller or buyer as printed on one of our invoices, copied when it was issued.
 type BillingParty {
   /// classification: internal
@@ -670,9 +647,6 @@ model Plan {
   sourceNote            String
   /// classification: internal
   active                Boolean      @default(true)
-  /// classification: internal. The Dodo product this plan is sold as (USD plans only). Null until
-  /// the product exists in Dodo's dashboard; a checkout for a plan without one is refused.
-  dodoProductId         String?
   /// classification: internal
   createdAt             DateTime     @default(now())
   /// classification: internal
@@ -807,10 +781,9 @@ model AuditEvent {
   @@map("audit_events")
 }
 
-/// The plan an organisation is on, and the source of its entitlements whichever
-/// rail it pays through. Plan fields are changed only from the admin portal. The
-/// dodo* fields mirror what Dodo last said and are written only by the billing jobs
-/// (checkout and signed webhook events); they never change entitlements. Readable by the tenant.
+/// The plan an organisation is on, and the source of its entitlements. Billed by NPR
+/// invoice and bank transfer, by hand. Plan fields are changed only from the admin portal.
+/// Readable by the tenant.
 model Subscription {
   /// classification: internal
   id                    String                  @id @default(auto()) @map("_id") @db.ObjectId
@@ -820,8 +793,6 @@ model Subscription {
   planCode              String
   /// classification: internal
   status                SubscriptionStatus
-  /// classification: internal
-  billingRail           BillingRail
   /// classification: internal
   effectiveFrom         DateTime
   /// classification: internal
@@ -840,36 +811,6 @@ model Subscription {
   trialEndsAt           DateTime?
   /// classification: internal
   pilotEndsAt           DateTime?
-  // ---- Dodo mirror (billing rail `dodo`). What Dodo last told us; never an entitlement. ----
-  /// classification: internal. Dodo's customer, created by our checkout with our organisation ID
-  /// in its metadata. A webhook must name this customer to change anything here.
-  dodoCustomerId        String?
-  /// classification: internal. Set by the first subscription event for our customer; later
-  /// events must name the same subscription.
-  dodoSubscriptionId    String?
-  /// classification: internal
-  dodoStatus            DodoSubscriptionStatus?
-  /// classification: internal
-  dodoProductId         String?
-  /// classification: internal. Units Dodo bills (branches).
-  dodoQuantity          Int?
-  /// classification: internal. Dodo's recurring amount before tax, in the currency's minor unit.
-  dodoAmountMinor       Int?
-  /// classification: internal
-  dodoCurrency          String?
-  /// classification: internal
-  dodoNextBillingDate   DateTime?
-  /// classification: internal. The time of the newest subscription event applied; older ones are ignored.
-  dodoEventAt           DateTime?
-  /// classification: internal. `succeeded` or `failed`, from the newest payment event.
-  dodoLastPaymentStatus String?
-  /// classification: internal
-  dodoLastPaymentAt     DateTime?
-  /// classification: internal. Dodo's hosted checkout page for the plan, single use, from the
-  /// newest checkout job. Not a secret: it only lets someone pay us.
-  dodoCheckoutUrl       String?
-  /// classification: internal
-  dodoCheckoutCreatedAt DateTime?
   /// classification: internal
   createdAt             DateTime                @default(now())
   /// classification: internal
@@ -1040,7 +981,7 @@ model PlatformInvoiceSeries {
   @@map("platform_invoice_series")
 }
 
-/// An invoice from Admissions OS to a consultancy on the NPR rail. Written by the admin portal;
+/// An invoice from Admissions OS to a consultancy, in NPR. Written by the admin portal;
 /// the organisation reads its issued ones. Amounts are integer paisa. Retention: see
 /// docs/04-data-model.md (to be confirmed with the accountant).
 model PlatformInvoice {
@@ -1180,51 +1121,6 @@ model PlatformCreditNote {
 
   @@index([orgId, invoiceId, id])
   @@map("platform_credit_notes")
-}
-
-/// One event from a billing provider (Dodo), stored once by its delivery ID and applied by the
-/// `billing.dodo_event` job. Only the fields we use are kept, never the customer's name or email.
-model BillingEvent {
-  /// classification: internal
-  id                  String                  @id @default(auto()) @map("_id") @db.ObjectId
-  /// classification: internal
-  orgId               String                  @db.ObjectId
-  /// classification: internal. `dodo`.
-  provider            String
-  /// classification: internal. The `webhook-id` header. A repeat is ignored.
-  providerEventId     String
-  /// classification: internal. For example `subscription.renewed`.
-  eventType           String
-  /// classification: internal. The event's own `timestamp`.
-  occurredAt          DateTime
-  /// classification: internal
-  receivedAt          DateTime
-  /// classification: internal
-  processedAt         DateTime?
-  /// classification: internal
-  outcome             BillingEventOutcome?
-  /// classification: internal
-  dodoCustomerId      String
-  /// classification: internal
-  dodoSubscriptionId  String?
-  /// classification: internal
-  dodoStatus          DodoSubscriptionStatus?
-  /// classification: internal
-  dodoProductId       String?
-  /// classification: internal
-  dodoQuantity        Int?
-  /// classification: internal
-  dodoAmountMinor     Int?
-  /// classification: internal
-  dodoCurrency        String?
-  /// classification: internal
-  dodoNextBillingDate DateTime?
-  /// classification: internal. `succeeded` or `failed` for a payment event.
-  dodoPaymentStatus   String?
-
-  @@unique([orgId, provider, providerEventId])
-  @@index([orgId, id])
-  @@map("billing_events")
 }
 
 /// One call through the AI gateway, for metering, budgets and evaluation.
