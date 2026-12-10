@@ -56,6 +56,7 @@ export type DodoMismatchReason = (typeof DODO_MISMATCH_REASONS)[number];
 
 const FISCAL_YEAR_PATTERN = /^(\d{4})\/(\d{2})$/;
 const CENTURY = 100;
+const FIRST_YEAR_DIGITS = 4;
 
 /**
  * Whether a label is a Nepali fiscal year as written, `2083/84`: a year and
@@ -68,6 +69,18 @@ export function isFiscalYearLabel(value: string): boolean {
   const first = Number(match[1]);
   const second = Number(match[2]);
   return (first + 1) % CENTURY === second;
+}
+
+/**
+ * The fiscal year after a label: `2083/84` gives `2084/85`.
+ *
+ * @returns The next label, or null when the value is not a fiscal year label
+ */
+export function nextFiscalYearLabel(label: string): string | null {
+  if (!isFiscalYearLabel(label)) return null;
+  const first = Number(label.slice(0, FIRST_YEAR_DIGITS)) + 1;
+  const second = String((first + 1) % CENTURY).padStart(2, '0');
+  return `${String(first)}/${second}`;
 }
 
 export const FiscalYearLabelSchema = z

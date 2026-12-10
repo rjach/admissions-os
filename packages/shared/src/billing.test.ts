@@ -3,6 +3,7 @@ import {
   DraftPlatformInvoiceBodySchema,
   formatPlatformDocumentNumber,
   isFiscalYearLabel,
+  nextFiscalYearLabel,
   platformAmountDueMinor,
   platformCoveredByPayments,
   platformCreditRoomMinor,
@@ -108,6 +109,18 @@ describe('fiscal years and numbers', () => {
     ['2083/84 ', false],
   ])('%s is a fiscal year label: %s', (label, expected) => {
     expect(isFiscalYearLabel(label)).toBe(expected);
+  });
+
+  it.each([
+    ['2083/84', '2084/85'],
+    ['2098/99', '2099/00'],
+    ['2099/00', '2100/01'],
+  ])('the fiscal year after %s is %s', (label, next) => {
+    expect(nextFiscalYearLabel(label)).toBe(next);
+  });
+
+  it('has no next year for something that is not a label', () => {
+    expect(nextFiscalYearLabel('2083-84')).toBeNull();
   });
 
   it('numbers invoices and credit notes in their own series per year', () => {
