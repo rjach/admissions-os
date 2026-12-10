@@ -457,6 +457,17 @@ describe('our billing on the admin client', () => {
     ],
     [
       'PlatformInvoice',
+      'findMany',
+      {
+        // The admin invoice list filtered by payment state: issued invoices only.
+        where: { orgId: ORG, status: 'issued', paymentStatus: 'unpaid', id: { lt: 'c' } },
+        orderBy: { id: 'desc' },
+        take: 26,
+        select: { id: true, orgId: true, paymentStatus: true },
+      },
+    ],
+    [
+      'PlatformInvoice',
       'update',
       {
         where: { id: 'i' },

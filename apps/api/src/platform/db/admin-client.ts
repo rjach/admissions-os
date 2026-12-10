@@ -231,7 +231,8 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
       'paidByStaffId',
       'paidAt',
     ),
-    filterable: fields('id', 'orgId', 'status'),
+    // paymentStatus: the admin invoice list's unpaid, part paid and paid filter. Already readable.
+    filterable: fields('id', 'orgId', 'status', 'paymentStatus'),
     writable: fields(
       'orgId',
       'status',
