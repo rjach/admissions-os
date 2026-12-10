@@ -3,7 +3,7 @@ import { createRouter, type RouterHistory } from '@tanstack/react-router';
 import { ErrorState, NotFoundState } from '@/components/states';
 import { createQueryClient } from '@/lib/query-client';
 import { restrictionSentence } from '@/lib/restricted-errors';
-import { sessionKeys } from '@/lib/session';
+import { sessionKeys, sessionQueryOptions, signInAfterEnded } from '@/lib/session';
 import { routeTree } from './routeTree.gen';
 
 /**
@@ -17,9 +17,11 @@ import { routeTree } from './routeTree.gen';
 export function createApp(history?: RouterHistory) {
   const queryClient = createQueryClient({
     onUnauthenticated: () => {
-      // Leave first, then forget: clearing while the screen is still mounted
-      // would make it refetch with no session.
-      void router.navigate({ to: '/sign-in' }).then(() => queryClient.clear());
+      // Read who was signed in before forgetting: support staff return to the
+      // support sign-in. Leave first, then forget: clearing while the screen is
+      // still mounted would make it refetch with no session.
+      const previous = queryClient.getQueryData(sessionQueryOptions.queryKey);
+      void router.navigate(signInAfterEnded(previous)).then(() => queryClient.clear());
     },
     onRestricted: (code) => {
       // One toast per kind, however many changes were refused: the id replaces the last one.

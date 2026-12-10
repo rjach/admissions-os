@@ -2,9 +2,14 @@ import { openMenu } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, EMPTY_TODAY, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
+import { sessionKeys } from '@/lib/session';
 import { renderApp } from '@/test/render-app';
 
 const EMPTY_TEAM = { items: [], nextCursor: null };
+const SUPPORT_SESSION = sessionAs({
+  user: { id: 'support-user', name: 'Admissions OS support', email: '' },
+  support: { accessEndsAt: '2026-12-10T12:00:00.000Z' },
+});
 
 /** Opens the account menu, chooses Sign out, and returns the confirmation it asks for. */
 async function chooseSignOut() {
@@ -46,6 +51,29 @@ describe('the sign-in gate', () => {
     });
     const { router } = renderApp('/team');
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
+  });
+
+  it('returns support staff to the support sign-in, saying their session ended', async () => {
+    fakeApi({
+      'GET /auth/session': ok(SUPPORT_SESSION),
+      'GET /members': apiError('unauthenticated'),
+    });
+    const { router } = renderApp('/team');
+    expect(await screen.findByRole('status')).toHaveTextContent('Your support session has ended.');
+    expect(router.state.location.pathname).toBe('/support/sign-in');
+  });
+
+  it('returns support staff to the support sign-in when the session is read again and gone', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(SUPPORT_SESSION),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    const { router, queryClient } = renderApp('/today');
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    api.answer('GET /auth/session', apiError('unauthenticated'));
+    await queryClient.invalidateQueries({ queryKey: sessionKeys.current() });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/support/sign-in'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Your support session has ended.');
   });
 });
 
