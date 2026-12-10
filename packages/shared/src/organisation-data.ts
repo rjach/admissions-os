@@ -189,6 +189,28 @@ export const RequestOrganisationDeletionBodySchema = z.strictObject({
     .check(z.trim(), z.minLength(1), z.maxLength(ORGANISATION_NAME_MAX_LENGTH)),
 });
 
+/**
+ * `POST /organisation-data-requests/export`. Sealed values are left out unless the
+ * owner ticks `includeSealedValues` and types the organisation's name again
+ * (founder, 10 December 2026). Included, they are decrypted into the zip's
+ * `sealed/` folder, and the request is audited and alerted as a sensitive export.
+ */
+export const RequestOrganisationExportBodySchema = z.strictObject({
+  includeSealedValues: z._default(z.boolean(), false),
+  /** Required when `includeSealedValues` is true: the organisation's name, exactly. */
+  confirmOrganisationName: z.optional(
+    z.string().check(z.trim(), z.minLength(1), z.maxLength(ORGANISATION_NAME_MAX_LENGTH)),
+  ),
+});
+
+export type RequestOrganisationExportBody = z.infer<typeof RequestOrganisationExportBodySchema>;
+
+/** The route's input: a request with no body asks for an export without sealed values. */
+export const RequestOrganisationExportInputSchema = z.optional(RequestOrganisationExportBodySchema);
+
+/** The zip folder that holds sealed values in clear, when the owner included them. */
+export const ORGANISATION_EXPORT_SEALED_FOLDER = 'sealed';
+
 export const OrganisationDataRequestParamsSchema = z.strictObject({ requestId: ObjectIdSchema });
 
 export const OrganisationDataRequestListQuerySchema = PageQuerySchema;
@@ -211,6 +233,8 @@ export const OrganisationDataRequestSchema = z.object({
   overdue: z.boolean(),
   /** Set while an export's file can be downloaded. */
   exportFile: z.nullable(OrganisationExportFileSchema),
+  /** True when the owner asked for sealed values in clear. False for deletion requests. */
+  includesSealedValues: z.boolean(),
   /** A plain code when an export failed. */
   failureCode: z.nullable(z.string()),
   withdrawnAt: z.nullable(z.string()),
@@ -269,7 +293,7 @@ export const ORGANISATION_EXPORT_EXCLUSIONS: Readonly<
 > = {
   sealed_sensitive: {
     what: 'Sensitive values kept sealed: dates of birth, passport numbers, visa history, health examinations, visa refusals, funds amounts, the student facts behind document checklists, and what was read from documents.',
-    why: 'They are not written into a file in clear. Staff can still read them in Admissions OS through the recorded reveal, and the document files hold the originals.',
+    why: 'They are not written into the record files. Dates of birth, passport numbers and what was read from documents usually also appear in the uploaded document files. Visa refusals, health examinations, funds amounts, visa history and checklist facts are in no document file: they can be read only in Admissions OS, through the recorded reveal, unless the owner includes sealed values when asking for the export. Then they are written in clear to the sealed folder of the zip.',
   },
   unchecked_files: {
     what: 'Document files still being checked, or rejected by the check.',
