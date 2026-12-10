@@ -1,24 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { runWithContext, TenantContextMissingError, type Actor } from '../context';
+import { runWithContext, type Actor } from '../context';
 import type { Database } from '../db/database';
-import { TenantScopeError } from '../db/tenant-scope';
-import { AppError } from '../errors';
 import {
-  JobError,
   LeaseLostError,
   parseJobPayload,
   RUNNER_ERROR_CODES,
   type JobLogger,
   type RegisteredJob,
 } from './job-definition';
+import { jobOutcomeOf } from './job-outcome';
 import { ensureJobQueued, type RecurringJob } from './job-queue';
-import {
-  createJobStore,
-  isScheduleRace,
-  isWriteConflict,
-  type DueJob,
-  type JobStore,
-} from './job-store';
+import { createJobStore, isScheduleRace, type DueJob, type JobStore } from './job-store';
 import { retryDelayMs } from './retry-policy';
 import { systemActor } from './system-actor';
 
@@ -128,41 +120,6 @@ interface Claimed {
   job: DueJob;
   orgId: string;
   owner: string;
-}
-
-interface Outcome {
-  code: string;
-  retry: boolean;
-  /** A bug or an outage: reported, not only logged. */
-  unexpected: boolean;
-}
-
-/** Retried AppError codes: a record that changed meanwhile, or a fault that may pass. */
-const RETRIED_APP_ERRORS = new Set(['conflict', 'internal']);
-
-/**
- * Decides what a handler's error means for the job. Tenant guard errors end
- * the job at once and are reported: they are bugs, and retrying a bug that
- * crossed a tenant boundary is never right.
- */
-function outcomeOf(error: unknown): Outcome {
-  if (error instanceof JobError) {
-    return { code: error.code, retry: error.retry, unexpected: error.report };
-  }
-  if (error instanceof TenantScopeError || error instanceof TenantContextMissingError) {
-    return { code: RUNNER_ERROR_CODES.tenantScope, retry: false, unexpected: true };
-  }
-  if (error instanceof AppError) {
-    return {
-      code: error.code,
-      retry: RETRIED_APP_ERRORS.has(error.code),
-      unexpected: error.code === 'internal',
-    };
-  }
-  if (isWriteConflict(error)) {
-    return { code: RUNNER_ERROR_CODES.writeConflict, retry: true, unexpected: false };
-  }
-  return { code: RUNNER_ERROR_CODES.unexpected, retry: true, unexpected: true };
 }
 
 /**
@@ -315,7 +272,7 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
       logger.warn({ ...fields, code: 'lease_lost' }, 'job lease lost');
       return;
     }
-    const outcome = outcomeOf(error);
+    const outcome = jobOutcomeOf(error);
     if (outcome.unexpected) await deps.reportError(error, job.kind);
     const now = clock();
     const retry = outcome.retry && job.attempts < job.maxAttempts;

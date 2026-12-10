@@ -27,3 +27,4 @@ export {
   type JobRunnerOptions,
 } from './job-runner';
 export { systemActor } from './system-actor';
+export { isFinalJobFailure, jobOutcomeOf, type JobOutcome } from './job-outcome';
