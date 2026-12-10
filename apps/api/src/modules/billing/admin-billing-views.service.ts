@@ -1,14 +1,14 @@
-import type {
-  AdminPlatformInvoiceDetail,
-  AdminPlatformInvoiceListQuery,
-  AdminPlatformInvoiceSummary,
-  AdminTenantBilling,
-  DodoMismatchReason,
-  PlatformIssueWarning,
+import {
+  PLATFORM_CURRENCY,
+  type AdminPlatformInvoiceDetail,
+  type AdminPlatformInvoiceListQuery,
+  type AdminPlatformInvoiceSummary,
+  type AdminTenantBilling,
+  type PlatformIssueWarning,
 } from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { notFound } from '../../platform/errors';
-import { planInForce, planNamesOf, RAIL_CURRENCY } from '../admin-billing';
+import { planNamesOf } from '../admin-billing';
 import {
   CREDIT_NOTE_VIEW_FIELDS,
   INVOICE_DETAIL_FIELDS,
@@ -21,7 +21,7 @@ import {
 /**
  * What the admin portal reads about our billing: invoices across
  * organisations (billing data, allowed for the admin), one invoice in full,
- * and one organisation's subscription beside what Dodo last told us.
+ * and one organisation's subscription.
  */
 
 /** More than one invoice ever has; bounds the read. */
@@ -138,50 +138,14 @@ async function issueWarningsFor(
   return profile?.vatNumber ? [] : ['buyer_vat_number_missing'];
 }
 
-export interface DodoComparison {
-  billingRail: 'npr' | 'dodo';
-  dodoStatus: string | null;
-  dodoProductId: string | null;
-  dodoQuantity: number | null;
-  dodoAmountMinor: number | null;
-  /** The Dodo product of the plan in force here. */
-  expectedProductId: string | null;
-  /** Our per-branch price in force: the custom price while it lasts, else the plan's. */
-  expectedUnitPriceMinor: number | null;
-}
-
 /**
- * Whether what Dodo bills differs from our subscription (docs/12, "Manual
- * plan changes"): another product than the plan in force, or another amount
- * than our per-branch price times the units Dodo bills. Nothing to compare
- * for the NPR rail or before Dodo has told us anything.
- *
- * Assumed from Dodo's documentation, unconfirmed against a real account:
- * `recurring_pre_tax_amount` is the whole recurring charge, after quantity.
- */
-export function dodoMismatchOf(comparison: DodoComparison): DodoMismatchReason[] {
-  if (comparison.billingRail !== 'dodo' || comparison.dodoStatus === null) return [];
-  const reasons: DodoMismatchReason[] = [];
-  if (comparison.dodoProductId !== comparison.expectedProductId) reasons.push('plan');
-  const expectedAmount =
-    comparison.expectedUnitPriceMinor === null || comparison.dodoQuantity === null
-      ? null
-      : comparison.expectedUnitPriceMinor * comparison.dodoQuantity;
-  if (expectedAmount === null || comparison.dodoAmountMinor !== expectedAmount) {
-    reasons.push('price');
-  }
-  return reasons;
-}
-
-/**
- * One organisation's subscription, the Dodo mirror and the mismatch warning.
+ * One organisation's subscription, with its plan names.
  *
  * @throws AppError not_found for an unknown organisation
  */
 export async function describeTenantBilling(
   db: AdminTransaction,
   organisationId: string,
-  now: Date,
 ): Promise<AdminTenantBilling> {
   const organisation = await db.organisation.findUnique({
     where: { id: organisationId },
@@ -193,7 +157,6 @@ export async function describeTenantBilling(
     select: {
       planCode: true,
       status: true,
-      billingRail: true,
       effectiveFrom: true,
       nextBillingDate: true,
       pendingPlanCode: true,
@@ -201,46 +164,9 @@ export async function describeTenantBilling(
       customPriceEndsAt: true,
       trialEndsAt: true,
       pilotEndsAt: true,
-      dodoSubscriptionId: true,
-      dodoStatus: true,
-      dodoProductId: true,
-      dodoQuantity: true,
-      dodoAmountMinor: true,
-      dodoCurrency: true,
-      dodoNextBillingDate: true,
-      dodoEventAt: true,
-      dodoLastPaymentStatus: true,
-      dodoLastPaymentAt: true,
     },
   });
-  if (!subscription) {
-    return {
-      organisationId,
-      subscription: null,
-      dodo: null,
-      dodoMismatch: false,
-      dodoMismatchReasons: [],
-    };
-  }
-  const plan = await db.plan.findUnique({
-    where: { code: planInForce(subscription, now) },
-    select: { priceMinorUnits: true, dodoProductId: true },
-  });
-  const customInForce =
-    subscription.customPriceMinorUnits !== null &&
-    (subscription.customPriceEndsAt?.getTime() ?? 0) > now.getTime();
-  const reasons = dodoMismatchOf({
-    billingRail: subscription.billingRail,
-    dodoStatus: subscription.dodoStatus,
-    dodoProductId: subscription.dodoProductId,
-    dodoQuantity: subscription.dodoQuantity,
-    dodoAmountMinor: subscription.dodoAmountMinor,
-    expectedProductId: plan?.dodoProductId ?? null,
-    expectedUnitPriceMinor: customInForce
-      ? subscription.customPriceMinorUnits
-      : (plan?.priceMinorUnits ?? null),
-  });
-  const showDodo = subscription.billingRail === 'dodo';
+  if (!subscription) return { organisationId, subscription: null };
   const names = await planNamesOf(db, subscription);
   return {
     organisationId,
@@ -248,8 +174,7 @@ export async function describeTenantBilling(
       ...names,
       planCode: subscription.planCode,
       status: subscription.status,
-      billingRail: subscription.billingRail,
-      currency: RAIL_CURRENCY[subscription.billingRail],
+      currency: PLATFORM_CURRENCY,
       effectiveFrom: subscription.effectiveFrom.toISOString(),
       nextBillingDate: subscription.nextBillingDate.toISOString(),
       pendingPlanCode: subscription.pendingPlanCode,
@@ -258,21 +183,5 @@ export async function describeTenantBilling(
       trialEndsAt: toIso(subscription.trialEndsAt),
       pilotEndsAt: toIso(subscription.pilotEndsAt),
     },
-    dodo: showDodo
-      ? {
-          subscriptionId: subscription.dodoSubscriptionId,
-          status: subscription.dodoStatus,
-          productId: subscription.dodoProductId,
-          quantity: subscription.dodoQuantity,
-          amountMinor: subscription.dodoAmountMinor,
-          currency: subscription.dodoCurrency,
-          nextBillingDate: toIso(subscription.dodoNextBillingDate),
-          lastEventAt: toIso(subscription.dodoEventAt),
-          lastPaymentStatus: subscription.dodoLastPaymentStatus,
-          lastPaymentAt: toIso(subscription.dodoLastPaymentAt),
-        }
-      : null,
-    dodoMismatch: reasons.length > 0,
-    dodoMismatchReasons: reasons,
   };
 }

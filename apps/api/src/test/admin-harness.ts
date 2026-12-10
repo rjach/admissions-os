@@ -171,7 +171,6 @@ export function tenantBody(label: string, overrides: Record<string, unknown> = {
     organisationName: `Synthetic ${label}`,
     countryCode: 'NP',
     branchName: 'Main branch',
-    billingRail: 'npr',
     planCode: 'np-office-monthly',
     status: 'pilot',
     pilotEndsOn: '2099-01-31',

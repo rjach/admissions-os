@@ -24,7 +24,7 @@ const MIN_PAGE_SIZE = 1;
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
 const PLAN_CODE_PATTERN = /^[a-z0-9-]+$/;
 const ACTION_PATTERN = /^[a-z_]+(\.[a-z_]+)*$/;
-/** `ai.document_extraction`, `billing.dodo`. Lower case, dot-separated. */
+/** `ai.document_reading`, `ai.inbox_assistance`. Lower case, dot-separated. */
 const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)*$/;
 
 /** Why an admin is doing this. Required on every change and kept in the admin audit log. */
@@ -115,7 +115,6 @@ export const StaffChangeResultSchema = z.object({ staffId: z.string() });
 // ---------- Plans ----------
 
 export const PLAN_INTERVALS = ['month', 'year'] as const;
-export const BILLING_RAILS = ['npr', 'dodo'] as const;
 export const SUBSCRIPTION_STATUSES = ['trial', 'pilot', 'active'] as const;
 export const PLAN_CHANGE_KINDS = ['initial', 'plan', 'custom_price', 'pilot_extension'] as const;
 export const PLAN_CHANGE_EFFECTS = ['now', 'next_billing_date'] as const;
@@ -137,8 +136,7 @@ export const PlanListSchema = z.object({ items: z.array(PlanSchema) });
 export const SubscriptionSchema = z.object({
   planCode: z.string(),
   status: z.enum(SUBSCRIPTION_STATUSES),
-  billingRail: z.enum(BILLING_RAILS),
-  /** The currency the rail bills in; custom prices are in it. */
+  /** NPR: we bill only by NPR invoice. Custom prices are in it. */
   currency: z.string(),
   effectiveFrom: z.string(),
   nextBillingDate: z.string(),
@@ -270,7 +268,6 @@ export const CreateTenantBodySchema = z.strictObject({
   organisationName: OrganisationNameSchema,
   countryCode: CountryCodeSchema,
   branchName: OrganisationNameSchema,
-  billingRail: z.enum(BILLING_RAILS),
   planCode: PlanCodeSchema,
   status: z.enum(SUBSCRIPTION_STATUSES),
   /** Required for a trial; ignored otherwise. */

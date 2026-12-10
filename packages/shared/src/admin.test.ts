@@ -12,7 +12,6 @@ const validTenant = {
   organisationName: 'Synthetic Consultancy',
   countryCode: 'NP',
   branchName: 'Main branch',
-  billingRail: 'npr',
   planCode: 'np-office-monthly',
   status: 'pilot',
   pilotEndsOn: '2027-01-31',

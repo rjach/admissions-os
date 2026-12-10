@@ -1,6 +1,4 @@
 import {
-  BillingCheckoutRequestSchema,
-  BillingCheckoutSchema,
   BillingInvoiceDetailSchema,
   BillingInvoicePageSchema,
   BillingOverviewSchema,
@@ -18,39 +16,30 @@ import {
   readBillingOverview,
   type PlanReads,
 } from './billing.service';
-import { readDodoCheckout, requestDodoCheckout } from './checkout.service';
-import type { DodoSetup } from './dodo-setup';
 
 export interface BillingDependencies {
   clock: Clock;
   /** Plans are global: the module gets lookups, never the global client. */
   plans: PlanReads;
-  dodo: DodoSetup;
-  /** The country packs: the VAT figure our invoices use, shown on the NPR rail. */
+  /** The country packs: the VAT figure our invoices use, shown with the next bill. */
   packs: PackLibrary;
 }
 
 /**
  * `/billing`: the organisation's own billing page, for the owner and finance.
- * Reads, plus the owner's request for a Dodo checkout link. A suspended
- * organisation can still read and pay: paying is how it comes back.
+ * Reads only: we bill by hand (NPR invoices paid by bank transfer, recorded
+ * by our finance staff). A suspended organisation can still read it.
  *
  * @returns The routes, for routes.ts
  */
-export function billingRoutes({
-  clock,
-  plans,
-  dodo,
-  packs,
-}: BillingDependencies): RegisteredRoute[] {
+export function billingRoutes({ clock, plans, packs }: BillingDependencies): RegisteredRoute[] {
   return [
     tenantRoute({
       method: 'GET',
       url: '/billing',
       action: 'billing.read',
       output: BillingOverviewSchema,
-      handler: ({ db }) =>
-        readBillingOverview(db, plans, { now: clock(), dodoOn: dodo.mode !== 'off', packs }),
+      handler: ({ db }) => readBillingOverview(db, plans, { now: clock(), packs }),
     }),
     tenantRoute({
       method: 'GET',
@@ -75,28 +64,6 @@ export function billingRoutes({
       input: { params: PlatformInvoiceParamsSchema },
       output: BillingInvoiceDetailSchema,
       handler: ({ db, params }) => readBillingInvoice(db, params.invoiceId),
-    }),
-    tenantRoute({
-      method: 'GET',
-      url: '/billing/checkout',
-      action: 'billing.checkout',
-      output: BillingCheckoutSchema,
-      // A live payment session for the owner's own card; support has no use for it.
-      forbiddenForSupport: true,
-      handler: ({ db }) => readDodoCheckout(db, { setup: dodo, now: clock() }),
-    }),
-    tenantRoute({
-      method: 'POST',
-      url: '/billing/checkout',
-      action: 'billing.checkout',
-      output: BillingCheckoutRequestSchema,
-      allowedWhileSuspended: true,
-      audit: {
-        action: 'billing.checkout_request',
-        resource: (result) => ({ type: 'subscription', id: result.subscriptionId }),
-      },
-      handler: ({ db, actor, requestId }) =>
-        requestDodoCheckout(db, actor, { setup: dodo, now: clock(), requestId }),
     }),
   ];
 }

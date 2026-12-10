@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import type {
-  AdminAuditEvent,
-  CreateTenantBody,
-  FeatureFlag,
-  OrganisationStatus,
-  OrganisationStatusChangeResult,
-  TenantDetail,
-  TenantListQuery,
-  TenantSummary,
+import {
+  PLATFORM_CURRENCY,
+  type AdminAuditEvent,
+  type CreateTenantBody,
+  type FeatureFlag,
+  type OrganisationStatus,
+  type OrganisationStatusChangeResult,
+  type TenantDetail,
+  type TenantListQuery,
+  type TenantSummary,
 } from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { AppError, notFound } from '../../platform/errors';
@@ -18,8 +19,7 @@ import {
   namedSubscriptionPlans,
   planInForce,
   planNamesByCode,
-  RAIL_CURRENCY,
-  requirePlanForRail,
+  requireBillablePlan,
 } from '../admin-billing';
 
 /**
@@ -200,7 +200,6 @@ export async function describeTenant(
         select: {
           planCode: true,
           status: true,
-          billingRail: true,
           effectiveFrom: true,
           nextBillingDate: true,
           pendingPlanCode: true,
@@ -259,7 +258,7 @@ export async function describeTenant(
       ? {
           ...subscription,
           ...namedSubscriptionPlans(planNames, subscription),
-          currency: RAIL_CURRENCY[subscription.billingRail],
+          currency: PLATFORM_CURRENCY,
           effectiveFrom: subscription.effectiveFrom.toISOString(),
           nextBillingDate: subscription.nextBillingDate.toISOString(),
           customPriceEndsAt: toIso(subscription.customPriceEndsAt),
@@ -323,15 +322,15 @@ export interface ProvisioningContext {
  * failure there undoes the organisation.
  *
  * @returns The organisation and the owner's invite link, shown once
- * @throws AppError not_found for an unknown plan; invalid_input for a plan on
- *   the other rail or a missing end date
+ * @throws AppError not_found for an unknown plan; invalid_input for a plan not
+ *   in NPR or a missing end date
  */
 export async function createTenant(
   db: AdminTransaction,
   body: CreateTenantBody,
   context: ProvisioningContext,
 ): Promise<{ organisationId: string; inviteUrl: string }> {
-  const plan = await requirePlanForRail(db, body.planCode, body.billingRail);
+  const plan = await requireBillablePlan(db, body.planCode);
   const endsAt = endDateFor(body, context.now);
   const organisation = await db.organisation.create({
     data: {
@@ -346,7 +345,6 @@ export async function createTenant(
       orgId: organisation.id,
       planCode: plan.code,
       status: body.status,
-      billingRail: body.billingRail,
       effectiveFrom: context.now,
       nextBillingDate: firstBillingDate(context.now, body.status, plan.interval, endsAt),
       ...endsAt,

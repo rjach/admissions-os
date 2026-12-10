@@ -165,11 +165,11 @@ async function planLineFor(
 }
 
 /**
- * Drafts an invoice for an organisation on the NPR rail. Nothing is numbered
+ * Drafts an invoice for an organisation. Nothing is numbered
  * and the organisation sees nothing until it is issued.
  *
  * @throws AppError not_found for the organisation or its subscription;
- *   conflict for the Dodo rail, a plan not in NPR, no open branch, or no VAT rate
+ *   conflict for a plan not in NPR, no open branch, or no VAT rate
  */
 export async function draftPlatformInvoice(
   db: AdminTransaction,
@@ -188,15 +188,11 @@ export async function draftPlatformInvoice(
       planCode: true,
       pendingPlanCode: true,
       nextBillingDate: true,
-      billingRail: true,
       customPriceMinorUnits: true,
       customPriceEndsAt: true,
     },
   });
   if (!subscription) throw notFound('Subscription', { organisationId });
-  if (subscription.billingRail !== 'npr') {
-    throw refuse('This organisation pays through Dodo, not by NPR invoice', 'billing_rail', 'dodo');
-  }
   const vat = platformVatTerms(context.packs);
   const lines: PlatformLineInput[] = [
     ...(body.planLine

@@ -20,7 +20,6 @@ export const EXPORT_EXCLUDED_MODELS: Readonly<Record<string, Kind>> = {
   PlatformInvoice: 'our_billing',
   PlatformPayment: 'our_billing',
   PlatformCreditNote: 'our_billing',
-  BillingEvent: 'our_billing',
   Job: 'work_queue',
   JobSchedule: 'work_queue',
 };

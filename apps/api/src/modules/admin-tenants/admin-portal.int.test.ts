@@ -268,7 +268,7 @@ describe('create tenant and the handoff to the owner', () => {
       owner: { name: 'Synthetic Person', email: tenant.body.ownerEmail, status: 'active' },
       branches: [{ name: 'Main branch' }],
       activeMemberCount: 1,
-      subscription: { planCode: 'np-office-monthly', status: 'pilot', billingRail: 'npr' },
+      subscription: { planCode: 'np-office-monthly', status: 'pilot', currency: 'NPR' },
       planChanges: [{ kind: 'initial', toPlanCode: 'np-office-monthly' }],
       adminActions: [{ action: 'tenant.create', staffId: owner.staffId }],
     });
@@ -324,14 +324,32 @@ describe('create tenant and the handoff to the owner', () => {
     });
   });
 
-  it('refuses a plan priced for the other billing rail', async () => {
+  it('refuses a plan not priced in NPR: we bill only by NPR invoice', async () => {
+    const plan = {
+      code: 'synthetic-usd-monthly',
+      name: 'Synthetic plan in another currency',
+      priceMinorUnits: 100,
+      currency: 'USD',
+      interval: 'month' as const,
+      includedSeats: null,
+      includedFilesPerMonth: null,
+      sourceNote: 'Synthetic, for tests only',
+      active: true,
+    };
+    await db.admin.plan.upsert({
+      where: { code: plan.code },
+      create: plan,
+      update: plan,
+      select: { id: true },
+    });
     const response = await adminPost(
       app,
       '/admin/tenants',
-      tenantBody('wrong-rail', { planCode: 'intl-office-monthly' }),
+      tenantBody('wrong-currency', { planCode: plan.code }),
       owner.cookie,
     );
     expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { message: 'This plan is not priced in NPR' } });
   });
 
   it('refuses a pilot without an end date', async () => {

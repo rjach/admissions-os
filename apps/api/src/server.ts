@@ -25,12 +25,7 @@ import {
   unconfiguredStorage,
 } from './platform/storage/cloudinary-storage';
 import { createAiGatewayDeps } from './modules/ai';
-import {
-  billingJobs,
-  createDodoSetup,
-  createPlanLookup,
-  type PlatformInvoicing,
-} from './modules/billing';
+import type { PlatformInvoicing } from './modules/billing';
 import { complianceJobs, complianceRecurringJobs } from './modules/compliance';
 import { documentJobs } from './modules/documents';
 import { createWhatsAppSetup, messagingJobs } from './modules/messaging';
@@ -117,9 +112,6 @@ async function main(): Promise<void> {
   // WhatsApp: the fake outside production by default; off in production unless set to meta.
   const whatsApp = createWhatsAppSetup(env, fetch);
   logger.info({ whatsAppMode: whatsApp.mode }, 'whatsapp configured');
-  // Dodo: the fake outside production by default; off in production until its keys are set.
-  const dodo = createDodoSetup(env, fetch);
-  logger.info({ dodoMode: dodo.mode }, 'dodo configured');
   // Required in production (config/env.ts); synthetic values elsewhere.
   const invoicing = platformInvoicingFrom(env);
   logger.info({ platformInvoicingApproved: invoicing.approved }, 'our invoicing configured');
@@ -138,11 +130,6 @@ async function main(): Promise<void> {
         ...complianceJobs({ storage, scan, logger }),
         ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
         ...organisationDataJobs({ storage, fieldKey }),
-        ...billingJobs({
-          setup: dodo,
-          findPlan: createPlanLookup(db.global),
-          directory: db.directory,
-        }),
       ]),
       recurring: complianceRecurringJobs,
       logger,
@@ -168,7 +155,7 @@ async function main(): Promise<void> {
     checkPasswordBreached,
     webOrigin: env.WEB_ORIGIN,
     whatsApp,
-    billing: { dodo, invoicing },
+    billing: { invoicing },
     ...(adminAccounts ? { adminAccounts } : {}),
     portal: {
       origin: env.PORTAL_ORIGIN,

@@ -1,4 +1,10 @@
-import type { ChangePlanBody, ExtendPilotBody, Plan, SetCustomPriceBody } from '@aos/shared';
+import {
+  PLATFORM_CURRENCY,
+  type ChangePlanBody,
+  type ExtendPilotBody,
+  type Plan,
+  type SetCustomPriceBody,
+} from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { AppError, notFound } from '../../platform/errors';
 import { dateOnly } from './billing-dates';
@@ -9,11 +15,6 @@ import { dateOnly } from './billing-dates';
  * change row. The admin pipeline adds the admin audit event and the copy in
  * the tenant's own audit log.
  */
-
-/** NPR invoices for Nepal; Dodo bills in US dollars everywhere else (marketing/02-pricing.md). */
-export const RAIL_CURRENCY = { npr: 'NPR', dodo: 'USD' } as const;
-
-export type BillingRail = keyof typeof RAIL_CURRENCY;
 
 export interface PlanChangeOutcome {
   organisationId: string;
@@ -30,7 +31,6 @@ const SUBSCRIPTION_FIELDS = {
   id: true,
   planCode: true,
   status: true,
-  billingRail: true,
   nextBillingDate: true,
   pilotEndsAt: true,
 } as const;
@@ -106,22 +106,22 @@ export async function listPlans(db: AdminTransaction): Promise<{ items: Plan[] }
 }
 
 /**
- * A plan that can be chosen for a subscription on this billing rail.
+ * A plan that can be chosen for a subscription. We bill only by NPR invoice
+ * (founder, 10 December 2026), so a plan priced in another currency cannot be.
  *
- * @throws AppError not_found for an unknown or retired plan; invalid_input for a plan in another currency
+ * @throws AppError not_found for an unknown or retired plan; invalid_input for a plan not in NPR
  */
-export async function requirePlanForRail(
+export async function requireBillablePlan(
   db: AdminTransaction,
   planCode: string,
-  rail: BillingRail,
 ): Promise<{ code: string; interval: 'month' | 'year' }> {
   const plan = await db.plan.findUnique({
     where: { code: planCode },
     select: { code: true, currency: true, interval: true, active: true },
   });
   if (!plan?.active) throw notFound('Plan', { planCode });
-  if (plan.currency !== RAIL_CURRENCY[rail]) {
-    const message = 'This plan is priced for the other billing rail';
+  if (plan.currency !== PLATFORM_CURRENCY) {
+    const message = 'This plan is not priced in NPR';
     throw new AppError('invalid_input', message, {
       issues: [{ path: 'body.planCode', message }],
     });
@@ -155,7 +155,7 @@ export async function changePlan(
   context: ChangeContext,
 ): Promise<PlanChangeOutcome> {
   const subscription = await requireSubscription(db, context.organisationId);
-  const plan = await requirePlanForRail(db, body.planCode, subscription.billingRail);
+  const plan = await requireBillablePlan(db, body.planCode);
   if (plan.code === subscription.planCode) {
     throw new AppError('conflict', 'The organisation is already on this plan');
   }

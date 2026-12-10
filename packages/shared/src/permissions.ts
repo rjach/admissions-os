@@ -203,8 +203,6 @@ export const PERMISSIONS = {
   // Our billing of the organisation (Release 1, area 11): its plan, usage against the plan,
   // plan changes, our invoices, payments and credit notes. Money people only.
   'billing.read': ['owner', 'finance'],
-  // Ask for a Dodo checkout link for the organisation's plan. It commits the organisation to pay.
-  'billing.checkout': ['owner'],
   // Security settings (Release 1, area 11): two-factor (always on), the staff idle timeout and
   // the allowed email domains for invites. They decide who can join and how long sessions last.
   'security_settings.read': ['owner'],

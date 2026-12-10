@@ -1,14 +1,15 @@
-import type {
-  BillingInvoiceDetail,
-  BillingInvoiceSummary,
-  BillingOverview,
-  BillingPageQuery,
-  BillingPlanChange,
+import {
+  PLATFORM_CURRENCY,
+  type BillingInvoiceDetail,
+  type BillingInvoiceSummary,
+  type BillingOverview,
+  type BillingPageQuery,
+  type BillingPlanChange,
 } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 import type { TenantTransaction } from '../../platform/db/database';
 import { notFound } from '../../platform/errors';
-import { planInForce, RAIL_CURRENCY } from '../admin-billing';
+import { planInForce } from '../admin-billing';
 import {
   CREDIT_NOTE_VIEW_FIELDS,
   INVOICE_DETAIL_FIELDS,
@@ -36,7 +37,6 @@ export interface PlanFacts {
   interval: 'month' | 'year';
   includedSeats: number | null;
   includedFilesPerMonth: number | null;
-  dodoProductId: string | null;
 }
 
 export type PlanLookup = (code: string) => Promise<PlanFacts | null>;
@@ -59,26 +59,24 @@ const nameOf = (names: ReadonlyMap<string, string>, code: string | null): string
   code === null ? null : (names.get(code) ?? null);
 
 /**
- * The plan in force, the subscription with its plan names, usage, whether
- * card payment can be asked for, on the NPR rail the VAT rate our invoices
- * use, and on the Dodo rail what Dodo last said.
+ * The plan in force, the subscription with its plan names, usage, and the
+ * VAT rate our invoices use.
  *
  * @param plans - Reads global plans: the one in force, and names by code
- * @param context - `now` decides which plan is in force; `dodoOn` is false while Dodo is off;
- *   `packs` holds the VAT figure, read as our invoices read it
+ * @param context - `now` decides which plan is in force; `packs` holds the VAT figure, read as
+ *   our invoices read it
  * @throws Error when the `np` pack is missing (a deployment fault, caught by the pack test)
  */
 export async function readBillingOverview(
   db: TenantTransaction,
   plans: PlanReads,
-  context: { now: Date; dodoOn: boolean; packs: PackLibrary },
+  context: { now: Date; packs: PackLibrary },
 ): Promise<BillingOverview> {
   const [subscription, activeMembers, openBranches] = await Promise.all([
     db.subscription.findFirst({
       select: {
         planCode: true,
         status: true,
-        billingRail: true,
         effectiveFrom: true,
         nextBillingDate: true,
         pendingPlanCode: true,
@@ -86,9 +84,6 @@ export async function readBillingOverview(
         customPriceEndsAt: true,
         trialEndsAt: true,
         pilotEndsAt: true,
-        dodoStatus: true,
-        dodoNextBillingDate: true,
-        dodoLastPaymentStatus: true,
       },
     }),
     db.membership.count({ where: { status: 'active' } }),
@@ -96,15 +91,7 @@ export async function readBillingOverview(
   ]);
   const usage = { activeMembers, openBranches };
   if (!subscription) {
-    return {
-      plan: null,
-      subscription: null,
-      usage,
-      billingRail: null,
-      cardPaymentAvailable: false,
-      vat: null,
-      dodo: null,
-    };
+    return { plan: null, subscription: null, usage, vat: null };
   }
   const [plan, names] = await Promise.all([
     plans.findPlan(planInForce(subscription, context.now)),
@@ -130,8 +117,7 @@ export async function readBillingOverview(
       planCode: subscription.planCode,
       planName: nameOf(names, subscription.planCode),
       status: subscription.status,
-      billingRail: subscription.billingRail,
-      currency: RAIL_CURRENCY[subscription.billingRail],
+      currency: PLATFORM_CURRENCY,
       effectiveFrom: subscription.effectiveFrom.toISOString(),
       nextBillingDate: subscription.nextBillingDate.toISOString(),
       pendingPlanCode: subscription.pendingPlanCode,
@@ -142,18 +128,7 @@ export async function readBillingOverview(
       pilotEndsAt: toIso(subscription.pilotEndsAt),
     },
     usage,
-    billingRail: subscription.billingRail,
-    cardPaymentAvailable: subscription.billingRail === 'dodo' && context.dodoOn,
-    // Dodo adds its own tax to a card payment; our VAT applies to NPR invoices only.
-    vat: subscription.billingRail === 'npr' ? readPlatformVatRate(context.packs) : null,
-    dodo:
-      subscription.billingRail === 'dodo'
-        ? {
-            status: subscription.dodoStatus,
-            nextBillingDate: toIso(subscription.dodoNextBillingDate),
-            lastPaymentStatus: subscription.dodoLastPaymentStatus,
-          }
-        : null,
+    vat: readPlatformVatRate(context.packs),
   };
 }
 

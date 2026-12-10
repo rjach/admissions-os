@@ -57,7 +57,6 @@ const subscription = {
   planCode: 'np-office-monthly',
   pendingPlanCode: null,
   nextBillingDate: dateOnly('2027-02-01'),
-  billingRail: 'npr',
   customPriceMinorUnits: null,
   customPriceEndsAt: null,
 };
@@ -204,15 +203,6 @@ describe('draftPlatformInvoice', () => {
       vatMinor: 7,
       totalMinor: 57,
     });
-  });
-
-  it('refuses an organisation on the Dodo rail', async () => {
-    const { db, fakes } = fakeDb();
-    fakes.subscription.findFirst.mockResolvedValue({ ...subscription, billingRail: 'dodo' });
-    await expect(draftPlatformInvoice(db, draftBody, draftContext)).rejects.toMatchObject({
-      code: 'conflict',
-    });
-    expect(fakes.platformInvoice.create).not.toHaveBeenCalled();
   });
 
   it('refuses when the pack has no settled VAT rate', async () => {

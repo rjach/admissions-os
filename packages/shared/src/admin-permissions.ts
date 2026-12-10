@@ -22,8 +22,8 @@ export const ADMIN_PERMISSIONS = {
   // A custom price is the platform owner's alone until there is a second approver.
   'plan.custom_price': ['platform_owner'],
   'plan.extend_pilot': ['platform_owner', 'finance'],
-  // Our billing of consultancies (Release 1, area 11): invoices, payments, credit notes, the
-  // Dodo mirror. Billing data is allowed across tenants; no student data is in it.
+  // Our billing of consultancies (Release 1, area 11): invoices, payments, credit notes.
+  // Billing data is allowed across tenants; no student data is in it.
   'billing.read': ['platform_owner', 'finance'],
   // Draft, issue and discard invoices; record bank transfers; mark paid; issue credit notes.
   'billing.manage': ['platform_owner', 'finance'],

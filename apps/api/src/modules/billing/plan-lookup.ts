@@ -21,7 +21,6 @@ export function createPlanLookup(global: Pick<GlobalDb, 'plan'>): PlanLookup {
         interval: true,
         includedSeats: true,
         includedFilesPerMonth: true,
-        dodoProductId: true,
       },
     });
 }

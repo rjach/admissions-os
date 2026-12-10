@@ -70,7 +70,7 @@ const creditNoteCopy = (result: InvoiceChange & { creditNoteId: string }) => ({
 });
 
 /**
- * Our invoices to consultancies (NPR rail), from the admin portal: platform
+ * Our invoices to consultancies (NPR), from the admin portal: platform
  * owner and finance. Every change needs a reason and writes an admin audit
  * event; issuing, payments and credit notes are copied to the tenant's log.
  *
@@ -101,7 +101,7 @@ export function adminInvoiceRoutes(dependencies: AdminInvoiceDependencies): Regi
       action: 'billing.read',
       input: { params: OrganisationParamsSchema },
       output: AdminTenantBillingSchema,
-      handler: ({ db, params }) => describeTenantBilling(db, params.organisationId, clock()),
+      handler: ({ db, params }) => describeTenantBilling(db, params.organisationId),
     }),
     adminRoute({
       method: 'GET',

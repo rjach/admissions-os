@@ -3,8 +3,6 @@ export {
   namedSubscriptionPlans,
   planNamesByCode,
   planNamesOf,
-  RAIL_CURRENCY,
-  requirePlanForRail,
-  type BillingRail,
+  requireBillablePlan,
 } from './admin-billing.service';
 export { dateOnly, firstBillingDate, planInForce } from './billing-dates';

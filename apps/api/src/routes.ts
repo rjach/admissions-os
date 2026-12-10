@@ -14,8 +14,6 @@ import {
   billingRoutes,
   createPlanLookup,
   createPlanNameLookup,
-  dodoWebhookRoutes,
-  type DodoSetup,
   type PlatformInvoicing,
 } from './modules/billing';
 import { complianceRoutes } from './modules/compliance';
@@ -75,18 +73,16 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   portal?: StudentPortalSetup;
   /** WhatsApp (area 9). Absent: off, as in production without WHATSAPP_MODE. */
   whatsApp?: WhatsAppSetup;
-  /** Our billing (area 11). Absent: Dodo off and no seller details, so issuing is refused. */
+  /** Our billing (area 11). Absent: no seller details, so issuing is refused. */
   billing?: BillingSetup;
 }
 
 export interface BillingSetup {
-  dodo: DodoSetup;
   /** How our invoices are issued, from configuration. */
   invoicing: PlatformInvoicing;
 }
 
 const BILLING_OFF: BillingSetup = {
-  dodo: { mode: 'off' },
   invoicing: { approved: false, seller: null, bank: null, paymentDays: 0 },
 };
 
@@ -166,7 +162,6 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
   const supportSessions = createSupportSessions(dependencies);
   const { adminAccounts, clock } = dependencies;
   const fieldKey = deriveFieldKey(dependencies.encryptionKey);
-  const billing = dependencies.billing ?? BILLING_OFF;
   // Plans are global: the module gets lookups, never the global client.
   const plans = {
     findPlan: createPlanLookup(dependencies.db.global),
@@ -218,8 +213,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       portalOrigin: dependencies.portal?.origin,
       ai: dependencies.ai,
     }),
-    ...billingRoutes({ clock, plans, dodo: billing.dodo, packs: dependencies.packs }),
-    ...dodoWebhookRoutes({ setup: billing.dodo, clock }),
+    ...billingRoutes({ clock, plans, packs: dependencies.packs }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),
   ];

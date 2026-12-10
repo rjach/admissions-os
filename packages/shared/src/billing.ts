@@ -1,6 +1,5 @@
 import * as z from 'zod/mini';
 import {
-  BILLING_RAILS,
   PLAN_CHANGE_EFFECTS,
   PLAN_CHANGE_KINDS,
   NamedSubscriptionSchema,
@@ -15,8 +14,8 @@ import { DateOnlySchema } from './records';
 /**
  * Our billing of consultancies (Release 1, area 11; docs/12-platform-admin.md,
  * "Payments (NPR)"): VAT invoices in NPR, bank transfers recorded against
- * them, credit notes, and the Dodo rail's mirror. Not the consultancy's own
- * fees to students, which are `fees.ts`.
+ * them, and credit notes, all by hand from the admin portal. Not the
+ * consultancy's own fees to students, which are `fees.ts`.
  *
  * Money is integer paisa. VAT is integer basis points, rounded half up per
  * line, as on the consultancy's own invoices (`lineVatMinor`).
@@ -34,23 +33,6 @@ export type PlatformPaymentStatus = (typeof PLATFORM_PAYMENT_STATUSES)[number];
 
 export const PLATFORM_SERIES_KINDS = ['invoice', 'credit_note'] as const;
 export type PlatformSeriesKind = (typeof PLATFORM_SERIES_KINDS)[number];
-
-/** Dodo's subscription statuses (docs.dodopayments.com, Get Subscription, read 10 December 2026). */
-export const DODO_SUBSCRIPTION_STATUSES = [
-  'pending',
-  'active',
-  'on_hold',
-  'paused',
-  'cancelled',
-  'failed',
-  'expired',
-  'past_due',
-] as const;
-export type DodoSubscriptionStatus = (typeof DODO_SUBSCRIPTION_STATUSES)[number];
-
-/** Why the plan Dodo bills differs from ours. */
-export const DODO_MISMATCH_REASONS = ['plan', 'price'] as const;
-export type DodoMismatchReason = (typeof DODO_MISMATCH_REASONS)[number];
 
 // ---------- Fiscal years and numbers ----------
 
@@ -487,28 +469,9 @@ export const PlatformVatRateSchema = z.object({
   packVersion: z.string(),
 });
 
-/** What Dodo last told us about the organisation's subscription. */
-export const DodoMirrorSchema = z.object({
-  subscriptionId: z.nullable(z.string()),
-  status: z.nullable(z.enum(DODO_SUBSCRIPTION_STATUSES)),
-  productId: z.nullable(z.string()),
-  quantity: z.nullable(z.number()),
-  amountMinor: z.nullable(z.number()),
-  currency: z.nullable(z.string()),
-  nextBillingDate: z.nullable(z.string()),
-  lastEventAt: z.nullable(z.string()),
-  lastPaymentStatus: z.nullable(z.string()),
-  lastPaymentAt: z.nullable(z.string()),
-});
-
 export const AdminTenantBillingSchema = z.object({
   organisationId: z.string(),
   subscription: z.nullable(NamedSubscriptionSchema),
-  /** Null unless the organisation pays through Dodo and Dodo has told us something. */
-  dodo: z.nullable(DodoMirrorSchema),
-  /** The plan or price Dodo bills differs from ours (docs/12, "Manual plan changes"). */
-  dodoMismatch: z.boolean(),
-  dodoMismatchReasons: z.array(z.enum(DODO_MISMATCH_REASONS)),
 });
 
 // ---------- The organisation's billing page ----------
@@ -535,26 +498,12 @@ export const BillingOverviewSchema = z.object({
     activeMembers: z.number(),
     openBranches: z.number(),
   }),
-  billingRail: z.nullable(z.enum(BILLING_RAILS)),
-  /**
-   * The owner can ask for a card payment page: the organisation pays through
-   * Dodo and Dodo is switched on for Admissions OS. False on the NPR rail.
-   */
-  cardPaymentAvailable: z.boolean(),
   /**
    * The VAT our invoices would add today, from the same pack figure the
-   * invoices use, so the page can show a total. NPR rail only: null on the
-   * Dodo rail (Dodo adds its own tax) and without a subscription. Its
-   * `rateBasisPoints` is null when the pack has no settled rate.
+   * invoices use, so the page can show a total. Null without a subscription.
+   * Its `rateBasisPoints` is null when the pack has no settled rate.
    */
   vat: z.nullable(PlatformVatRateSchema),
-  dodo: z.nullable(
-    z.object({
-      status: z.nullable(z.enum(DODO_SUBSCRIPTION_STATUSES)),
-      nextBillingDate: z.nullable(z.string()),
-      lastPaymentStatus: z.nullable(z.string()),
-    }),
-  ),
 });
 
 /** Every plan change is shown as made by Admissions OS support, never a named person. */
@@ -596,21 +545,6 @@ export const BillingInvoicePageSchema = z.object({
 /** One issued invoice with everything the printable view needs. The web renders it; no PDF. */
 export const BillingInvoiceDetailSchema = z.object(invoiceDetailShape);
 
-export const CHECKOUT_STATES = ['none', 'pending', 'ready', 'failed'] as const;
-
-/** A Dodo checkout link. The web opens `checkoutUrl` as an external link the API returned. */
-export const BillingCheckoutSchema = z.object({
-  state: z.enum(CHECKOUT_STATES),
-  checkoutUrl: z.nullable(z.string()),
-});
-
-/** The answer to asking for a checkout link: the state, and the subscription it is for. */
-export const BillingCheckoutRequestSchema = z.object({
-  state: z.enum(CHECKOUT_STATES),
-  checkoutUrl: z.nullable(z.string()),
-  subscriptionId: z.string(),
-});
-
 export type FiscalYear = z.infer<typeof FiscalYearSchema>;
 export type StartFiscalYearBody = z.infer<typeof StartFiscalYearBodySchema>;
 export type DraftPlatformInvoiceBody = z.infer<typeof DraftPlatformInvoiceBodySchema>;
@@ -627,9 +561,6 @@ export type BillingPlanChange = z.infer<typeof BillingPlanChangeSchema>;
 export type BillingPageQuery = z.infer<typeof BillingPageQuerySchema>;
 export type BillingInvoiceSummary = z.infer<typeof BillingInvoiceSummarySchema>;
 export type BillingInvoiceDetail = z.infer<typeof BillingInvoiceDetailSchema>;
-export type BillingCheckout = z.infer<typeof BillingCheckoutSchema>;
-export type BillingCheckoutRequest = z.infer<typeof BillingCheckoutRequestSchema>;
-export type DodoMirror = z.infer<typeof DodoMirrorSchema>;
 export type PlatformVatRate = z.infer<typeof PlatformVatRateSchema>;
 export type PlatformPayment = z.infer<typeof PlatformPaymentSchema>;
 export type PlatformCreditNote = z.infer<typeof PlatformCreditNoteSchema>;

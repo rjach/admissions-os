@@ -1,16 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import { nextFiscalYearLabel, platformBranchPriceMinor, pricePlatformLines } from '@aos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext } from '../../platform/context';
 import { createDatabase, type Database } from '../../platform/db/database';
-import {
-  createJobRegistry,
-  createJobRunner,
-  DEFAULT_JOB_RUNNER_OPTIONS,
-  systemActor,
-} from '../../platform/jobs';
-import { createLogger } from '../../platform/logger';
+import { systemActor } from '../../platform/jobs';
 import {
   adminPost,
   buildAdminApp,
@@ -20,19 +13,12 @@ import {
 } from '../../test/admin-harness';
 import { acceptAndEnrol, get, TestClock } from '../../test/auth-harness';
 import type { BillingSetup } from '../../routes';
-import { billingJobs } from './billing-jobs';
-import { DODO_ORGANISATION_METADATA_KEY } from './dodo-gateway';
-import { signLikeDodo } from './dodo-signature';
-import { createFakeDodoGateway } from './fake-dodo-gateway';
-import { createPlanLookup } from './plan-lookup';
 
 /**
  * Our billing on a real MongoDB: a fiscal year, invoices issued with numbers
- * in order, payments and credit notes, what each organisation sees of it, and
- * a signed Dodo event reaching the subscription mirror once.
+ * in order, payments and credit notes, and what each organisation sees of it.
  */
 
-const WEBHOOK_KEY = randomBytes(32);
 const SELLER = {
   name: 'Synthetic Seller, not a real invoice',
   panNumber: '000000000',
@@ -71,12 +57,6 @@ beforeAll(async () => {
   db = createDatabase(inject('databaseUrl'));
   clock = new TestClock();
   billing = {
-    dodo: {
-      mode: 'fake',
-      gateway: createFakeDodoGateway(),
-      webhookKey: WEBHOOK_KEY,
-      returnUrl: 'http://localhost:5173/settings/billing',
-    },
     invoicing: { approved: true, seller: SELLER, bank: BANK, paymentDays: 15 },
   };
   app = await buildAdminApp(db, clock, { billing });
@@ -395,149 +375,34 @@ describe('our NPR invoices', () => {
   });
 });
 
-describe('the Dodo rail', () => {
-  const CUSTOMER = 'cus_synthetic_int_000';
+describe('the billing page', () => {
   let tenant: { organisationId: string; cookie: string };
 
   beforeAll(async () => {
-    tenant = await createTenant('billing-dodo', {
-      billingRail: 'dodo',
-      planCode: 'intl-office-monthly',
-    });
-    // As the checkout job does once Dodo has created the customer.
-    await runWithContext({ requestId: 'test', actor: systemActor(tenant.organisationId) }, () =>
-      db.tenant.subscription.updateMany({ data: { dodoCustomerId: CUSTOMER } }),
-    );
+    tenant = await createTenant('billing-page');
   });
 
-  function deliver(eventId: string) {
-    const raw = JSON.stringify({
-      business_id: 'bus_synthetic_000',
-      type: 'subscription.active',
-      timestamp: clock.now().toISOString(),
-      data: {
-        subscription_id: 'sub_synthetic_int_000',
-        status: 'active',
-        product_id: 'pdt_synthetic_000',
-        quantity: 1,
-        recurring_pre_tax_amount: 19_900,
-        currency: 'USD',
-        next_billing_date: '2027-02-10T00:00:00.000Z',
-        customer: {
-          customer_id: CUSTOMER,
-          name: 'Synthetic Consultancy',
-          email: 'owner@synthetic.invalid',
-          metadata: { [DODO_ORGANISATION_METADATA_KEY]: tenant.organisationId },
-        },
-      },
-    });
-    return app.inject({
-      method: 'POST',
-      url: '/api/webhooks/dodo',
-      payload: raw,
-      headers: {
-        'content-type': 'application/json',
-        ...signLikeDodo(raw, WEBHOOK_KEY, eventId, clock.now()),
-      },
-    });
-  }
-
-  const runJobs = () =>
-    createJobRunner(
-      {
-        db,
-        jobs: createJobRegistry(
-          billingJobs({
-            setup: billing.dodo,
-            findPlan: createPlanLookup(db.global),
-            directory: db.directory,
-          }),
-        ),
-        logger: createLogger({ level: 'silent', pretty: false }),
-        reportError: () => Promise.resolve(),
-        clock: clock.now,
-        organisationIds: () => Promise.resolve([tenant.organisationId]),
-      },
-      { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'billing-int-test', concurrency: 1 },
-    ).runDue();
-
-  it('applies a signed event to the subscription mirror once', async () => {
-    const eventId = `evt_synthetic_${randomBytes(6).toString('hex')}`;
-    expect((await deliver(eventId)).statusCode).toBe(200);
-    expect(await runJobs()).toBe(1);
-
-    const overview = await get(app, '/billing', tenant.cookie);
-    expect(overview.json()).toMatchObject({ billingRail: 'dodo', dodo: { status: 'active' } });
+  it('names the plan from the plans collection, as the admin portal does', async () => {
+    const overview = (await get(app, '/billing', tenant.cookie)).json<{
+      plan: { name: string };
+      subscription: { planCode: string; planName: string | null; currency: string };
+    }>();
+    expect(overview.subscription).toMatchObject({ planCode: 'np-office-monthly', currency: 'NPR' });
+    expect(overview.subscription.planName).toBe(overview.plan.name);
     const adminView = await get(
       app,
       `/admin/tenants/${tenant.organisationId}/billing`,
       finance.cookie,
     );
-    // The same display name the organisation's billing page shows, beside the code.
-    const tenantPlanName = overview.json<{ subscription: { planName: string | null } }>()
-      .subscription.planName;
-    expect(tenantPlanName).toEqual(expect.any(String));
-    expect(adminView.json()).toMatchObject({ subscription: { planName: tenantPlanName } });
-    // The draft plan has no Dodo product yet, so the mirror cannot match it.
-    expect(adminView.json()).toMatchObject({
-      dodo: { subscriptionId: 'sub_synthetic_int_000', status: 'active' },
-      dodoMismatch: true,
-      dodoMismatchReasons: ['plan'],
+    expect(adminView.json()).toEqual({
+      organisationId: tenant.organisationId,
+      subscription: expect.objectContaining({ planName: overview.plan.name }) as unknown,
     });
-
-    expect((await deliver(eventId)).statusCode).toBe(200);
-    expect(await runJobs()).toBe(0);
-    const stored = await runWithContext(
-      { requestId: 'test', actor: systemActor(tenant.organisationId) },
-      () => db.tenant.billingEvent.count({ where: { providerEventId: eventId } }),
-    );
-    expect(stored).toBe(1);
   });
 
-  it('applies an event while the organisation is suspended: paying is how it comes back', async () => {
-    const setStatus = (status: 'active' | 'suspended') =>
-      db.global.organisation.update({
-        where: { id: tenant.organisationId },
-        data: { status },
-        select: { id: true },
-      });
-    const eventId = `evt_synthetic_${randomBytes(6).toString('hex')}`;
-    await setStatus('suspended');
-    try {
-      expect((await deliver(eventId)).statusCode).toBe(200);
-      expect(await runJobs()).toBe(1);
-      const applied = await runWithContext(
-        { requestId: 'test', actor: systemActor(tenant.organisationId) },
-        () =>
-          db.tenant.billingEvent.findFirst({
-            where: { providerEventId: eventId },
-            select: { outcome: true },
-          }),
-      );
-      expect(applied?.outcome).toBe('applied');
-    } finally {
-      await setStatus('active');
-    }
-  });
-
-  it('names the plan from the plans collection and offers card payment', async () => {
-    const overview = (await get(app, '/billing', tenant.cookie)).json<{
-      plan: { name: string };
-      subscription: { planCode: string; planName: string | null };
-      cardPaymentAvailable: boolean;
-    }>();
-    expect(overview.subscription.planCode).toBe('intl-office-monthly');
-    expect(overview.subscription.planName).toBe(overview.plan.name);
-    expect(overview.cardPaymentAvailable).toBe(true);
-  });
-
-  it('keeps the subscription mirror from another organisation', async () => {
-    const other = await createTenant('billing-dodo-other');
+  it('shows each organisation only its own subscription', async () => {
+    const other = await createTenant('billing-page-other', { planCode: 'np-growth-monthly' });
     const overview = await get(app, '/billing', other.cookie);
-    expect(overview.json()).toMatchObject({
-      billingRail: 'npr',
-      cardPaymentAvailable: false,
-      dodo: null,
-    });
+    expect(overview.json()).toMatchObject({ subscription: { planCode: 'np-growth-monthly' } });
   });
 });

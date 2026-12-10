@@ -43,8 +43,6 @@ describe('can', () => {
     ['finance', 'billing.read', true],
     ['branch_manager', 'billing.read', false],
     ['counsellor', 'billing.read', false],
-    ['owner', 'billing.checkout', true],
-    ['finance', 'billing.checkout', false],
     ['owner', 'security_settings.read', true],
     ['branch_manager', 'security_settings.read', false],
     ['owner', 'security_settings.update', true],
