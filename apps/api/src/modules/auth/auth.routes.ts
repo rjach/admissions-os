@@ -14,10 +14,12 @@ import {
   SwitchOrganisationResultSchema,
   TwoFactorCodeBodySchema,
   TwoFactorEnrolmentSchema,
+  can,
 } from '@aos/shared';
 import type { StaffAuth } from '../../platform/auth/staff-auth';
 import type { SupportSessions } from '../../platform/auth/support-session';
 import { publicRoute, tenantRoute, type RegisteredRoute } from '../../platform/http/route';
+import { countWaitingSupportRequests } from '../support-access';
 
 export interface AuthDependencies {
   /** Sign-in operations. The routes never get a client that can read a session or a credential. */
@@ -151,7 +153,14 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     url: '/auth/session',
     action: 'session.read',
     output: SessionSchema,
-    handler: ({ actor, requestId }) => auth.describeSession(actor, requestId),
+    handler: async ({ actor, db, requestId }) => {
+      const session = await auth.describeSession(actor, requestId);
+      // Only the person who decides support requests gets the count, so the
+      // session read of every other role costs no extra query. A support
+      // session reads as the owner but never decides, so it is left out.
+      if (actor.kind !== 'member' || !can(actor.role, 'support_access.decide')) return session;
+      return { ...session, waitingSupportRequests: await countWaitingSupportRequests(db) };
+    },
   });
 
   const switchOrganisationRoute = tenantRoute({

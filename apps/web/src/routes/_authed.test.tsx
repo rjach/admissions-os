@@ -56,6 +56,39 @@ describe('the signed-in frame', () => {
     expect(await screen.findByRole('link', { name: 'Team' })).toBeInTheDocument();
   });
 
+  it('shows the owner how many support requests wait, on the Security link', async () => {
+    fakeApi({
+      'GET /auth/session': ok({ ...OWNER_SESSION, waitingSupportRequests: 2 }),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: 'Security, 2 support requests waiting' });
+    expect(within(link).getByText('2')).toBeInTheDocument();
+  });
+
+  it('says one support request waits in the singular', async () => {
+    fakeApi({
+      'GET /auth/session': ok({ ...OWNER_SESSION, waitingSupportRequests: 1 }),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    renderApp('/');
+    expect(
+      await screen.findByRole('link', { name: 'Security, 1 support request waiting' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['none wait', 0],
+    ['the session has no count', undefined],
+  ])('shows the plain Security link when %s', async (_case, waiting) => {
+    fakeApi({
+      'GET /auth/session': ok({ ...OWNER_SESSION, waitingSupportRequests: waiting }),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: 'Security' })).toBeInTheDocument();
+  });
+
   it('hides the team link from a counsellor', async () => {
     fakeApi({
       'GET /auth/session': ok(sessionAs({ role: 'counsellor' })),

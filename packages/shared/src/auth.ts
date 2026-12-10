@@ -60,6 +60,13 @@ export const SessionSchema = z.object({
    * Members never get it.
    */
   support: z.optional(z.object({ accessEndsAt: z.string() })),
+  /**
+   * Present only for a member who decides support requests (the owner): how
+   * many wait for their decision in this organisation. Counted only for them,
+   * so other roles' session reads ask the database nothing more. Never in a
+   * support session.
+   */
+  waitingSupportRequests: z.optional(z.number()),
 });
 
 export const SwitchOrganisationBodySchema = z.strictObject({ organisationId: ObjectIdSchema });

@@ -1,6 +1,7 @@
 import {
   AppearanceDialog,
   AppFrame,
+  Badge,
   CommandMenu,
   ShortcutsDialog,
   Sidebar,
@@ -249,12 +250,44 @@ const SETTINGS: NavItem[] = [
   },
 ];
 
-function NavSection({ label, items }: { label: string; items: NavItem[] }) {
+/** Whole phrases, so each can be translated as one. */
+function waitingSupportText(count: number): string {
+  return count === 1 ? '1 support request waiting' : `${String(count)} support requests waiting`;
+}
+
+/**
+ * The owner's count of support requests waiting for a decision, beside
+ * Security, where they are decided. The number is shown; the words are read
+ * out, so neither colour nor a bare number carries the meaning alone.
+ */
+function navBadges(session: Session): Partial<Record<Place, ReactNode>> {
+  const waiting = session.waitingSupportRequests ?? 0;
+  if (waiting === 0) return {};
+  return {
+    '/settings/security': (
+      <Badge tone="warning">
+        <span aria-hidden="true">{waiting}</span>
+        {/* Read after the label as "Security, 2 support requests waiting". */}
+        <span className="sr-only">, {waitingSupportText(waiting)}</span>
+      </Badge>
+    ),
+  };
+}
+
+function NavSection({
+  label,
+  items,
+  badges = {},
+}: {
+  label: string;
+  items: NavItem[];
+  badges?: Partial<Record<Place, ReactNode>>;
+}) {
   if (items.length === 0) return null;
   return (
     <SidebarSection label={label}>
       {items.map((item) => (
-        <SidebarItem key={item.to} icon={item.icon} label={item.label}>
+        <SidebarItem key={item.to} icon={item.icon} label={item.label} badge={badges[item.to]}>
           <Link to={item.to} />
         </SidebarItem>
       ))}
@@ -329,7 +362,7 @@ export function WebShell({ session, children }: { session: Session; children: Re
           <SidebarContent>
             <NavSection label="Workspace" items={work} />
             <NavSection label="Compliance" items={compliance} />
-            <NavSection label="Settings" items={settings} />
+            <NavSection label="Settings" items={settings} badges={navBadges(session)} />
           </SidebarContent>
           <SidebarFooter>
             <UserMenu

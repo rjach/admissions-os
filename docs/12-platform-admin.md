@@ -113,6 +113,7 @@ As built (Release 1, area 11, 9 December 2026; API only, screens not built):
 - `GET /support-access-requests` lists the requests, with the reason, the length, the state and the owner who decided. It never names the person at Admissions OS who asked.
 - `POST /support-access-requests/:requestId/approve` or `/deny`, only while the request is waiting. Approval starts the clock: access ends after the length asked (`accessEndsAt`). Whether access has run out is worked out from that time, never stored.
 - `POST /support-access-requests/:requestId/end` ends active access at once.
+- `GET /auth/session` gives the owner `waitingSupportRequests`: how many requests wait for their decision in this organisation, counted through the tenant client. Only a member whose role may decide (`support_access.decide`, the owner) gets it; other roles' session reads run no extra query, and a support session (which reads as the owner) never gets it. The staff app shows the count beside Settings, Security, read out as "Security, 1 support request waiting", and reads the session again after each decision. With the sidebar collapsed to icons the count is not shown.
 
 These routes work while the organisation is suspended: an owner can always control who reads their records.
 

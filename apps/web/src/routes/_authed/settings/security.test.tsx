@@ -212,6 +212,22 @@ describe('support access on the security page', () => {
     expect(await screen.findByText('Support access approved')).toBeInTheDocument();
   });
 
+  it('reads the session again after a decision, so the waiting count on Security drops', async () => {
+    const api = fakeApi(routes({ [APPROVE]: DECIDED }));
+    renderApp('/settings/security');
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Approve the request of/ }, FIRST_RENDER_WAIT),
+    );
+    const dialog = within(
+      await screen.findByRole('alertdialog', { name: 'Approve support access?' }),
+    );
+    const sessionReads = api.callsTo('GET /auth/session').length;
+    fireEvent.click(dialog.getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(api.callsTo('GET /auth/session').length).toBeGreaterThan(sessionReads),
+    );
+  });
+
   it('links to the audit log filtered to support’s reads and refusals', async () => {
     fakeApi(routes());
     renderApp('/settings/security');

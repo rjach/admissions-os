@@ -76,6 +76,18 @@ export async function listSupportRequests(
   };
 }
 
+/**
+ * How many requests wait for the owner's decision. Read on the owner's
+ * session only, through the tenant client, so another organisation's
+ * requests are never counted. Uses the `orgId, status, id` index.
+ *
+ * @param db - The tenant client
+ * @returns The number of requests still `requested`
+ */
+export function countWaitingSupportRequests(db: TenantTransaction): Promise<number> {
+  return db.supportAccessRequest.count({ where: { status: 'requested' } });
+}
+
 interface StoredRequest {
   id: string;
   status: SupportAccessStatus;

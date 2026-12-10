@@ -1270,6 +1270,61 @@ describe('GET /auth/session', () => {
     });
   });
 
+  function signedInMember(fake: ReturnType<typeof setUp>) {
+    fake.global.user.findUnique?.mockResolvedValue({
+      id: USER,
+      email: SYNTHETIC.email,
+      membershipOrgIds: [ORG],
+    });
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    fake.global.organisation.findMany?.mockResolvedValue([
+      { id: ORG, name: 'Synthetic A', status: 'active' },
+    ]);
+  }
+
+  it('tells the owner how many support requests wait for their decision', async () => {
+    const fake = setUp();
+    signedInMember(fake);
+    fake.tenant.supportAccessRequest.count?.mockResolvedValue(2);
+    const response = await (
+      await appWith(fake.routes, { ...actor, role: 'owner' }, fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.json()).toMatchObject({ role: 'owner', waitingSupportRequests: 2 });
+    // The tenant scope adds orgId on the real client; support-session.int.test.ts proves it.
+    expect(fake.tenant.supportAccessRequest.count).toHaveBeenCalledWith({
+      where: { status: 'requested' },
+    });
+  });
+
+  it.each(['counsellor', 'finance', 'branch_manager'] as const)(
+    'gives a %s no count and asks the database nothing for it',
+    async (role) => {
+      const fake = setUp();
+      signedInMember(fake);
+      const response = await (
+        await appWith(fake.routes, { ...actor, role }, fake.db)
+      ).inject({ method: 'GET', url: '/api/auth/session' });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).not.toHaveProperty('waitingSupportRequests');
+      expect(fake.tenant.supportAccessRequest.count).not.toHaveBeenCalled();
+    },
+  );
+
+  it('gives a support session, which reads as the owner, no count', async () => {
+    const fake = setUp();
+    fake.global.organisation.findUnique?.mockResolvedValue({
+      id: ORG,
+      name: 'Synthetic A',
+      status: 'active',
+    });
+    const accessEndsAt = new Date(NOW.getTime() + 60 * 60_000);
+    const response = await (
+      await appWith(fake.routes, supportSessionActor(ORG, SUPPORT_REQUEST, accessEndsAt), fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.json()).not.toHaveProperty('waitingSupportRequests');
+    expect(fake.tenant.supportAccessRequest.count).not.toHaveBeenCalled();
+  });
+
   it('says when the active organisation is suspended', async () => {
     const fake = setUp();
     fake.global.user.findUnique?.mockResolvedValue({

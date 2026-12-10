@@ -451,6 +451,26 @@ describe('the owner’s routes across organisations', () => {
   });
 });
 
+describe('the owner’s count of waiting requests', () => {
+  const waitingOf = async (tenant: Tenant) =>
+    (await get(app, '/auth/session', tenant.owner.cookie)).json<{
+      waitingSupportRequests?: number;
+    }>().waitingSupportRequests;
+
+  it('counts only the owner’s own organisation, and drops once decided', async () => {
+    const tenantA = await createTenant(app, clock, 'support-wait-a');
+    const tenantB = await createTenant(app, clock, 'support-wait-b');
+    expect(await waitingOf(tenantA)).toBe(0);
+    const requestId = await askForAccess(tenantA.orgId);
+
+    expect(await waitingOf(tenantA)).toBe(1);
+    expect(await waitingOf(tenantB)).toBe(0);
+
+    expect((await decide(tenantA, requestId, 'deny')).statusCode).toBe(200);
+    expect(await waitingOf(tenantA)).toBe(0);
+  });
+});
+
 describe('asking for access', () => {
   it('allows one open request per organisation', async () => {
     const tenant = await createTenant(app, clock, 'support-one-open');

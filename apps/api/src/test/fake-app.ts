@@ -29,6 +29,8 @@ export function fakeDatabase() {
     branch: fakeModel('count'),
     // The owner's settings: allowed email domains for invites. No profile until a test adds one.
     organisationProfile: fakeModel('findFirst'),
+    // Support requests waiting for the owner, counted on the owner's session read.
+    supportAccessRequest: fakeModel('count'),
     auditEvent: fakeModel('create'),
     $transaction: vi.fn(),
   };

@@ -11,6 +11,7 @@ import { formatDateTime, formatTime } from '@/lib/format';
 import { restrictionMessage } from '@/lib/restricted-errors';
 import { decideSupportRequest, type SupportDecision } from '@/lib/security-actions';
 import { securityKeys, supportRequestsQueryOptions } from '@/lib/security-api';
+import { sessionKeys } from '@/lib/session';
 import { formatDuration, SUPPORT_STATE_LABELS, SUPPORT_STATE_TONES } from '@/lib/security-labels';
 
 const MS_PER_MINUTE = 60_000;
@@ -83,7 +84,11 @@ function DecisionDialog({
     onSuccess: async () => {
       toast.success(DECISION_TOASTS[decision]);
       onClose();
-      await queryClient.invalidateQueries({ queryKey: securityKeys.supportRequests() });
+      // The session carries the owner's waiting count shown beside Security.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: securityKeys.supportRequests() }),
+        queryClient.invalidateQueries({ queryKey: sessionKeys.current() }),
+      ]);
     },
   });
   const text = dialogText(decision, request, openedAt);
