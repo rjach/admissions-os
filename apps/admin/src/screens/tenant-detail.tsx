@@ -3,6 +3,7 @@ import type { TenantDetail } from '@aos/shared';
 import { Link } from '@tanstack/react-router';
 import { CreditCard, Flag } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PlanLabel } from '@/components/plan-label';
 import { SuspendTenantButton } from '@/components/suspend-tenant';
 import { TenantPage } from '@/components/tenant-page';
 import { auditActionLabel } from '@/lib/audit-actions';
@@ -66,10 +67,14 @@ function TenantOverview({ tenant }: { tenant: TenantDetail }) {
           label: 'Plan',
           value: (
             <span className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs">{subscription.planCode}</span>
+              <PlanLabel name={subscription.planName} code={subscription.planCode} />
               {subscription.pendingPlanCode ? (
                 <span className="text-muted-foreground font-normal">
-                  moves to <span className="font-mono text-xs">{subscription.pendingPlanCode}</span>{' '}
+                  moves to{' '}
+                  <PlanLabel
+                    name={subscription.pendingPlanName}
+                    code={subscription.pendingPlanCode}
+                  />{' '}
                   on {formatDate(subscription.nextBillingDate)}
                 </span>
               ) : null}

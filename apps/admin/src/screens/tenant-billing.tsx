@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { FilePlus2, TriangleAlert } from 'lucide-react';
 import { InvoiceList } from '@/components/invoice-list';
 import { LoadMore } from '@/components/load-more';
+import { PlanLabel } from '@/components/plan-label';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { TenantPage } from '@/components/tenant-page';
 import { invoicesQuery, tenantBillingQuery } from '@/lib/billing-api';
@@ -31,7 +32,7 @@ function SubscriptionSection({ billing }: { billing: AdminTenantBilling }) {
         items={[
           {
             label: 'Plan',
-            value: <span className="font-mono text-xs">{subscription.planCode}</span>,
+            value: <PlanLabel name={subscription.planName} code={subscription.planCode} />,
           },
           { label: 'Status', value: label(subscription.status) },
           { label: 'Billing', value: label(subscription.billingRail) },

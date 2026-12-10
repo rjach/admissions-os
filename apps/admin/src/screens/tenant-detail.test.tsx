@@ -40,6 +40,7 @@ describe('tenant detail screen', () => {
     const owner = screen.getByRole('region', { name: 'Owner contact' });
     expect(owner).toHaveTextContent('owner@synthetic.invalid');
     expect(screen.getByRole('region', { name: 'Plan' })).toHaveTextContent('np-office-monthly');
+    expect(screen.getByRole('region', { name: 'Plan' })).toHaveTextContent('Synthetic Office');
     expect(screen.getByRole('region', { name: 'Branches' })).toHaveTextContent('Main branch');
     expect(screen.getByRole('region', { name: 'Plan history' })).toHaveTextContent(
       'Signed pilot agreement',

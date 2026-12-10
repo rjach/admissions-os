@@ -24,6 +24,13 @@ describe('tenant billing tab', () => {
     expect(await screen.findByLabelText('Loading billing')).toBeInTheDocument();
   });
 
+  it('shows the plan’s display name beside its code', async () => {
+    renderApp(path, api);
+    const subscription = await screen.findByRole('region', { name: 'Subscription' });
+    expect(subscription).toHaveTextContent('Synthetic Office');
+    expect(subscription).toHaveTextContent('np-office-monthly');
+  });
+
   it('refuses the tab to support', async () => {
     renderApp(path, { ...api, 'GET /admin/auth/session': { body: supportSession } });
     expect(
