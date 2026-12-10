@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { WebShell } from '@/components/web-shell';
 import { sessionQueryOptions } from '@/lib/session';
@@ -21,7 +22,12 @@ export const Route = createFileRoute('/_authed')({
 });
 
 function AuthedLayout() {
-  const session = Route.useRouteContext({ select: (context) => context.session });
+  const loaded = Route.useRouteContext({ select: (context) => context.session });
+  // The shell follows the session query, not only the copy `beforeLoad` took: a
+  // support decision, a suspension or a role change shows as soon as the session
+  // is read again, without a navigation.
+  const { data: current } = useQuery(sessionQueryOptions);
+  const session = current ?? loaded;
   return (
     <WebShell session={session}>
       <Outlet />

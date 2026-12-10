@@ -228,6 +228,30 @@ describe('support access on the security page', () => {
     );
   });
 
+  it('drops the waiting count beside Security once the request is decided', async () => {
+    const api = fakeApi(
+      routes({ [APPROVE]: DECIDED }, { ...OWNER_SESSION, waitingSupportRequests: 1 }),
+    );
+    renderApp('/settings/security');
+    expect(
+      await screen.findByRole(
+        'link',
+        { name: 'Security, 1 support request waiting' },
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+    api.answer('GET /auth/session', ok({ ...OWNER_SESSION, waitingSupportRequests: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: /^Approve the request of/ }));
+    const dialog = within(
+      await screen.findByRole('alertdialog', { name: 'Approve support access?' }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('link', { name: 'Security' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Security, 1 support request waiting' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('links to the audit log filtered to support’s reads and refusals', async () => {
     fakeApi(routes());
     renderApp('/settings/security');
