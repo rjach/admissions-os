@@ -51,7 +51,8 @@ describe('invoice screen', () => {
     renderApp(path, { ...signedIn, [detailKey]: { body: draftInvoice } });
     await loaded('Draft invoice');
     const lines = screen.getByRole('table', { name: 'Lines on this invoice' });
-    expect(within(lines).getByText('VAT at 13%')).toBeInTheDocument();
+    const totals = screen.getByRole('group', { name: 'Totals' });
+    expect(within(totals).getByText('VAT at 13%')).toBeInTheDocument();
     expect(lines).toHaveTextContent('1,560.00');
   });
 

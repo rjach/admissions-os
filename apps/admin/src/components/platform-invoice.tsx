@@ -51,16 +51,22 @@ function TotalRow({
   strong?: boolean;
 }) {
   return (
-    <tr>
-      <th
-        scope="row"
-        colSpan={4}
-        className={strong ? 'px-3 py-2 text-right text-[13px] font-semibold' : HEAD}
+    <div className="flex items-baseline justify-end gap-6 px-3 py-2">
+      <dt
+        className={
+          strong ? 'text-[13px] font-semibold' : 'text-muted-foreground text-xs font-medium'
+        }
       >
         {label}
-      </th>
-      <td className={strong ? `${CELL} font-semibold` : CELL}>{value}</td>
-    </tr>
+      </dt>
+      <dd
+        className={
+          strong ? 'tabular min-w-28 text-right font-semibold' : 'tabular min-w-28 text-right'
+        }
+      >
+        {value}
+      </dd>
+    </div>
   );
 }
 
@@ -68,54 +74,62 @@ function InvoiceLines({ invoice }: { invoice: AdminPlatformInvoiceDetail }) {
   const money = (minor: number) => formatMoney(minor, invoice.currency);
   const issued = invoice.status === 'issued';
   return (
-    // `relative`: anything absolute inside stays clipped by the scroll strip.
-    <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[32rem] text-[13px]">
-        <caption className="sr-only">Lines on this invoice</caption>
-        <thead className="border-b">
-          <tr>
-            <th scope="col" className={`${HEAD} text-left`}>
-              Description
-            </th>
-            <th scope="col" className={HEAD}>
-              Quantity
-            </th>
-            <th scope="col" className={HEAD}>
-              Unit price
-            </th>
-            <th scope="col" className={HEAD}>
-              VAT
-            </th>
-            <th scope="col" className={HEAD}>
-              Amount
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {invoice.lines.map((line, index) => (
-            <tr key={`${line.description}-${String(index)}`}>
-              <td className="px-3 py-2 break-words">{line.description}</td>
-              <td className={CELL}>{line.quantity}</td>
-              <td className={CELL}>{money(line.unitAmountMinor)}</td>
-              <td className={CELL}>{money(line.vatMinor)}</td>
-              <td className={CELL}>{money(line.amountMinor)}</td>
+    <div className="grid min-w-0">
+      {/* The lines may scroll sideways on a phone; the totals never do, so they sit below.
+          `relative`: anything absolute inside stays clipped by the strip (L-009). */}
+      <div
+        role="region"
+        aria-label="Lines on this invoice"
+        tabIndex={0}
+        className="focus-visible:ring-ring/40 relative overflow-x-auto rounded-md outline-none focus-visible:ring-2"
+      >
+        <table className="w-full min-w-[32rem] text-[13px]">
+          <caption className="sr-only">Lines on this invoice</caption>
+          <thead className="border-b">
+            <tr>
+              <th scope="col" className={`${HEAD} text-left`}>
+                Description
+              </th>
+              <th scope="col" className={HEAD}>
+                Quantity
+              </th>
+              <th scope="col" className={HEAD}>
+                Unit price
+              </th>
+              <th scope="col" className={HEAD}>
+                VAT
+              </th>
+              <th scope="col" className={HEAD}>
+                Amount
+              </th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot className="border-t">
-          <TotalRow label="Subtotal" value={money(invoice.subtotalMinor)} />
-          <TotalRow
-            label={`VAT at ${formatBasisPoints(invoice.vatRateBasisPoints)}`}
-            value={money(invoice.vatMinor)}
-          />
-          <TotalRow label="Total" value={money(invoice.totalMinor)} strong />
-          {issued && invoice.creditedMinor > 0 ? (
-            <TotalRow label="Credit notes" value={money(invoice.creditedMinor)} />
-          ) : null}
-          {issued ? <TotalRow label="Received" value={money(invoice.receivedMinor)} /> : null}
-          {issued ? <TotalRow label="Outstanding" value={money(invoice.outstandingMinor)} /> : null}
-        </tfoot>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {invoice.lines.map((line, index) => (
+              <tr key={`${line.description}-${String(index)}`}>
+                <td className="px-3 py-2 break-words">{line.description}</td>
+                <td className={CELL}>{line.quantity}</td>
+                <td className={CELL}>{money(line.unitAmountMinor)}</td>
+                <td className={CELL}>{money(line.vatMinor)}</td>
+                <td className={CELL}>{money(line.amountMinor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl role="group" aria-label="Totals" className="border-t text-[13px]">
+        <TotalRow label="Subtotal" value={money(invoice.subtotalMinor)} />
+        <TotalRow
+          label={`VAT at ${formatBasisPoints(invoice.vatRateBasisPoints)}`}
+          value={money(invoice.vatMinor)}
+        />
+        <TotalRow label="Total" value={money(invoice.totalMinor)} strong />
+        {issued && invoice.creditedMinor > 0 ? (
+          <TotalRow label="Credit notes" value={money(invoice.creditedMinor)} />
+        ) : null}
+        {issued ? <TotalRow label="Received" value={money(invoice.receivedMinor)} /> : null}
+        {issued ? <TotalRow label="Outstanding" value={money(invoice.outstandingMinor)} /> : null}
+      </dl>
     </div>
   );
 }
