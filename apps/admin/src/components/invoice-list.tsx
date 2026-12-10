@@ -1,4 +1,4 @@
-import { Badge } from '@aos/ui';
+import { Badge, formatIsoDate } from '@aos/ui';
 import type { AdminPlatformInvoiceSummary } from '@aos/shared';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
@@ -35,7 +35,7 @@ export function InvoiceList({
                   {showOrganisation ? `${invoice.organisationName} · ` : ''}
                   {invoice.issuedAt
                     ? `Issued ${formatDate(invoice.issuedAt)}`
-                    : `Period ${invoice.periodStart} to ${invoice.periodEnd}`}
+                    : `Period ${formatIsoDate(invoice.periodStart)} to ${formatIsoDate(invoice.periodEnd)}`}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">

@@ -10,6 +10,12 @@ const api = {
 };
 
 describe('invoices screen', () => {
+  it('gives a draft’s period in the date format the invoice prints', async () => {
+    const draft = { ...issuedInvoiceSummary, status: 'draft', number: null, issuedAt: null };
+    renderApp('/invoices', { ...api, 'GET /admin/platform-invoices': { body: page([draft]) } });
+    expect(await screen.findByText(/Period 1 Dec 2026 to 31 Dec 2026/)).toBeInTheDocument();
+  });
+
   it('shows a skeleton while invoices load', async () => {
     renderApp('/invoices', { ...api, 'GET /admin/platform-invoices': NEVER });
     expect(await screen.findByLabelText('Loading invoices')).toBeInTheDocument();
