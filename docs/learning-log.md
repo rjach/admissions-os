@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-10: Card billing through a merchant of record was dropped; billing is by hand
+- **We believed:** consultancies outside Nepal would pay by card through Dodo Payments as merchant of record, a second billing rail beside NPR invoices (ADR-0005; `docs/12-platform-admin.md`, "Dodo rail"; `research/integrations-research.md`, section 2). It was built against a fake and waited on Dodo's written pre-approval.
+- **We learned:** the founder does not want to approach Dodo: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Every consultancy is billed by hand: our VAT invoice in NPR, a bank transfer recorded by finance, credit notes and plan changes, all from the admin portal. Customers reach us at the support contact the founder gave for the product.
+- **Source of correction:** founder
+- **Changed:** removed the Dodo gateway, fake and client, checkout routes and `billing.checkout`, the Dodo webhook and `signedAccountWebhookRoute`, the two Dodo jobs, the subscription's Dodo mirror, `Plan.dodoProductId`, `BillingEvent`, the billing rail, `DODO_*` configuration, the card payment section of `/settings/billing`, the admin mismatch warning, the USD draft plans and the two Dodo rules in `check-edit.py`. Added `SUPPORT_CONTACT` in `@aos/shared`, shown on the billing page, the suspended banner (owner and finance) and the deletion request. ADR-0005 marked superseded; docs 04, 05, 08, 09, 10, 11, 12, vendors and glossary, the plan, marketing 02 and 07, and a dated note in the research.
+- **Rule going forward:** there is one way to bill: NPR invoices from the admin portal, paid by bank transfer and recorded by a person. Do not add a payment provider, a checkout or a card field without the founder's say-so. A plan must be priced in NPR to be chosen. The support contact lives only in `SUPPORT_CONTACT`; never copy the address or number into other code, and never show it in the student portal.
+
 ### 2026-12-10: Parking every job of a suspended organisation broke the promise that it can export and pay
 - **We believed:** a suspended organisation's jobs could all wait for a restore (`docs/05-architecture-and-stack.md`, "Background jobs"; `docs/12-platform-admin.md`, "Suspension"), and two plan rows accepted that the export and Dodo events would wait.
 - **We learned:** `docs/12-platform-admin.md` promises a suspended tenant can export everything and pay. Opening the routes is not enough when the work they start is a job.
@@ -270,6 +277,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-10: Founder dropped card billing through Dodo; billing is by hand only
+- See the entry of the same date under Entries. We had built a second rail for customers outside Nepal; the founder chose to bill every consultancy by NPR invoice from the admin portal.
 
 ### 2026-12-06: Founder rejected the first UI as full of friction
 - Typed IDs, native controls, a header bar and one-click sign-out are out. See the entry of the same date under Entries and `.claude/skills/ui-craft`.
