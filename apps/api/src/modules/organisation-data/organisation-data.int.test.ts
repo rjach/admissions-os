@@ -225,23 +225,38 @@ describe('an export that fails', () => {
     await requestExport(organisation);
   });
 
-  it('whose job failed without recording it shows as failed and does not block a new export', async () => {
+  it('is failed when its worker died on the last attempt, and a new export is accepted', async () => {
     const organisation = await createTestOrganisation(
       db,
       `org-data-stuck-${Date.now().toString()}`,
     );
     const stuck = await requestExport(organisation);
-    // A worker that died on its last attempt: the runner fails the job, the request is never told.
+    // A worker that died on its last attempt: the runner ends the job when the lease runs out.
     await runWithContext({ requestId: 'test', actor: systemActor(organisation.orgId) }, () =>
       db.tenant.job.updateMany({
         where: { resourceId: stuck, kind: 'organisation.export' },
-        data: { status: 'failed', lastErrorCode: 'lease_expired' },
+        data: {
+          status: 'running',
+          attempts: 3,
+          leaseOwner: 'dead-worker:lease',
+          leaseExpiresAt: new Date(Date.now() - 1_000),
+        },
       }),
     );
+    await session.runJobs(organisation.orgId);
 
+    const stored = await runWithContext(
+      { requestId: 'test', actor: systemActor(organisation.orgId) },
+      () =>
+        db.tenant.organisationDataRequest.findUnique({
+          where: { id: stuck },
+          select: { status: true, failureCode: true },
+        }),
+    );
+    expect(stored).toEqual({ status: 'failed', failureCode: 'lease_expired' });
     expect(await requestStatus(organisation, stuck)).toBe('failed');
-    await requestExport(organisation);
     expect(await auditActions(organisation, stuck)).toContain('organisation.export_failed');
+    await requestExport(organisation);
   });
 });
 

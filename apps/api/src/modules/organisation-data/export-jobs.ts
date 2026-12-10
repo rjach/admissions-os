@@ -1,15 +1,13 @@
-import { ORGANISATION_EXPORT_KEEP_DAYS } from '@aos/shared';
+import { ORGANISATION_EXPORT_KEEP_DAYS, type OrganisationDataRequestStatus } from '@aos/shared';
 import { recordAudit, systemAuditActor } from '../../platform/audit/audit';
-import { TenantContextMissingError } from '../../platform/context';
 import { TenantScopeError } from '../../platform/db/tenant-scope';
 import type { FieldKey } from '../../platform/field-encryption';
-import { AppError } from '../../platform/errors';
 import {
   enqueueJob,
   handleJob,
-  isFinalJobFailure,
   JobError,
   type JobContext,
+  type JobFailureHook,
   type JobPayload,
   type RegisteredJob,
 } from '../../platform/jobs';
@@ -28,8 +26,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60_000;
 const RESOURCE_TYPE = 'organisation_data_request';
-const FAILED_WITHOUT_CODE = 'export_failed';
-const BUILDING_STATUSES = new Set(['requested', 'in_progress']);
+const BUILDING_STATUSES = new Set<OrganisationDataRequestStatus>(['requested', 'in_progress']);
 
 type ExportJobContext = JobContext<JobPayload<'organisationDataRequestId'>>;
 
@@ -40,35 +37,29 @@ export interface OrganisationDataJobDependencies {
 }
 
 /**
- * When the runner will not try again (`isFinalJobFailure`, the runner's own
- * decision), records the request as failed with a plain code, so the owner
- * sees it and can ask again. Failures the runner retries leave it in progress.
- * Tenant guard errors are bugs: nothing is written for them.
+ * Records the request as failed with the job's code when the job fails for
+ * good, in the transaction the runner ends the job in, so the request cannot
+ * stay in progress whatever stopped the job (a failure that is not retried,
+ * the last attempt, or a worker that died). Only an export still building is
+ * changed: one that finished meanwhile stays as it is.
  */
-async function recordFinalFailure(
-  context: ExportJobContext,
-  requestId: string,
-  error: unknown,
-): Promise<void> {
-  if (error instanceof TenantScopeError || error instanceof TenantContextMissingError) return;
-  if (!isFinalJobFailure(error, context.job)) return;
-  const failureCode =
-    error instanceof JobError || error instanceof AppError ? error.code : FAILED_WITHOUT_CODE;
-  await context.db.$transaction(async (transaction) => {
-    await context.holdLeaseIn(transaction);
-    await transaction.organisationDataRequest.update({
-      where: { id: requestId },
-      data: { status: 'failed', failureCode },
-      select: { id: true },
-    });
-    await recordAudit(
-      transaction,
-      systemAuditActor(context.job.orgId, context.enqueuedByUserId),
-      context.requestId,
-      { action: 'organisation.export_failed', resourceType: RESOURCE_TYPE, resourceId: requestId },
-    );
+const recordExportFailed: JobFailureHook<JobPayload<'organisationDataRequestId'>> = async (
+  context,
+  transaction,
+) => {
+  const requestId = context.payload.organisationDataRequestId;
+  const failed = await transaction.organisationDataRequest.updateMany({
+    where: { id: requestId, kind: 'export', status: { in: [...BUILDING_STATUSES] } },
+    data: { status: 'failed', failureCode: context.code },
   });
-}
+  if (failed.count !== 1) return;
+  await recordAudit(
+    transaction,
+    systemAuditActor(context.job.orgId, context.enqueuedByUserId),
+    context.requestId,
+    { action: 'organisation.export_failed', resourceType: RESOURCE_TYPE, resourceId: requestId },
+  );
+};
 
 async function completeWithoutChange(context: ExportJobContext): Promise<void> {
   await context.db.$transaction((transaction) => context.completeIn(transaction));
@@ -78,29 +69,29 @@ async function completeWithoutChange(context: ExportJobContext): Promise<void> {
 export function organisationExportJob(
   dependencies: OrganisationDataJobDependencies,
 ): RegisteredJob {
-  return handleJob(ORGANISATION_EXPORT_JOB, async (context) => {
-    const { db, job, payload } = context;
-    const request = await db.organisationDataRequest.findUnique({
-      where: { id: payload.organisationDataRequestId },
-      select: { id: true, kind: true, status: true, includeSealedValues: true },
-    });
-    if (request?.kind !== 'export') throw new JobError('request_missing', false);
-    // Already built, or failed for good: a repeated job changes nothing.
-    if (!BUILDING_STATUSES.has(request.status)) return completeWithoutChange(context);
-
-    await db.$transaction(async (transaction) => {
-      await context.holdLeaseIn(transaction);
-      await transaction.organisationDataRequest.update({
-        where: { id: request.id },
-        data: { status: 'in_progress' },
-        select: { id: true },
+  return handleJob(
+    ORGANISATION_EXPORT_JOB,
+    async (context) => {
+      const { db, job, payload } = context;
+      const request = await db.organisationDataRequest.findUnique({
+        where: { id: payload.organisationDataRequestId },
+        select: { id: true, kind: true, status: true, includeSealedValues: true },
       });
-    });
+      if (request?.kind !== 'export') throw new JobError('request_missing', false);
+      // Already built, or failed for good: a repeated job changes nothing.
+      if (!BUILDING_STATUSES.has(request.status)) return completeWithoutChange(context);
 
-    const storageKey = exportKeyFor(job.orgId, request.id);
-    let summary;
-    try {
-      summary = await buildOrganisationExport({
+      await db.$transaction(async (transaction) => {
+        await context.holdLeaseIn(transaction);
+        await transaction.organisationDataRequest.update({
+          where: { id: request.id },
+          data: { status: 'in_progress' },
+          select: { id: true },
+        });
+      });
+
+      const storageKey = exportKeyFor(job.orgId, request.id);
+      const summary = await buildOrganisationExport({
         db,
         storage: dependencies.storage,
         orgId: job.orgId,
@@ -112,70 +103,68 @@ export function organisationExportJob(
           ? { sealedValues: { fieldKey: dependencies.fieldKey } }
           : {}),
       });
-    } catch (error) {
-      await recordFinalFailure(context, request.id, error);
-      throw error;
-    }
 
-    const readyAt = context.now();
-    const expiresAt = new Date(readyAt.getTime() + ORGANISATION_EXPORT_KEEP_DAYS * DAY_MS);
-    await db.$transaction(async (transaction) => {
-      await transaction.organisationDataRequest.update({
-        where: { id: request.id },
-        data: {
-          status: 'ready',
-          exportStorageKey: storageKey,
-          exportBytes: summary.bytes,
-          exportReadyAt: readyAt,
-          exportExpiresAt: expiresAt,
-        },
-        select: { id: true },
+      const readyAt = context.now();
+      const expiresAt = new Date(readyAt.getTime() + ORGANISATION_EXPORT_KEEP_DAYS * DAY_MS);
+      await db.$transaction(async (transaction) => {
+        await transaction.organisationDataRequest.update({
+          where: { id: request.id },
+          data: {
+            status: 'ready',
+            exportStorageKey: storageKey,
+            exportBytes: summary.bytes,
+            exportReadyAt: readyAt,
+            exportExpiresAt: expiresAt,
+          },
+          select: { id: true },
+        });
+        await recordAudit(
+          transaction,
+          systemAuditActor(job.orgId, context.enqueuedByUserId),
+          context.requestId,
+          {
+            action: 'organisation.export_ready',
+            resourceType: RESOURCE_TYPE,
+            resourceId: request.id,
+          },
+        );
+        await enqueueJob(
+          transaction,
+          { orgId: job.orgId, userId: null, requestId: context.requestId },
+          ORGANISATION_EXPORT_EXPIRE_JOB,
+          { organisationDataRequestId: request.id },
+          expiresAt,
+        );
+        await context.completeIn(transaction);
       });
-      await recordAudit(
-        transaction,
-        systemAuditActor(job.orgId, context.enqueuedByUserId),
-        context.requestId,
-        {
-          action: 'organisation.export_ready',
-          resourceType: RESOURCE_TYPE,
-          resourceId: request.id,
-        },
-      );
-      await enqueueJob(
-        transaction,
-        { orgId: job.orgId, userId: null, requestId: context.requestId },
-        ORGANISATION_EXPORT_EXPIRE_JOB,
-        { organisationDataRequestId: request.id },
-        expiresAt,
-      );
-      await context.completeIn(transaction);
-    });
-    context.logger.info(
-      {
-        jobId: job.id,
-        orgId: job.orgId,
-        organisationDataRequestId: request.id,
-        bytes: summary.bytes,
-        documentCount: summary.documentCount,
-        sealedValues: request.includeSealedValues === true,
-        unopenedSealedValues: summary.unopenedSealedValues,
-      },
-      'organisation export ready',
-    );
-    if (summary.unopenedSealedValues > 0) {
-      // Listed by record ID in the zip's manifest; here only the count.
-      context.logger.warn(
+      context.logger.info(
         {
           jobId: job.id,
           orgId: job.orgId,
           organisationDataRequestId: request.id,
-          code: 'sealed_values_not_opened',
-          count: summary.unopenedSealedValues,
+          bytes: summary.bytes,
+          documentCount: summary.documentCount,
+          sealedValues: request.includeSealedValues === true,
+          unopenedSealedValues: summary.unopenedSealedValues,
         },
-        'organisation export left sealed values it could not open',
+        'organisation export ready',
       );
-    }
-  });
+      if (summary.unopenedSealedValues > 0) {
+        // Listed by record ID in the zip's manifest; here only the count.
+        context.logger.warn(
+          {
+            jobId: job.id,
+            orgId: job.orgId,
+            organisationDataRequestId: request.id,
+            code: 'sealed_values_not_opened',
+            count: summary.unopenedSealedValues,
+          },
+          'organisation export left sealed values it could not open',
+        );
+      }
+    },
+    { onFailed: recordExportFailed },
+  );
 }
 
 /** @returns The job, for server.ts's job list */

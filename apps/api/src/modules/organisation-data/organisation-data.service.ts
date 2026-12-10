@@ -12,11 +12,11 @@ import {
   type RequestOrganisationDeletionBody,
   type RequestOrganisationExportBody,
 } from '@aos/shared';
-import { recordAudit, systemAuditActor } from '../../platform/audit/audit';
+import { recordAudit } from '../../platform/audit/audit';
 import type { StaffSessionActor } from '../../platform/auth/session';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
-import { enqueueJob, latestJobOn, latestJobsOn } from '../../platform/jobs';
+import { enqueueJob } from '../../platform/jobs';
 import type { DocumentStorage } from '../../platform/storage/storage';
 import { findActorMemberId, loadMemberNames, memberRef } from '../members';
 import { assertIdCursor } from '../students';
@@ -37,8 +37,6 @@ const DELETION_ALREADY_OPEN = 'A deletion request is already open.';
 const EXPORT_NOT_READY = 'This export is not ready, or its 7 days have passed. Ask for a new one.';
 const NOT_WITHDRAWABLE = 'Only an open deletion request can be withdrawn.';
 const NAME_MISMATCH = 'Type the organisation’s name exactly as it is shown';
-/** The code kept on an export whose job failed without saying why. */
-const EXPORT_JOB_FAILED = 'export_failed';
 /** Written beside `organisation.export_request` when the owner includes sealed values. */
 export const SEALED_EXPORT_AUDIT_ACTION = 'organisation.export_sealed_values';
 
@@ -108,7 +106,7 @@ export async function listOrganisationDataRequests(
     take: query.limit + 1,
     select: REQUEST_FIELDS,
   });
-  const page = await withFailedExportJobs(db, rows.slice(0, query.limit));
+  const page = rows.slice(0, query.limit);
   const names = await loadMemberNames(
     db,
     page.map((row) => row.requestedByMemberId),
@@ -129,71 +127,6 @@ export async function listOrganisationDataRequests(
     })),
     nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
   };
-}
-
-function isOpenExport(row: Pick<RequestRow, 'kind' | 'status'>): boolean {
-  return row.kind === 'export' && OPEN_STATUSES.includes(row.status);
-}
-
-/**
- * Shows an open export whose job has failed as failed. The job records its own
- * failure on the request, but a worker that died on its last attempt cannot:
- * the runner then fails the job alone, and the request would read as in
- * progress for ever.
- */
-async function withFailedExportJobs(
-  db: TenantTransaction,
-  rows: RequestRow[],
-): Promise<RequestRow[]> {
-  const openExports = rows.filter(isOpenExport).map((row) => row.id);
-  const jobs = await latestJobsOn(db, ORGANISATION_EXPORT_JOB, openExports);
-  return rows.map((row) => {
-    const job = jobs.get(row.id);
-    if (job?.status !== 'failed') return row;
-    return { ...row, status: 'failed', failureCode: job.lastErrorCode ?? EXPORT_JOB_FAILED };
-  });
-}
-
-/**
- * Records an open export as failed when its job has failed, so it no longer
- * blocks a new one. Audited as the system, as the job itself would have.
- *
- * @returns Whether the export was settled as failed
- */
-async function settleFailedExport(
-  db: TenantTransaction,
-  orgId: string,
-  requestId: string,
-  httpRequestId: string,
-): Promise<boolean> {
-  const job = await latestJobOn(db, ORGANISATION_EXPORT_JOB, requestId);
-  if (job?.status !== 'failed') return false;
-  // Conditional, so an export that finished a moment earlier is never marked failed.
-  const settled = await db.organisationDataRequest.updateMany({
-    where: { id: requestId, kind: 'export', status: { in: OPEN_STATUSES } },
-    data: { status: 'failed', failureCode: job.lastErrorCode ?? EXPORT_JOB_FAILED },
-  });
-  if (settled.count !== 1) return false;
-  await recordAudit(db, systemAuditActor(orgId, null), httpRequestId, {
-    action: 'organisation.export_failed',
-    resourceType: 'organisation_data_request',
-    resourceId: requestId,
-  });
-  return true;
-}
-
-async function assertNoOpenExport(
-  db: TenantTransaction,
-  orgId: string,
-  httpRequestId: string,
-): Promise<void> {
-  const open = await db.organisationDataRequest.findFirst({
-    where: { kind: 'export', status: { in: OPEN_STATUSES } },
-    select: { id: true },
-  });
-  if (!open) return;
-  if (await settleFailedExport(db, orgId, open.id, httpRequestId)) return;
-  throw new AppError('conflict', EXPORT_ALREADY_OPEN, { logContext: { requestId: open.id } });
 }
 
 async function assertNoOpenRequest(
@@ -247,8 +180,7 @@ async function assertOrganisationNameConfirmed(
  * @param actor - The owner
  * @param body - Whether to include sealed values, and the name typed to confirm
  * @throws AppError invalid_input when sealed values are asked for without the right name;
- *   conflict when an export is already being prepared (one whose job failed is recorded
- *   as failed instead, and does not block)
+ *   conflict when an export is already being prepared
  */
 export async function requestOrganisationExport(
   db: TenantTransaction,
@@ -265,7 +197,7 @@ export async function requestOrganisationExport(
       'body.confirmOrganisationName',
     );
   }
-  await assertNoOpenExport(db, actor.orgId, context.httpRequestId);
+  await assertNoOpenRequest(db, 'export', EXPORT_ALREADY_OPEN);
   const memberId = await findActorMemberId(db, actor);
   const created = await db.organisationDataRequest.create({
     data: {

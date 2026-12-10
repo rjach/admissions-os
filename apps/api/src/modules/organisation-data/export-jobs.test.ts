@@ -139,29 +139,7 @@ describe('organisation.export', () => {
     expect(auditActionsOf(fake.tenant)).toEqual([]);
   });
 
-  it('marks the request failed with a plain code on the last attempt, and audits it', async () => {
-    const fake = withRequest({ status: 'in_progress' });
-    const storage = createFakeStorage();
-    storage.exportFailure.failNextStore = true;
-    const { run } = fakeJobRun(
-      organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
-      fake,
-      {
-        payload,
-        now: NOW,
-        attempt: 3,
-      },
-    );
-    await expect(run()).rejects.toThrow();
-    expect(fake.tenant.organisationDataRequest?.update).toHaveBeenLastCalledWith({
-      where: { id: REQUEST },
-      data: { status: 'failed', failureCode: 'export_failed' },
-      select: { id: true },
-    });
-    expect(auditActionsOf(fake.tenant)).toEqual(['organisation.export_failed']);
-  });
-
-  it('marks the request failed on the first attempt when the runner will not retry the error', async () => {
+  it('leaves the request for the runner to fail when the error will not be retried', async () => {
     const fake = withRequest();
     const storage = createFakeStorage();
     storage.storage.storeExport = () =>
@@ -172,8 +150,7 @@ describe('organisation.export', () => {
       { payload, now: NOW, attempt: 1 },
     );
     await expect(run()).rejects.toMatchObject({ code: 'storage_not_configured' });
-    expect(statusWrites(fake)).toEqual(['in_progress', 'failed']);
-    expect(auditActionsOf(fake.tenant)).toEqual(['organisation.export_failed']);
+    expect(statusWrites(fake)).toEqual(['in_progress']);
   });
 
   it('writes nothing for a tenant guard error, which is a bug', async () => {
@@ -186,6 +163,45 @@ describe('organisation.export', () => {
     );
     await expect(run()).rejects.toBeInstanceOf(TenantScopeError);
     expect(statusWrites(fake)).toEqual(['in_progress']);
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+});
+
+describe('organisation.export failing for good', () => {
+  function failWith(fake: ReturnType<typeof flexibleFakeDatabase>, changed: number) {
+    fake.tenant.organisationDataRequest?.updateMany?.mockResolvedValue({ count: changed });
+    const job = organisationExportJob({
+      storage: createFakeStorage().storage,
+      fieldKey: FIELD_KEY,
+    });
+    const { context } = fakeJobRun(job, fake, { payload, now: NOW });
+    return () =>
+      job.onFailed?.(
+        {
+          job: context.job,
+          payload,
+          enqueuedByUserId: JOB_USER,
+          actor: context.actor,
+          requestId: context.requestId,
+          code: 'lease_expired',
+        },
+        fake.tenant as unknown as Parameters<NonNullable<typeof job.onFailed>>[1],
+      );
+  }
+
+  it('marks a request still building as failed with the job’s code, and audits it', async () => {
+    const fake = withRequest({ status: 'in_progress' });
+    await failWith(fake, 1)();
+    expect(fake.tenant.organisationDataRequest?.updateMany).toHaveBeenCalledWith({
+      where: { id: REQUEST, kind: 'export', status: { in: ['requested', 'in_progress'] } },
+      data: { status: 'failed', failureCode: 'lease_expired' },
+    });
+    expect(auditActionsOf(fake.tenant)).toEqual(['organisation.export_failed']);
+  });
+
+  it('leaves a request that is no longer building as it is, unaudited', async () => {
+    const fake = withRequest({ status: 'ready' });
+    await failWith(fake, 0)();
     expect(auditActionsOf(fake.tenant)).toEqual([]);
   });
 });
