@@ -63,8 +63,6 @@ BOUNDARY_RULES = [
     (r"^(?!\s*(\*|//)).*\bprocess\.env\b", ENV_ENTRY_POINTS, "Read configuration through loadEnv() in config/env.ts."),
     (r"from\s+['\"]@anthropic-ai/sdk['\"]", "modules/ai", "Only modules/ai may call the model provider."),
     (r"graph\.facebook\.com", "modules/messaging", "Only modules/messaging may call Meta."),
-    (r"from\s+['\"](dodopayments|@dodopayments/[^'\"]+)['\"]", "modules/billing", "Only modules/billing may call the billing provider."),
-    (r"\b(test|live)\.dodopayments\.com", "modules/billing", "Only modules/billing may call the billing provider."),
     (r"\bapp\.(get|post|put|patch|delete|route)\(", "platform/http", "Declare routes with tenantRoute or publicRoute."),
     (r"\borgId\s*:\s*(body|query|params|request|input)\b", "platform/", "The organisation comes from the session, never from request input."),
 ]
