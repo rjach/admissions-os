@@ -63,6 +63,15 @@ describe('startFiscalYear', () => {
     },
   );
 
+  it('names the one year that can start, in a plain sentence', async () => {
+    const { db } = fakeDb([{ fiscalYearLabel: '2083/84' }]);
+    await expect(
+      startFiscalYear(db, { label: '2085/86', reason: 'Wrong year' }),
+    ).rejects.toMatchObject({
+      message: 'Only 2084/85 can be started: it is the year after 2083/84, the latest one started.',
+    });
+  });
+
   it('refuses a year already started', async () => {
     const { db, fakes } = fakeDb([{ fiscalYearLabel: '2083/84' }]);
     await expect(startFiscalYear(db, { label: '2083/84', reason: 'Again' })).rejects.toMatchObject({

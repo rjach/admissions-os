@@ -89,12 +89,14 @@ describe('fiscal years screen', () => {
     expect(within(dialog).getByLabelText('Fiscal year')).toHaveValue('2084/85');
   });
 
-  it('says only the next year can be started when the API refuses another', async () => {
+  it('shows the API’s sentence under the year when it refuses one, by the code and field', async () => {
     renderApp(path, {
       ...api,
       'POST /admin/fiscal-years': apiError(409, 'conflict', {
-        message: 'Synthetic error',
-        issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }],
+        message:
+          'Only 2084/85 can be started: it is the year after 2083/84, the latest one started.',
+        // Any issue on the field counts: the screen reads the code and the message, not this text.
+        issues: [{ path: 'fiscal_year', message: 'synthetic_reason' }],
       }),
     });
     await screen.findByText(/AOS-CN-2083/);
@@ -103,11 +105,11 @@ describe('fiscal years screen', () => {
     fill('Fiscal year', '2085/86');
     fill('Reason', 'New year began');
     press(/^Start fiscal year$/);
-    expect(
-      await within(dialog).findByText(
-        'Only the year after the latest one can be started: 2084/85.',
-      ),
-    ).toBeInTheDocument();
-    expect(within(dialog).queryByText('Synthetic error')).not.toBeInTheDocument();
+    const field = within(dialog).getByLabelText('Fiscal year');
+    const sentence = await within(dialog).findByText(
+      'Only 2084/85 can be started: it is the year after 2083/84, the latest one started.',
+    );
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(sentence.textContent));
+    expect(within(dialog).getAllByText(/Only 2084\/85 can be started/)).toHaveLength(1);
   });
 });

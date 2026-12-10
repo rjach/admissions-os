@@ -28,6 +28,7 @@ import { useState, type SubmitEvent } from 'react';
 import { FormError, issueFor } from '@/components/form-error';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { ErrorState, NoRecordsState } from '@/components/states';
+import { ApiError } from '@/lib/api-client';
 import { billingChanges, billingKeys, fiscalYearsQuery } from '@/lib/billing-api';
 
 const EXPLANATION =
@@ -72,8 +73,16 @@ export function nextYearAfter(rows: readonly YearRow[]): string | null {
   return latest ? nextFiscalYearLabel(latest) : null;
 }
 
-/** The API's issue when the year asked for is not the one after the latest. */
-const NOT_NEXT_FISCAL_YEAR = 'not_next_fiscal_year';
+/**
+ * The API's refusal of the year typed (already started, or not the next one):
+ * a conflict with an issue on `fiscal_year`. Its message is a plain sentence
+ * naming the year that can start, so it is shown under the field as it is.
+ */
+function fiscalYearRefusal(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'conflict') return undefined;
+  const onYear = error.issues?.some((issue) => issue.path === 'fiscal_year') ?? false;
+  return onYear ? error.message : undefined;
+}
 
 function StartDialog({
   suggestedLabel,
@@ -102,10 +111,7 @@ function StartDialog({
     onClose();
   }
 
-  const notNext = issueFor(start.error, 'fiscal_year') === NOT_NEXT_FISCAL_YEAR;
-  const notNextText = suggestedLabel
-    ? `Only the year after the latest one can be started: ${suggestedLabel}.`
-    : 'Only the year after the latest one can be started.';
+  const refusal = fiscalYearRefusal(start.error);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -132,7 +138,7 @@ function StartDialog({
               (checked && !isFiscalYearLabel(label.trim())
                 ? 'Write it as 2083/84: a year, a slash and the next year’s last two digits'
                 : undefined) ??
-              (notNext ? notNextText : undefined) ??
+              refusal ??
               issueFor(start.error, 'body.label')
             }
           >
@@ -154,7 +160,7 @@ function StartDialog({
             }
             placeholder="For example: new fiscal year began today"
           />
-          {notNext ? null : <FormError error={start.error} />}
+          {refusal ? null : <FormError error={start.error} />}
           <DialogFooter>
             <Button variant="secondary" onClick={close} disabled={start.isPending}>
               Cancel

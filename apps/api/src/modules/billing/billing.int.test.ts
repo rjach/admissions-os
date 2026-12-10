@@ -103,7 +103,11 @@ describe('fiscal years', () => {
     );
     expect(skipped.statusCode).toBe(409);
     expect(skipped.json()).toMatchObject({
-      error: { issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }] },
+      error: {
+        code: 'conflict',
+        message: `Only ${nextFiscalYearLabel(fiscalYear) ?? ''} can be started: it is the year after ${fiscalYear}, the latest one started.`,
+        issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }],
+      },
     });
   });
 });

@@ -69,11 +69,13 @@ function assertNextFiscalYear(latestLabel: string, label: string): void {
   }
   const expected = nextFiscalYearLabel(latestLabel);
   if (label !== expected) {
-    throw new AppError(
-      'conflict',
-      `Only the fiscal year after ${latestLabel} can be started, which is ${expected ?? 'unknown'}`,
-      { issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }] },
-    );
+    // Shown to finance as it is: one sentence naming the year to type instead.
+    const message = expected
+      ? `Only ${expected} can be started: it is the year after ${latestLabel}, the latest one started.`
+      : `Only the year after ${latestLabel}, the latest one started, can be started.`;
+    throw new AppError('conflict', message, {
+      issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }],
+    });
   }
 }
 
