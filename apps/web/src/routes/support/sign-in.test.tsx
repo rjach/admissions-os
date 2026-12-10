@@ -1,6 +1,14 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { apiError, EMPTY_TODAY, fakeApi, ok, RAW_SERVER_MESSAGE, sessionAs } from '@/test/fake-api';
+import {
+  apiError,
+  EMPTY_TODAY,
+  fakeApi,
+  ok,
+  OWNER_SESSION,
+  RAW_SERVER_MESSAGE,
+  sessionAs,
+} from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
 const FIRST_RENDER_WAIT = { timeout: 3000 };
@@ -56,6 +64,7 @@ describe('support sign-in', () => {
     ['unauthenticated', /wrong, already used or expired/],
     ['conflict', /not approved any more, or has ended/],
     ['rate_limited', /Too many attempts/],
+    ['member_session_active', /Sign out of your own account first/],
     ['internal', /Check your connection/],
   ] as const)('says what to do when the code is refused with %s', async (code, sentence) => {
     fakeApi({ [START]: apiError(code) });
@@ -63,6 +72,36 @@ describe('support sign-in', () => {
     await typeCode('ABCD-EFGH-JKMN');
     expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
     expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('asks a member signed in in this browser to sign out first, then offers the code', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(OWNER_SESSION),
+      'POST /auth/sign-out': ok({ next: 'sign_in' }),
+    });
+    renderApp('/support/sign-in');
+    expect(
+      await screen.findByText(/Sign out of your own account first/, {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Support code')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out of your account' }));
+    expect(await screen.findByLabelText('Support code')).toBeInTheDocument();
+    expect(api.callsTo('POST /auth/sign-out')).toHaveLength(1);
+  });
+
+  it('says the support session ended when the app brought the person back', async () => {
+    fakeApi({ 'GET /auth/session': apiError('unauthenticated') });
+    renderApp('/support/sign-in?ended=true');
+    expect(await screen.findByRole('status', {}, FIRST_RENDER_WAIT)).toHaveTextContent(
+      'Your support session has ended.',
+    );
+  });
+
+  it('says nothing about an ended session on an ordinary visit', async () => {
+    fakeApi({ 'GET /auth/session': apiError('unauthenticated') });
+    renderApp('/support/sign-in');
+    await screen.findByLabelText('Support code', {}, FIRST_RENDER_WAIT);
+    expect(screen.queryByText(/has ended/)).not.toBeInTheDocument();
   });
 
   it('is not linked from the ordinary sign-in screen', async () => {
