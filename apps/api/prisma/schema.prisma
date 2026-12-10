@@ -3409,6 +3409,11 @@ enum DeliveryState {
   delivered
   read
   failed
+  /// Queued before the organisation was suspended and not sent. Sent or cancelled by a person
+  /// after the restore (founder, 10 December 2026).
+  held
+  /// A held send a person cancelled. Final.
+  cancelled
 }
 
 /// One WhatsApp message. Retention: text 24 months, then deleted with the metadata kept.
@@ -3458,6 +3463,8 @@ model Message {
   @@unique([orgId, metaMessageId])
   // A conversation's messages, newest first.
   @@index([orgId, conversationId, sentAt, id])
+  // Held sends to send or cancel after a restore.
+  @@index([orgId, deliveryState, id])
   @@map("messages")
 }
 
