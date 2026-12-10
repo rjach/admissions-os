@@ -88,6 +88,17 @@ describe('the support session banner', () => {
     expect(banner.getByText(/Ends at/)).toBeInTheDocument();
   });
 
+  it('says when it ends with the date and 24-hour time, as the support access list does', async () => {
+    fakeApi(today(SUPPORT));
+    renderApp('/today');
+    const banner = within(
+      await screen.findByRole('region', { name: 'Support session' }, FIRST_RENDER_WAIT),
+    );
+    expect(
+      banner.getByText(/Ends at \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}\./),
+    ).toBeInTheDocument();
+  });
+
   it('signs out only after a confirmation, then returns to support sign-in', async () => {
     const api = fakeApi({
       ...today(SUPPORT),

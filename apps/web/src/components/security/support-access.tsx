@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
-import { formatDateTime, formatTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { failureSentence } from '@/lib/restricted-errors';
 import { decideSupportRequest, type SupportDecision } from '@/lib/security-actions';
 import { securityKeys, supportRequestsQueryOptions } from '@/lib/security-api';
@@ -42,7 +42,7 @@ function dialogText(decision: SupportDecision, request: SupportRequest, now: Dat
     const endsAt = new Date(now.getTime() + request.durationMinutes * MS_PER_MINUTE).toISOString();
     return {
       title: 'Approve support access?',
-      description: `Admissions OS support can read your organisation’s records for ${length} from now, until about ${formatTime(endsAt)}. ${WHAT_SUPPORT_SEES} You can end access at any time on this page.`,
+      description: `Admissions OS support can read your organisation’s records for ${length} from now, until about ${formatDateTime(endsAt)}. ${WHAT_SUPPORT_SEES} You can end access at any time on this page.`,
       confirmLabel: 'Approve',
       pendingLabel: 'Approving',
       tone: 'default' as const,

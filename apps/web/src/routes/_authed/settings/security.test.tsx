@@ -196,6 +196,10 @@ describe('support access on the security page', () => {
       await screen.findByRole('alertdialog', { name: 'Approve support access?' }),
     );
     expect(dialog.getByText(/for 1 hour 30 minutes from now/)).toBeInTheDocument();
+    // The same date and 24-hour time the list and the support banner use.
+    expect(
+      dialog.getByText(/until about \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}\./),
+    ).toBeInTheDocument();
     const text = dialog.getByText(/Support will see what you see as owner/);
     expect(text).toHaveTextContent(
       /students, leads, notes, fees, agreements and WhatsApp conversations/,

@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert, Eye, LogOut } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { signOut } from '@/lib/auth-api';
-import { formatDateTime, formatTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { sessionQueryOptions } from '@/lib/session';
 
 /*
@@ -73,11 +73,9 @@ export function SuspendedBanner({ role }: { role: Session['role'] }) {
   );
 }
 
-/** "Ends at 3:40 pm" today; with the date when it ends on another day. */
-function endsAtText(accessEndsAt: string, now: Date): string {
-  const ends = new Date(accessEndsAt);
-  const sameDay = ends.toDateString() === now.toDateString();
-  return `Ends at ${sameDay ? formatTime(accessEndsAt) : formatDateTime(accessEndsAt)}.`;
+/** "Ends at 10 Dec 2026, 15:40.": the format the support access list and approval use. */
+function endsAtText(accessEndsAt: string): string {
+  return `Ends at ${formatDateTime(accessEndsAt)}.`;
 }
 
 /**
@@ -101,7 +99,7 @@ export function SupportBanner({ accessEndsAt }: { accessEndsAt: string }) {
     <Banner label="Support session" tone="primary" icon={<Eye />}>
       <p className="min-w-0 flex-1 basis-64 leading-snug">
         <span className="font-medium">Admissions OS support session. Read only.</span>{' '}
-        {endsAtText(accessEndsAt, new Date())}
+        {endsAtText(accessEndsAt)}
       </p>
       <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
         <LogOut aria-hidden="true" />
