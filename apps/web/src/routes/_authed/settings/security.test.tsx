@@ -179,13 +179,32 @@ describe('support access on the security page', () => {
       await screen.findByRole('alertdialog', { name: 'Approve support access?' }),
     );
     expect(dialog.getByText(/for 1 hour 30 minutes from now/)).toBeInTheDocument();
-    expect(dialog.getByText(/Support can only read/)).toBeInTheDocument();
-    expect(dialog.getByText(/open or download document files, or export/)).toBeInTheDocument();
-    expect(dialog.getByText(/recorded in your audit log/)).toBeInTheDocument();
+    const text = dialog.getByText(/Support will see what you see as owner/);
+    expect(text).toHaveTextContent(
+      /students, leads, notes, fees, agreements and WhatsApp conversations/,
+    );
+    expect(text).toHaveTextContent(
+      /will not see sealed values such as passport numbers, open or download document files, export, or change anything/,
+    );
+    expect(text).toHaveTextContent(
+      /Every page they open, and every page they are refused, is recorded in your audit log/,
+    );
     expect(api.callsTo(APPROVE)).toHaveLength(0);
     fireEvent.click(dialog.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(api.callsTo(APPROVE)[0]?.body).toEqual({}));
     expect(await screen.findByText('Support access approved')).toBeInTheDocument();
+  });
+
+  it('links to the audit log filtered to support’s reads and refusals', async () => {
+    fakeApi(routes());
+    renderApp('/settings/security');
+    expect(
+      await screen.findByRole('link', { name: 'Pages support opened' }, FIRST_RENDER_WAIT),
+    ).toHaveAttribute('href', '/compliance/audit?action=support.read');
+    expect(screen.getByRole('link', { name: 'Pages support was refused' })).toHaveAttribute(
+      'href',
+      '/compliance/audit?action=support.refused',
+    );
   });
 
   it('denies a request after a confirmation', async () => {
@@ -208,6 +227,9 @@ describe('support access on the security page', () => {
     });
     const api = fakeApi(routes({ [REQUESTS]: page([active]), [END]: DECIDED }));
     renderApp('/settings/security');
+    expect(
+      await screen.findByText(/^Support may read until/, {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
     fireEvent.click(
       await screen.findByRole('button', { name: /^End access for the/ }, FIRST_RENDER_WAIT),
     );

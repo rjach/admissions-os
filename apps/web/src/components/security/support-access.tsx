@@ -1,6 +1,7 @@
 import { type SupportRequest } from '@aos/shared';
 import { Badge, Button, ConfirmDialog, FormMessage, ListSkeleton, Section, toast } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
@@ -14,9 +15,9 @@ import { formatDuration, SUPPORT_STATE_LABELS, SUPPORT_STATE_TONES } from '@/lib
 
 const MS_PER_MINUTE = 60_000;
 
-/** What support can and cannot do, said the same way wherever access is decided. */
-const WHAT_SUPPORT_CAN_DO =
-  'Support can only read. They cannot change anything, reveal sealed or sensitive fields such as passport numbers, open or download document files, or export. Every page they open is recorded in your audit log as Admissions OS support.';
+/** What support will and will not see, said the same way wherever access is decided. */
+const WHAT_SUPPORT_SEES =
+  'Support will see what you see as owner: students, leads, notes, fees, agreements and WhatsApp conversations. They will not see sealed values such as passport numbers, open or download document files, export, or change anything. Every page they open, and every page they are refused, is recorded in your audit log.';
 
 function decisionFailureText(error: unknown): string {
   const restriction = restrictionMessage(error);
@@ -39,7 +40,7 @@ function dialogText(decision: SupportDecision, request: SupportRequest, now: Dat
     const endsAt = new Date(now.getTime() + request.durationMinutes * MS_PER_MINUTE).toISOString();
     return {
       title: 'Approve support access?',
-      description: `Admissions OS support can read your organisation’s records for ${length} from now, until about ${formatTime(endsAt)}. ${WHAT_SUPPORT_CAN_DO} You can end access at any time on this page.`,
+      description: `Admissions OS support can read your organisation’s records for ${length} from now, until about ${formatTime(endsAt)}. ${WHAT_SUPPORT_SEES} You can end access at any time on this page.`,
       confirmLabel: 'Approve',
       pendingLabel: 'Approving',
       tone: 'default' as const,
@@ -124,6 +125,30 @@ function stateDetail(request: SupportRequest): string {
   }
 }
 
+/** "Support may read until …" while access is open; otherwise the state's own label. */
+function stateLabel(request: SupportRequest): string {
+  if (request.state === 'active' && request.accessEndsAt) {
+    return `Support may read until ${formatDateTime(request.accessEndsAt)}`;
+  }
+  return SUPPORT_STATE_LABELS[request.state];
+}
+
+const AUDIT_LINK = 'text-primary-ink font-medium underline-offset-4 hover:underline';
+
+/** The audit log filtered to what support opened, or was refused. */
+function SupportAuditLinks() {
+  return (
+    <p className="text-muted-foreground mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <Link to="/compliance/audit" search={{ action: 'support.read' }} className={AUDIT_LINK}>
+        Pages support opened
+      </Link>
+      <Link to="/compliance/audit" search={{ action: 'support.refused' }} className={AUDIT_LINK}>
+        Pages support was refused
+      </Link>
+    </p>
+  );
+}
+
 function SupportRequestRow({
   request,
   canDecide,
@@ -140,7 +165,7 @@ function SupportRequestRow({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm font-medium">Admissions OS support</span>
           <Badge tone={SUPPORT_STATE_TONES[request.state]} dot>
-            {SUPPORT_STATE_LABELS[request.state]}
+            {stateLabel(request)}
           </Badge>
         </p>
         <p className="text-[13px] leading-relaxed break-words whitespace-pre-wrap">
@@ -187,8 +212,15 @@ function SupportRequestRow({
  * approval, and access ends by itself when the time asked for runs out.
  *
  * @param canDecide - False in a support session: support cannot decide its own access
+ * @param canReadAudit - Shows links to the audit log filtered to support's reads and refusals
  */
-export function SupportAccessSection({ canDecide }: { canDecide: boolean }) {
+export function SupportAccessSection({
+  canDecide,
+  canReadAudit,
+}: {
+  canDecide: boolean;
+  canReadAudit: boolean;
+}) {
   const requests = useInfiniteQuery(supportRequestsQueryOptions);
   const [deciding, setDeciding] = useState<{
     request: SupportRequest;
@@ -201,6 +233,7 @@ export function SupportAccessSection({ canDecide }: { canDecide: boolean }) {
       description="Admissions OS support can read your records only when you approve a request, and only for the time asked."
       card={false}
     >
+      {canReadAudit ? <SupportAuditLinks /> : null}
       {requests.isPending ? (
         <ListSkeleton rows={2} label="Loading support requests" />
       ) : requests.isError ? (

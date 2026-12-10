@@ -135,6 +135,7 @@ function SecurityBody({ role, inSupportSession }: { role: Role; inSupportSession
         {can(role, 'support_access.read') ? (
           <SupportAccessSection
             canDecide={can(role, 'support_access.decide') && !inSupportSession}
+            canReadAudit={can(role, 'audit.read')}
           />
         ) : null}
       </div>
