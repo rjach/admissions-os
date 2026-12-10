@@ -81,6 +81,41 @@ describe('/compliance/audit', () => {
     });
   });
 
+  it('names a page support opened by its route and the record IDs in its path', async () => {
+    fakeApi(
+      routes({
+        'GET /audit-events': page([
+          {
+            ...AUDIT_EVENT,
+            action: 'support.read',
+            resourceType: 'route',
+            resourceId: `GET /students/:studentId/notes/:noteId studentId=${STUDENT_ID} noteId=not_an_id`,
+            actorKind: 'platform_support',
+            actorUserId: null,
+            actor: null,
+          },
+        ]),
+      }),
+    );
+    renderApp('/compliance/audit');
+    const list = await screen.findByRole('list', { name: 'Audit events' }, FIRST_RENDER_WAIT);
+    expect(within(list).getByText('Admissions OS support opened this')).toBeInTheDocument();
+    expect(within(list).getByText('GET /students/:studentId/notes/:noteId')).toBeInTheDocument();
+    expect(within(list).getByText(`Records: ${STUDENT_ID}, not an ID`)).toBeInTheDocument();
+    expect(within(list).getByText('Admissions OS support')).toBeInTheDocument();
+  });
+
+  it('offers the support refusals as an action filter', async () => {
+    const refused = 'GET /audit-events?action=support.refused';
+    const api = fakeApi(routes({ [refused]: page([]) }));
+    renderApp('/compliance/audit');
+    await pickFromCombobox(
+      await screen.findByLabelText('Action', {}, FIRST_RENDER_WAIT),
+      /Admissions OS support was refused this/,
+    );
+    await waitFor(() => expect(api.callsTo(refused)).toHaveLength(1));
+  });
+
   it('filters by an action picked from the common ones', async () => {
     const api = fakeApi(routes({ 'GET /audit-events?action=licence.record': page([]) }));
     renderApp('/compliance/audit');
