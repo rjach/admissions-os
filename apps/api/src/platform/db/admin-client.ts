@@ -93,25 +93,12 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
       'planCode',
       'pendingPlanCode',
       'status',
-      'billingRail',
       'effectiveFrom',
       'nextBillingDate',
       'customPriceMinorUnits',
       'customPriceEndsAt',
       'trialEndsAt',
       'pilotEndsAt',
-      // The Dodo mirror, read for the mismatch warning. Written only by the Dodo job.
-      'dodoCustomerId',
-      'dodoSubscriptionId',
-      'dodoStatus',
-      'dodoProductId',
-      'dodoQuantity',
-      'dodoAmountMinor',
-      'dodoCurrency',
-      'dodoNextBillingDate',
-      'dodoEventAt',
-      'dodoLastPaymentStatus',
-      'dodoLastPaymentAt',
     ),
     filterable: fields('id', 'orgId'),
     writable: fields(
@@ -119,7 +106,6 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
       'planCode',
       'pendingPlanCode',
       'status',
-      'billingRail',
       'effectiveFrom',
       'nextBillingDate',
       'customPriceMinorUnits',
@@ -173,7 +159,6 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
       'includedFilesPerMonth',
       'sourceNote',
       'active',
-      'dodoProductId',
     ),
     filterable: fields('code', 'active'),
     writable: fields(
@@ -186,7 +171,6 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
       'includedFilesPerMonth',
       'sourceNote',
       'active',
-      'dodoProductId',
     ),
   },
   // Our invoice and credit note numbers per fiscal year (global). `update` takes the next number
@@ -197,7 +181,7 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
     filterable: fields('id', 'kind', 'fiscalYearLabel', 'current'),
     writable: fields('kind', 'fiscalYearLabel', 'nextNumber', 'current'),
   },
-  // Our invoices to consultancies (NPR rail): billing data, allowed across tenants. No delete:
+  // Our invoices to consultancies (NPR): billing data, allowed across tenants. No delete:
   // a draft is discarded, an issued invoice is corrected by a credit note.
   PlatformInvoice: {
     operations: ops('findUnique', 'findMany', 'create', 'update'),

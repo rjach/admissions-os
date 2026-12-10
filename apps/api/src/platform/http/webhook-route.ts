@@ -20,10 +20,6 @@ import { parseInput, type RegisteredRoute } from './route';
  * and the handler must still check that what the event names belongs to the
  * organisation. The path is the vendor's per-organisation callback URL.
  *
- * A vendor with one endpoint for every organisation (billing) uses
- * signedAccountWebhookRoute instead: the same order, with the organisation read
- * from the signed body after the signature check.
- *
  * Webhook routes live under /webhooks/ and nothing else may: buildApp refuses
  * at start-up a /webhooks/ route not declared here, and a webhook route
  * elsewhere. Because the signature is the proof of origin, buildApp does not
@@ -89,31 +85,6 @@ interface SignedWebhookDefinition<TOutput> {
   handler: (context: SignedWebhookContext) => Promise<TOutput>;
 }
 
-/** What a signed account webhook's handler gets: the same, plus the request's headers. */
-export interface SignedAccountWebhookContext extends SignedWebhookContext {
-  /** Reads one request header by its lower-case name, for the vendor's delivery ID. */
-  header: (name: string) => string | undefined;
-}
-
-interface SignedAccountWebhookDefinition<TOutput> {
-  /** Must start with /webhooks/ and must not name `:organisationId`. */
-  url: string;
-  bodyLimitBytes: number;
-  rateLimit: RouteRateLimit;
-  /** As for signedWebhookRoute: the vendor's signature on the raw bytes, in constant time. */
-  verifySignature: (rawBody: Buffer, header: (name: string) => string | undefined) => boolean;
-  /**
-   * The organisation the signed body names: an ID we gave the vendor ourselves. Called only
-   * after the signature is checked. Says where to look, never who may act: the handler must
-   * still match what the event names against the organisation's own records.
-   */
-  organisationIn: (rawBody: Buffer) => string | null;
-  output: Schema<TOutput>;
-  /** The answer to a signed request that names no organisation we know. */
-  dropped: TOutput;
-  handler: (context: SignedAccountWebhookContext) => Promise<TOutput>;
-}
-
 interface WebhookHandshakeDefinition<TQuery, TOutput> {
   /** Must start with /webhooks/. */
   url: string;
@@ -134,57 +105,6 @@ function organisationIn(params: unknown): string | null {
   if (typeof params !== 'object' || params === null) return null;
   const value: unknown = (params as Record<string, unknown>)[WEBHOOK_ORGANISATION_PARAM];
   return typeof value === 'string' && OBJECT_ID_PATTERN.test(value) ? value : null;
-}
-
-function asOrganisationId(value: string | null): string | null {
-  return value !== null && OBJECT_ID_PATTERN.test(value) ? value : null;
-}
-
-interface RawBodyRoute {
-  url: string;
-  bodyLimitBytes: number;
-  rateLimit: RouteRateLimit;
-  verifySignature: (rawBody: Buffer, header: (name: string) => string | undefined) => boolean;
-}
-
-/**
- * Registers a POST that keeps the body as raw bytes and refuses a bad signature before
- * anything else runs. `afterSignature` gets the bytes only once the signature is good.
- */
-function registerSignedRawBodyRoute(
-  app: Parameters<RegisteredRoute>[0],
-  definition: RawBodyRoute,
-  afterSignature: (request: FastifyRequest, rawBody: Buffer) => Promise<unknown>,
-): void {
-  // Its own plugin scope, so the raw-body parser below applies to this route alone.
-  void app.register((scoped, _options, done) => {
-    // The signature covers the exact bytes, so the body is kept as received and never
-    // parsed here. The cap stops reading at the limit.
-    scoped.removeAllContentTypeParsers();
-    scoped.addContentTypeParser(
-      '*',
-      { parseAs: 'buffer', bodyLimit: definition.bodyLimitBytes },
-      (_request, body, parsed) => {
-        parsed(null, body);
-      },
-    );
-    scoped.route({
-      method: 'POST',
-      url: definition.url,
-      bodyLimit: definition.bodyLimitBytes,
-      config: { aosWebhook: true, rateLimit: definition.rateLimit },
-      handler: async (request) => {
-        const rawBody = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
-        if (!definition.verifySignature(rawBody, headerReader(request))) {
-          throw new AppError('unauthenticated', 'The request signature is not valid', {
-            logContext: { reason: 'webhook_signature_invalid' },
-          });
-        }
-        return afterSignature(request, rawBody);
-      },
-    });
-    done();
-  });
 }
 
 function headerReader(request: FastifyRequest): (name: string) => string | undefined {
@@ -214,85 +134,57 @@ export function signedWebhookRoute<TOutput>(
   }
 
   return (app, { db }) => {
-    registerSignedRawBodyRoute(app, definition, async (request, rawBody) => {
-      const orgId = organisationIn(request.params);
-      const organisation = orgId
-        ? await db.directory.organisation.findUnique({
-            where: { id: orgId },
-            select: { id: true },
-          })
-        : null;
-      if (!organisation) {
-        request.log.warn({ code: 'webhook_unknown_organisation' }, 'webhook dropped');
-        return parse(definition.output, definition.dropped);
-      }
-      const actor = systemActor(organisation.id);
-      const output = await runWithContext({ requestId: request.id, actor }, () =>
-        db.tenant.$transaction((transaction) =>
-          definition.handler({
-            rawBody,
-            actor,
-            db: transaction,
-            requestId: request.id,
-            log: request.log,
-          }),
-        ),
+    // Its own plugin scope, so the raw-body parser below applies to this route alone.
+    void app.register((scoped, _options, done) => {
+      // The signature covers the exact bytes, so the body is kept as received and never
+      // parsed here. The cap stops reading at the limit.
+      scoped.removeAllContentTypeParsers();
+      scoped.addContentTypeParser(
+        '*',
+        { parseAs: 'buffer', bodyLimit: definition.bodyLimitBytes },
+        (_request, body, parsed) => {
+          parsed(null, body);
+        },
       );
-      return parse(definition.output, output);
-    });
-  };
-}
-
-/**
- * Declares a webhook a vendor signs, for events about an organisation's account with us
- * (billing). A vendor such as a payment provider has one endpoint for every organisation, so
- * the organisation is not in the path: it is an ID we gave the vendor, which the vendor sends
- * back in the signed body. Only a correct signature gets as far as reading it.
- *
- * As with signedWebhookRoute, a suspended organisation's events are run: a suspended
- * organisation must still be able to pay (docs/12-platform-admin.md, "Suspension").
- *
- * @param definition - Path, body cap, signature check, where the body names the organisation, output and handler
- * @returns The route, for the module's route list
- * @throws Error at start-up for a path outside /webhooks/ or one that names :organisationId
- */
-export function signedAccountWebhookRoute<TOutput>(
-  definition: SignedAccountWebhookDefinition<TOutput>,
-): RegisteredRoute {
-  assertWebhookPath('POST', definition.url);
-  if (definition.url.includes(`:${WEBHOOK_ORGANISATION_PARAM}`)) {
-    throw new Error(
-      `Webhook route ${definition.url} names the organisation in the signed body, not the path.`,
-    );
-  }
-
-  return (app, { db }) => {
-    registerSignedRawBodyRoute(app, definition, async (request, rawBody) => {
-      const orgId = asOrganisationId(definition.organisationIn(rawBody));
-      const organisation = orgId
-        ? await db.directory.organisation.findUnique({
-            where: { id: orgId },
-            select: { id: true, status: true },
-          })
-        : null;
-      if (!organisation) {
-        request.log.warn({ code: 'webhook_unknown_organisation' }, 'webhook dropped');
-        return parse(definition.output, definition.dropped);
-      }
-      const actor = systemActor(organisation.id);
-      const output = await runWithContext({ requestId: request.id, actor }, () =>
-        db.tenant.$transaction((transaction) =>
-          definition.handler({
-            rawBody,
-            actor,
-            db: transaction,
-            requestId: request.id,
-            log: request.log,
-            header: headerReader(request),
-          }),
-        ),
-      );
-      return parse(definition.output, output);
+      scoped.route({
+        method: 'POST',
+        url: definition.url,
+        bodyLimit: definition.bodyLimitBytes,
+        config: { aosWebhook: true, rateLimit: definition.rateLimit },
+        handler: async (request) => {
+          const rawBody = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+          if (!definition.verifySignature(rawBody, headerReader(request))) {
+            throw new AppError('unauthenticated', 'The request signature is not valid', {
+              logContext: { reason: 'webhook_signature_invalid' },
+            });
+          }
+          const orgId = organisationIn(request.params);
+          const organisation = orgId
+            ? await db.directory.organisation.findUnique({
+                where: { id: orgId },
+                select: { id: true },
+              })
+            : null;
+          if (!organisation) {
+            request.log.warn({ code: 'webhook_unknown_organisation' }, 'webhook dropped');
+            return parse(definition.output, definition.dropped);
+          }
+          const actor = systemActor(organisation.id);
+          const output = await runWithContext({ requestId: request.id, actor }, () =>
+            db.tenant.$transaction((transaction) =>
+              definition.handler({
+                rawBody,
+                actor,
+                db: transaction,
+                requestId: request.id,
+                log: request.log,
+              }),
+            ),
+          );
+          return parse(definition.output, output);
+        },
+      });
+      done();
     });
   };
 }

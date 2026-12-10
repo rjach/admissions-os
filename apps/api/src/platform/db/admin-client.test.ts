@@ -540,7 +540,6 @@ describe('our billing on the admin client', () => {
     ['PlatformCreditNote', 'delete'],
     ['PlatformInvoiceSeries', 'delete'],
     ['OrganisationProfile', 'update'],
-    ['BillingEvent', 'findMany'],
   ])('refuses %s.%s', (model, operation) => {
     expect(() => assertAdminCall(model, operation, { select: { id: true } })).toThrow(
       TenantScopeError,
@@ -564,16 +563,6 @@ describe('our billing on the admin client', () => {
         select: { paymentInstructions: true },
       }),
     ).toThrow('the select names paymentInstructions');
-  });
-
-  it('refuses writing the Dodo mirror from an admin route', () => {
-    expect(() =>
-      assertAdminCall('Subscription', 'update', {
-        where: { id: 's' },
-        data: { dodoStatus: 'active' },
-        select: { id: true },
-      }),
-    ).toThrow('the data names dodoStatus');
   });
 });
 
