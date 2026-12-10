@@ -3,6 +3,7 @@ import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import '@fontsource-variable/caveat';
 import '@fontsource-variable/geist-mono';
 import './globals.css';
+import './home.css';
 import { type Metadata, type Viewport } from 'next';
 import { connection } from 'next/server';
 import { type ReactNode } from 'react';
