@@ -148,6 +148,20 @@ describe('WhatsApp deliveries', () => {
     );
   });
 
+  it('does not store or queue an exact replay of a signed delivery', async () => {
+    const context = setUp();
+    context.fake.tenant.channelAccount?.findMany?.mockResolvedValue([
+      { id: CHANNEL, phoneNumberId: SYNTHETIC_NUMBER_ID },
+    ]);
+    context.fake.tenant.whatsAppWebhookEvent?.findUnique?.mockResolvedValue({ id: EVENT });
+
+    const response = await deliver(context, delivery);
+
+    expect(response.statusCode).toBe(200);
+    expect(context.fake.tenant.whatsAppWebhookEvent?.create).not.toHaveBeenCalled();
+    expect(context.fake.tenant.job?.create).not.toHaveBeenCalled();
+  });
+
   it('answers 200 and stores nothing for a number not connected here', async () => {
     const context = setUp();
     const response = await deliver(context, delivery);

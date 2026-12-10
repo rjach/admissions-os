@@ -246,7 +246,7 @@ describe('the webhook', () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it('creates a WhatsApp lead and a conversation for a new number, and stores a replay once', async () => {
+  it('creates a WhatsApp lead and conversation once when Meta replays a delivery', async () => {
     const waId = syntheticWaId();
     const body = syntheticDelivery({
       phoneNumberId: numberA.phoneNumberId,
@@ -258,7 +258,7 @@ describe('the webhook', () => {
     });
     expect((await deliver(orgA.orgId, body)).statusCode).toBe(200);
     expect((await deliver(orgA.orgId, body)).statusCode).toBe(200);
-    expect(await session.runJobs(orgA.orgId)).toBe(2);
+    expect(await session.runJobs(orgA.orgId)).toBe(1);
     expect(session.jobFaults).toEqual([]);
 
     const conversation = await asOrg(orgA, () =>
@@ -289,6 +289,7 @@ describe('the webhook', () => {
         select: { batchSealed: true },
       }),
     );
+    expect(events).toHaveLength(1);
     expect(events.every((event) => event.batchSealed === null)).toBe(true);
   });
 
