@@ -113,6 +113,18 @@ async function requireIssued(db: AdminTransaction, invoiceId: string) {
 
 const OPEN_BRANCH = { OR: [{ closedAt: { isSet: false } }, { closedAt: null }] };
 
+/** Dates as the invoice prints them, "1 Jan 2027", the same as its date and period. */
+const PRINTED_DATE = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function printedDate(isoDate: string): string {
+  return PRINTED_DATE.format(dateOnly(isoDate));
+}
+
 /**
  * The plan line: the plan in force, at its per-branch price (or the custom
  * price, while it lasts), for each open branch.
@@ -139,7 +151,8 @@ async function planLineFor(
     where: { orgId: context.organisationId, ...OPEN_BRANCH },
   });
   if (openBranches === 0) throw refuse('The organisation has no open branch', 'plan', 'no_branch');
-  const description = `${plan.name}, per branch, ${context.periodStart} to ${context.periodEnd}`;
+  const period = `${printedDate(context.periodStart)} to ${printedDate(context.periodEnd)}`;
+  const description = `${plan.name}, per branch, ${period}`;
   return {
     description: description.slice(0, DESCRIPTION_MAX_LENGTH),
     quantity: openBranches,

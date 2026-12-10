@@ -150,6 +150,13 @@ describe('draftPlatformInvoice', () => {
     });
   });
 
+  it('prints the period on the plan line in the invoice’s date format', async () => {
+    const { db, fakes } = fakeDb();
+    await draftPlatformInvoice(db, draftBody, draftContext);
+    const lines = firstCallData(fakes.platformInvoice.create).lines as { description: string }[];
+    expect(lines[0]?.description).toMatch(/, per branch, 1 Jan 2027 to 31 Jan 2027$/);
+  });
+
   it('records the np pack version the VAT came from', async () => {
     const { db, fakes } = fakeDb();
     await draftPlatformInvoice(db, draftBody, draftContext);
