@@ -28,12 +28,24 @@ const HELD = message({
   sentBy: { id: '00000000000000000000f701', name: 'Synthetic Counsellor' },
 });
 
+/** A held item names the contact exactly as the conversation does. */
+function heldItem(contact: Partial<Pick<typeof CONVERSATION, 'link' | 'profileName'>> = {}) {
+  return {
+    conversationId: CONVERSATION_ID,
+    contactPhone: CONVERSATION.contactPhone,
+    profileName: CONVERSATION.profileName,
+    link: CONVERSATION.link,
+    ...contact,
+    message: HELD,
+  };
+}
+
 function routes(overrides: Record<string, unknown> = {}) {
   return {
     'GET /auth/session': ok(OWNER_SESSION),
     ...LOOKUPS,
     [DEFAULT_LIST]: page([CONVERSATION_ROW]),
-    [HELD_LIST]: page([{ conversationId: CONVERSATION_ID, message: HELD }]),
+    [HELD_LIST]: page([heldItem()]),
     [`GET ${CONVERSATION_PATH}`]: ok(CONVERSATION),
     [MESSAGES]: page([HELD]),
     [`GET ${CONVERSATION_PATH}/notes`]: page([]),
@@ -62,6 +74,24 @@ describe('held messages in the inbox', () => {
       'href',
       expect.stringContaining(THREAD),
     );
+  });
+
+  it('names the contact as the inbox does: the linked student first', async () => {
+    fakeApi(routes());
+    renderApp('/inbox');
+    const notice = await screen.findByRole('region', { name: 'Held messages' }, FIRST_RENDER_WAIT);
+    expect(within(notice).getByText('Synthetic Student')).toBeInTheDocument();
+    expect(within(notice).queryByText('Synthetic Contact')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the WhatsApp name without a link', { link: null }, 'Synthetic Contact'],
+    ['the number without a link or a name', { link: null, profileName: null }, '+0000000000001'],
+  ])('falls back to %s', async (_case, contact, shown) => {
+    fakeApi(routes({ [HELD_LIST]: page([heldItem(contact)]) }));
+    renderApp('/inbox');
+    const notice = await screen.findByRole('region', { name: 'Held messages' }, FIRST_RENDER_WAIT);
+    expect(within(notice).getByText(shown)).toBeInTheDocument();
   });
 
   it('shows nothing when no message is held', async () => {

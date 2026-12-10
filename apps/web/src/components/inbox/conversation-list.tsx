@@ -1,4 +1,4 @@
-import { SearchTextSchema, type ConversationListItem } from '@aos/shared';
+import { SearchTextSchema, type ConversationContact, type ConversationListItem } from '@aos/shared';
 import { Badge, Button, cn, SegmentedControl } from '@aos/ui';
 import {
   useInfiniteQuery,
@@ -37,7 +37,7 @@ type ConversationPages = UseInfiniteQueryResult<
 >;
 
 /** Who the contact is, as best we know: the linked record's name, else their WhatsApp name, else the number. */
-export function contactNameOf(conversation: ConversationListItem): string {
+export function contactNameOf(conversation: ConversationContact): string {
   return conversation.link?.name ?? conversation.profileName ?? conversation.contactPhone;
 }
 

@@ -1324,6 +1324,18 @@ describe('held sends', () => {
     };
   }
 
+  /** A conversation as the held list reads it: only what names the contact. */
+  function heldConversation(overrides: Record<string, unknown> = {}) {
+    return {
+      id: RECORD,
+      contactPhone: SYNTHETIC.phone,
+      profileName: SYNTHETIC.studentName,
+      leadId: null,
+      studentId: null,
+      ...overrides,
+    };
+  }
+
   function withHeld(
     options: Parameters<typeof withConversation>[0] = {},
     row: Record<string, unknown> = {},
@@ -1351,7 +1363,7 @@ describe('held sends', () => {
       heldRow(),
       heldRow({ id: SUGGESTION, conversationId: STUDENT }),
     ]);
-    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: RECORD }]);
+    fake.tenant.conversation?.findMany?.mockResolvedValue([heldConversation()]);
     const response = await call(routes, fake, actorAs('counsellor'), {
       method: 'GET',
       url: '/inbox/held-messages?limit=5',
@@ -1360,6 +1372,9 @@ describe('held sends', () => {
       items: [
         {
           conversationId: RECORD,
+          contactPhone: SYNTHETIC.phone,
+          profileName: SYNTHETIC.studentName,
+          link: null,
           message: expect.objectContaining({ id: MESSAGE, deliveryState: 'held' }) as unknown,
         },
       ],
@@ -1375,10 +1390,43 @@ describe('held sends', () => {
     );
   });
 
+  it('names the contact as the conversation list does: the linked student, in one query', async () => {
+    const fake = withConversation();
+    fake.tenant.message?.findMany?.mockResolvedValue([heldRow(), heldRow({ id: SUGGESTION })]);
+    fake.tenant.conversation?.findMany?.mockResolvedValue([
+      heldConversation({ studentId: STUDENT, profileName: null }),
+    ]);
+    fake.tenant.student?.findMany?.mockResolvedValue([
+      { id: STUDENT, fullName: SYNTHETIC.studentName },
+    ]);
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'GET',
+      url: '/inbox/held-messages',
+    });
+    const body = response.json<{ items: { link: unknown; profileName: unknown }[] }>();
+    expect(body.items.map((item) => item.link)).toEqual([
+      { kind: 'student', id: STUDENT, name: SYNTHETIC.studentName },
+      { kind: 'student', id: STUDENT, name: SYNTHETIC.studentName },
+    ]);
+    expect(body.items[0]?.profileName).toBeNull();
+    expect(fake.tenant.student?.findMany).toHaveBeenCalledTimes(1);
+    expect(fake.tenant.conversation?.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: {
+          id: true,
+          contactPhone: true,
+          profileName: true,
+          leadId: true,
+          studentId: true,
+        },
+      }),
+    );
+  });
+
   it('pages on with the last message’s ID', async () => {
     const fake = withConversation();
     fake.tenant.message?.findMany?.mockResolvedValue([heldRow(), heldRow({ id: SUGGESTION })]);
-    fake.tenant.conversation?.findMany?.mockResolvedValue([{ id: RECORD }]);
+    fake.tenant.conversation?.findMany?.mockResolvedValue([heldConversation()]);
     const response = await call(routes, fake, actorAs('owner'), {
       method: 'GET',
       url: '/inbox/held-messages?limit=1',

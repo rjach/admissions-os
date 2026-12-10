@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Send, X } from 'lucide-react';
 import { useState } from 'react';
+import { contactNameOf } from '@/components/inbox/conversation-list';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { formatDateTime } from '@/lib/format';
 import { cancelHeldMessage, sendHeldMessage } from '@/lib/inbox-actions';
@@ -134,6 +135,7 @@ function HeldRow({ held, filters }: { held: HeldMessage; filters: ConversationFi
   return (
     <RecordRow className="flex-wrap">
       <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
+        <p className="truncate text-sm font-medium">{contactNameOf(held)}</p>
         <p className="truncate text-sm">{previewOf(held.message)}</p>
         <time dateTime={held.message.sentAt} className="text-muted-foreground tabular text-xs">
           {formatDateTime(held.message.sentAt)}

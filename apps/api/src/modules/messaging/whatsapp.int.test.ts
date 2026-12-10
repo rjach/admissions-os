@@ -521,6 +521,20 @@ describe('sends held after a suspension', () => {
       .json<{ items: { message: { id: string } }[] }>()
       .items.map((i) => i.message.id);
     expect(ids).toEqual(expect.arrayContaining([toSend, toCancel]));
+    const detail = (await session.request('GET', `/inbox/conversations/${conversationId}`)).json<{
+      contactPhone: string;
+      profileName: string | null;
+      link: unknown;
+    }>();
+    const heldItem = listed
+      .json<{ items: { conversationId: string; message: { id: string } }[] }>()
+      .items.find((item) => item.message.id === toSend);
+    expect(heldItem).toMatchObject({
+      conversationId,
+      contactPhone: detail.contactPhone,
+      profileName: detail.profileName,
+      link: detail.link,
+    });
 
     const sent = await session.request('POST', `/inbox/held-messages/${toSend}/send`);
     expect(sent.json()).toEqual({ messageId: toSend, deliveryState: 'queued' });

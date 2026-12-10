@@ -1,5 +1,6 @@
 import type {
   Conversation,
+  ConversationContact,
   ConversationListItem,
   ConversationListQuery,
   ConversationSearchBody,
@@ -74,7 +75,10 @@ interface LinkNames {
   leads: ReadonlyMap<string, string>;
 }
 
-async function loadLinkNames(db: TenantTransaction, rows: readonly ListRow[]): Promise<LinkNames> {
+async function loadLinkNames(
+  db: TenantTransaction,
+  rows: readonly Pick<ListRow, 'studentId' | 'leadId'>[],
+): Promise<LinkNames> {
   const studentIds = [...new Set(rows.flatMap((row) => (row.studentId ? [row.studentId] : [])))];
   const leadIds = [
     ...new Set(rows.flatMap((row) => (row.studentId === null && row.leadId ? [row.leadId] : []))),
@@ -110,6 +114,38 @@ function linkOf(row: Pick<ListRow, 'studentId' | 'leadId'>, names: LinkNames) {
     return name === undefined ? null : { kind: 'lead' as const, id: row.leadId, name };
   }
   return null;
+}
+
+/** What a conversation must select for `loadConversationContacts`. */
+export const CONTACT_FIELDS = {
+  id: true,
+  contactPhone: true,
+  profileName: true,
+  leadId: true,
+  studentId: true,
+} as const;
+
+type ContactRow = Pick<ListRow, 'id' | 'contactPhone' | 'profileName' | 'leadId' | 'studentId'>;
+
+/**
+ * The contact of each conversation as the conversation list names it, with
+ * the linked records' names read in one query per kind. The rows must
+ * already be cut to the conversations the person may see.
+ *
+ * @param rows - Conversations selected with `CONTACT_FIELDS`
+ * @returns The contact by conversation ID
+ */
+export async function loadConversationContacts(
+  db: TenantTransaction,
+  rows: readonly ContactRow[],
+): Promise<ReadonlyMap<string, ConversationContact>> {
+  const links = await loadLinkNames(db, rows);
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { contactPhone: row.contactPhone, profileName: row.profileName, link: linkOf(row, links) },
+    ]),
+  );
 }
 
 function toListItem(

@@ -4,6 +4,7 @@ import { AppError, notFound } from '../../platform/errors';
 import { enqueueJob } from '../../platform/jobs';
 import { loadMemberNames } from '../members';
 import { conversationScope, loadVisibleConversation, type InboxViewer } from './inbox-scope';
+import { CONTACT_FIELDS, loadConversationContacts } from './inbox.service';
 import { MESSAGE_VIEW_FIELDS, toInboxMessage } from './message-view';
 import { WHATSAPP_SEND_JOB } from './messaging-job-kinds';
 import { replyWindow } from './reply-window';
@@ -49,20 +50,25 @@ export async function listHeldMessages(
   });
   const pageRows = rows.slice(0, query.limit);
   const conversationIds = [...new Set(pageRows.map((row) => row.conversationId))];
+  // The same scope and the same contact naming as the conversation list.
   const visible = await db.conversation.findMany({
     where: { AND: [{ id: { in: conversationIds } }, await conversationScope(db, viewer)] },
-    select: { id: true },
+    select: CONTACT_FIELDS,
   });
-  const visibleIds = new Set(visible.map((conversation) => conversation.id));
-  const shown = pageRows.filter((row) => visibleIds.has(row.conversationId));
+  const contacts = await loadConversationContacts(db, visible);
+  const shown = pageRows.flatMap((row) => {
+    const contact = contacts.get(row.conversationId);
+    return contact ? [{ row, contact }] : [];
+  });
   const members = await loadMemberNames(
     db,
-    shown.map((row) => row.sentByMemberId),
+    shown.map(({ row }) => row.sentByMemberId),
   );
   const last = pageRows.at(-1);
   return {
-    items: shown.map((row) => ({
+    items: shown.map(({ row, contact }) => ({
       conversationId: row.conversationId,
+      ...contact,
       message: toInboxMessage(row, members),
     })),
     nextCursor: rows.length > query.limit && last ? last.id : null,

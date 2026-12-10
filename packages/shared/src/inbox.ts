@@ -91,14 +91,26 @@ export const ReplyWindowSchema = z.object({
   closesAt: z.nullable(z.string()),
 });
 
-export const ConversationListItemSchema = z.object({
-  id: z.string(),
-  status: z.enum(CONVERSATION_STATUSES),
+/**
+ * Who a conversation is with, as the inbox names it: the linked record's
+ * name, else the WhatsApp profile name, else the number. Shared by the
+ * conversation list and the held-messages list, so both show the same name
+ * under the same visibility rules.
+ */
+export const ConversationContactSchema = z.object({
   /** `+` and the WhatsApp ID. Personal. */
   contactPhone: z.string(),
   /** The name the contact set in WhatsApp. Personal, and not a document name. */
   profileName: z.nullable(z.string()),
   link: z.nullable(ConversationLinkSchema),
+});
+
+export type ConversationContact = z.infer<typeof ConversationContactSchema>;
+
+export const ConversationListItemSchema = z.object({
+  id: z.string(),
+  status: z.enum(CONVERSATION_STATUSES),
+  ...ConversationContactSchema.shape,
   assignedTo: z.nullable(MemberRefSchema),
   unreadCount: z.number(),
   lastMessageAt: z.string(),
@@ -402,6 +414,8 @@ export const SendMessageResultSchema = InboxMessageSchema;
  */
 export const HeldMessageSchema = z.object({
   conversationId: z.string(),
+  /** The conversation's contact, exactly as the conversation list gives it. */
+  ...ConversationContactSchema.shape,
   message: InboxMessageSchema,
 });
 
