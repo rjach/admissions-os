@@ -45,6 +45,9 @@ describe('data requests screen', () => {
     expect(screen.getByText('Requested')).toBeInTheDocument();
     expect(screen.getByText(/retention service, which is not built yet/)).toBeInTheDocument();
     expect(
+      screen.getByText(/due 30 days after they ask. The 30 days are our own commitment/),
+    ).toBeInTheDocument();
+    expect(
       screen.queryByRole('button', { name: /delete|complete|approve/i }),
     ).not.toBeInTheDocument();
   });

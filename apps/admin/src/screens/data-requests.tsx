@@ -9,6 +9,7 @@ import {
   Select,
 } from '@aos/ui';
 import {
+  ORGANISATION_DATA_REQUEST_DUE_DAYS,
   ORGANISATION_DATA_REQUEST_STATUSES,
   type OrganisationDataRequestKind,
   type OrganisationDataRequestStatus,
@@ -80,7 +81,7 @@ export function DataRequestsScreen() {
     <Page crumbs={<Crumb current>Data requests</Crumb>}>
       <PageHeader
         title="Data requests"
-        description="Organisations’ requests for a full export or for deletion of their account, due 30 days after they ask. Deletion is carried out by the retention service, which is not built yet; nothing here deletes data."
+        description={`Organisations’ requests for a full export or for deletion of their account, due ${String(ORGANISATION_DATA_REQUEST_DUE_DAYS)} days after they ask. The ${String(ORGANISATION_DATA_REQUEST_DUE_DAYS)} days are our own commitment, not a legal deadline. Deletion is carried out by the retention service, which is not built yet; nothing here deletes data.`}
       />
       <div role="search" className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center">
         <SegmentedControl
