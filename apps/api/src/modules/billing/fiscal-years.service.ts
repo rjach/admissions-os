@@ -1,5 +1,6 @@
 import {
   formatPlatformDocumentNumber,
+  nextFiscalYearLabel,
   PLATFORM_SERIES_KINDS,
   type FiscalYear,
   type PlatformSeriesKind,
@@ -31,24 +32,24 @@ export async function listFiscalYears(db: AdminTransaction): Promise<{ items: Fi
 /**
  * Starts a fiscal year: an invoice series and a credit note series from 1,
  * current from now. The previous year's series stop being current; their
- * numbers stay as they are.
+ * numbers stay as they are. Only the year after the latest one may start, so
+ * a typing mistake cannot skip a year or go back one. The first year ever may
+ * be any valid label.
  *
- * @throws AppError conflict (`fiscal_year: already_started`) for a label that exists
+ * @throws AppError conflict (`fiscal_year: already_started`) for the latest year again
+ * @throws AppError conflict (`fiscal_year: not_next_fiscal_year`) for any year but the next
  */
 export async function startFiscalYear(
   db: AdminTransaction,
   body: StartFiscalYearBody,
 ): Promise<{ fiscalYearLabel: string }> {
-  const existing = await db.platformInvoiceSeries.findMany({
-    where: { fiscalYearLabel: body.label },
+  // IDs grow with time, so the newest series row belongs to the latest year started.
+  const [latest] = await db.platformInvoiceSeries.findMany({
+    orderBy: { id: 'desc' },
     take: 1,
-    select: { id: true },
+    select: { fiscalYearLabel: true },
   });
-  if (existing.length > 0) {
-    throw new AppError('conflict', 'This fiscal year has already been started', {
-      issues: [{ path: 'fiscal_year', message: 'already_started' }],
-    });
-  }
+  if (latest) assertNextFiscalYear(latest.fiscalYearLabel, body.label);
   await db.platformInvoiceSeries.updateMany({ where: { current: true }, data: { current: false } });
   for (const kind of PLATFORM_SERIES_KINDS) {
     // Two admins starting the same year at once: the unique index on kind and label refuses one.
@@ -58,6 +59,22 @@ export async function startFiscalYear(
     });
   }
   return { fiscalYearLabel: body.label };
+}
+
+function assertNextFiscalYear(latestLabel: string, label: string): void {
+  if (label === latestLabel) {
+    throw new AppError('conflict', 'This fiscal year has already been started', {
+      issues: [{ path: 'fiscal_year', message: 'already_started' }],
+    });
+  }
+  const expected = nextFiscalYearLabel(latestLabel);
+  if (label !== expected) {
+    throw new AppError(
+      'conflict',
+      `Only the fiscal year after ${latestLabel} can be started, which is ${expected ?? 'unknown'}`,
+      { issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }] },
+    );
+  }
 }
 
 function noCurrentFiscalYear(): AppError {

@@ -1,4 +1,5 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { nextFiscalYearLabel } from '@aos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext } from '../../platform/context';
@@ -43,15 +44,19 @@ const BANK = {
   accountNumber: 'SYNTH-ACCOUNT-000',
   branch: 'Synthetic branch',
 };
-const CENTURY = 100;
+/** Used only when no earlier run started a fiscal year. Far in the future, so it never meets a real one. */
+const FIRST_TEST_FISCAL_YEAR = '2200/01';
 
 /**
- * A fiscal year no earlier run used: labels are global and the test database is never
- * reset. Far in the future, so it never meets a real one.
+ * The year after the latest one started. Labels are global, the test database is never
+ * reset, and only the next year may start.
  */
-function freshFiscalYear(): string {
-  const first = randomInt(2200, 9898);
-  return `${String(first)}/${String((first + 1) % CENTURY).padStart(2, '0')}`;
+async function nextTestFiscalYear(app: FastifyInstance, cookie: string): Promise<string> {
+  const response = await get(app, '/admin/fiscal-years', cookie);
+  expect(response.statusCode, response.body).toBe(200);
+  const { items } = response.json<{ items: { fiscalYearLabel: string }[] }>();
+  const latest = items[0]?.fiscalYearLabel;
+  return (latest ? nextFiscalYearLabel(latest) : null) ?? FIRST_TEST_FISCAL_YEAR;
 }
 
 let db: Database;
@@ -77,7 +82,7 @@ beforeAll(async () => {
   app = await buildAdminApp(db, clock, { billing });
   owner = await signedInAdmin(app, db, clock, ['platform_owner']);
   finance = await signedInAdmin(app, db, clock, ['finance']);
-  fiscalYear = freshFiscalYear();
+  fiscalYear = await nextTestFiscalYear(app, finance.cookie);
   const started = await adminPost(
     app,
     '/admin/fiscal-years',
@@ -85,6 +90,22 @@ beforeAll(async () => {
     finance.cookie,
   );
   expect(started.statusCode, started.body).toBe(200);
+});
+
+describe('fiscal years', () => {
+  it('refuses a year that skips one after the latest', async () => {
+    const afterNext = nextFiscalYearLabel(nextFiscalYearLabel(fiscalYear) ?? '');
+    const skipped = await adminPost(
+      app,
+      '/admin/fiscal-years',
+      { label: afterNext, reason: 'Skips a fiscal year' },
+      finance.cookie,
+    );
+    expect(skipped.statusCode).toBe(409);
+    expect(skipped.json()).toMatchObject({
+      error: { issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }] },
+    });
+  });
 });
 
 afterAll(async () => {

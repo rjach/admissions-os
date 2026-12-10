@@ -31,8 +31,40 @@ describe('startFiscalYear', () => {
     ]);
   });
 
+  it('lets the first fiscal year ever be any valid label', async () => {
+    const { db, fakes } = fakeDb([]);
+    await expect(startFiscalYear(db, { label: '2090/91', reason: 'First year' })).resolves.toEqual({
+      fiscalYearLabel: '2090/91',
+    });
+    expect(fakes.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the year after the latest one', async () => {
+    const { db, fakes } = fakeDb([{ fiscalYearLabel: '2083/84' }]);
+    await startFiscalYear(db, { label: '2084/85', reason: 'New fiscal year' });
+    expect(fakes.findMany).toHaveBeenCalledWith({
+      orderBy: { id: 'desc' },
+      take: 1,
+      select: { fiscalYearLabel: true },
+    });
+    expect(fakes.create).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['2085/86', '2082/83'])(
+    'refuses %s after 2083/84, which skips or goes back a year',
+    async (label) => {
+      const { db, fakes } = fakeDb([{ fiscalYearLabel: '2083/84' }]);
+      await expect(startFiscalYear(db, { label, reason: 'Wrong year' })).rejects.toMatchObject({
+        code: 'conflict',
+        issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }],
+      });
+      expect(fakes.updateMany).not.toHaveBeenCalled();
+      expect(fakes.create).not.toHaveBeenCalled();
+    },
+  );
+
   it('refuses a year already started', async () => {
-    const { db, fakes } = fakeDb([{ id: 's1' }]);
+    const { db, fakes } = fakeDb([{ fiscalYearLabel: '2083/84' }]);
     await expect(startFiscalYear(db, { label: '2083/84', reason: 'Again' })).rejects.toMatchObject({
       issues: [{ path: 'fiscal_year', message: 'already_started' }],
     });
