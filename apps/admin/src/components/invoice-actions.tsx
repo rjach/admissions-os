@@ -22,6 +22,7 @@ import { FormError, issueFor } from '@/components/form-error';
 import { ReasonField, reasonError } from '@/components/reason-field';
 import { adminKeys } from '@/lib/admin-api';
 import { billingChanges, billingKeys } from '@/lib/billing-api';
+import { ISSUE_WARNING_TEXT } from '@/lib/billing-labels';
 import { formatMoney, minorToAmountText, parseAmountToMinor } from '@/lib/format';
 
 type Invoice = AdminPlatformInvoiceDetail;
@@ -55,6 +56,21 @@ function useInvoiceChange<TResult>(
       ]);
     },
   });
+}
+
+/** What finance should know before issuing a draft, from the API. Shown on the draft and in Issue. */
+export function IssueWarnings({ invoice }: { invoice: Invoice }) {
+  if (invoice.status !== 'draft' || invoice.issueWarnings.length === 0) return null;
+  return (
+    <ul
+      aria-label="Before you issue"
+      className="border-warning/40 bg-warning/8 grid gap-1 rounded-md border px-3 py-2 text-[13px] print:hidden"
+    >
+      {invoice.issueWarnings.map((warning) => (
+        <li key={warning}>{ISSUE_WARNING_TEXT[warning]}</li>
+      ))}
+    </ul>
+  );
 }
 
 /** A confirmation that needs only a reason: issue, discard, mark paid. */
@@ -122,6 +138,7 @@ function ReasonConfirm({
       }}
     >
       <div className="grid gap-3">
+        {task === 'issue' ? <IssueWarnings invoice={invoice} /> : null}
         <ReasonField
           value={reason}
           onChange={setReason}

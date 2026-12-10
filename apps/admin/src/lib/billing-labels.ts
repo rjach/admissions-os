@@ -1,4 +1,5 @@
 import type {
+  PlatformIssueWarning,
   DodoMismatchReason,
   DodoSubscriptionStatus,
   PlatformInvoiceStatus,
@@ -11,6 +12,12 @@ import type {
 */
 
 type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
+
+/** What finance should know before issuing a draft. Never blocks issuing. */
+export const ISSUE_WARNING_TEXT: Record<PlatformIssueWarning, string> = {
+  buyer_vat_number_missing:
+    'This organisation has no PAN or VAT number in its profile, so none will be printed on the invoice. Ask them to add it before you issue, if they need it on the invoice.',
+};
 
 export const INVOICE_STATUS_LABELS: Record<PlatformInvoiceStatus, string> = {
   draft: 'Draft',

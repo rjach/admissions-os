@@ -4,7 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Banknote, CircleCheck, FileCheck2, FileMinus2, Printer, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { availableTasks, InvoiceTaskDialog, type InvoiceTask } from '@/components/invoice-actions';
+import {
+  availableTasks,
+  InvoiceTaskDialog,
+  IssueWarnings,
+  type InvoiceTask,
+} from '@/components/invoice-actions';
 import { PlatformInvoice } from '@/components/platform-invoice';
 import { ErrorState } from '@/components/states';
 import { invoiceQuery } from '@/lib/billing-api';
@@ -120,7 +125,10 @@ export function InvoiceScreen({ invoiceId, canManage }: { invoiceId: string; can
           }
         />
       </div>
-      <PlatformInvoice invoice={invoice.data} />
+      <div className="grid gap-4">
+        <IssueWarnings invoice={invoice.data} />
+        <PlatformInvoice invoice={invoice.data} />
+      </div>
       <History invoice={invoice.data} />
       <InvoiceTaskDialog invoice={invoice.data} task={task} onClose={() => setTask(null)} />
     </Page>

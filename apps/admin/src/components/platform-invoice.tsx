@@ -1,21 +1,42 @@
 import { formatIsoDate } from '@aos/ui';
-import type { AdminPlatformInvoiceDetail, BillingParty } from '@aos/shared';
+import type { AdminPlatformInvoiceDetail, BillingParty, PlatformBankDetails } from '@aos/shared';
 import { invoiceStanding } from '@/lib/billing-labels';
 import { formatBasisPoints, formatDate, formatMoney } from '@/lib/format';
 
 const CELL = 'px-3 py-2 text-right tabular';
 const HEAD = 'text-muted-foreground px-3 py-2 text-right text-xs font-medium';
-const NOT_SET = 'Not set';
 const SET_ON_ISSUE = 'Filled in when issued';
 
-/** A seller or buyer as printed when the invoice was issued; never today's details. */
+/**
+ * A seller or buyer as printed when the invoice was issued; never today's
+ * details. A missing PAN is left out, as on the tenant's copy; a draft warns
+ * about it before Issue.
+ */
 function PartyBlock({ heading, party }: { heading: string; party: BillingParty | null }) {
   return (
     <div className="grid gap-0.5 text-[13px]">
       <p className="text-muted-foreground text-xs">{heading}</p>
       <p className="font-semibold break-words">{party?.name ?? SET_ON_ISSUE}</p>
-      {party ? <p>{`PAN: ${party.panNumber ?? NOT_SET}`}</p> : null}
+      {party?.panNumber ? <p>{`PAN: ${party.panNumber}`}</p> : null}
       {party?.address ? <p className="break-words whitespace-pre-wrap">{party.address}</p> : null}
+    </div>
+  );
+}
+
+/** Our bank account as copied onto the invoice when it was issued. */
+function PayTo({ bank }: { bank: PlatformBankDetails | null }) {
+  return (
+    <div className="grid gap-0.5 text-[13px]">
+      <p className="text-muted-foreground text-xs">Pay to</p>
+      {bank ? (
+        <>
+          <p className="font-semibold break-words">{bank.accountName}</p>
+          <p className="break-words">{`${bank.bankName}, ${bank.branch}`}</p>
+          <p className="tabular">{`Account number: ${bank.accountNumber}`}</p>
+        </>
+      ) : (
+        <p className="font-semibold">{SET_ON_ISSUE}</p>
+      )}
     </div>
   );
 }
@@ -175,10 +196,24 @@ export function PlatformInvoice({ invoice }: { invoice: AdminPlatformInvoiceDeta
           <p className="tabular text-[13px]">{number}</p>
         </div>
       </header>
-      <PartyBlock heading="To" party={invoice.buyer} />
-      <dl className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <PartyBlock heading="To" party={invoice.buyer} />
+        {/* An issued invoice from before bank details were printed has none: nothing is shown. */}
+        {invoice.status === 'issued' && !invoice.sellerBank ? null : (
+          <PayTo bank={invoice.sellerBank} />
+        )}
+      </div>
+      <dl className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-4">
         {[
           { label: 'Date', value: invoice.issuedAt ? formatDate(invoice.issuedAt) : SET_ON_ISSUE },
+          {
+            label: 'Due',
+            value: invoice.dueOn
+              ? formatIsoDate(invoice.dueOn)
+              : invoice.status === 'issued'
+                ? 'Not printed on this invoice'
+                : SET_ON_ISSUE,
+          },
           {
             label: 'Period',
             value: `${formatIsoDate(invoice.periodStart)} to ${formatIsoDate(invoice.periodEnd)}`,
@@ -192,7 +227,7 @@ export function PlatformInvoice({ invoice }: { invoice: AdminPlatformInvoiceDeta
         ))}
       </dl>
       <InvoiceLines invoice={invoice} />
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-xs print:hidden">
         {`VAT rate from the ${invoice.vatPackCode} country pack, version ${invoice.vatPackVersion}, as it was when the draft was made.`}
       </p>
       <Payments invoice={invoice} />

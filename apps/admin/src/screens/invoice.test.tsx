@@ -90,6 +90,72 @@ describe('invoice screen', () => {
     expect(await within(dialog).findByText(/no current fiscal year/)).toBeInTheDocument();
   });
 
+  it('says plainly that invoicing is off until the accountant approves the format', async () => {
+    renderApp(path, {
+      ...signedIn,
+      [detailKey]: { body: draftInvoice },
+      [`POST /admin/platform-invoices/${INVOICE_ID}/issue`]: apiError(
+        503,
+        'platform_invoicing_not_approved',
+      ),
+    });
+    await loaded('Draft invoice');
+    press('Issue invoice');
+    const dialog = await screen.findByRole('alertdialog');
+    fill('Reason', 'Checked against the plan');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Issue invoice' }));
+    expect(
+      await within(dialog).findByText(
+        'Invoicing is off until our accountant has approved the invoice format.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('Synthetic error')).not.toBeInTheDocument();
+  });
+
+  it('warns on the draft and before Issue when the buyer has no PAN or VAT number', async () => {
+    renderApp(path, {
+      ...signedIn,
+      [detailKey]: { body: { ...draftInvoice, issueWarnings: ['buyer_vat_number_missing'] } },
+    });
+    await loaded('Draft invoice');
+    expect(screen.getByRole('list', { name: 'Before you issue' })).toHaveTextContent(
+      /no PAN or VAT number in its profile/,
+    );
+    press('Issue invoice');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByRole('list', { name: 'Before you issue' })).toBeInTheDocument();
+  });
+
+  it('shows no warning on a draft without one', async () => {
+    renderApp(path, { ...signedIn, [detailKey]: { body: draftInvoice } });
+    await loaded('Draft invoice');
+    expect(screen.queryByRole('list', { name: 'Before you issue' })).not.toBeInTheDocument();
+  });
+
+  it('shows where to pay and the due date on an issued invoice', async () => {
+    renderApp(path, {
+      ...signedIn,
+      [detailKey]: {
+        body: {
+          ...issuedInvoice,
+          sellerBank: {
+            bankName: 'Synthetic Bank',
+            accountName: 'Synthetic Seller Account',
+            accountNumber: 'SYNTHETIC-ACCOUNT-000',
+            branch: 'Synthetic Branch',
+          },
+          dueOn: '2026-12-31',
+        },
+      },
+    });
+    await loaded('AOS-2083/84-000001');
+    const invoice = screen.getByRole('article');
+    expect(within(invoice).getByText('Pay to')).toBeInTheDocument();
+    expect(within(invoice).getByText('Synthetic Bank, Synthetic Branch')).toBeInTheDocument();
+    expect(within(invoice).getByText('Account number: SYNTHETIC-ACCOUNT-000')).toBeInTheDocument();
+    expect(within(invoice).getByText('31 Dec 2026')).toBeInTheDocument();
+  });
+
   it('records a bank transfer without putting the reference in the address', async () => {
     const { changes } = renderApp(path, {
       ...signedIn,
