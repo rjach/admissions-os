@@ -84,7 +84,11 @@ function OwnerRequests({
   );
   return (
     <>
-      <ExportSection preparing={preparing} canRequest={canAct} />
+      <ExportSection
+        organisationName={organisationName}
+        preparing={preparing}
+        canRequest={canAct}
+      />
       <Section
         title="Your requests"
         description="Exports and deletion requests, newest first."
