@@ -329,7 +329,21 @@ describe('a support session', () => {
       (call: unknown[]) => (call[0] as { data: { action: string; actorKind?: string } }).data,
     );
 
-  it('runs a read and writes support.read with the route pattern, never the values', async () => {
+  const documentRead = tenantRoute({
+    method: 'GET',
+    url: '/students/:studentId/documents/:documentId',
+    action: 'student.read',
+    input: { params: z.strictObject({ studentId: z.string(), documentId: z.string() }) },
+    output: ResultSchema,
+    handler,
+  });
+
+  const supportReadIds = (auditCreate: ReturnType<typeof vi.fn>) =>
+    auditedActions(auditCreate)
+      .filter((event) => event.action === 'support.read')
+      .map((event) => (event as { resourceId?: string }).resourceId);
+
+  it('runs a read and writes support.read with the route pattern and its record ID, never query values', async () => {
     const { db, auditCreate } = fakeDatabase();
     const app = await appWith([studentRead], supportActor(), db);
     const response = await app.inject({
@@ -345,13 +359,36 @@ describe('a support session', () => {
         actorKind: 'platform_support',
         action: 'support.read',
         resourceType: 'route',
-        resourceId: 'GET /students/:studentId',
+        resourceId: `GET /students/:studentId studentId=${STUDENT}`,
         requestId: expect.any(String) as unknown,
       },
     ]);
-    const written = JSON.stringify(auditCreate.mock.calls);
-    expect(written).not.toContain(STUDENT);
-    expect(written).not.toContain('synthetic-query-value');
+    expect(JSON.stringify(auditCreate.mock.calls)).not.toContain('synthetic-query-value');
+  });
+
+  it('records every path ID in the order of the route pattern', async () => {
+    const { db, auditCreate } = fakeDatabase();
+    const app = await appWith([documentRead], supportActor(), db);
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/students/${STUDENT}/documents/${SUPPORT_REQUEST}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(supportReadIds(auditCreate)).toEqual([
+      `GET /students/:studentId/documents/:documentId studentId=${STUDENT} documentId=${SUPPORT_REQUEST}`,
+    ]);
+  });
+
+  it.each([
+    ['free text', 'synthetic-free-text'],
+    ['an upper-case ID', STUDENT.toUpperCase()],
+    ['an ID with a character too many', `${STUDENT}0`],
+  ])('records a path value that is not an ID (%s) as not_an_id', async (_case, value) => {
+    const { db, auditCreate } = fakeDatabase();
+    const app = await appWith([studentRead], supportActor(), db);
+    await app.inject({ method: 'GET', url: `/api/students/${value}` });
+    expect(supportReadIds(auditCreate)).toEqual(['GET /students/:studentId studentId=not_an_id']);
+    expect(JSON.stringify(auditCreate.mock.calls)).not.toContain(value);
   });
 
   it('writes nothing extra for a member', async () => {

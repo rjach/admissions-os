@@ -169,6 +169,8 @@ function auditOf(orgId: string): Promise<StoredEvent[]> {
   );
 }
 
+const MISSING_STUDENT_ID = 'ffffffffffffffffffffff01';
+
 describe('a support session from request to end', () => {
   it('reads the staff app in that organisation only, audited, read only, until the owner ends it', async () => {
     const tenantA = await createTenant(app, clock, 'support-loop-a');
@@ -205,6 +207,9 @@ describe('a support session from request to end', () => {
     expect(students.statusCode, students.body).toBe(200);
     const search = await post(app, '/students/search', { text: 'Synthetic' }, cookie);
     expect(search.statusCode, search.body).toBe(200);
+    // An ID that names no student: the read is refused as not found but still audited with its ID.
+    const missingStudent = await get(app, `/students/${MISSING_STUDENT_ID}`, cookie);
+    expect(missingStudent.statusCode).toBe(404);
 
     const change = await post(app, '/branches', { name: 'Synthetic support branch' }, cookie);
     expect(change.statusCode).toBe(403);
@@ -213,7 +218,12 @@ describe('a support session from request to end', () => {
     const eventsA = await auditOf(tenantA.orgId);
     const reads = eventsA.filter((event) => event.action === 'support.read');
     expect(reads.map((event) => event.resourceId)).toEqual(
-      expect.arrayContaining(['GET /auth/session', 'GET /students', 'POST /students/search']),
+      expect.arrayContaining([
+        'GET /auth/session',
+        'GET /students',
+        'POST /students/search',
+        `GET /students/:studentId studentId=${MISSING_STUDENT_ID}`,
+      ]),
     );
     expect(
       reads.every(

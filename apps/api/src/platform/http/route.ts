@@ -1,5 +1,6 @@
 import {
   can,
+  ObjectIdSchema,
   ORGANISATION_SUSPENDED_MESSAGE,
   SUPPORT_READ_ONLY_MESSAGE,
   type Action,
@@ -43,6 +44,9 @@ const READ_METHOD: HttpMethod = 'GET';
 /** Written to the organisation's audit log for every request a support session runs. */
 export const SUPPORT_READ_AUDIT_ACTION = 'support.read';
 const SUPPORT_READ_RESOURCE_TYPE = 'route';
+/** Written in place of a path value that is not an ID, so free text never reaches the audit log. */
+const NOT_AN_ID = 'not_an_id';
+const PATH_PARAMETER = /:([A-Za-z0-9_]+)/g;
 const ACTOR_KINDS: ReadonlySet<unknown> = new Set(['member', 'support']);
 const NOT_FOR_SUPPORT = 'Support access cannot open this';
 
@@ -231,22 +235,44 @@ export function assertSupportMayRun(
 }
 
 /**
+ * The route a support session asked for, as its audit resource: the method,
+ * the route pattern, then each path parameter in the pattern's order as
+ * `name=id`. Only values in the ID format are kept; anything else is written
+ * as `not_an_id`. Query and body values are never included.
+ */
+function supportResourceId(route: { method: HttpMethod; url: string }, params: unknown): string {
+  const values = (typeof params === 'object' && params !== null ? params : {}) as Record<
+    string,
+    unknown
+  >;
+  const parts = [`${route.method} ${route.url}`];
+  for (const [, name] of route.url.matchAll(PATH_PARAMETER)) {
+    if (name === undefined) continue;
+    const value = values[name];
+    const id = typeof value === 'string' && safeParse(ObjectIdSchema, value).success ? value : null;
+    parts.push(`${name}=${id ?? NOT_AN_ID}`);
+  }
+  return parts.join(' ');
+}
+
+/**
  * Writes `support.read` for a request a support session is about to run,
  * before it runs: if the event cannot be written, nothing is read. The
- * resource is the route pattern, never a value from the path, query or body.
+ * resource is the route pattern and the record IDs in its path
+ * (`supportResourceId`), never a query or body value.
  */
 async function auditSupportRequest(
   db: Database,
   actor: StaffSessionActor,
   requestId: string,
-  route: { method: HttpMethod; url: string },
+  resourceId: string,
 ): Promise<void> {
   await runWithContext({ requestId, actor }, () =>
     db.tenant.$transaction((transaction) =>
       recordAudit(transaction, actor, requestId, {
         action: SUPPORT_READ_AUDIT_ACTION,
         resourceType: SUPPORT_READ_RESOURCE_TYPE,
-        resourceId: `${route.method} ${route.url}`,
+        resourceId,
       }),
     ),
   );
@@ -352,7 +378,12 @@ export function tenantRoute<
         const input = parseInput(definition.input, request);
         const requestId = request.id;
         if (actor.kind === 'support') {
-          await auditSupportRequest(db, actor, requestId, definition);
+          await auditSupportRequest(
+            db,
+            actor,
+            requestId,
+            supportResourceId(definition, request.params),
+          );
         }
         const shared = {
           ...input,
