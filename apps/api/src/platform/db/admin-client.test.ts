@@ -476,6 +476,30 @@ describe('our billing on the admin client', () => {
       },
     ],
     [
+      // Issuing copies our bank details and the due date (10 December 2026).
+      'PlatformInvoice',
+      'update',
+      {
+        where: { id: 'i' },
+        data: {
+          status: 'issued',
+          sellerBank: {
+            bankName: 'Synthetic Bank',
+            accountName: 'Synthetic Seller',
+            accountNumber: 'SYNTH-ACCOUNT-000',
+            branch: 'Synthetic branch',
+          },
+          dueOn: new Date(0),
+        },
+        select: { id: true },
+      },
+    ],
+    [
+      'PlatformInvoice',
+      'findUnique',
+      { where: { id: 'i' }, select: { id: true, sellerBank: true, dueOn: true } },
+    ],
+    [
       'PlatformPayment',
       'create',
       {
