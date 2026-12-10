@@ -428,6 +428,17 @@ describe('plan and price changes', () => {
         pendingPlanName: expect.any(String) as unknown,
       },
     });
+    const history = detail.json<{
+      planChanges: { kind: string; fromPlanName: string | null; toPlanName: string | null }[];
+    }>().planChanges;
+    expect(history.find((change) => change.kind === 'plan')).toMatchObject({
+      fromPlanName: expect.any(String) as unknown,
+      toPlanName: expect.any(String) as unknown,
+    });
+    expect(history.find((change) => change.kind === 'initial')).toMatchObject({
+      fromPlanName: null,
+      toPlanName: expect.any(String) as unknown,
+    });
   });
 
   it('sets a custom price with an end date and extends a pilot, each copied to the tenant', async () => {

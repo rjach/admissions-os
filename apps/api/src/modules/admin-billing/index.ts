@@ -1,5 +1,7 @@
 export { adminBillingRoutes, type AdminBillingDependencies } from './admin-billing.routes';
 export {
+  namedSubscriptionPlans,
+  planNamesByCode,
   planNamesOf,
   RAIL_CURRENCY,
   requirePlanForRail,

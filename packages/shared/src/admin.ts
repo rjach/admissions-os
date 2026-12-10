@@ -164,7 +164,11 @@ export const PlanChangeSchema = z.object({
   id: z.string(),
   kind: z.enum(PLAN_CHANGE_KINDS),
   fromPlanCode: z.nullable(z.string()),
+  /** Null when there was no earlier plan, or its record is missing. */
+  fromPlanName: z.nullable(z.string()),
   toPlanCode: z.string(),
+  /** Null only when the plan record is missing; the screen then shows the code. */
+  toPlanName: z.nullable(z.string()),
   effect: z.enum(PLAN_CHANGE_EFFECTS),
   effectiveFrom: z.string(),
   customPriceMinorUnits: z.nullable(z.number()),

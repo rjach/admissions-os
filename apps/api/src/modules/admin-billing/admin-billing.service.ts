@@ -36,9 +36,30 @@ const SUBSCRIPTION_FIELDS = {
 } as const;
 
 /**
- * Each plan's display name for a subscription's plan codes, read in one query,
- * so the admin portal shows "Office" beside `np-office-monthly` as the
- * organisation's billing page does. A name is null when the plan record is missing.
+ * Each plan's display name by code, read in one query. A code whose plan
+ * record is missing has no entry.
+ *
+ * @param db - The admin client
+ * @param codes - Plan codes; nulls are skipped
+ * @returns Names by code
+ */
+export async function planNamesByCode(
+  db: Pick<AdminTransaction, 'plan'>,
+  codes: readonly (string | null)[],
+): Promise<ReadonlyMap<string, string>> {
+  const wanted = [...new Set(codes.filter((code): code is string => code !== null))];
+  if (wanted.length === 0) return new Map();
+  const plans = await db.plan.findMany({
+    where: { code: { in: wanted } },
+    select: { code: true, name: true },
+  });
+  return new Map(plans.map((plan) => [plan.code, plan.name]));
+}
+
+/**
+ * Each plan's display name for a subscription's plan codes, so the admin
+ * portal shows "Office" beside `np-office-monthly` as the organisation's
+ * billing page does. A name is null when the plan record is missing.
  *
  * @param db - The admin client
  * @param subscription - The current and pending plan codes
@@ -48,17 +69,20 @@ export async function planNamesOf(
   db: Pick<AdminTransaction, 'plan'>,
   subscription: { planCode: string; pendingPlanCode: string | null },
 ): Promise<{ planName: string | null; pendingPlanName: string | null }> {
-  const codes = [subscription.planCode, subscription.pendingPlanCode].filter(
-    (code): code is string => code !== null,
-  );
-  const plans = await db.plan.findMany({
-    where: { code: { in: codes } },
-    select: { code: true, name: true },
-  });
-  const nameOf = (code: string | null) => plans.find((plan) => plan.code === code)?.name ?? null;
+  const names = await planNamesByCode(db, [subscription.planCode, subscription.pendingPlanCode]);
+  return namedSubscriptionPlans(names, subscription);
+}
+
+/** The subscription's plan names from names already read. */
+export function namedSubscriptionPlans(
+  names: ReadonlyMap<string, string>,
+  subscription: { planCode: string; pendingPlanCode: string | null },
+): { planName: string | null; pendingPlanName: string | null } {
   return {
-    planName: nameOf(subscription.planCode),
-    pendingPlanName: nameOf(subscription.pendingPlanCode),
+    planName: names.get(subscription.planCode) ?? null,
+    pendingPlanName: subscription.pendingPlanCode
+      ? (names.get(subscription.pendingPlanCode) ?? null)
+      : null,
   };
 }
 

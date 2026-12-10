@@ -15,8 +15,9 @@ import type { ProvisionNewTenant } from '../../platform/provisioning/new-tenant'
 import {
   dateOnly,
   firstBillingDate,
+  namedSubscriptionPlans,
   planInForce,
-  planNamesOf,
+  planNamesByCode,
   RAIL_CURRENCY,
   requirePlanForRail,
 } from '../admin-billing';
@@ -241,6 +242,14 @@ export async function describeTenant(
       }),
     ]);
 
+  // Every plan named on the page, in one query.
+  const planNames = await planNamesByCode(db, [
+    subscription?.planCode ?? null,
+    subscription?.pendingPlanCode ?? null,
+    ...planChanges.flatMap((change) => [change.fromPlanCode, change.toPlanCode]),
+  ]);
+  const nameOf = (code: string | null) => (code === null ? null : (planNames.get(code) ?? null));
+
   return {
     organisation: { ...organisation, createdAt: organisation.createdAt.toISOString() },
     owner,
@@ -249,7 +258,7 @@ export async function describeTenant(
     subscription: subscription
       ? {
           ...subscription,
-          ...(await planNamesOf(db, subscription)),
+          ...namedSubscriptionPlans(planNames, subscription),
           currency: RAIL_CURRENCY[subscription.billingRail],
           effectiveFrom: subscription.effectiveFrom.toISOString(),
           nextBillingDate: subscription.nextBillingDate.toISOString(),
@@ -260,6 +269,8 @@ export async function describeTenant(
       : null,
     planChanges: planChanges.map((change) => ({
       ...change,
+      fromPlanName: nameOf(change.fromPlanCode),
+      toPlanName: nameOf(change.toPlanCode),
       effectiveFrom: change.effectiveFrom.toISOString(),
       customPriceEndsAt: toIso(change.customPriceEndsAt),
       pilotEndsAt: toIso(change.pilotEndsAt),
