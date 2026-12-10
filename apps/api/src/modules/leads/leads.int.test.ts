@@ -87,6 +87,15 @@ describe('organisation A cannot reach organisation B’s lead', () => {
     expect(onBoard).not.toContain(leadOfB);
   });
 
+  it('does not find it by search', async () => {
+    session.signInAs(orgA.owner);
+    const response = await session.request('POST', '/leads/search', { text: phoneOfB });
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ items: { id: string }[] }>().items.map((item) => item.id)).not.toContain(
+      leadOfB,
+    );
+  });
+
   it('makes a new lead for the same phone number in its own organisation', async () => {
     const response = await enquiry(orgA.frontDesk, orgA, { phone: phoneOfB });
     expect(response.json()).toMatchObject({ created: true });
@@ -156,6 +165,24 @@ describe('inside one organisation', () => {
 
     const twice = await session.request('POST', `/leads/${lead}/convert`, {});
     expect(twice.json()).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('finds a lead by name or phone, as literal text, only within the person’s scope', async () => {
+    const phone = syntheticPhone();
+    const own = await newLead(orgA.counsellor, orgA, {
+      fullName: 'Synthetic Searchable Lead',
+      phone,
+    });
+    const notOwn = await newLead(orgA.frontDesk, orgA, { fullName: 'Synthetic Searchable Lead' });
+    session.signInAs(orgA.counsellor);
+    const byName = await session.request('POST', '/leads/search', { text: 'searchable LEAD' });
+    const ids = byName.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+    expect(ids).toContain(own);
+    expect(ids).not.toContain(notOwn);
+    const byPhone = await session.request('POST', '/leads/search', { text: phone.slice(-6) });
+    expect(byPhone.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toContain(own);
+    const odd = await session.request('POST', '/leads/search', { text: '.*(' });
+    expect(odd.json()).toEqual({ items: [], nextCursor: null });
   });
 
   it('refuses a documentation officer', async () => {

@@ -108,6 +108,18 @@ const TIMELINE_ACTION_LABELS: Record<string, string> = {
   'student.reveal_date_of_birth': 'Viewed the date of birth',
   'lead.convert': 'Converted the enquiry to a student',
   'note.create': 'Added a note',
+  // Student portal (area 8): only events recorded against the student appear here.
+  'portal.invite': 'Invited the student to the portal',
+  'portal.disable': 'Disabled portal access',
+  'consent.record': 'Recorded a paper consent',
+  'consent.give': 'Gave consent in the portal',
+  'consent.withdraw': 'Withdrew consent in the portal',
+  'consent.ai_change': 'Changed the AI reading choice in the portal',
+  'student_profile.update': 'Saved their profile in the portal',
+  'student_profile.read_own': 'Opened their profile in the portal',
+  'student_profile.reveal_visa_history': 'Viewed the visa history',
+  'student.language_change': 'Changed the portal language',
+  'privacy.export': 'Downloaded their own data from the portal',
 };
 
 /** @returns the sentence for an audit action, or a neutral one for an action not listed yet */

@@ -126,7 +126,7 @@ export async function readAgreement(
     row.signedDocumentId === null
       ? null
       : await db.document.findFirst({
-          where: { id: row.signedDocumentId, studentId: student.id },
+          where: { id: row.signedDocumentId, studentId: student.id, purpose: 'agreement' },
           select: DOCUMENT_VERSION_FIELDS,
         });
   const names = await loadMemberNames(db, [

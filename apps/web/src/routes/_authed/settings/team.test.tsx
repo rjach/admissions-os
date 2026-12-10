@@ -368,6 +368,7 @@ describe('branches and work on the team screen', () => {
         students: 2,
         leads: 1,
         tasks: 0,
+        conversations: 0,
       }),
     });
     renderApp('/settings/team');

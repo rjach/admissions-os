@@ -1,5 +1,5 @@
-import { AI_DOCUMENT_READING_FLAG, CreateTenantBodySchema } from '@aos/shared';
-import type { FastifyInstance } from 'fastify';
+import { CreateTenantBodySchema, KNOWN_FEATURE_FLAGS, AI_DOCUMENT_READING_FLAG } from '@aos/shared';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ADMIN_IDLE_TIMEOUT_MS } from '../../platform/admin-auth/admin-session';
 import { MAX_FAILED_ATTEMPTS } from '../../platform/auth/attempt-claim';
@@ -268,7 +268,7 @@ describe('create tenant and the handoff to the owner', () => {
       owner: { name: 'Synthetic Person', email: tenant.body.ownerEmail, status: 'active' },
       branches: [{ name: 'Main branch' }],
       activeMemberCount: 1,
-      subscription: { planCode: 'np-office-monthly', status: 'pilot', billingRail: 'npr' },
+      subscription: { planCode: 'np-office-monthly', status: 'pilot', currency: 'NPR' },
       planChanges: [{ kind: 'initial', toPlanCode: 'np-office-monthly' }],
       adminActions: [{ action: 'tenant.create', staffId: owner.staffId }],
     });
@@ -324,14 +324,32 @@ describe('create tenant and the handoff to the owner', () => {
     });
   });
 
-  it('refuses a plan priced for the other billing rail', async () => {
+  it('refuses a plan not priced in NPR: we bill only by NPR invoice', async () => {
+    const plan = {
+      code: 'synthetic-usd-monthly',
+      name: 'Synthetic plan in another currency',
+      priceMinorUnits: 100,
+      currency: 'USD',
+      interval: 'month' as const,
+      includedSeats: null,
+      includedFilesPerMonth: null,
+      sourceNote: 'Synthetic, for tests only',
+      active: true,
+    };
+    await db.admin.plan.upsert({
+      where: { code: plan.code },
+      create: plan,
+      update: plan,
+      select: { id: true },
+    });
     const response = await adminPost(
       app,
       '/admin/tenants',
-      tenantBody('wrong-rail', { planCode: 'intl-office-monthly' }),
+      tenantBody('wrong-currency', { planCode: plan.code }),
       owner.cookie,
     );
     expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { message: 'This plan is not priced in NPR' } });
   });
 
   it('refuses a pilot without an end date', async () => {
@@ -421,7 +439,23 @@ describe('plan and price changes', () => {
     expect(changed.statusCode).toBe(200);
     const detail = await adminGet(`/admin/tenants/${tenant.organisationId}`, owner.cookie);
     expect(detail.json()).toMatchObject({
-      subscription: { planCode: 'np-office-monthly', pendingPlanCode: 'np-growth-monthly' },
+      subscription: {
+        planCode: 'np-office-monthly',
+        planName: expect.any(String) as unknown,
+        pendingPlanCode: 'np-growth-monthly',
+        pendingPlanName: expect.any(String) as unknown,
+      },
+    });
+    const history = detail.json<{
+      planChanges: { kind: string; fromPlanName: string | null; toPlanName: string | null }[];
+    }>().planChanges;
+    expect(history.find((change) => change.kind === 'plan')).toMatchObject({
+      fromPlanName: expect.any(String) as unknown,
+      toPlanName: expect.any(String) as unknown,
+    });
+    expect(history.find((change) => change.kind === 'initial')).toMatchObject({
+      fromPlanName: null,
+      toPlanName: expect.any(String) as unknown,
     });
   });
 
@@ -498,6 +532,129 @@ describe('plan and price changes', () => {
   });
 });
 
+describe('suspend and restore', () => {
+  const suspend = (organisationId: string, cookie: string, reason = 'Invoice unpaid for 60 days') =>
+    adminPost(app, `/admin/tenants/${organisationId}/suspend`, { reason }, cookie);
+  const restore = (organisationId: string, cookie: string, reason = 'Invoice paid in full') =>
+    adminPost(app, `/admin/tenants/${organisationId}/restore`, { reason }, cookie);
+  const addBranch = (cookie: string) =>
+    post(app, '/branches', { name: `Synthetic branch ${Date.now().toString()}` }, cookie);
+  const errorCode = (response: LightMyRequestResponse) =>
+    response.json<{ error?: { code: string } }>().error?.code;
+
+  it('refuses changes by the suspended organisation only, keeps its reads open, and restores', async () => {
+    const tenantA = await createTenant('suspend-a');
+    const tenantB = await createTenant('suspend-b');
+    const ownerA = await acceptAndEnrol(app, clock, tenantA.inviteUrl);
+    const ownerB = await acceptAndEnrol(app, clock, tenantB.inviteUrl);
+
+    const suspended = await suspend(tenantA.organisationId, owner.cookie);
+    expect(suspended.statusCode, suspended.body).toBe(200);
+    expect(suspended.json()).toEqual({
+      organisationId: tenantA.organisationId,
+      status: 'suspended',
+    });
+
+    const sessionA = await get(app, '/auth/session', ownerA.cookie);
+    expect(sessionA.json()).toMatchObject({ organisationStatus: 'suspended' });
+    const refused = await addBranch(ownerA.cookie);
+    expect(refused.statusCode).toBe(403);
+    expect(errorCode(refused)).toBe('organisation_suspended');
+    expect((await get(app, '/branches', ownerA.cookie)).statusCode).toBe(200);
+    const search = await post(app, '/students/search', { text: 'Synthetic' }, ownerA.cookie);
+    expect(search.statusCode, search.body).toBe(200);
+
+    // B is untouched: still active, still able to change its records.
+    expect((await get(app, '/auth/session', ownerB.cookie)).json()).toMatchObject({
+      organisationStatus: 'active',
+    });
+    expect((await addBranch(ownerB.cookie)).statusCode).toBe(200);
+    const detailB = await adminGet(`/admin/tenants/${tenantB.organisationId}`, owner.cookie);
+    expect(detailB.json()).toMatchObject({ organisation: { status: 'active' } });
+
+    const restored = await restore(tenantA.organisationId, owner.cookie);
+    expect(restored.statusCode, restored.body).toBe(200);
+    expect((await addBranch(ownerA.cookie)).statusCode).toBe(200);
+  });
+
+  it('writes the admin audit events with the reason and copies them to the tenant only', async () => {
+    const tenantA = await createTenant('suspend-audit-a');
+    const tenantB = await createTenant('suspend-audit-b');
+    const ownerA = await acceptAndEnrol(app, clock, tenantA.inviteUrl);
+    const ownerB = await acceptAndEnrol(app, clock, tenantB.inviteUrl);
+    expect((await suspend(tenantA.organisationId, owner.cookie)).statusCode).toBe(200);
+    expect((await restore(tenantA.organisationId, owner.cookie)).statusCode).toBe(200);
+
+    const adminEvents = await db.admin.platformAuditEvent.findMany({
+      where: {
+        targetId: tenantA.organisationId,
+        action: { in: ['tenant.suspend', 'tenant.restore'] },
+      },
+      orderBy: { id: 'asc' },
+      select: { action: true, staffId: true, reason: true },
+    });
+    expect(adminEvents).toEqual([
+      { action: 'tenant.suspend', staffId: owner.staffId, reason: 'Invoice unpaid for 60 days' },
+      { action: 'tenant.restore', staffId: owner.staffId, reason: 'Invoice paid in full' },
+    ]);
+
+    const supportActions = async (cookie: string) =>
+      (await get(app, '/audit-events?limit=100', cookie))
+        .json<{ items: { action: string; actorKind: string; resourceId: string }[] }>()
+        .items.filter((event) => event.actorKind === 'platform_support')
+        .map((event) => event.action);
+    expect(await supportActions(ownerA.cookie)).toEqual(
+      expect.arrayContaining(['tenant.suspend', 'tenant.restore']),
+    );
+    const actionsB = await supportActions(ownerB.cookie);
+    expect(actionsB).not.toContain('tenant.suspend');
+    expect(actionsB).not.toContain('tenant.restore');
+  });
+
+  it('answers conflict to suspending twice and to restoring an active organisation', async () => {
+    const tenant = await createTenant('suspend-twice');
+    expect((await restore(tenant.organisationId, owner.cookie)).statusCode).toBe(409);
+    expect((await suspend(tenant.organisationId, owner.cookie)).statusCode).toBe(200);
+    expect((await suspend(tenant.organisationId, owner.cookie)).statusCode).toBe(409);
+  });
+
+  it('lets finance suspend and refuses support', async () => {
+    const tenant = await createTenant('suspend-roles');
+    const finance = await signedInAdmin(app, db, clock, ['finance']);
+    const support = await signedInAdmin(app, db, clock, ['support']);
+    expect((await suspend(tenant.organisationId, support.cookie)).statusCode).toBe(403);
+    expect((await suspend(tenant.organisationId, finance.cookie)).statusCode).toBe(200);
+    expect((await restore(tenant.organisationId, support.cookie)).statusCode).toBe(403);
+  });
+
+  it('refuses a suspension without a reason, or with one over 500 characters', async () => {
+    const tenant = await createTenant('suspend-reason');
+    const missing = await adminPost(
+      app,
+      `/admin/tenants/${tenant.organisationId}/suspend`,
+      {},
+      owner.cookie,
+    );
+    expect(missing.statusCode).toBe(400);
+    expect((await suspend(tenant.organisationId, owner.cookie, 'x'.repeat(501))).statusCode).toBe(
+      400,
+    );
+    const detail = await adminGet(`/admin/tenants/${tenant.organisationId}`, owner.cookie);
+    expect(detail.json()).toMatchObject({ organisation: { status: 'active' } });
+  });
+
+  it('answers not_found for an organisation that does not exist', async () => {
+    const response = await suspend('0123456789abcdef01234567', owner.cookie);
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('refuses a customer session, even an owner', async () => {
+    const tenant = await createTenant('suspend-customer');
+    const customer = await acceptAndEnrol(app, clock, tenant.inviteUrl);
+    expect((await suspend(tenant.organisationId, customer.cookie)).statusCode).toBe(401);
+  });
+});
+
 describe('feature flags', () => {
   it('turns a feature off for one tenant with a kill switch, and isFeatureEnabled follows', async () => {
     const tenant = await createTenant('flags');
@@ -541,9 +698,13 @@ describe('feature flags', () => {
     const url = `/admin/flags/known?organisationId=${tenant.organisationId}`;
     const before = await adminGet(url, owner.cookie);
     expect(before.statusCode, before.body).toBe(200);
-    expect(before.json()).toMatchObject({
-      items: [{ key: AI_DOCUMENT_READING_FLAG, tenant: null, effective: false }],
-    });
+    // One row per known flag, each off for a tenant that has no tenant flag.
+    const listed = before
+      .json<{ items: { key: string; tenant: boolean | null; effective: boolean }[] }>()
+      .items.map(({ key, tenant: own, effective }) => ({ key, tenant: own, effective }));
+    expect(listed).toEqual(
+      KNOWN_FEATURE_FLAGS.map(({ key }) => ({ key, tenant: null, effective: false })),
+    );
 
     const turnOn = await adminPost(
       app,

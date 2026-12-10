@@ -47,7 +47,7 @@ const loadingCrumbs = (
   </>
 );
 
-/** The tabs of `/students/[id]` from docs/02-product-map.md, in that order. */
+/** The tabs of `/students/[id]` from docs/02-product-map.md, in that order, plus Portal. */
 const TABS = [
   { to: '/students/$studentId', label: 'Overview', exact: true },
   { to: '/students/$studentId/profile', label: 'Profile' },
@@ -56,6 +56,8 @@ const TABS = [
   { to: '/students/$studentId/visa', label: 'Visa' },
   { to: '/students/$studentId/money', label: 'Money' },
   { to: '/students/$studentId/messages', label: 'Messages' },
+  // Not in the product map's list: portal access, consent and data requests (area 8).
+  { to: '/students/$studentId/portal', label: 'Portal' },
   { to: '/students/$studentId/timeline', label: 'Timeline' },
 ] as const;
 

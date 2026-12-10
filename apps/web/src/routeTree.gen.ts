@@ -16,11 +16,22 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
+import { Route as AuthedInboxRouteImport } from './routes/_authed/inbox'
 import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
+import { Route as SupportSignInRouteImport } from './routes/support/sign-in'
 import { Route as AuthedApplicationsIndexRouteImport } from './routes/_authed/applications/index'
 import { Route as AuthedApplicationsApplicationIdRouteImport } from './routes/_authed/applications/$applicationId'
+import { Route as AuthedComplianceIndexRouteImport } from './routes/_authed/compliance/index'
+import { Route as AuthedComplianceAuditRouteImport } from './routes/_authed/compliance/audit'
+import { Route as AuthedComplianceDataRequestsRouteImport } from './routes/_authed/compliance/data-requests'
+import { Route as AuthedComplianceLicencesRouteImport } from './routes/_authed/compliance/licences'
+import { Route as AuthedComplianceReportsRouteImport } from './routes/_authed/compliance/reports'
+import { Route as AuthedComplianceStaffRouteImport } from './routes/_authed/compliance/staff'
+import { Route as AuthedFeesIndexRouteImport } from './routes/_authed/fees/index'
+import { Route as AuthedInboxIndexRouteImport } from './routes/_authed/inbox/index'
+import { Route as AuthedInboxConversationIdRouteImport } from './routes/_authed/inbox/$conversationId'
 import { Route as AuthedLeadsIndexRouteImport } from './routes/_authed/leads/index'
 import { Route as AuthedLeadsLeadIdRouteImport } from './routes/_authed/leads/$leadId'
 import { Route as AuthedLeadsNewRouteImport } from './routes/_authed/leads/new'
@@ -29,23 +40,41 @@ import { Route as AuthedProvidersProviderIdRouteImport } from './routes/_authed/
 import { Route as AuthedReviewIndexRouteImport } from './routes/_authed/review/index'
 import { Route as AuthedReviewFileIdRouteImport } from './routes/_authed/review/$fileId'
 import { Route as AuthedSettingsBranchesRouteImport } from './routes/_authed/settings/branches'
+import { Route as AuthedSettingsDataRouteImport } from './routes/_authed/settings/data'
 import { Route as AuthedSettingsOrganisationRouteImport } from './routes/_authed/settings/organisation'
+import { Route as AuthedSettingsSecurityRouteImport } from './routes/_authed/settings/security'
 import { Route as AuthedSettingsTeamRouteImport } from './routes/_authed/settings/team'
 import { Route as AuthedStudentsIndexRouteImport } from './routes/_authed/students/index'
 import { Route as AuthedStudentsStudentIdRouteImport } from './routes/_authed/students/$studentId'
 import { Route as AuthedStudentsNewRouteImport } from './routes/_authed/students/new'
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedTemplatesTemplateIdRouteImport } from './routes/_authed/templates/$templateId'
+import { Route as AuthedToolsIndexRouteImport } from './routes/_authed/tools/index'
+import { Route as AuthedToolsNocRouteImport } from './routes/_authed/tools/noc'
+import { Route as AuthedToolsQuickLinksRouteImport } from './routes/_authed/tools/quick-links'
+import { Route as AuthedToolsVisaChargeRouteImport } from './routes/_authed/tools/visa-charge'
+import { Route as AuthedVisaIndexRouteImport } from './routes/_authed/visa/index'
+import { Route as AuthedVisaVisaCaseIdRouteImport } from './routes/_authed/visa/$visaCaseId'
 import { Route as AuthedApplicationsApplicationIdPackRouteImport } from './routes/_authed/applications/$applicationId_.pack'
+import { Route as AuthedComplianceGrievancesIndexRouteImport } from './routes/_authed/compliance/grievances/index'
+import { Route as AuthedComplianceGrievancesGrievanceIdRouteImport } from './routes/_authed/compliance/grievances/$grievanceId'
+import { Route as AuthedFeesInvoicesInvoiceIdRouteImport } from './routes/_authed/fees/invoices/$invoiceId'
+import { Route as AuthedFeesReceiptsReceiptIdRouteImport } from './routes/_authed/fees/receipts/$receiptId'
+import { Route as AuthedFeesStudentsStudentIdRouteImport } from './routes/_authed/fees/students/$studentId'
+import { Route as AuthedSettingsBillingIndexRouteImport } from './routes/_authed/settings/billing/index'
+import { Route as AuthedSettingsWhatsappIndexRouteImport } from './routes/_authed/settings/whatsapp/index'
+import { Route as AuthedSettingsWhatsappCallbackRouteImport } from './routes/_authed/settings/whatsapp/callback'
 import { Route as AuthedStudentsStudentIdIndexRouteImport } from './routes/_authed/students/$studentId/index'
 import { Route as AuthedStudentsStudentIdApplicationsRouteImport } from './routes/_authed/students/$studentId/applications'
 import { Route as AuthedStudentsStudentIdDocumentsRouteImport } from './routes/_authed/students/$studentId/documents'
 import { Route as AuthedStudentsStudentIdMessagesRouteImport } from './routes/_authed/students/$studentId/messages'
 import { Route as AuthedStudentsStudentIdMoneyRouteImport } from './routes/_authed/students/$studentId/money'
+import { Route as AuthedStudentsStudentIdPortalRouteImport } from './routes/_authed/students/$studentId/portal'
 import { Route as AuthedStudentsStudentIdProfileRouteImport } from './routes/_authed/students/$studentId/profile'
 import { Route as AuthedStudentsStudentIdTimelineRouteImport } from './routes/_authed/students/$studentId/timeline'
 import { Route as AuthedStudentsStudentIdVisaRouteImport } from './routes/_authed/students/$studentId/visa'
 import { Route as AuthedStudentsStudentIdAgreementRouteImport } from './routes/_authed/students/$studentId_.agreement'
+import { Route as AuthedSettingsBillingInvoicesInvoiceIdRouteImport } from './routes/_authed/settings/billing/invoices/$invoiceId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -81,6 +110,11 @@ const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedInboxRoute = AuthedInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedTasksRoute = AuthedTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
@@ -96,6 +130,11 @@ const AuthedTodayRoute = AuthedTodayRouteImport.update({
   path: '/today',
   getParentRoute: () => AuthedRoute,
 } as any)
+const SupportSignInRoute = SupportSignInRouteImport.update({
+  id: '/support/sign-in',
+  path: '/support/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedApplicationsIndexRoute = AuthedApplicationsIndexRouteImport.update({
   id: '/applications/',
   path: '/applications/',
@@ -106,6 +145,54 @@ const AuthedApplicationsApplicationIdRoute =
     id: '/applications/$applicationId',
     path: '/applications/$applicationId',
     getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedComplianceIndexRoute = AuthedComplianceIndexRouteImport.update({
+  id: '/compliance/',
+  path: '/compliance/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedComplianceAuditRoute = AuthedComplianceAuditRouteImport.update({
+  id: '/compliance/audit',
+  path: '/compliance/audit',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedComplianceDataRequestsRoute =
+  AuthedComplianceDataRequestsRouteImport.update({
+    id: '/compliance/data-requests',
+    path: '/compliance/data-requests',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedComplianceLicencesRoute =
+  AuthedComplianceLicencesRouteImport.update({
+    id: '/compliance/licences',
+    path: '/compliance/licences',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedComplianceReportsRoute = AuthedComplianceReportsRouteImport.update({
+  id: '/compliance/reports',
+  path: '/compliance/reports',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedComplianceStaffRoute = AuthedComplianceStaffRouteImport.update({
+  id: '/compliance/staff',
+  path: '/compliance/staff',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedFeesIndexRoute = AuthedFeesIndexRouteImport.update({
+  id: '/fees/',
+  path: '/fees/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedInboxIndexRoute = AuthedInboxIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedInboxRoute,
+} as any)
+const AuthedInboxConversationIdRoute =
+  AuthedInboxConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AuthedInboxRoute,
   } as any)
 const AuthedLeadsIndexRoute = AuthedLeadsIndexRouteImport.update({
   id: '/leads/',
@@ -148,12 +235,22 @@ const AuthedSettingsBranchesRoute = AuthedSettingsBranchesRouteImport.update({
   path: '/settings/branches',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSettingsDataRoute = AuthedSettingsDataRouteImport.update({
+  id: '/settings/data',
+  path: '/settings/data',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSettingsOrganisationRoute =
   AuthedSettingsOrganisationRouteImport.update({
     id: '/settings/organisation',
     path: '/settings/organisation',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedSettingsSecurityRoute = AuthedSettingsSecurityRouteImport.update({
+  id: '/settings/security',
+  path: '/settings/security',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSettingsTeamRoute = AuthedSettingsTeamRouteImport.update({
   id: '/settings/team',
   path: '/settings/team',
@@ -185,10 +282,88 @@ const AuthedTemplatesTemplateIdRoute =
     path: '/templates/$templateId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedToolsIndexRoute = AuthedToolsIndexRouteImport.update({
+  id: '/tools/',
+  path: '/tools/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedToolsNocRoute = AuthedToolsNocRouteImport.update({
+  id: '/tools/noc',
+  path: '/tools/noc',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedToolsQuickLinksRoute = AuthedToolsQuickLinksRouteImport.update({
+  id: '/tools/quick-links',
+  path: '/tools/quick-links',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedToolsVisaChargeRoute = AuthedToolsVisaChargeRouteImport.update({
+  id: '/tools/visa-charge',
+  path: '/tools/visa-charge',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedVisaIndexRoute = AuthedVisaIndexRouteImport.update({
+  id: '/visa/',
+  path: '/visa/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedVisaVisaCaseIdRoute = AuthedVisaVisaCaseIdRouteImport.update({
+  id: '/visa/$visaCaseId',
+  path: '/visa/$visaCaseId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedApplicationsApplicationIdPackRoute =
   AuthedApplicationsApplicationIdPackRouteImport.update({
     id: '/applications/$applicationId_/pack',
     path: '/applications/$applicationId/pack',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedComplianceGrievancesIndexRoute =
+  AuthedComplianceGrievancesIndexRouteImport.update({
+    id: '/compliance/grievances/',
+    path: '/compliance/grievances/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedComplianceGrievancesGrievanceIdRoute =
+  AuthedComplianceGrievancesGrievanceIdRouteImport.update({
+    id: '/compliance/grievances/$grievanceId',
+    path: '/compliance/grievances/$grievanceId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedFeesInvoicesInvoiceIdRoute =
+  AuthedFeesInvoicesInvoiceIdRouteImport.update({
+    id: '/fees/invoices/$invoiceId',
+    path: '/fees/invoices/$invoiceId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedFeesReceiptsReceiptIdRoute =
+  AuthedFeesReceiptsReceiptIdRouteImport.update({
+    id: '/fees/receipts/$receiptId',
+    path: '/fees/receipts/$receiptId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedFeesStudentsStudentIdRoute =
+  AuthedFeesStudentsStudentIdRouteImport.update({
+    id: '/fees/students/$studentId',
+    path: '/fees/students/$studentId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedSettingsBillingIndexRoute =
+  AuthedSettingsBillingIndexRouteImport.update({
+    id: '/settings/billing/',
+    path: '/settings/billing/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedSettingsWhatsappIndexRoute =
+  AuthedSettingsWhatsappIndexRouteImport.update({
+    id: '/settings/whatsapp/',
+    path: '/settings/whatsapp/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedSettingsWhatsappCallbackRoute =
+  AuthedSettingsWhatsappCallbackRouteImport.update({
+    id: '/settings/whatsapp/callback',
+    path: '/settings/whatsapp/callback',
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedStudentsStudentIdIndexRoute =
@@ -221,6 +396,12 @@ const AuthedStudentsStudentIdMoneyRoute =
     path: '/money',
     getParentRoute: () => AuthedStudentsStudentIdRoute,
   } as any)
+const AuthedStudentsStudentIdPortalRoute =
+  AuthedStudentsStudentIdPortalRouteImport.update({
+    id: '/portal',
+    path: '/portal',
+    getParentRoute: () => AuthedStudentsStudentIdRoute,
+  } as any)
 const AuthedStudentsStudentIdProfileRoute =
   AuthedStudentsStudentIdProfileRouteImport.update({
     id: '/profile',
@@ -245,6 +426,12 @@ const AuthedStudentsStudentIdAgreementRoute =
     path: '/students/$studentId/agreement',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedSettingsBillingInvoicesInvoiceIdRoute =
+  AuthedSettingsBillingInvoicesInvoiceIdRouteImport.update({
+    id: '/settings/billing/invoices/$invoiceId',
+    path: '/settings/billing/invoices/$invoiceId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -253,36 +440,65 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/dashboard': typeof AuthedDashboardRoute
+  '/inbox': typeof AuthedInboxRouteWithChildren
   '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
+  '/support/sign-in': typeof SupportSignInRoute
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
+  '/compliance/audit': typeof AuthedComplianceAuditRoute
+  '/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
+  '/compliance/licences': typeof AuthedComplianceLicencesRoute
+  '/compliance/reports': typeof AuthedComplianceReportsRoute
+  '/compliance/staff': typeof AuthedComplianceStaffRoute
+  '/inbox/$conversationId': typeof AuthedInboxConversationIdRoute
   '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/leads/new': typeof AuthedLeadsNewRoute
   '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/review/$fileId': typeof AuthedReviewFileIdRoute
   '/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/settings/data': typeof AuthedSettingsDataRoute
   '/settings/organisation': typeof AuthedSettingsOrganisationRoute
+  '/settings/security': typeof AuthedSettingsSecurityRoute
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/tools/noc': typeof AuthedToolsNocRoute
+  '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
+  '/tools/visa-charge': typeof AuthedToolsVisaChargeRoute
+  '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/applications/': typeof AuthedApplicationsIndexRoute
+  '/compliance/': typeof AuthedComplianceIndexRoute
+  '/fees/': typeof AuthedFeesIndexRoute
+  '/inbox/': typeof AuthedInboxIndexRoute
   '/leads/': typeof AuthedLeadsIndexRoute
   '/providers/': typeof AuthedProvidersIndexRoute
   '/review/': typeof AuthedReviewIndexRoute
   '/students/': typeof AuthedStudentsIndexRoute
   '/templates/': typeof AuthedTemplatesIndexRoute
+  '/tools/': typeof AuthedToolsIndexRoute
+  '/visa/': typeof AuthedVisaIndexRoute
   '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
+  '/compliance/grievances/$grievanceId': typeof AuthedComplianceGrievancesGrievanceIdRoute
+  '/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
+  '/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
+  '/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
+  '/settings/whatsapp/callback': typeof AuthedSettingsWhatsappCallbackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
   '/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/students/$studentId/portal': typeof AuthedStudentsStudentIdPortalRoute
   '/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
   '/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/students/$studentId/agreement': typeof AuthedStudentsStudentIdAgreementRoute
+  '/compliance/grievances/': typeof AuthedComplianceGrievancesIndexRoute
+  '/settings/billing/': typeof AuthedSettingsBillingIndexRoute
+  '/settings/whatsapp/': typeof AuthedSettingsWhatsappIndexRoute
   '/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
+  '/settings/billing/invoices/$invoiceId': typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -293,33 +509,61 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthedTasksRoute
   '/team': typeof AuthedTeamRoute
   '/today': typeof AuthedTodayRoute
+  '/support/sign-in': typeof SupportSignInRoute
   '/': typeof AuthedIndexRoute
   '/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
+  '/compliance/audit': typeof AuthedComplianceAuditRoute
+  '/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
+  '/compliance/licences': typeof AuthedComplianceLicencesRoute
+  '/compliance/reports': typeof AuthedComplianceReportsRoute
+  '/compliance/staff': typeof AuthedComplianceStaffRoute
+  '/inbox/$conversationId': typeof AuthedInboxConversationIdRoute
   '/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/leads/new': typeof AuthedLeadsNewRoute
   '/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/review/$fileId': typeof AuthedReviewFileIdRoute
   '/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/settings/data': typeof AuthedSettingsDataRoute
   '/settings/organisation': typeof AuthedSettingsOrganisationRoute
+  '/settings/security': typeof AuthedSettingsSecurityRoute
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/tools/noc': typeof AuthedToolsNocRoute
+  '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
+  '/tools/visa-charge': typeof AuthedToolsVisaChargeRoute
+  '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/applications': typeof AuthedApplicationsIndexRoute
+  '/compliance': typeof AuthedComplianceIndexRoute
+  '/fees': typeof AuthedFeesIndexRoute
+  '/inbox': typeof AuthedInboxIndexRoute
   '/leads': typeof AuthedLeadsIndexRoute
   '/providers': typeof AuthedProvidersIndexRoute
   '/review': typeof AuthedReviewIndexRoute
   '/students': typeof AuthedStudentsIndexRoute
   '/templates': typeof AuthedTemplatesIndexRoute
+  '/tools': typeof AuthedToolsIndexRoute
+  '/visa': typeof AuthedVisaIndexRoute
   '/applications/$applicationId/pack': typeof AuthedApplicationsApplicationIdPackRoute
+  '/compliance/grievances/$grievanceId': typeof AuthedComplianceGrievancesGrievanceIdRoute
+  '/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
+  '/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
+  '/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
+  '/settings/whatsapp/callback': typeof AuthedSettingsWhatsappCallbackRoute
   '/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
   '/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/students/$studentId/portal': typeof AuthedStudentsStudentIdPortalRoute
   '/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
   '/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
   '/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/students/$studentId/agreement': typeof AuthedStudentsStudentIdAgreementRoute
+  '/compliance/grievances': typeof AuthedComplianceGrievancesIndexRoute
+  '/settings/billing': typeof AuthedSettingsBillingIndexRoute
+  '/settings/whatsapp': typeof AuthedSettingsWhatsappIndexRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdIndexRoute
+  '/settings/billing/invoices/$invoiceId': typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -329,37 +573,66 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
+  '/_authed/inbox': typeof AuthedInboxRouteWithChildren
   '/_authed/tasks': typeof AuthedTasksRoute
   '/_authed/team': typeof AuthedTeamRoute
   '/_authed/today': typeof AuthedTodayRoute
+  '/support/sign-in': typeof SupportSignInRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/applications/$applicationId': typeof AuthedApplicationsApplicationIdRoute
+  '/_authed/compliance/audit': typeof AuthedComplianceAuditRoute
+  '/_authed/compliance/data-requests': typeof AuthedComplianceDataRequestsRoute
+  '/_authed/compliance/licences': typeof AuthedComplianceLicencesRoute
+  '/_authed/compliance/reports': typeof AuthedComplianceReportsRoute
+  '/_authed/compliance/staff': typeof AuthedComplianceStaffRoute
+  '/_authed/inbox/$conversationId': typeof AuthedInboxConversationIdRoute
   '/_authed/leads/$leadId': typeof AuthedLeadsLeadIdRoute
   '/_authed/leads/new': typeof AuthedLeadsNewRoute
   '/_authed/providers/$providerId': typeof AuthedProvidersProviderIdRoute
   '/_authed/review/$fileId': typeof AuthedReviewFileIdRoute
   '/_authed/settings/branches': typeof AuthedSettingsBranchesRoute
+  '/_authed/settings/data': typeof AuthedSettingsDataRoute
   '/_authed/settings/organisation': typeof AuthedSettingsOrganisationRoute
+  '/_authed/settings/security': typeof AuthedSettingsSecurityRoute
   '/_authed/settings/team': typeof AuthedSettingsTeamRoute
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/_authed/students/new': typeof AuthedStudentsNewRoute
   '/_authed/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/_authed/tools/noc': typeof AuthedToolsNocRoute
+  '/_authed/tools/quick-links': typeof AuthedToolsQuickLinksRoute
+  '/_authed/tools/visa-charge': typeof AuthedToolsVisaChargeRoute
+  '/_authed/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
   '/_authed/applications/': typeof AuthedApplicationsIndexRoute
+  '/_authed/compliance/': typeof AuthedComplianceIndexRoute
+  '/_authed/fees/': typeof AuthedFeesIndexRoute
+  '/_authed/inbox/': typeof AuthedInboxIndexRoute
   '/_authed/leads/': typeof AuthedLeadsIndexRoute
   '/_authed/providers/': typeof AuthedProvidersIndexRoute
   '/_authed/review/': typeof AuthedReviewIndexRoute
   '/_authed/students/': typeof AuthedStudentsIndexRoute
   '/_authed/templates/': typeof AuthedTemplatesIndexRoute
+  '/_authed/tools/': typeof AuthedToolsIndexRoute
+  '/_authed/visa/': typeof AuthedVisaIndexRoute
   '/_authed/applications/$applicationId_/pack': typeof AuthedApplicationsApplicationIdPackRoute
+  '/_authed/compliance/grievances/$grievanceId': typeof AuthedComplianceGrievancesGrievanceIdRoute
+  '/_authed/fees/invoices/$invoiceId': typeof AuthedFeesInvoicesInvoiceIdRoute
+  '/_authed/fees/receipts/$receiptId': typeof AuthedFeesReceiptsReceiptIdRoute
+  '/_authed/fees/students/$studentId': typeof AuthedFeesStudentsStudentIdRoute
+  '/_authed/settings/whatsapp/callback': typeof AuthedSettingsWhatsappCallbackRoute
   '/_authed/students/$studentId/applications': typeof AuthedStudentsStudentIdApplicationsRoute
   '/_authed/students/$studentId/documents': typeof AuthedStudentsStudentIdDocumentsRoute
   '/_authed/students/$studentId/messages': typeof AuthedStudentsStudentIdMessagesRoute
   '/_authed/students/$studentId/money': typeof AuthedStudentsStudentIdMoneyRoute
+  '/_authed/students/$studentId/portal': typeof AuthedStudentsStudentIdPortalRoute
   '/_authed/students/$studentId/profile': typeof AuthedStudentsStudentIdProfileRoute
   '/_authed/students/$studentId/timeline': typeof AuthedStudentsStudentIdTimelineRoute
   '/_authed/students/$studentId/visa': typeof AuthedStudentsStudentIdVisaRoute
   '/_authed/students/$studentId_/agreement': typeof AuthedStudentsStudentIdAgreementRoute
+  '/_authed/compliance/grievances/': typeof AuthedComplianceGrievancesIndexRoute
+  '/_authed/settings/billing/': typeof AuthedSettingsBillingIndexRoute
+  '/_authed/settings/whatsapp/': typeof AuthedSettingsWhatsappIndexRoute
   '/_authed/students/$studentId/': typeof AuthedStudentsStudentIdIndexRoute
+  '/_authed/settings/billing/invoices/$invoiceId': typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -370,36 +643,65 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/dashboard'
+    | '/inbox'
     | '/tasks'
     | '/team'
     | '/today'
+    | '/support/sign-in'
     | '/applications/$applicationId'
+    | '/compliance/audit'
+    | '/compliance/data-requests'
+    | '/compliance/licences'
+    | '/compliance/reports'
+    | '/compliance/staff'
+    | '/inbox/$conversationId'
     | '/leads/$leadId'
     | '/leads/new'
     | '/providers/$providerId'
     | '/review/$fileId'
     | '/settings/branches'
+    | '/settings/data'
     | '/settings/organisation'
+    | '/settings/security'
     | '/settings/team'
     | '/students/$studentId'
     | '/students/new'
     | '/templates/$templateId'
+    | '/tools/noc'
+    | '/tools/quick-links'
+    | '/tools/visa-charge'
+    | '/visa/$visaCaseId'
     | '/applications/'
+    | '/compliance/'
+    | '/fees/'
+    | '/inbox/'
     | '/leads/'
     | '/providers/'
     | '/review/'
     | '/students/'
     | '/templates/'
+    | '/tools/'
+    | '/visa/'
     | '/applications/$applicationId/pack'
+    | '/compliance/grievances/$grievanceId'
+    | '/fees/invoices/$invoiceId'
+    | '/fees/receipts/$receiptId'
+    | '/fees/students/$studentId'
+    | '/settings/whatsapp/callback'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
     | '/students/$studentId/money'
+    | '/students/$studentId/portal'
     | '/students/$studentId/profile'
     | '/students/$studentId/timeline'
     | '/students/$studentId/visa'
     | '/students/$studentId/agreement'
+    | '/compliance/grievances/'
+    | '/settings/billing/'
+    | '/settings/whatsapp/'
     | '/students/$studentId/'
+    | '/settings/billing/invoices/$invoiceId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -410,33 +712,61 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/today'
+    | '/support/sign-in'
     | '/'
     | '/applications/$applicationId'
+    | '/compliance/audit'
+    | '/compliance/data-requests'
+    | '/compliance/licences'
+    | '/compliance/reports'
+    | '/compliance/staff'
+    | '/inbox/$conversationId'
     | '/leads/$leadId'
     | '/leads/new'
     | '/providers/$providerId'
     | '/review/$fileId'
     | '/settings/branches'
+    | '/settings/data'
     | '/settings/organisation'
+    | '/settings/security'
     | '/settings/team'
     | '/students/new'
     | '/templates/$templateId'
+    | '/tools/noc'
+    | '/tools/quick-links'
+    | '/tools/visa-charge'
+    | '/visa/$visaCaseId'
     | '/applications'
+    | '/compliance'
+    | '/fees'
+    | '/inbox'
     | '/leads'
     | '/providers'
     | '/review'
     | '/students'
     | '/templates'
+    | '/tools'
+    | '/visa'
     | '/applications/$applicationId/pack'
+    | '/compliance/grievances/$grievanceId'
+    | '/fees/invoices/$invoiceId'
+    | '/fees/receipts/$receiptId'
+    | '/fees/students/$studentId'
+    | '/settings/whatsapp/callback'
     | '/students/$studentId/applications'
     | '/students/$studentId/documents'
     | '/students/$studentId/messages'
     | '/students/$studentId/money'
+    | '/students/$studentId/portal'
     | '/students/$studentId/profile'
     | '/students/$studentId/timeline'
     | '/students/$studentId/visa'
     | '/students/$studentId/agreement'
+    | '/compliance/grievances'
+    | '/settings/billing'
+    | '/settings/whatsapp'
     | '/students/$studentId'
+    | '/settings/billing/invoices/$invoiceId'
   id:
     | '__root__'
     | '/_authed'
@@ -445,37 +775,66 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/_authed/dashboard'
+    | '/_authed/inbox'
     | '/_authed/tasks'
     | '/_authed/team'
     | '/_authed/today'
+    | '/support/sign-in'
     | '/_authed/'
     | '/_authed/applications/$applicationId'
+    | '/_authed/compliance/audit'
+    | '/_authed/compliance/data-requests'
+    | '/_authed/compliance/licences'
+    | '/_authed/compliance/reports'
+    | '/_authed/compliance/staff'
+    | '/_authed/inbox/$conversationId'
     | '/_authed/leads/$leadId'
     | '/_authed/leads/new'
     | '/_authed/providers/$providerId'
     | '/_authed/review/$fileId'
     | '/_authed/settings/branches'
+    | '/_authed/settings/data'
     | '/_authed/settings/organisation'
+    | '/_authed/settings/security'
     | '/_authed/settings/team'
     | '/_authed/students/$studentId'
     | '/_authed/students/new'
     | '/_authed/templates/$templateId'
+    | '/_authed/tools/noc'
+    | '/_authed/tools/quick-links'
+    | '/_authed/tools/visa-charge'
+    | '/_authed/visa/$visaCaseId'
     | '/_authed/applications/'
+    | '/_authed/compliance/'
+    | '/_authed/fees/'
+    | '/_authed/inbox/'
     | '/_authed/leads/'
     | '/_authed/providers/'
     | '/_authed/review/'
     | '/_authed/students/'
     | '/_authed/templates/'
+    | '/_authed/tools/'
+    | '/_authed/visa/'
     | '/_authed/applications/$applicationId_/pack'
+    | '/_authed/compliance/grievances/$grievanceId'
+    | '/_authed/fees/invoices/$invoiceId'
+    | '/_authed/fees/receipts/$receiptId'
+    | '/_authed/fees/students/$studentId'
+    | '/_authed/settings/whatsapp/callback'
     | '/_authed/students/$studentId/applications'
     | '/_authed/students/$studentId/documents'
     | '/_authed/students/$studentId/messages'
     | '/_authed/students/$studentId/money'
+    | '/_authed/students/$studentId/portal'
     | '/_authed/students/$studentId/profile'
     | '/_authed/students/$studentId/timeline'
     | '/_authed/students/$studentId/visa'
     | '/_authed/students/$studentId_/agreement'
+    | '/_authed/compliance/grievances/'
+    | '/_authed/settings/billing/'
+    | '/_authed/settings/whatsapp/'
     | '/_authed/students/$studentId/'
+    | '/_authed/settings/billing/invoices/$invoiceId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -484,6 +843,7 @@ export interface RootRouteChildren {
   EnrolTwoFactorRoute: typeof EnrolTwoFactorRoute
   SignInRoute: typeof SignInRoute
   TwoFactorRoute: typeof TwoFactorRoute
+  SupportSignInRoute: typeof SupportSignInRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -537,6 +897,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedDashboardRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/inbox': {
+      id: '/_authed/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AuthedInboxRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/tasks': {
       id: '/_authed/tasks'
       path: '/tasks'
@@ -558,6 +925,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTodayRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/support/sign-in': {
+      id: '/support/sign-in'
+      path: '/support/sign-in'
+      fullPath: '/support/sign-in'
+      preLoaderRoute: typeof SupportSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authed/applications/': {
       id: '/_authed/applications/'
       path: '/applications'
@@ -571,6 +945,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/applications/$applicationId'
       preLoaderRoute: typeof AuthedApplicationsApplicationIdRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/': {
+      id: '/_authed/compliance/'
+      path: '/compliance'
+      fullPath: '/compliance/'
+      preLoaderRoute: typeof AuthedComplianceIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/audit': {
+      id: '/_authed/compliance/audit'
+      path: '/compliance/audit'
+      fullPath: '/compliance/audit'
+      preLoaderRoute: typeof AuthedComplianceAuditRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/data-requests': {
+      id: '/_authed/compliance/data-requests'
+      path: '/compliance/data-requests'
+      fullPath: '/compliance/data-requests'
+      preLoaderRoute: typeof AuthedComplianceDataRequestsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/licences': {
+      id: '/_authed/compliance/licences'
+      path: '/compliance/licences'
+      fullPath: '/compliance/licences'
+      preLoaderRoute: typeof AuthedComplianceLicencesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/reports': {
+      id: '/_authed/compliance/reports'
+      path: '/compliance/reports'
+      fullPath: '/compliance/reports'
+      preLoaderRoute: typeof AuthedComplianceReportsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/staff': {
+      id: '/_authed/compliance/staff'
+      path: '/compliance/staff'
+      fullPath: '/compliance/staff'
+      preLoaderRoute: typeof AuthedComplianceStaffRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/': {
+      id: '/_authed/fees/'
+      path: '/fees'
+      fullPath: '/fees/'
+      preLoaderRoute: typeof AuthedFeesIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/inbox/': {
+      id: '/_authed/inbox/'
+      path: '/'
+      fullPath: '/inbox/'
+      preLoaderRoute: typeof AuthedInboxIndexRouteImport
+      parentRoute: typeof AuthedInboxRoute
+    }
+    '/_authed/inbox/$conversationId': {
+      id: '/_authed/inbox/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/inbox/$conversationId'
+      preLoaderRoute: typeof AuthedInboxConversationIdRouteImport
+      parentRoute: typeof AuthedInboxRoute
     }
     '/_authed/leads/': {
       id: '/_authed/leads/'
@@ -628,11 +1065,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsBranchesRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/settings/data': {
+      id: '/_authed/settings/data'
+      path: '/settings/data'
+      fullPath: '/settings/data'
+      preLoaderRoute: typeof AuthedSettingsDataRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/settings/organisation': {
       id: '/_authed/settings/organisation'
       path: '/settings/organisation'
       fullPath: '/settings/organisation'
       preLoaderRoute: typeof AuthedSettingsOrganisationRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/security': {
+      id: '/_authed/settings/security'
+      path: '/settings/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof AuthedSettingsSecurityRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/settings/team': {
@@ -677,11 +1128,109 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTemplatesTemplateIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/tools/': {
+      id: '/_authed/tools/'
+      path: '/tools'
+      fullPath: '/tools/'
+      preLoaderRoute: typeof AuthedToolsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/tools/noc': {
+      id: '/_authed/tools/noc'
+      path: '/tools/noc'
+      fullPath: '/tools/noc'
+      preLoaderRoute: typeof AuthedToolsNocRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/tools/quick-links': {
+      id: '/_authed/tools/quick-links'
+      path: '/tools/quick-links'
+      fullPath: '/tools/quick-links'
+      preLoaderRoute: typeof AuthedToolsQuickLinksRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/tools/visa-charge': {
+      id: '/_authed/tools/visa-charge'
+      path: '/tools/visa-charge'
+      fullPath: '/tools/visa-charge'
+      preLoaderRoute: typeof AuthedToolsVisaChargeRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/visa/': {
+      id: '/_authed/visa/'
+      path: '/visa'
+      fullPath: '/visa/'
+      preLoaderRoute: typeof AuthedVisaIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/visa/$visaCaseId': {
+      id: '/_authed/visa/$visaCaseId'
+      path: '/visa/$visaCaseId'
+      fullPath: '/visa/$visaCaseId'
+      preLoaderRoute: typeof AuthedVisaVisaCaseIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/applications/$applicationId_/pack': {
       id: '/_authed/applications/$applicationId_/pack'
       path: '/applications/$applicationId/pack'
       fullPath: '/applications/$applicationId/pack'
       preLoaderRoute: typeof AuthedApplicationsApplicationIdPackRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/grievances/': {
+      id: '/_authed/compliance/grievances/'
+      path: '/compliance/grievances'
+      fullPath: '/compliance/grievances/'
+      preLoaderRoute: typeof AuthedComplianceGrievancesIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/compliance/grievances/$grievanceId': {
+      id: '/_authed/compliance/grievances/$grievanceId'
+      path: '/compliance/grievances/$grievanceId'
+      fullPath: '/compliance/grievances/$grievanceId'
+      preLoaderRoute: typeof AuthedComplianceGrievancesGrievanceIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/invoices/$invoiceId': {
+      id: '/_authed/fees/invoices/$invoiceId'
+      path: '/fees/invoices/$invoiceId'
+      fullPath: '/fees/invoices/$invoiceId'
+      preLoaderRoute: typeof AuthedFeesInvoicesInvoiceIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/receipts/$receiptId': {
+      id: '/_authed/fees/receipts/$receiptId'
+      path: '/fees/receipts/$receiptId'
+      fullPath: '/fees/receipts/$receiptId'
+      preLoaderRoute: typeof AuthedFeesReceiptsReceiptIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/fees/students/$studentId': {
+      id: '/_authed/fees/students/$studentId'
+      path: '/fees/students/$studentId'
+      fullPath: '/fees/students/$studentId'
+      preLoaderRoute: typeof AuthedFeesStudentsStudentIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/billing/': {
+      id: '/_authed/settings/billing/'
+      path: '/settings/billing'
+      fullPath: '/settings/billing/'
+      preLoaderRoute: typeof AuthedSettingsBillingIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/whatsapp/': {
+      id: '/_authed/settings/whatsapp/'
+      path: '/settings/whatsapp'
+      fullPath: '/settings/whatsapp/'
+      preLoaderRoute: typeof AuthedSettingsWhatsappIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings/whatsapp/callback': {
+      id: '/_authed/settings/whatsapp/callback'
+      path: '/settings/whatsapp/callback'
+      fullPath: '/settings/whatsapp/callback'
+      preLoaderRoute: typeof AuthedSettingsWhatsappCallbackRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/students/$studentId/': {
@@ -719,6 +1268,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStudentsStudentIdMoneyRouteImport
       parentRoute: typeof AuthedStudentsStudentIdRoute
     }
+    '/_authed/students/$studentId/portal': {
+      id: '/_authed/students/$studentId/portal'
+      path: '/portal'
+      fullPath: '/students/$studentId/portal'
+      preLoaderRoute: typeof AuthedStudentsStudentIdPortalRouteImport
+      parentRoute: typeof AuthedStudentsStudentIdRoute
+    }
     '/_authed/students/$studentId/profile': {
       id: '/_authed/students/$studentId/profile'
       path: '/profile'
@@ -747,14 +1303,36 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStudentsStudentIdAgreementRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/settings/billing/invoices/$invoiceId': {
+      id: '/_authed/settings/billing/invoices/$invoiceId'
+      path: '/settings/billing/invoices/$invoiceId'
+      fullPath: '/settings/billing/invoices/$invoiceId'
+      preLoaderRoute: typeof AuthedSettingsBillingInvoicesInvoiceIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
+
+interface AuthedInboxRouteChildren {
+  AuthedInboxConversationIdRoute: typeof AuthedInboxConversationIdRoute
+  AuthedInboxIndexRoute: typeof AuthedInboxIndexRoute
+}
+
+const AuthedInboxRouteChildren: AuthedInboxRouteChildren = {
+  AuthedInboxConversationIdRoute: AuthedInboxConversationIdRoute,
+  AuthedInboxIndexRoute: AuthedInboxIndexRoute,
+}
+
+const AuthedInboxRouteWithChildren = AuthedInboxRoute._addFileChildren(
+  AuthedInboxRouteChildren,
+)
 
 interface AuthedStudentsStudentIdRouteChildren {
   AuthedStudentsStudentIdApplicationsRoute: typeof AuthedStudentsStudentIdApplicationsRoute
   AuthedStudentsStudentIdDocumentsRoute: typeof AuthedStudentsStudentIdDocumentsRoute
   AuthedStudentsStudentIdMessagesRoute: typeof AuthedStudentsStudentIdMessagesRoute
   AuthedStudentsStudentIdMoneyRoute: typeof AuthedStudentsStudentIdMoneyRoute
+  AuthedStudentsStudentIdPortalRoute: typeof AuthedStudentsStudentIdPortalRoute
   AuthedStudentsStudentIdProfileRoute: typeof AuthedStudentsStudentIdProfileRoute
   AuthedStudentsStudentIdTimelineRoute: typeof AuthedStudentsStudentIdTimelineRoute
   AuthedStudentsStudentIdVisaRoute: typeof AuthedStudentsStudentIdVisaRoute
@@ -769,6 +1347,7 @@ const AuthedStudentsStudentIdRouteChildren: AuthedStudentsStudentIdRouteChildren
       AuthedStudentsStudentIdDocumentsRoute,
     AuthedStudentsStudentIdMessagesRoute: AuthedStudentsStudentIdMessagesRoute,
     AuthedStudentsStudentIdMoneyRoute: AuthedStudentsStudentIdMoneyRoute,
+    AuthedStudentsStudentIdPortalRoute: AuthedStudentsStudentIdPortalRoute,
     AuthedStudentsStudentIdProfileRoute: AuthedStudentsStudentIdProfileRoute,
     AuthedStudentsStudentIdTimelineRoute: AuthedStudentsStudentIdTimelineRoute,
     AuthedStudentsStudentIdVisaRoute: AuthedStudentsStudentIdVisaRoute,
@@ -782,57 +1361,109 @@ const AuthedStudentsStudentIdRouteWithChildren =
 
 interface AuthedRouteChildren {
   AuthedDashboardRoute: typeof AuthedDashboardRoute
+  AuthedInboxRoute: typeof AuthedInboxRouteWithChildren
   AuthedTasksRoute: typeof AuthedTasksRoute
   AuthedTeamRoute: typeof AuthedTeamRoute
   AuthedTodayRoute: typeof AuthedTodayRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedApplicationsApplicationIdRoute: typeof AuthedApplicationsApplicationIdRoute
+  AuthedComplianceAuditRoute: typeof AuthedComplianceAuditRoute
+  AuthedComplianceDataRequestsRoute: typeof AuthedComplianceDataRequestsRoute
+  AuthedComplianceLicencesRoute: typeof AuthedComplianceLicencesRoute
+  AuthedComplianceReportsRoute: typeof AuthedComplianceReportsRoute
+  AuthedComplianceStaffRoute: typeof AuthedComplianceStaffRoute
   AuthedLeadsLeadIdRoute: typeof AuthedLeadsLeadIdRoute
   AuthedLeadsNewRoute: typeof AuthedLeadsNewRoute
   AuthedProvidersProviderIdRoute: typeof AuthedProvidersProviderIdRoute
   AuthedReviewFileIdRoute: typeof AuthedReviewFileIdRoute
   AuthedSettingsBranchesRoute: typeof AuthedSettingsBranchesRoute
+  AuthedSettingsDataRoute: typeof AuthedSettingsDataRoute
   AuthedSettingsOrganisationRoute: typeof AuthedSettingsOrganisationRoute
+  AuthedSettingsSecurityRoute: typeof AuthedSettingsSecurityRoute
   AuthedSettingsTeamRoute: typeof AuthedSettingsTeamRoute
   AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
   AuthedStudentsNewRoute: typeof AuthedStudentsNewRoute
   AuthedTemplatesTemplateIdRoute: typeof AuthedTemplatesTemplateIdRoute
+  AuthedToolsNocRoute: typeof AuthedToolsNocRoute
+  AuthedToolsQuickLinksRoute: typeof AuthedToolsQuickLinksRoute
+  AuthedToolsVisaChargeRoute: typeof AuthedToolsVisaChargeRoute
+  AuthedVisaVisaCaseIdRoute: typeof AuthedVisaVisaCaseIdRoute
   AuthedApplicationsIndexRoute: typeof AuthedApplicationsIndexRoute
+  AuthedComplianceIndexRoute: typeof AuthedComplianceIndexRoute
+  AuthedFeesIndexRoute: typeof AuthedFeesIndexRoute
   AuthedLeadsIndexRoute: typeof AuthedLeadsIndexRoute
   AuthedProvidersIndexRoute: typeof AuthedProvidersIndexRoute
   AuthedReviewIndexRoute: typeof AuthedReviewIndexRoute
   AuthedStudentsIndexRoute: typeof AuthedStudentsIndexRoute
   AuthedTemplatesIndexRoute: typeof AuthedTemplatesIndexRoute
+  AuthedToolsIndexRoute: typeof AuthedToolsIndexRoute
+  AuthedVisaIndexRoute: typeof AuthedVisaIndexRoute
   AuthedApplicationsApplicationIdPackRoute: typeof AuthedApplicationsApplicationIdPackRoute
+  AuthedComplianceGrievancesGrievanceIdRoute: typeof AuthedComplianceGrievancesGrievanceIdRoute
+  AuthedFeesInvoicesInvoiceIdRoute: typeof AuthedFeesInvoicesInvoiceIdRoute
+  AuthedFeesReceiptsReceiptIdRoute: typeof AuthedFeesReceiptsReceiptIdRoute
+  AuthedFeesStudentsStudentIdRoute: typeof AuthedFeesStudentsStudentIdRoute
+  AuthedSettingsWhatsappCallbackRoute: typeof AuthedSettingsWhatsappCallbackRoute
   AuthedStudentsStudentIdAgreementRoute: typeof AuthedStudentsStudentIdAgreementRoute
+  AuthedComplianceGrievancesIndexRoute: typeof AuthedComplianceGrievancesIndexRoute
+  AuthedSettingsBillingIndexRoute: typeof AuthedSettingsBillingIndexRoute
+  AuthedSettingsWhatsappIndexRoute: typeof AuthedSettingsWhatsappIndexRoute
+  AuthedSettingsBillingInvoicesInvoiceIdRoute: typeof AuthedSettingsBillingInvoicesInvoiceIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDashboardRoute: AuthedDashboardRoute,
+  AuthedInboxRoute: AuthedInboxRouteWithChildren,
   AuthedTasksRoute: AuthedTasksRoute,
   AuthedTeamRoute: AuthedTeamRoute,
   AuthedTodayRoute: AuthedTodayRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedApplicationsApplicationIdRoute: AuthedApplicationsApplicationIdRoute,
+  AuthedComplianceAuditRoute: AuthedComplianceAuditRoute,
+  AuthedComplianceDataRequestsRoute: AuthedComplianceDataRequestsRoute,
+  AuthedComplianceLicencesRoute: AuthedComplianceLicencesRoute,
+  AuthedComplianceReportsRoute: AuthedComplianceReportsRoute,
+  AuthedComplianceStaffRoute: AuthedComplianceStaffRoute,
   AuthedLeadsLeadIdRoute: AuthedLeadsLeadIdRoute,
   AuthedLeadsNewRoute: AuthedLeadsNewRoute,
   AuthedProvidersProviderIdRoute: AuthedProvidersProviderIdRoute,
   AuthedReviewFileIdRoute: AuthedReviewFileIdRoute,
   AuthedSettingsBranchesRoute: AuthedSettingsBranchesRoute,
+  AuthedSettingsDataRoute: AuthedSettingsDataRoute,
   AuthedSettingsOrganisationRoute: AuthedSettingsOrganisationRoute,
+  AuthedSettingsSecurityRoute: AuthedSettingsSecurityRoute,
   AuthedSettingsTeamRoute: AuthedSettingsTeamRoute,
   AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
   AuthedStudentsNewRoute: AuthedStudentsNewRoute,
   AuthedTemplatesTemplateIdRoute: AuthedTemplatesTemplateIdRoute,
+  AuthedToolsNocRoute: AuthedToolsNocRoute,
+  AuthedToolsQuickLinksRoute: AuthedToolsQuickLinksRoute,
+  AuthedToolsVisaChargeRoute: AuthedToolsVisaChargeRoute,
+  AuthedVisaVisaCaseIdRoute: AuthedVisaVisaCaseIdRoute,
   AuthedApplicationsIndexRoute: AuthedApplicationsIndexRoute,
+  AuthedComplianceIndexRoute: AuthedComplianceIndexRoute,
+  AuthedFeesIndexRoute: AuthedFeesIndexRoute,
   AuthedLeadsIndexRoute: AuthedLeadsIndexRoute,
   AuthedProvidersIndexRoute: AuthedProvidersIndexRoute,
   AuthedReviewIndexRoute: AuthedReviewIndexRoute,
   AuthedStudentsIndexRoute: AuthedStudentsIndexRoute,
   AuthedTemplatesIndexRoute: AuthedTemplatesIndexRoute,
+  AuthedToolsIndexRoute: AuthedToolsIndexRoute,
+  AuthedVisaIndexRoute: AuthedVisaIndexRoute,
   AuthedApplicationsApplicationIdPackRoute:
     AuthedApplicationsApplicationIdPackRoute,
+  AuthedComplianceGrievancesGrievanceIdRoute:
+    AuthedComplianceGrievancesGrievanceIdRoute,
+  AuthedFeesInvoicesInvoiceIdRoute: AuthedFeesInvoicesInvoiceIdRoute,
+  AuthedFeesReceiptsReceiptIdRoute: AuthedFeesReceiptsReceiptIdRoute,
+  AuthedFeesStudentsStudentIdRoute: AuthedFeesStudentsStudentIdRoute,
+  AuthedSettingsWhatsappCallbackRoute: AuthedSettingsWhatsappCallbackRoute,
   AuthedStudentsStudentIdAgreementRoute: AuthedStudentsStudentIdAgreementRoute,
+  AuthedComplianceGrievancesIndexRoute: AuthedComplianceGrievancesIndexRoute,
+  AuthedSettingsBillingIndexRoute: AuthedSettingsBillingIndexRoute,
+  AuthedSettingsWhatsappIndexRoute: AuthedSettingsWhatsappIndexRoute,
+  AuthedSettingsBillingInvoicesInvoiceIdRoute:
+    AuthedSettingsBillingInvoicesInvoiceIdRoute,
 }
 
 const AuthedRouteWithChildren =
@@ -844,6 +1475,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnrolTwoFactorRoute: EnrolTwoFactorRoute,
   SignInRoute: SignInRoute,
   TwoFactorRoute: TwoFactorRoute,
+  SupportSignInRoute: SupportSignInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

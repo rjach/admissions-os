@@ -110,3 +110,65 @@ export async function latestJobsOn(
   }
   return latest;
 }
+
+/** A job that each active organisation always has one run of, queued by the runner itself. */
+export interface RecurringJob {
+  definition: JobDefinition<string>;
+  /** The payload of one organisation's run: IDs only. */
+  payloadFor(orgId: string): JobPayload<string>;
+  /** When the run is due, for an organisation that has none pending. */
+  firstRunAt(now: Date): Date;
+}
+
+const PENDING_JOB_STATUSES: JobStatus[] = ['queued', 'running'];
+
+/**
+ * Queues a job unless one of its kind on the same record is already queued or
+ * running, inside the caller's transaction. A recurring job's handler calls
+ * it to queue its next run; the runner calls it to start one for an
+ * organisation that has none.
+ *
+ * Two checks at once could both see nothing pending and both queue: a read is
+ * not a lock on MongoDB. So the organisation's `JobSchedule` row for the kind
+ * is written first; a second transaction writing it at the same time gets a
+ * write conflict (or, for the first row, a unique-index refusal) and rolls
+ * back, and at most one job is ever pending.
+ *
+ * @param transaction - The tenant client in the caller's transaction
+ * @param origin - The organisation, user and request
+ * @param definition - The kind
+ * @param payload - IDs only, checked against the kind
+ * @param runAfter - When a newly queued job may run
+ * @returns The pending job's ID, and whether this call queued it
+ * @throws The database's write conflict or unique-index error when another transaction scheduled at the same moment
+ */
+export async function ensureJobQueued<TKey extends string>(
+  transaction: TenantTransaction,
+  origin: JobOrigin,
+  definition: JobDefinition<TKey>,
+  payload: JobPayload<TKey>,
+  runAfter: Date,
+): Promise<{ jobId: string; queued: boolean }> {
+  const checked = parseJobPayload(definition, payload);
+  if (!checked) {
+    throw new Error(`The payload for a ${definition.kind} job does not match its kind.`);
+  }
+  await transaction.jobSchedule.upsert({
+    where: { orgId_kind: { orgId: origin.orgId, kind: definition.kind } },
+    create: { orgId: origin.orgId, kind: definition.kind, version: 1 },
+    update: { version: { increment: 1 } },
+    select: { id: true },
+  });
+  const pending = await transaction.job.findFirst({
+    where: {
+      kind: definition.kind,
+      resourceType: definition.resourceType,
+      resourceId: checked[definition.resourceKey],
+      status: { in: PENDING_JOB_STATUSES },
+    },
+    select: { id: true },
+  });
+  if (pending) return { jobId: pending.id, queued: false };
+  const { jobId } = await enqueueJob(transaction, origin, definition, checked, runAfter);
+  return { jobId, queued: true };
+}

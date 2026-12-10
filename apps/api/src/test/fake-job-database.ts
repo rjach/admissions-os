@@ -98,9 +98,14 @@ export function objectId(): string {
 
 /**
  * @param organisations - Active organisation IDs the directory lists
- * @returns The fake database and its rows
+ * @param suspended - Suspended organisation IDs the directory also lists
+ * @returns The fake database, its rows, and a way to suspend or restore an organisation
  */
-export function createFakeJobDatabase(organisations: string[]) {
+export function createFakeJobDatabase(organisations: string[], suspended: string[] = []) {
+  const statuses = new Map<string, 'active' | 'suspended'>([
+    ...organisations.map((id) => [id, 'active'] as const),
+    ...suspended.map((id) => [id, 'suspended'] as const),
+  ]);
   const rows: FakeJobRow[] = [];
   const visible = () => {
     const orgId = requireOrgId('Job');
@@ -162,14 +167,41 @@ export function createFakeJobDatabase(organisations: string[]) {
     },
   };
 
-  const tenant: Record<string, unknown> = { job };
+  /** Per-organisation schedule rows for recurring jobs: a version that every scheduling change bumps. */
+  const schedules = new Map<string, number>();
+  const jobSchedule = {
+    upsert: (args: { where: { orgId_kind: { orgId: string; kind: string } } }) => {
+      const orgId = requireOrgId('JobSchedule');
+      const { kind } = args.where.orgId_kind;
+      if (args.where.orgId_kind.orgId !== orgId) {
+        throw new Error('Fake job database: another organisation');
+      }
+      const key = `${orgId}:${kind}`;
+      schedules.set(key, (schedules.get(key) ?? 0) + 1);
+      return Promise.resolve({ id: key });
+    },
+  };
+
+  const tenant: Record<string, unknown> = { job, jobSchedule };
   tenant.$transaction = (work: (client: unknown) => Promise<unknown>) => work(tenant);
 
   const directory = {
     organisation: {
-      findMany: () => Promise.resolve(organisations.map((id) => ({ id }))),
+      findMany: (args: { where?: Where; take?: number }) =>
+        Promise.resolve(
+          [...statuses]
+            .map(([id, status]) => ({ id, status }))
+            .filter((organisation) => matches(organisation, args.where))
+            .sort((a, b) => a.id.localeCompare(b.id))
+            .slice(0, args.take),
+        ),
     },
   };
+
+  /** Suspends or restores an organisation, as the admin portal would. */
+  function setStatus(orgId: string, status: 'active' | 'suspended'): void {
+    statuses.set(orgId, status);
+  }
 
   /** Adds a queued job directly, as a route's transaction would. */
   function seed(
@@ -196,5 +228,5 @@ export function createFakeJobDatabase(organisations: string[]) {
   }
 
   const db = { tenant, directory } as unknown as Pick<Database, 'tenant' | 'directory'>;
-  return { db, rows, seed, tenant };
+  return { db, rows, seed, tenant, schedules, setStatus };
 }

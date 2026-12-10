@@ -54,6 +54,29 @@
     "retrieved_on": "2026-12-05"
   },
   {
+    "id": "N19",
+    "title_en": "Value Added Tax Act 2052 as amended by the Financial Act 2068 (2011), Law Commission text hosted by ICNL",
+    "type": "primary",
+    "urls": ["https://www.icnl.org/wp-content/uploads/Nepal_Value.pdf"],
+    "retrieved_on": "2026-12-07"
+  },
+  {
+    "id": "N20",
+    "title_en": "Ekantipur, multi-rate VAT for the first time (Finance Act 2083)",
+    "type": "secondary",
+    "urls": [
+      "https://ekantipur.com/business/2026/05/31/en/multi-rate-vat-for-the-first-time-18-26.html"
+    ],
+    "retrieved_on": "2026-12-07"
+  },
+  {
+    "id": "N21",
+    "title_en": "Lookuptax, Nepal VAT section 7(1kha) change 2026",
+    "type": "secondary",
+    "urls": ["https://lookuptax.com/tax-changes/nepal/vat-section-7-1kha-2026"],
+    "retrieved_on": "2026-12-07"
+  },
+  {
     "id": "np-practice-001",
     "title_en": "research/nepal-regulation.md section 4 (financial evidence in practice): unconfirmed industry practice, not checked with any consultancy, bank or officer.",
     "type": "practice",

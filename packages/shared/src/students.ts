@@ -92,9 +92,16 @@ export const STUDENT_STAGE_MACHINE: StageMachine<StudentStage> = {
  * the student moves on. The onboarding gates block the documents stage; the
  * file approval blocks applications; an application with its CoE issued blocks
  * the visa stage, because the CoE is needed for the visa (`docs/glossary.md`).
+ * `current_consent` is the student's consent, given in the portal or recorded
+ * from paper, and not withdrawn (Release 1, area 8).
  * Moves back and withdrawals are never gated.
  */
-export const STUDENT_STAGE_GATES = ['signed_agreement', 'file_approval', 'coe_issued'] as const;
+export const STUDENT_STAGE_GATES = [
+  'current_consent',
+  'signed_agreement',
+  'file_approval',
+  'coe_issued',
+] as const;
 export type StudentStageGate = (typeof STUDENT_STAGE_GATES)[number];
 
 const GATED_MOVES: readonly {
@@ -102,7 +109,7 @@ const GATED_MOVES: readonly {
   to: StudentStage;
   gates: readonly StudentStageGate[];
 }[] = [
-  { from: 'onboarding', to: 'documents', gates: ['signed_agreement'] },
+  { from: 'onboarding', to: 'documents', gates: ['current_consent', 'signed_agreement'] },
   { from: 'documents', to: 'applications', gates: ['signed_agreement', 'file_approval'] },
   { from: 'enrolment', to: 'visa', gates: ['coe_issued'] },
 ];
@@ -264,9 +271,10 @@ export const TimelineQuerySchema = PageQuerySchema;
 const TimelineActorSchema = z.object({
   /**
    * `member` for a colleague; `platform_support` for Admissions OS support, never
-   * named; `system` for a background job, with the colleague whose action queued it.
+   * named; `system` for a background job, with the colleague whose action queued it;
+   * `student` for the student in the portal (never a member).
    */
-  kind: z.enum(['member', 'platform_support', 'system']),
+  kind: z.enum(['member', 'platform_support', 'system', 'student']),
   member: z.nullable(MemberRefSchema),
 });
 

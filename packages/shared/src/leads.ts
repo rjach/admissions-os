@@ -12,6 +12,8 @@ import {
   STUDY_LEVELS,
   TimestampSchema,
   NoteTextSchema,
+  PageLimitSchema,
+  SearchTextSchema,
 } from './records';
 import type { StageMachine } from './stage-machine';
 
@@ -72,6 +74,21 @@ export const LeadListQuerySchema = z.strictObject({
   source: z.optional(z.enum(LEAD_SOURCES)),
   branchId: z.optional(ObjectIdSchema),
   ownerMemberId: z.optional(ObjectIdSchema),
+});
+
+/**
+ * A search by name, phone or email, with the list's filters. Search text is
+ * personal data, so it is sent in the body of a POST and never in a URL, and
+ * each search is audited.
+ */
+export const LeadSearchBodySchema = z.strictObject({
+  stage: z.optional(z.enum(LEAD_STAGES)),
+  source: z.optional(z.enum(LEAD_SOURCES)),
+  branchId: z.optional(ObjectIdSchema),
+  ownerMemberId: z.optional(ObjectIdSchema),
+  text: SearchTextSchema,
+  cursor: z.optional(z.string().check(z.minLength(1))),
+  limit: PageLimitSchema,
 });
 
 export const LeadListItemSchema = z.object({
@@ -185,6 +202,7 @@ export const ConvertLeadResultSchema = z.object({ leadId: z.string(), studentId:
 export const LeadChangeResultSchema = z.object({ leadId: z.string() });
 
 export type LeadListQuery = z.infer<typeof LeadListQuerySchema>;
+export type LeadSearchBody = z.infer<typeof LeadSearchBodySchema>;
 export type LeadListItem = z.infer<typeof LeadListItemSchema>;
 export type Lead = z.infer<typeof LeadSchema>;
 export type LeadBoard = z.infer<typeof LeadBoardSchema>;

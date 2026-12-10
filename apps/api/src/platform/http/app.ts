@@ -5,14 +5,21 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import type { ApiErrorBody } from '@aos/shared';
-import Fastify, { type FastifyBaseLogger, type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
 import type { Env } from '../../config/env';
 import { usesSecureAdminCookies } from '../admin-auth/admin-session';
 import { usesSecureCookies } from '../auth/session-cookie';
 import { reportUnexpectedError, type ReportError } from '../error-report';
 import { AppError } from '../errors';
 import { UNMATCHED_ROUTE } from '../logger';
+import { PORTAL_PATH_PREFIX, PORTAL_PIPELINE } from './portal-route';
 import { ADMIN_PATH_PREFIX, type RegisteredRoute, type RouteDependencies } from './route';
+import { WEBHOOK_PATH_PREFIX } from './webhook-route';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const RATE_LIMIT_MAX_REQUESTS = 300;
@@ -30,7 +37,7 @@ export interface AppDependencies extends Omit<
   'secureCookies' | 'secureAdminCookies'
 > {
   env: Pick<Env, 'WEB_ORIGIN' | 'COOKIE_SECRET' | 'NODE_ENV'> &
-    Partial<Pick<Env, 'ADMIN_ORIGIN' | 'TRUST_PROXY_HOPS'>>;
+    Partial<Pick<Env, 'ADMIN_ORIGIN' | 'PORTAL_ORIGIN' | 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
   /** Records unexpected errors. Defaults to the redacting logger alone. */
@@ -102,43 +109,102 @@ function originOf(value: string | undefined): string | null {
 }
 
 const ADMIN_ROUTE_PREFIX = `${API_PREFIX}${ADMIN_PATH_PREFIX}`;
+const PORTAL_ROUTE_PREFIX = `${API_PREFIX}${PORTAL_PATH_PREFIX}`;
+const WEBHOOK_ROUTE_PREFIX = `${API_PREFIX}${WEBHOOK_PATH_PREFIX}`;
+
+function isUnder(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`);
+}
+
+type RequestApp = 'web' | 'admin' | 'portal';
 
 /**
- * Whether a request is for the admin portal. Decided by the route the router
- * matched, so an encoded or doubled path cannot reach an admin route while
- * being checked as a customer one. An unmatched request is judged by its path.
+ * Which app a request belongs to. Decided by the route the router matched, so
+ * an encoded or doubled path cannot reach an admin or portal route while being
+ * checked as a customer one. An unmatched request is judged by its path.
  */
-function isAdminRequest(matchedUrl: string | undefined, rawUrl: string): boolean {
+function appFor(matchedUrl: string | undefined, rawUrl: string): RequestApp {
   const path = matchedUrl ?? rawUrl;
-  return path === ADMIN_ROUTE_PREFIX || path.startsWith(`${ADMIN_ROUTE_PREFIX}/`);
+  if (isUnder(path, ADMIN_ROUTE_PREFIX)) return 'admin';
+  if (isUnder(path, PORTAL_ROUTE_PREFIX)) return 'portal';
+  return 'web';
+}
+
+/**
+ * Refuses at start-up a route under /portal/ that the portal pipeline did not
+ * declare, and a portal route anywhere else. So no tenantRoute or publicRoute
+ * can sit where the portal's origin is allowed to send changes, and no
+ * portal route can sit where the staff web app is. The same for /webhooks/
+ * and the webhook pipeline, whose routes skip the origin check.
+ */
+function assertPipelineOwnsPath(app: FastifyInstance): void {
+  app.addHook('onRoute', (route) => {
+    const underWebhooks = isUnder(route.url, WEBHOOK_ROUTE_PREFIX);
+    const fromWebhookPipeline = route.config?.aosWebhook === true;
+    if (underWebhooks && !fromWebhookPipeline) {
+      throw new Error(
+        `Route ${String(route.method)} ${route.url} is under ${WEBHOOK_PATH_PREFIX}/, which only the webhook pipeline may use.`,
+      );
+    }
+    if (fromWebhookPipeline && !underWebhooks) {
+      throw new Error(`Webhook route ${route.url} must live under ${WEBHOOK_PATH_PREFIX}/.`);
+    }
+    const underPortal = isUnder(route.url, PORTAL_ROUTE_PREFIX);
+    const fromPortalPipeline = route.config?.aosPipeline === PORTAL_PIPELINE;
+    if (underPortal && !fromPortalPipeline) {
+      throw new Error(
+        `Route ${String(route.method)} ${route.url} is under ${PORTAL_PATH_PREFIX}/, which only portalRoute may use.`,
+      );
+    }
+    if (fromPortalPipeline && !underPortal) {
+      throw new Error(`Portal route ${route.url} must live under ${PORTAL_PATH_PREFIX}/.`);
+    }
+  });
+}
+
+/**
+ * A request the router matched to a webhook route. A vendor's server sends no
+ * Origin; the webhook pipeline checks the vendor's signature instead
+ * (platform/http/webhook-route.ts). Both the matched route's marker and its
+ * path must agree, so no other route can opt out of the origin check.
+ */
+function isSignedWebhook(request: FastifyRequest): boolean {
+  const matched = request.routeOptions.url;
+  return (
+    request.routeOptions.config.aosWebhook === true &&
+    matched !== undefined &&
+    isUnder(matched, WEBHOOK_ROUTE_PREFIX)
+  );
 }
 
 /**
  * Refuses a request that changes data unless it comes from the app it belongs
  * to: customer routes only from the web app, admin routes only from the admin
- * portal. The session cookies are SameSite=Strict already; this is the second
- * lock, and the one that still holds between two apps on the same site (both
- * are served from localhost locally, and from subdomains of one domain in production).
+ * portal, student portal routes only from the student portal. The session
+ * cookies are SameSite=Strict already; this is the second lock, and the one
+ * that still holds between apps on the same site (all are served from
+ * localhost locally, and from subdomains of one domain in production).
  *
- * @param webOrigin - The customer web app
- * @param adminOrigin - The admin portal; when absent, every admin change is refused
+ * @param origins - The web app; the admin portal and the student portal when
+ *   configured. When one is absent, every change to its routes is refused
  */
 function refuseCrossSiteChanges(
   app: FastifyInstance,
-  webOrigin: string,
-  adminOrigin: string | undefined,
+  origins: { web: string; admin: string | undefined; portal: string | undefined },
 ): void {
-  const webAppOrigin = new URL(webOrigin).origin;
-  const adminPortalOrigin = adminOrigin ? new URL(adminOrigin).origin : null;
+  const allowed: Record<RequestApp, string | null> = {
+    web: new URL(origins.web).origin,
+    admin: origins.admin ? new URL(origins.admin).origin : null,
+    portal: origins.portal ? new URL(origins.portal).origin : null,
+  };
   app.addHook('onRequest', (request, _reply, done) => {
-    if (SAFE_METHODS.has(request.method)) {
+    if (SAFE_METHODS.has(request.method) || isSignedWebhook(request)) {
       done();
       return;
     }
     const { origin, referer } = request.headers;
     const sender = origin === undefined ? originOf(referer) : originOf(origin);
-    const forAdmin = isAdminRequest(request.routeOptions.url, request.url);
-    const allowedOrigin = forAdmin ? adminPortalOrigin : webAppOrigin;
+    const allowedOrigin = allowed[appFor(request.routeOptions.url, request.url)];
     if (sender !== null && sender === allowedOrigin) {
       done();
       return;
@@ -174,24 +240,38 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   await app.register(rateLimit, { max: RATE_LIMIT_MAX_REQUESTS, timeWindow: RATE_LIMIT_WINDOW });
 
   registerErrorHandling(app, reportError);
-  refuseCrossSiteChanges(app, env.WEB_ORIGIN, env.ADMIN_ORIGIN);
+  refuseCrossSiteChanges(app, {
+    web: env.WEB_ORIGIN,
+    admin: env.ADMIN_ORIGIN,
+    portal: env.PORTAL_ORIGIN,
+  });
+  assertPipelineOwnsPath(app);
 
   const secureCookies = usesSecureCookies(env);
   const secureAdminCookies = env.ADMIN_ORIGIN
     ? usesSecureAdminCookies({ NODE_ENV: env.NODE_ENV, ADMIN_ORIGIN: env.ADMIN_ORIGIN })
     : secureCookies;
+  const registerRoutes = (api: FastifyInstance): void => {
+    for (const register of routes) {
+      register(api, {
+        db,
+        resolveSession,
+        secureCookies,
+        secureAdminCookies,
+        ...(dependencies.resolveAdminSession
+          ? { resolveAdminSession: dependencies.resolveAdminSession }
+          : {}),
+      });
+    }
+  };
   await app.register(
     (api, _options, done) => {
-      for (const register of routes) {
-        register(api, {
-          db,
-          resolveSession,
-          secureCookies,
-          secureAdminCookies,
-          ...(dependencies.resolveAdminSession
-            ? { resolveAdminSession: dependencies.resolveAdminSession }
-            : {}),
-        });
+      // A route refused at registration (assertPipelineOwnsPath) must fail start-up, not hang it.
+      try {
+        registerRoutes(api);
+      } catch (error) {
+        done(error instanceof Error ? error : new Error(String(error)));
+        return;
       }
       done();
     },

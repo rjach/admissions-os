@@ -1,9 +1,11 @@
 import { PERMISSIONS, ROLES, type Action, type Role } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
+import type { StaffSessionActor } from '../platform/auth/session';
 import type { Actor } from '../platform/context';
 import type { RegisteredRoute } from '../platform/http/route';
 import { appWith, FROM_WEB_APP } from './fake-app';
 import { auditActionsOf, flexibleFakeDatabase } from './fake-tenant';
+import { supportSessionActor } from './session-actor';
 
 export const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 export const ACTOR_USER = 'bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -12,6 +14,13 @@ export const ME = 'cccccccccccccccccccccccc';
 export const BRANCH = 'dddddddddddddddddddddddd';
 export const RECORD = 'eeeeeeeeeeeeeeeeeeeeeeee';
 export const OTHER_MEMBER = 'ffffffffffffffffffffffff';
+/** An approved support access request, for a support session in a route test. */
+export const SUPPORT_REQUEST = '999999999999999999999999';
+
+/** Admissions OS support reading ORG in a support session that ends far in the future. */
+export function supportInOrg(): StaffSessionActor {
+  return supportSessionActor(ORG, SUPPORT_REQUEST, new Date('2099-01-01T00:00:00Z'));
+}
 
 export type Fake = ReturnType<typeof flexibleFakeDatabase>;
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -32,7 +41,7 @@ export function fakeWithMember(): Fake {
 export async function call(
   routes: readonly RegisteredRoute[],
   fake: Fake,
-  actor: Actor | null,
+  actor: Actor | StaffSessionActor | null,
   request: { method: Method; url: string; body?: unknown },
 ) {
   const app = await appWith(routes, actor, fake.db);

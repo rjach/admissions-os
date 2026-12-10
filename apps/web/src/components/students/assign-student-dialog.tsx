@@ -16,6 +16,7 @@ import { useState, type SubmitEvent } from 'react';
 import { MemberPicker } from '@/components/pickers';
 import { assignStudent } from '@/lib/students-actions';
 import { useStudentRefresh } from './use-student-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const COUNSELLOR_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 const OFFICER_ROLES: readonly Role[] = ['owner', 'branch_manager', 'documentation_officer'];
@@ -75,6 +76,7 @@ export function AssignStudentDialog({
                 value={counsellor}
                 onChange={setCounsellor}
                 roles={COUNSELLOR_ROLES}
+                noteMissingQualification
                 placeholder="No counsellor"
                 clearable
                 {...(student.counsellor ? { selectedLabel: student.counsellor.name } : {})}
@@ -95,7 +97,10 @@ export function AssignStudentDialog({
           </div>
           {assign.isError ? (
             <FormMessage>
-              Could not change the assignment. The person may no longer be active. Try again.
+              {failureSentence(
+                assign.error,
+                'Could not change the assignment. The person may no longer be active. Try again.',
+              )}
             </FormMessage>
           ) : null}
           <DialogFooter>

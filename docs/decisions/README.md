@@ -31,7 +31,8 @@ Short records of decisions that are expensive to reverse. Status is `proposed` u
 - **Consequences:** a rule engine to build and test; new corridors without code changes.
 
 ## ADR-0005: Two billing rails
-- **Status:** accepted by the founder, 5 December 2026 (NPR pricing for Nepal)
+- **Status:** superseded on 10 December 2026. The founder dropped the Dodo rail: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Billing is now one rail, by hand: NPR invoices from the admin portal, bank transfers recorded by finance, credit notes and plan changes. The Dodo integration, built against a fake and never switched on, was removed from the code. The record below is kept as it was decided.
+- **Original status:** accepted by the founder, 5 December 2026 (NPR pricing for Nepal)
 - **Context:** Nepali customers cannot reliably pay USD by card; Dodo is a merchant of record for international sales and lists Nepal as an eligible merchant country.
 - **Decision:** Dodo Payments for customers outside Nepal. For Nepal, NPR invoices from a local entity, paid by bank transfer or local digital channels, confirmed manually at first.
 - **Consequences:** two reconciliation paths; entitlements come from our own subscription table regardless of rail.

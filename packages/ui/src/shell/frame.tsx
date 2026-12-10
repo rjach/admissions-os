@@ -35,12 +35,12 @@ export function AppFrame({ sidebar, children }: { sidebar: ReactNode; children: 
       >
         Skip to content
       </a>
-      <div className="bg-frame flex min-h-dvh">
+      <div className="bg-frame flex min-h-dvh print:bg-transparent">
         {sidebar}
-        <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+        <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2 print:p-0!">
           <main
             id="main"
-            className="bg-background flex min-h-dvh flex-1 flex-col md:min-h-0 md:rounded-xl md:shadow-[var(--shadow-panel)]"
+            className="bg-background flex min-h-dvh flex-1 flex-col md:min-h-0 md:rounded-xl md:shadow-[var(--shadow-panel)] print:min-h-0 print:shadow-none!"
           >
             {children}
           </main>
@@ -76,7 +76,7 @@ export function Page({
 }) {
   return (
     <>
-      <header className="bg-background/85 sticky top-0 z-20 flex h-12 shrink-0 items-center gap-1 border-b px-2 backdrop-blur-md md:rounded-t-xl md:px-3">
+      <header className="bg-background/85 sticky top-0 z-20 flex h-12 shrink-0 items-center gap-1 border-b px-2 backdrop-blur-md md:rounded-t-xl md:px-3 print:hidden">
         <SidebarTrigger />
         <div className="bg-border mx-1.5 hidden h-4 w-px md:block" />
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ export function Page({
         animate={{ opacity: 1, y: 0 }}
         transition={transitions.page}
         className={cn(
-          'mx-auto w-full flex-1 px-4 pt-8 pb-16 sm:px-6 md:px-10 md:pt-10',
+          'mx-auto w-full flex-1 px-4 pt-8 pb-16 sm:px-6 md:px-10 md:pt-10 print:max-w-none print:p-0!',
           WIDTHS[width],
         )}
       >
@@ -179,7 +179,12 @@ export function Section({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className={cn('grid content-start gap-3', className)}>
+    // `min-w-0` on the section and its card: as grid items they would otherwise grow to
+    // their widest child, and a wide table would scroll the whole page at 360px.
+    <section
+      aria-labelledby={headingId}
+      className={cn('grid min-w-0 content-start gap-3', className)}
+    >
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id={headingId} className="text-sm font-semibold tracking-[-0.005em]">
@@ -191,7 +196,7 @@ export function Section({
         </div>
         {actions}
       </div>
-      <div className={cn(card && 'bg-card shadow-raised rounded-lg')}>{children}</div>
+      <div className={cn('min-w-0', card && 'bg-card shadow-raised rounded-lg')}>{children}</div>
     </section>
   );
 }

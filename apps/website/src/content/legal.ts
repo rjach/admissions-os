@@ -229,7 +229,7 @@ export interface Subprocessor {
   status: string;
 }
 
-/** From docs/vendors.md, last updated 6 December 2026. */
+/** From docs/vendors.md, last updated 9 December 2026. */
 export const SUBPROCESSORS: Subprocessor[] = [
   {
     name: 'Cloudinary',
@@ -255,9 +255,16 @@ export const SUBPROCESSORS: Subprocessor[] = [
   {
     name: 'Anthropic',
     purpose: 'AI features: reading documents and drafting suggestions',
-    data: 'Only the fields a registered AI feature needs',
+    data: 'Only the fields a registered AI feature needs. For WhatsApp reply drafts and summaries, the latest messages of one conversation, with long numbers removed',
     region: 'To be confirmed',
     status: 'Chosen; not used with customer data until approved',
+  },
+  {
+    name: 'Meta (WhatsApp Business Platform)',
+    purpose: 'Sending and receiving WhatsApp messages on a consultancy’s own number',
+    data: 'Contact phone numbers, WhatsApp profile names, message text and delivery states',
+    region: 'Not yet confirmed',
+    status: 'Built and tested against a stand-in only; data processing terms and approval pending',
   },
   {
     name: 'Database host',

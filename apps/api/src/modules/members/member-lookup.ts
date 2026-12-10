@@ -1,4 +1,5 @@
 import type { MemberRef, Role } from '@aos/shared';
+import { PLATFORM_SUPPORT_ACTOR_ID } from '../../platform/audit/audit';
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
@@ -25,12 +26,21 @@ export interface ActiveMember {
 }
 
 /**
+ * Stands in for the membership of Admissions OS support in a support session.
+ * Support has no membership: it reads with the owner's scope, which never
+ * narrows by member, and the route pipeline refuses its changes, so this ID is
+ * never written to a record.
+ */
+export const SUPPORT_MEMBER_ID = PLATFORM_SUPPORT_ACTOR_ID;
+
+/**
  * The membership ID of the person acting. The session resolver has already
- * checked that it is active.
+ * checked that it is active. For Admissions OS support it is SUPPORT_MEMBER_ID.
  *
  * @throws AppError not_found if the membership has gone since the session was resolved
  */
 export async function findActorMemberId(db: TenantTransaction, actor: Actor): Promise<string> {
+  if (actor.kind === 'support') return SUPPORT_MEMBER_ID;
   const membership = await db.membership.findFirst({
     where: { userId: actor.userId, status: 'active' },
     select: { id: true },
@@ -115,4 +125,27 @@ export function memberRef(names: MemberNames, memberId: string | null): MemberRe
   if (memberId === null) return null;
   const name = names.get(memberId);
   return name === undefined ? null : { id: memberId, name };
+}
+
+/**
+ * Which of these colleagues have at least one degree or training on the staff
+ * register (compliance area) that is not removed.
+ *
+ * @param memberIds - Bounded by the caller
+ */
+export async function membersWithQualificationRecord(
+  db: TenantTransaction,
+  memberIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (memberIds.length === 0) return new Set();
+  const rows = await db.staffQualification.findMany({
+    where: {
+      AND: [
+        { memberId: { in: [...memberIds] } },
+        { OR: [{ removedAt: { isSet: false } }, { removedAt: null }] },
+      ],
+    },
+    select: { memberId: true },
+  });
+  return new Set(rows.map((row) => row.memberId));
 }

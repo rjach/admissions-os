@@ -17,7 +17,17 @@ import {
 import { canAdmin, type AdminAction, type AdminSession } from '@aos/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Building2, Flag, Plus, ScrollText, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  Building2,
+  CalendarRange,
+  DatabaseBackup,
+  Flag,
+  Plus,
+  ReceiptText,
+  ScrollText,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { adminAuth } from '@/lib/auth-api';
 import { label } from '@/lib/format';
@@ -30,6 +40,27 @@ const NAV: { to: string; label: string; icon: ReactNode; action: AdminAction }[]
     action: 'tenant.read',
   },
   { to: '/flags', label: 'Feature flags', icon: <Flag aria-hidden="true" />, action: 'flag.read' },
+  {
+    to: '/data-requests',
+    label: 'Data requests',
+    icon: <DatabaseBackup aria-hidden="true" />,
+    action: 'organisation_data_request.read',
+  },
+];
+
+const BILLING_NAV: typeof NAV = [
+  {
+    to: '/invoices',
+    label: 'Invoices',
+    icon: <ReceiptText aria-hidden="true" />,
+    action: 'billing.read',
+  },
+  {
+    to: '/billing/fiscal-years',
+    label: 'Fiscal years',
+    icon: <CalendarRange aria-hidden="true" />,
+    action: 'billing.read',
+  },
 ];
 
 const ACCESS_NAV: typeof NAV = [
@@ -56,6 +87,7 @@ export function AdminShell({ session, children }: { session: AdminSession; child
   const navigate = useNavigate();
   const allowed = (item: { action: AdminAction }) => canAdmin(session.staff.roles, item.action);
   const places = NAV.filter(allowed);
+  const billing = BILLING_NAV.filter(allowed);
   const access = ACCESS_NAV.filter(allowed);
   const signOut = useMutation({
     mutationFn: adminAuth.signOut,
@@ -66,7 +98,7 @@ export function AdminShell({ session, children }: { session: AdminSession; child
     },
   });
 
-  const goTo: CommandAction[] = [...places, ...access].map((item) => ({
+  const goTo: CommandAction[] = [...places, ...billing, ...access].map((item) => ({
     id: item.to,
     label: `Go to ${item.label.toLowerCase()}`,
     icon: item.icon,
@@ -113,6 +145,15 @@ export function AdminShell({ session, children }: { session: AdminSession; child
                 </SidebarItem>
               ))}
             </SidebarSection>
+            {billing.length ? (
+              <SidebarSection label="Billing">
+                {billing.map((item) => (
+                  <SidebarItem key={item.to} icon={item.icon} label={item.label}>
+                    <Link to={item.to} />
+                  </SidebarItem>
+                ))}
+              </SidebarSection>
+            ) : null}
             {access.length ? (
               <SidebarSection label="Access">
                 {access.map((item) => (

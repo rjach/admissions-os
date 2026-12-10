@@ -13,6 +13,7 @@ import {
   OTHER_MEMBER,
   RECORD,
   type Fake,
+  supportInOrg,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { leadRoutes } from './leads.routes';
@@ -35,6 +36,14 @@ describeRouteContracts(routes, [
     url: '/leads',
     action: 'lead.read',
     invalid: { url: '/leads?source=SYNTHETIC-SRC', echo: 'SYNTHETIC-SRC' },
+  },
+  {
+    name: 'POST /leads/search',
+    method: 'POST',
+    url: '/leads/search',
+    action: 'lead.search',
+    body: { text: SYNTHETIC.studentName },
+    invalid: { body: { text: 'x', stage: 'SYNTHETIC-STAGE' }, echo: 'SYNTHETIC-STAGE' },
   },
   {
     name: 'GET /leads/board',
@@ -355,5 +364,50 @@ describe('POST /leads/:leadId/convert', () => {
     });
     expect(response.json()).toMatchObject({ error: { code: 'conflict' } });
     expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+});
+
+describe('POST /leads/search', () => {
+  it('audits the search and never stores the text in the event', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, actorAs('front_desk'), {
+      method: 'POST',
+      url: '/leads/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['lead.search']);
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
+  });
+
+  it('matches the text as literal characters, within the person’s scope', async () => {
+    const fake = fakeWithMember();
+    await call(routes, fake, actorAs('counsellor'), {
+      method: 'POST',
+      url: '/leads/search',
+      body: { text: '.*(' },
+    });
+    const where = JSON.stringify(fake.tenant.lead?.findMany?.mock.calls[0]?.[0]);
+    expect(where).toContain(String.raw`\\.\\*\\(`);
+    expect(where).toContain('ownerMemberId');
+  });
+});
+
+describe('/leads/search in a support session', () => {
+  it('runs, audited as support with the search event, without a membership', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/leads/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read', 'lead.search']);
+    expect(fake.tenant.membership?.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
   });
 });

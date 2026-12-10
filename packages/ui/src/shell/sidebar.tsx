@@ -31,7 +31,7 @@ export function Sidebar({ children, label }: { children: ReactNode; label: strin
         animate={{ width: collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH }}
         transition={transitions.panel}
         data-collapsed={collapsed || undefined}
-        className="bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh shrink-0 overflow-hidden md:block"
+        className="bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh shrink-0 overflow-hidden md:block print:hidden!"
       >
         <SidebarBody>{children}</SidebarBody>
       </motion.nav>

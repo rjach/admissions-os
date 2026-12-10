@@ -85,8 +85,7 @@ Design to the stricter rule in each row. That also prepares for GDPR and UK GDPR
 
 | Platform | Rule | Our control |
 |---|---|---|
-| WhatsApp Business | Opt-in required; templates outside the 24-hour window; AI must be ancillary; no training on platform data; no legally protected data sent to Meta | Opt-in recorded; policy check before send; human sends; upload links replace document sharing in chat |
-| Dodo Payments | Visa and immigration services, advisory and document preparation are prohibited categories | We sell software to businesses only; written pre-approval before launch; no student payments |
+| WhatsApp Business | Opt-in required; templates outside the 24-hour window; AI must be ancillary; no training on platform data; no legally protected data sent to Meta | Opt-in recorded by staff (source and time); outside the 24-hour window only an approved template, and only with opt-in; a named person presses send. Wording: text staff type is not filtered (it is their own); message templates are scanned for banned claims when the owner syncs them, and a hit is shown as a warning, not a block (Meta approved the text); AI drafts and summaries pass the wording filter and are discarded on a hit. Upload links replace document sharing in chat |
 | University and government portals | Terms commonly forbid credential sharing and automation | No server-side bots; human submits |
 | AI provider | Usage policies | Purpose registry; refusal tests |
 

@@ -15,13 +15,29 @@ export const ADMIN_PERMISSIONS = {
   'admin_session.read': PLATFORM_ROLES,
   'tenant.read': ['platform_owner', 'support', 'finance'],
   'tenant.create': ['platform_owner'],
+  // Suspend and restore, for non-payment or a terms breach. Finance handles non-payment.
+  'tenant.suspend': ['platform_owner', 'finance'],
   'plan.read': ['platform_owner', 'support', 'finance'],
   'plan.change': ['platform_owner', 'finance'],
   // A custom price is the platform owner's alone until there is a second approver.
   'plan.custom_price': ['platform_owner'],
   'plan.extend_pilot': ['platform_owner', 'finance'],
+  // Our billing of consultancies (Release 1, area 11): invoices, payments, credit notes.
+  // Billing data is allowed across tenants; no student data is in it.
+  'billing.read': ['platform_owner', 'finance'],
+  // Draft, issue and discard invoices; record bank transfers; mark paid; issue credit notes.
+  'billing.manage': ['platform_owner', 'finance'],
+  // Start a Nepali fiscal year's invoice and credit note numbers, by hand (no sourced BS calendar).
+  'fiscal_year.start': ['platform_owner', 'finance'],
   'flag.read': ['platform_owner', 'support'],
   'flag.manage': ['platform_owner', 'support'],
+  // Support sessions: ask an organisation for read-only access, see the answer, open the
+  // session and end it early. The organisation's owner approves; nobody here can.
+  'support_access.read': ['platform_owner', 'support'],
+  'support_access.manage': ['platform_owner', 'support'],
+  // Organisations' own export and deletion requests: status and due dates, never a student's
+  // request or an export file. Read only in Release 1.
+  'organisation_data_request.read': ['platform_owner', 'support'],
   'staff.read': ['platform_owner'],
   'staff.manage': ['platform_owner'],
   'admin_audit.read': ['platform_owner'],

@@ -5,13 +5,23 @@ import type { Logger } from 'pino';
 import { runWithContext, type Actor } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import type { AiGatewayDeps } from '../modules/ai';
+import { complianceJobs, complianceRecurringJobs } from '../modules/compliance';
 import { documentJobs } from '../modules/documents';
+import { messagingJobs, type WhatsAppSetup } from '../modules/messaging';
 import { deriveFieldKey } from '../platform/field-encryption';
+import { organisationDataJobs } from '../modules/organisation-data';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
 import { createLogger } from '../platform/logger';
 import type { Scanner } from '../platform/storage/clamav';
-import { buildAuthApp, FROM_WEB_APP, TestClock, uniqueSuffix } from './auth-harness';
+import {
+  buildAuthApp,
+  documentTestDependencies,
+  FROM_WEB_APP,
+  TestClock,
+  uniqueSuffix,
+} from './auth-harness';
 import { createFakeStorage, fakeScanner, type FakeStorage } from './fake-storage';
+import { sessionOf } from './session-actor';
 
 /**
  * Organisations with members, on the real database, and the real app with a
@@ -32,6 +42,8 @@ export interface TestOrganisation {
   manager: TestMember;
   officer: TestMember;
   frontDesk: TestMember;
+  /** Finance in the organisation's first branch (fees, Release 1 area 6). */
+  finance: TestMember;
 }
 
 function objectId(): string {
@@ -85,6 +97,7 @@ export async function createTestOrganisation(
     counsellor: await addMember(db, orgId, 'counsellor', branches),
     officer: await addMember(db, orgId, 'documentation_officer', branches),
     frontDesk: await addMember(db, orgId, 'front_desk', branches),
+    finance: await addMember(db, orgId, 'finance', branches),
   };
 }
 
@@ -96,7 +109,7 @@ export interface SessionApp {
   /** Who the next request comes from. Null for no session. */
   signInAs: (member: TestMember | null) => void;
   request: (
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     body?: Record<string, unknown>,
   ) => Promise<LightMyRequestResponse>;
@@ -117,7 +130,15 @@ export interface SessionApp {
 /** The real app and routes on the real database, with the acting person set by the test. */
 export async function buildSessionApp(
   db: Database,
-  options: { logger?: Logger; encryptionKey?: Buffer; ai?: AiGatewayDeps } = {},
+  options: {
+    logger?: Logger;
+    encryptionKey?: Buffer;
+    ai?: AiGatewayDeps;
+    /** Whether the runner starts recurring jobs (the daily compliance run). Off: other tests count jobs. */
+    recurring?: boolean;
+    /** WhatsApp routes and jobs. Default: off. */
+    whatsApp?: WhatsAppSetup;
+  } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
   const storage = createFakeStorage();
@@ -128,20 +149,32 @@ export async function buildSessionApp(
   const jobFaults: unknown[] = [];
   const app = await buildAuthApp(db, clock, {
     storage: storage.storage,
-    resolveSession: () => Promise.resolve(current),
+    resolveSession: () => Promise.resolve(sessionOf(current)),
     logger,
     encryptionKey,
     ...(options.ai ? { ai: options.ai } : {}),
+    ...(options.whatsApp ? { whatsApp: options.whatsApp } : {}),
   });
-  const jobs = createJobRegistry(
-    documentJobs({
+  const jobs = createJobRegistry([
+    ...documentJobs({
       storage: storage.storage,
       scan: (source) => scanner(source),
       logger,
       fieldKey: deriveFieldKey(encryptionKey),
       ...(options.ai ? { ai: options.ai } : {}),
     }),
-  );
+    ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
+    ...organisationDataJobs({
+      storage: storage.storage,
+      fieldKey: deriveFieldKey(encryptionKey),
+    }),
+    ...messagingJobs({
+      setup: options.whatsApp ?? { mode: 'off' },
+      fieldKey: deriveFieldKey(encryptionKey),
+      packs: (await documentTestDependencies(logger)).packs,
+      ...(options.ai ? { ai: options.ai } : {}),
+    }),
+  ]);
   const runJobs = (...orgIds: string[]) =>
     createJobRunner(
       {
@@ -154,6 +187,7 @@ export async function buildSessionApp(
         },
         clock: clock.now,
         organisationIds: () => Promise.resolve(orgIds),
+        ...(options.recurring ? { recurring: complianceRecurringJobs } : {}),
       },
       { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'integration-test' },
     ).runDue();
@@ -211,6 +245,35 @@ export async function recordSignedAgreement(
         generatedAt: now,
         signedAt: now,
         signatureMethod: 'signed_copy_upload',
+      },
+      select: { id: true },
+    }),
+  );
+}
+
+/**
+ * Records a current consent directly, for tests about what the onboarding
+ * gate unlocks. The real paths (the portal, and paper consent recorded by
+ * staff) are proved in modules/portal/portal.int.test.ts.
+ */
+export async function recordCurrentConsent(
+  db: Database,
+  org: TestOrganisation,
+  studentId: string,
+): Promise<void> {
+  await runWithContext({ requestId: 'harness', actor: org.owner.actor }, () =>
+    db.tenant.consentRecord.create({
+      data: {
+        orgId: org.orgId,
+        studentId,
+        noticeVersion: 'synthetic-notice',
+        servicePurposeAccepted: true,
+        crossBorderAccepted: true,
+        aiReadingAccepted: false,
+        givenBy: 'student',
+        channel: 'paper',
+        recordedByMemberId: org.owner.memberId,
+        acceptedAt: new Date(),
       },
       select: { id: true },
     }),

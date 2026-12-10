@@ -7,13 +7,42 @@ export interface Actor {
   orgId: string;
   role: Role;
   branchIds: readonly string[];
+  /**
+   * `support`: Admissions OS support in a support session, read only, with
+   * `userId` PLATFORM_SUPPORT_ACTOR_ID. Absent or `member`: a member of staff.
+   */
+  kind?: 'member' | 'support';
 }
 
-export interface RequestContext {
-  requestId: string;
-  /** Present for tenant work. The database client reads the organisation from here. */
-  actor?: Actor;
+/**
+ * A student in the student portal. Built from the portal session on the server,
+ * never from request input. It has no staff role, so it can never pass a staff
+ * permission check, and every portal query is limited to `studentId`.
+ */
+export interface StudentActor {
+  kind: 'student';
+  portalAccountId: string;
+  studentId: string;
+  orgId: string;
 }
+
+/**
+ * Staff work sets `actor`; portal work sets `student`. Never both: the tenant
+ * client would not know whose organisation to use.
+ */
+export type RequestContext =
+  | {
+      requestId: string;
+      /** Present for staff tenant work. The database client reads the organisation from here. */
+      actor?: Actor;
+      student?: never;
+    }
+  | {
+      requestId: string;
+      actor?: never;
+      /** Present for portal work. The database client reads the organisation from here. */
+      student: StudentActor;
+    };
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
@@ -58,7 +87,8 @@ export class TenantContextMissingError extends Error {
  * @throws TenantContextMissingError when there is none. Fail closed: no tenant, no data.
  */
 export function requireOrgId(attempted: string): string {
-  const orgId = storage.getStore()?.actor?.orgId;
+  const context = storage.getStore();
+  const orgId = context?.actor?.orgId ?? context?.student?.orgId;
   if (!orgId) throw new TenantContextMissingError(attempted);
   return orgId;
 }

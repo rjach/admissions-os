@@ -66,9 +66,19 @@ enum SubscriptionStatus {
   active
 }
 
-enum BillingRail {
-  npr
-  dodo
+/// Mirrors SUPPORT_ACCESS_STATUSES in @aos/shared. Whether approved access has run out is worked
+/// out from `accessEndsAt`, never stored.
+enum SupportAccessStatus {
+  requested
+  approved
+  denied
+  ended
+}
+
+/// Mirrors SUPPORT_ACCESS_ENDED_BY in @aos/shared.
+enum SupportAccessEndedBy {
+  member
+  support
 }
 
 enum PlanChangeKind {
@@ -92,6 +102,8 @@ enum AuditActorKind {
   /// A background job of Admissions OS itself, such as the upload check. The person whose
   /// action queued the job is in `onBehalfOfUserId`.
   system
+  /// The student, in the student portal. `actorUserId` is the portal account ID.
+  student
 }
 
 /// How one AI gateway call ended. Mirrors AI_RUN_OUTCOMES in src/modules/ai.
@@ -209,10 +221,15 @@ enum DocumentFileStatus {
   superseded
 }
 
-/// What an uploaded file is for.
+/// What an uploaded file is for. `checklist` and `agreement` belong to a student; the others
+/// are the consultancy's own compliance files (Release 1, area 7) and have no student.
 enum DocumentPurpose {
   checklist
   agreement
+  licence
+  deposit
+  premises
+  staff_qualification
 }
 
 /// Mirrors UPLOAD_REJECTION_REASONS in @aos/shared.
@@ -315,6 +332,18 @@ enum SignatureMethod {
   portal_acceptance
 }
 
+/// One opt-in or opt-out on a conversation, as staff recorded it. Appended, never changed.
+type OptInEvent {
+  /// `opt_in` or `opt_out`.
+  kind               String
+  /// How the contact agreed. Null for an opt-out.
+  source             OptInSource?
+  /// When the contact agreed, as staff recorded it. Null for an opt-out.
+  agreedAt           DateTime?
+  recordedByMemberId String       @db.ObjectId
+  recordedAt         DateTime
+}
+
 /// A country pack a record was built from. Packs change; the record keeps what it used.
 type PackVersionUsed {
   code       String
@@ -354,6 +383,65 @@ type UndeterminedRequirement {
 // ---------- Global models: no orgId, reachable only through globalDb ----------
 
 /// A consultancy. The tenant.
+/// Mirrors PLATFORM_INVOICE_STATUSES in @aos/shared. A draft has no number and is never shown
+/// to the organisation; issuing takes the next number; an issued invoice is never edited.
+enum PlatformInvoiceStatus {
+  draft
+  issued
+  discarded
+}
+
+/// Mirrors PLATFORM_PAYMENT_STATUSES in @aos/shared. `paid` is set only by a person at
+/// Admissions OS marking it, once payments cover what is due.
+enum PlatformPaymentStatus {
+  unpaid
+  part_paid
+  paid
+}
+
+/// Mirrors PLATFORM_SERIES_KINDS in @aos/shared.
+enum PlatformSeriesKind {
+  invoice
+  credit_note
+}
+
+/// A seller or buyer as printed on one of our invoices, copied when it was issued.
+type BillingParty {
+  /// classification: internal
+  name      String
+  /// classification: internal. PAN or VAT number as registered.
+  panNumber String?
+  /// classification: internal. A business address.
+  address   String?
+}
+
+/// Our own bank account as printed on our invoices (configuration, copied at issue). Our
+/// business account, not a person's: internal.
+type PlatformBankDetails {
+  /// classification: internal
+  bankName      String
+  /// classification: internal
+  accountName   String
+  /// classification: internal
+  accountNumber String
+  /// classification: internal
+  branch        String
+}
+
+/// One line of one of our invoices. Amounts in paisa.
+type PlatformInvoiceLine {
+  /// classification: internal
+  description     String
+  /// classification: internal
+  quantity        Int
+  /// classification: internal
+  unitAmountMinor Int
+  /// classification: internal. quantity x unit amount.
+  amountMinor     Int
+  /// classification: internal. VAT on this line, rounded half up.
+  vatMinor        Int
+}
+
 model Organisation {
   id          String             @id @default(auto()) @map("_id") @db.ObjectId
   name        String
@@ -400,21 +488,38 @@ model User {
 /// named orgId: it is the organisation the person chose, checked against an
 /// active membership on every request.
 model Session {
-  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  id                     String    @id @default(auto()) @map("_id") @db.ObjectId
   /// classification: secret. SHA-256 of the cookie token; the token itself is never stored.
-  tokenHash           String    @unique
-  userId              String    @db.ObjectId
-  activeOrgId         String    @db.ObjectId
-  twoFactorVerifiedAt DateTime?
+  tokenHash              String    @unique
+  userId                 String    @db.ObjectId
+  activeOrgId            String    @db.ObjectId
+  twoFactorVerifiedAt    DateTime?
   /// classification: internal. When this pending session created a TOTP secret. Set once:
   /// creating another secret needs a new sign-in, so a new password check.
-  enrolmentStartedAt  DateTime?
-  createdAt           DateTime  @default(now())
-  lastSeenAt          DateTime
-  expiresAt           DateTime
-  revokedAt           DateTime?
+  enrolmentStartedAt     DateTime?
+  createdAt              DateTime  @default(now())
+  lastSeenAt             DateTime
+  expiresAt              DateTime
+  revokedAt              DateTime?
+  /// classification: internal. Set only on a support session (docs/12-platform-admin.md,
+  /// "Support sessions"): the approved request in `activeOrgId` it reads under. `userId` is then
+  /// PLATFORM_SUPPORT_ACTOR_ID, never a person.
+  supportAccessRequestId String?   @db.ObjectId
+  /// classification: internal. The member of our staff who opened the support session. Never
+  /// shown to the organisation.
+  platformStaffId        String?   @db.ObjectId
+  /// classification: internal. First four characters of the one-time handoff code, to find the
+  /// row; the rest of the code is secret. Cleared when the code is used.
+  handoffSelector        String?
+  /// classification: secret. SHA-256 of the whole handoff code. Cleared when the code is used.
+  handoffCodeHash        String?
+  /// classification: internal. Wrong codes tried against this handoff, claimed before each check.
+  handoffFailedCount     Int?
 
   @@index([userId])
+  // Find a handoff by the code typed in, and end every session of a request.
+  @@index([handoffSelector])
+  @@index([supportAccessRequestId])
   @@map("sessions")
 }
 
@@ -597,14 +702,25 @@ model Branch {
 /// The organisation's own settings that are tenant data. The trading name stays on the
 /// global Organisation; what the owner edits lives here. One per organisation.
 model OrganisationProfile {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
-  orgId         String   @db.ObjectId
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                 String   @db.ObjectId
   /// classification: internal
-  legalName     String?
+  legalName             String?
   /// classification: internal. The licence from the consultancy's regulator.
-  licenceNumber String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  licenceNumber         String?
+  /// classification: internal. The VAT number (PAN) as registered. VAT is charged only when set.
+  vatNumber             String?
+  /// classification: internal. Plain text the owner writes: how students pay the consultancy
+  /// (bank, account name, reference to quote). Shown to students in the portal. At most 2000.
+  paymentInstructions   String?
+  /// classification: internal. The staff idle timeout the owner chose, in hours: 1, 4, 8 or 12.
+  /// Unset means the 12-hour default. Never longer than the default (session.ts takes the shorter).
+  staffIdleTimeoutHours Int?
+  /// classification: internal. Lowercase email domains a new staff invite must use, at most 10.
+  /// Empty means any domain. Existing members are not affected.
+  allowedEmailDomains   String[]
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   // One per organisation, written only by the owner's settings route. Not a unique index:
   // the tenancy rules refuse a single-field unique on a tenant model.
@@ -658,22 +774,25 @@ model AuditEvent {
 
   @@index([orgId, occurredAt])
   @@index([orgId, resourceType, resourceId])
+  // Audit viewer filters (area 7), newest first.
+  @@index([orgId, actorUserId, id])
+  @@index([orgId, action, id])
+  @@index([orgId, resourceType, id])
   @@map("audit_events")
 }
 
-/// The plan an organisation is on, and the source of its entitlements whichever
-/// rail it pays through. Changed only from the admin portal. Readable by the tenant.
+/// The plan an organisation is on, and the source of its entitlements. Billed by NPR
+/// invoice and bank transfer, by hand. Plan fields are changed only from the admin portal.
+/// Readable by the tenant.
 model Subscription {
   /// classification: internal
-  id                    String             @id @default(auto()) @map("_id") @db.ObjectId
+  id                    String                  @id @default(auto()) @map("_id") @db.ObjectId
   /// classification: internal
-  orgId                 String             @db.ObjectId
+  orgId                 String                  @db.ObjectId
   /// classification: internal
   planCode              String
   /// classification: internal
   status                SubscriptionStatus
-  /// classification: internal
-  billingRail           BillingRail
   /// classification: internal
   effectiveFrom         DateTime
   /// classification: internal
@@ -693,9 +812,9 @@ model Subscription {
   /// classification: internal
   pilotEndsAt           DateTime?
   /// classification: internal
-  createdAt             DateTime           @default(now())
+  createdAt             DateTime                @default(now())
   /// classification: internal
-  updatedAt             DateTime           @updatedAt
+  updatedAt             DateTime                @updatedAt
 
   // One per organisation, created with it by the admin portal. Not a unique index:
   // the tenancy rules refuse a single-field unique on a tenant model.
@@ -733,7 +852,275 @@ model PlanChange {
   at                    DateTime         @default(now())
 
   @@index([orgId, at])
+  // The tenant's billing page lists its own plan changes, newest first.
+  @@index([orgId, id])
   @@map("plan_changes")
+}
+
+/// Admissions OS support asking an organisation for read-only access to its records
+/// (docs/12-platform-admin.md, "Support sessions"). Written by the admin portal, decided by the
+/// organisation's owner. Retention: 7 years, with the audit events it explains.
+model SupportAccessRequest {
+  /// classification: internal
+  id                 String                @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId              String                @db.ObjectId
+  /// classification: internal. Written by our staff for the owner to read, 10 to 500 characters.
+  reason             String
+  /// classification: internal. 15 to 240.
+  durationMinutes    Int
+  /// classification: internal. Never shown to the organisation.
+  requestedByStaffId String                @db.ObjectId
+  /// classification: internal
+  requestedAt        DateTime              @default(now())
+  /// classification: internal
+  status             SupportAccessStatus
+  /// classification: internal. The owner who approved or denied.
+  decidedByMemberId  String?               @db.ObjectId
+  /// classification: internal
+  decidedAt          DateTime?
+  /// classification: internal. Approval time plus the length. Access stops here at the latest.
+  accessEndsAt       DateTime?
+  /// classification: internal
+  endedAt            DateTime?
+  /// classification: internal
+  endedBy            SupportAccessEndedBy?
+
+  // Both lists, newest first; the open request of an organisation by status.
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  @@map("support_access_requests")
+}
+
+/// Mirrors ORGANISATION_DATA_REQUEST_KINDS in @aos/shared.
+enum OrganisationDataRequestKind {
+  export
+  deletion
+}
+
+/// Mirrors ORGANISATION_DATA_REQUEST_STATUSES in @aos/shared. Changes go through
+/// ORGANISATION_DATA_REQUEST_TRANSITIONS.
+enum OrganisationDataRequestStatus {
+  requested
+  in_progress
+  ready
+  completed
+  withdrawn
+  failed
+}
+
+/// The organisation's own request for a full export or for deletion of its account
+/// (docs/03-workflows.md, "Consultancy leaves"; docs/12-platform-admin.md, "Data requests").
+/// Separate from the student's `DataRequest`. A deletion request deletes nothing: it records the
+/// owner's request with a due date; the retention service carries it out once it exists.
+/// Retention: 7 years, as evidence of how the request was handled.
+model OrganisationDataRequest {
+  /// classification: internal
+  id                  String                        @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId               String                        @db.ObjectId
+  /// classification: internal
+  kind                OrganisationDataRequestKind
+  /// classification: internal
+  status              OrganisationDataRequestStatus
+  /// classification: internal. The owner who asked.
+  requestedByMemberId String                        @db.ObjectId
+  /// classification: internal
+  requestedAt         DateTime                      @default(now())
+  /// classification: internal. 30 days after the request: our own commitment, not a legal figure.
+  dueAt               DateTime
+  /// classification: internal. Export only: the owner asked for sealed values in clear, confirming
+  /// with the organisation's name (founder, 10 December 2026). Unset means no.
+  includeSealedValues Boolean?
+  /// classification: internal. `org/{orgId}/exports/{id}`: IDs only. Set when the export is ready.
+  exportStorageKey    String?
+  /// classification: internal
+  exportBytes         Int?
+  /// classification: internal
+  exportReadyAt       DateTime?
+  /// classification: internal. Ready plus 7 days. The file is deleted then; no link after it.
+  exportExpiresAt     DateTime?
+  /// classification: internal. When the export file was deleted from storage.
+  exportDeletedAt     DateTime?
+  /// classification: internal. A plain code when the export job failed, never a message.
+  failureCode         String?
+  /// classification: internal. The owner who withdrew a deletion request.
+  withdrawnByMemberId String?                       @db.ObjectId
+  /// classification: internal
+  withdrawnAt         DateTime?
+  /// classification: internal
+  updatedAt           DateTime                      @updatedAt
+
+  // The owner's list, newest first; the open request of one kind (one at a time).
+  @@index([orgId, id])
+  @@index([orgId, kind, status, id])
+  // Open requests, for the security page's count.
+  @@index([orgId, status, id])
+  @@map("organisation_data_requests")
+}
+
+// ---------- Our billing of consultancies (Release 1, area 11) ----------
+
+/// The number series of our own invoices and credit notes, one per kind and Nepali fiscal year
+/// (docs/12-platform-admin.md, "Payments (NPR)"). Global: a counter, no tenant data. Founder
+/// approval for GLOBAL_MODELS, 10 December 2026. Reached only through the admin client.
+model PlatformInvoiceSeries {
+  /// classification: internal
+  id              String             @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  kind            PlatformSeriesKind
+  /// classification: internal. For example `2083/84`, entered by finance.
+  fiscalYearLabel String
+  /// classification: internal. The number the next document of this kind takes, from 1.
+  nextNumber      Int
+  /// classification: internal. The series new documents take numbers from.
+  current         Boolean
+
+  @@unique([kind, fiscalYearLabel])
+  @@index([kind, current])
+  @@map("platform_invoice_series")
+}
+
+/// An invoice from Admissions OS to a consultancy, in NPR. Written by the admin portal;
+/// the organisation reads its issued ones. Amounts are integer paisa. Retention: see
+/// docs/04-data-model.md (to be confirmed with the accountant).
+model PlatformInvoice {
+  /// classification: internal
+  id                 String                @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId              String                @db.ObjectId
+  /// classification: internal
+  status             PlatformInvoiceStatus
+  /// classification: internal. Set when issued, for example `AOS-2083/84-000001`.
+  number             String?
+  /// classification: internal
+  fiscalYearLabel    String?
+  /// classification: internal
+  currency           String
+  /// classification: internal
+  periodStart        DateTime
+  /// classification: internal
+  periodEnd          DateTime
+  /// classification: internal
+  lines              PlatformInvoiceLine[]
+  /// classification: internal
+  subtotalMinor      Int
+  /// classification: internal
+  vatMinor           Int
+  /// classification: internal
+  totalMinor         Int
+  /// classification: internal. From the `np` pack's `np.vat.standard_rate`.
+  vatRateBasisPoints Int
+  /// classification: internal
+  vatPackCode        String
+  /// classification: internal
+  vatPackVersion     String
+  /// classification: internal. Our details as printed, copied at issue.
+  seller             BillingParty?
+  /// classification: internal. The organisation as printed, copied at issue.
+  buyer              BillingParty?
+  /// classification: internal. Our bank account as printed, copied at issue. Unset on invoices
+  /// issued before 10 December 2026.
+  sellerBank         PlatformBankDetails?
+  /// classification: internal. Midnight UTC of the issue day plus PLATFORM_INVOICE_PAYMENT_DAYS.
+  dueOn              DateTime?
+  /// classification: internal. Payments recorded against it.
+  receivedMinor      Int                   @default(0)
+  /// classification: internal. Credit notes issued against it.
+  creditedMinor      Int                   @default(0)
+  /// classification: internal
+  paymentStatus      PlatformPaymentStatus @default(unpaid)
+  /// classification: internal
+  draftedByStaffId   String                @db.ObjectId
+  /// classification: internal
+  draftedAt          DateTime              @default(now())
+  /// classification: internal
+  issuedByStaffId    String?               @db.ObjectId
+  /// classification: internal
+  issuedAt           DateTime?
+  /// classification: internal
+  discardedByStaffId String?               @db.ObjectId
+  /// classification: internal
+  discardedAt        DateTime?
+  /// classification: internal
+  paidByStaffId      String?               @db.ObjectId
+  /// classification: internal
+  paidAt             DateTime?
+
+  // No unique index on the number: drafts have none, and MongoDB counts missing values as equal.
+  // Numbers come from the series row, incremented in the issuing transaction.
+  // The organisation's invoices, and one invoice by ID.
+  @@index([orgId, id])
+  // The organisation's issued invoices (its billing page), newest first.
+  @@index([orgId, status, id])
+  @@map("platform_invoices")
+}
+
+/// A bank transfer from a consultancy, recorded by finance against one of our invoices.
+model PlatformPayment {
+  /// classification: internal
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId             String   @db.ObjectId
+  /// classification: internal
+  invoiceId         String   @db.ObjectId
+  /// classification: internal
+  amountMinor       Int
+  /// classification: internal
+  currency          String
+  /// classification: internal. The day the money reached our account, as on the statement.
+  receivedOn        DateTime
+  /// classification: personal. The reference as written on the bank statement; may name a person.
+  bankReference     String
+  /// classification: internal. Which of our bank accounts received it.
+  bankName          String
+  /// classification: internal
+  recordedByStaffId String   @db.ObjectId
+  /// classification: internal
+  recordedAt        DateTime @default(now())
+
+  @@index([orgId, invoiceId, id])
+  @@map("platform_payments")
+}
+
+/// A credit note against one of our issued invoices. Invoices are never edited after issue;
+/// corrections are credit notes.
+model PlatformCreditNote {
+  /// classification: internal
+  id                 String       @id @default(auto()) @map("_id") @db.ObjectId
+  /// classification: internal
+  orgId              String       @db.ObjectId
+  /// classification: internal
+  invoiceId          String       @db.ObjectId
+  /// classification: internal
+  invoiceNumber      String
+  /// classification: internal. For example `AOS-CN-2083/84-000001`.
+  number             String
+  /// classification: internal
+  fiscalYearLabel    String
+  /// classification: internal. Why, written by our staff and printed on the credit note.
+  reason             String
+  /// classification: internal
+  currency           String
+  /// classification: internal
+  subtotalMinor      Int
+  /// classification: internal
+  vatMinor           Int
+  /// classification: internal. What the credit takes off the invoice.
+  totalMinor         Int
+  /// classification: internal. The invoice's rate.
+  vatRateBasisPoints Int
+  /// classification: internal
+  seller             BillingParty
+  /// classification: internal
+  buyer              BillingParty
+  /// classification: internal
+  issuedByStaffId    String       @db.ObjectId
+  /// classification: internal
+  issuedAt           DateTime     @default(now())
+
+  @@index([orgId, invoiceId, id])
+  @@map("platform_credit_notes")
 }
 
 /// One call through the AI gateway, for metering, budgets and evaluation.
@@ -897,6 +1284,8 @@ model Student {
   // Documentation officer scope and /today files.
   @@index([orgId, documentationOfficerMemberId, stage, id])
   @@index([orgId, stage, id])
+  // A WhatsApp message is linked to the student with the sender's number (area 9).
+  @@index([orgId, phoneKey])
   @@map("students")
 }
 
@@ -1061,14 +1450,23 @@ model ChecklistItem {
 model Document {
   id                     String             @id @default(auto()) @map("_id") @db.ObjectId
   orgId                  String             @db.ObjectId
-  /// classification: internal
-  studentId              String             @db.ObjectId
+  /// classification: internal. Set for `checklist` and `agreement`; unset for compliance files,
+  /// so every student document query (which filters on it) never sees them.
+  studentId              String?            @db.ObjectId
   /// classification: internal
   purpose                DocumentPurpose
   /// classification: internal. Set when purpose is `checklist`.
   checklistItemId        String?            @db.ObjectId
   /// classification: internal. Set when purpose is `agreement`.
   serviceAgreementId     String?            @db.ObjectId
+  /// classification: internal. Compliance files: the office they belong to (branch scope).
+  complianceBranchId     String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `licence`.
+  branchLicenceId        String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `deposit`.
+  branchDepositId        String?            @db.ObjectId
+  /// classification: internal. Set when purpose is `staff_qualification`.
+  staffQualificationId   String?            @db.ObjectId
   /// classification: internal
   status                 DocumentFileStatus @default(pending_check)
   /// classification: internal. Numbered when the file passes its check.
@@ -1114,6 +1512,11 @@ model Document {
   @@index([orgId, checklistItemId, id])
   @@index([orgId, studentId, id])
   @@index([orgId, serviceAgreementId, id])
+  // Compliance files of one licence, deposit, branch's premises or qualification.
+  @@index([orgId, branchLicenceId, id])
+  @@index([orgId, branchDepositId, id])
+  @@index([orgId, staffQualificationId, id])
+  @@index([orgId, complianceBranchId, purpose, id])
   @@map("documents")
 }
 
@@ -1342,6 +1745,10 @@ model ServiceAgreement {
   signedRecordedByKind     UploaderKind?
   /// classification: internal
   signedRecordedByMemberId String?               @db.ObjectId
+  /// classification: internal. The portal account that accepted the agreement in the portal.
+  signedByPortalAccountId  String?               @db.ObjectId
+  /// classification: personal. The full name the student typed to accept in the portal, as typed.
+  signedTypedName          String?
   voidedAt                 DateTime?
   createdAt                DateTime              @default(now())
   updatedAt                DateTime              @updatedAt
@@ -1407,6 +1814,24 @@ model Job {
   @@map("jobs")
 }
 
+/// One row per organisation and recurring job kind, such as `compliance.daily`. Every change to
+/// whether that job is queued (scheduling it, or a run queuing its next one) increments `version`
+/// first, in the same transaction, so two at once conflict and only one job is ever pending.
+/// Holds no tenant content. Retention: while the organisation is a customer.
+model JobSchedule {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String   @db.ObjectId
+  /// classification: internal
+  kind      String
+  /// classification: internal
+  version   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, kind])
+  @@map("job_schedules")
+}
+
 // ---------- Providers and applications (Release 1, area 4) ----------
 
 /// Mirrors PROVIDER_CHANNELS in @aos/shared.
@@ -1435,6 +1860,12 @@ enum ApplicationStage {
   withdrawn
   rejected_by_provider
   offer_lapsed
+}
+
+/// Mirrors NOC_STATUSES in @aos/shared.
+enum NocStatus {
+  applied
+  issued
 }
 
 /// An institution the consultancy applies to. Registration facts are never in code:
@@ -1536,6 +1967,17 @@ model Application {
   documentationOfficerMemberId String?          @db.ObjectId
   /// classification: internal
   createdByMemberId            String           @db.ObjectId
+  /// classification: internal. The NOC (area 5). Unset until one is recorded.
+  nocStatus                    NocStatus?
+  /// classification: personal. `YYYY-MM-DD`.
+  nocAppliedOn                 String?
+  /// classification: personal. `YYYY-MM-DD`; set when issued.
+  nocIssuedOn                  String?
+  /// classification: personal. The number on the certificate.
+  nocNumber                    String?
+  /// classification: internal
+  nocRecordedByMemberId        String?          @db.ObjectId
+  nocRecordedAt                DateTime?
   createdAt                    DateTime         @default(now())
   updatedAt                    DateTime         @updatedAt
 
@@ -1570,4 +2012,1500 @@ model ApplicationStageChange {
 
   @@index([orgId, applicationId, id])
   @@map("application_stage_changes")
+}
+
+// ---------- Visa cases and funds worksheets (Release 1, area 5) ----------
+// Retention: docs/04-data-model.md. Sensitive values (health examination, refusal, every
+// worksheet amount) are sealed with the field key and read in clear only on audited routes.
+
+/// Mirrors VISA_STAGES in @aos/shared (the `au` pack's visa track).
+/// Changes go through VISA_STAGE_MACHINE.
+enum VisaStage {
+  evidence_gathering
+  oshc_arranged
+  health_examination
+  biometrics
+  ready_to_lodge
+  lodged
+  further_information_requested
+  granted
+  refused
+  withdrawn
+}
+
+/// Mirrors FUNDS_STATUSES in @aos/shared.
+enum FundsStatus {
+  covered
+  shortfall
+  rate_missing
+}
+
+/// A student's visa case, opened by staff from one application whose CoE is issued.
+/// One per application; at most one open case per student (`studentSlot`).
+/// Retention: with the student record.
+model VisaCase {
+  id                           String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                        String    @db.ObjectId
+  /// classification: internal
+  applicationId                String    @db.ObjectId
+  /// classification: internal
+  studentId                    String    @db.ObjectId
+  /// classification: internal. The student's ID while the case is open, the case's own ID once
+  /// it is granted, refused or withdrawn. Unique, so two open cases for one student cannot exist
+  /// even when two people open them at once.
+  studentSlot                  String
+  /// classification: internal. Copied from the application.
+  destinationCountry           String
+  /// classification: internal. The destination pack the case was opened with.
+  packCode                     String
+  /// classification: internal
+  packVersion                  String
+  /// classification: internal
+  stage                        VisaStage @default(evidence_gathering)
+  stageChangedAt               DateTime
+  /// classification: internal. Copy of the student's scope, kept in step by the students and
+  /// members modules, so the board is an indexed list.
+  branchId                     String    @db.ObjectId
+  /// classification: internal
+  counsellorMemberId           String?   @db.ObjectId
+  /// classification: internal
+  documentationOfficerMemberId String?   @db.ObjectId
+  /// classification: internal
+  openedByMemberId             String    @db.ObjectId
+  /// classification: personal. The CoE number.
+  coeNumber                    String?
+  /// classification: internal. `YYYY-MM-DD`.
+  courseStartsOn               String?
+  /// classification: internal. `YYYY-MM-DD`.
+  courseEndsOn                 String?
+  /// classification: internal. The OSHC insurer's name.
+  oshcProviderName             String?
+  /// classification: personal. `YYYY-MM-DD`.
+  oshcStartsOn                 String?
+  /// classification: personal. `YYYY-MM-DD`.
+  oshcEndsOn                   String?
+  /// classification: sensitive. Health examination date and reference as JSON, sealed.
+  healthExaminationSealed      String?
+  /// classification: personal. `YYYY-MM-DD`.
+  biometricsOn                 String?
+  /// classification: personal. `YYYY-MM-DD`.
+  lodgedOn                     String?
+  /// classification: personal. The ImmiAccount reference a person copied.
+  lodgementReference           String?
+  /// classification: internal. `YYYY-MM-DD`: the request-for-information deadline.
+  furtherInformationDueOn      String?
+  /// classification: internal. The task created for that deadline.
+  furtherInformationTaskId     String?   @db.ObjectId
+  /// classification: personal. `YYYY-MM-DD`.
+  grantedOn                    String?
+  /// classification: personal. `YYYY-MM-DD`.
+  visaExpiresOn                String?
+  /// classification: personal. Conditions as written on the grant notice.
+  grantConditions              String?
+  /// classification: sensitive. Refusal decision date and reason categories as JSON, sealed.
+  refusalSealed                String?
+  createdAt                    DateTime  @default(now())
+  updatedAt                    DateTime  @updatedAt
+
+  // One case per application.
+  @@unique([orgId, applicationId])
+  // At most one open case per student.
+  @@unique([orgId, studentSlot])
+  // Board for the owner, by stage.
+  @@index([orgId, stage, id])
+  // Board for a branch manager, a counsellor and a documentation officer.
+  @@index([orgId, branchId, stage, id])
+  @@index([orgId, counsellorMemberId, stage, id])
+  @@index([orgId, documentationOfficerMemberId, stage, id])
+  // Keeping the scope copy in step with the student.
+  @@index([orgId, studentId, id])
+  // Fees: students with a refused case, by student, for the "owed after refusal" list (area 6).
+  @@index([orgId, stage, studentId])
+  @@index([orgId, branchId, stage, studentId])
+  @@index([orgId, counsellorMemberId, stage, studentId])
+  // Compliance reports: visas granted in a period (area 7).
+  @@index([orgId, stage, grantedOn])
+  @@map("visa_cases")
+}
+
+/// One move of a visa case between stages, append-only, for its history.
+model VisaStageChange {
+  id                String     @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String     @db.ObjectId
+  /// classification: internal
+  visaCaseId        String     @db.ObjectId
+  /// classification: internal
+  studentId         String     @db.ObjectId
+  /// classification: internal. Unset for the opening.
+  fromStage         VisaStage?
+  /// classification: internal
+  toStage           VisaStage
+  /// classification: internal
+  changedByMemberId String     @db.ObjectId
+  createdAt         DateTime   @default(now())
+
+  @@index([orgId, visaCaseId, id])
+  @@map("visa_stage_changes")
+}
+
+/// A pack figure as a worksheet used it. Pack figures are public; the amounts a person
+/// entered are not, and are sealed on the worksheet.
+type FundsFigureUsed {
+  /// `student`, `partner` or `child`.
+  key         String
+  code        String
+  labelEn     String
+  amountMinor Int
+  currency    String
+  sourceIds   String[]
+  retrievedOn String
+  /// `H`, `M` or `L`.
+  confidence  String
+  noteEn      String?
+}
+
+/// The funds worksheet of one visa case, replaced on each save.
+/// Retention: with the visa case (the student record).
+model FundsWorksheet {
+  id                  String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String            @db.ObjectId
+  /// classification: internal
+  visaCaseId          String            @db.ObjectId
+  /// classification: internal
+  studentId           String            @db.ObjectId
+  /// classification: internal. The destination pack used on save.
+  packCode            String
+  /// classification: internal
+  packVersion         String
+  /// classification: public. The pack figures used, with their sources.
+  figures             FundsFigureUsed[]
+  /// classification: internal. The approved documents the evidence lines name, so the lodge
+  /// gate can check they are still approved without opening the amounts.
+  evidenceDocumentIds String[]          @db.ObjectId
+  /// classification: sensitive. Counts, amounts, evidence lines, rate and the result as JSON,
+  /// sealed. Read in clear only through the audited read route.
+  amountsSealed       String
+  /// classification: personal. Whether the evidence covers the requirement, for the lodge gate.
+  fundsStatus         FundsStatus
+  /// classification: internal
+  savedByMemberId     String            @db.ObjectId
+  savedAt             DateTime
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@unique([orgId, visaCaseId])
+  @@map("funds_worksheets")
+}
+
+// ---------- Fees (Release 1, area 6) ----------
+
+/// Mirrors PAYMENT_CHANNELS in @aos/shared. No cash value, by design.
+enum PaymentChannel {
+  bank_transfer
+  bank_deposit
+  cheque
+  connect_ips
+  fonepay
+  esewa
+  khalti
+}
+
+/// Mirrors INVOICE_PAYMENT_STATUSES in @aos/shared.
+enum InvoicePaymentStatus {
+  unpaid
+  part_paid
+  paid
+  void
+}
+
+/// Mirrors RECEIPT_STATES in @aos/shared.
+enum ReceiptState {
+  live
+  void
+}
+
+/// Mirrors REFUND_REASONS in @aos/shared.
+enum RefundReason {
+  visa_refused
+  student_withdrew
+  service_not_provided
+  overpayment
+  other
+}
+
+/// Mirrors REFUND_STATUSES in @aos/shared.
+enum RefundStatus {
+  requested
+  approved
+  declined
+  paid
+}
+
+/// Mirrors DOCUMENT_NUMBER_KINDS in @aos/shared.
+enum NumberSeriesKind {
+  invoice
+  receipt
+}
+
+/// One service on the consultancy's fee schedule. Archived, never deleted: invoices copy the
+/// name and amount they used. Retention: while the organisation is a customer.
+model FeeScheduleItem {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String    @db.ObjectId
+  /// classification: public. The consultancy publishes its schedule.
+  name              String
+  /// classification: public
+  description       String?
+  /// classification: public. Paisa.
+  amountMinor       Int
+  /// classification: public. Always NPR in Release 1.
+  currency          String
+  /// classification: public
+  vatApplies        Boolean
+  /// classification: public. Share refunded on a visa refusal, in basis points: the consultancy's
+  /// own term.
+  refusalRefundBps  Int
+  /// classification: internal
+  createdByMemberId String    @db.ObjectId
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // The schedule list, oldest first.
+  @@index([orgId, id])
+  @@map("fee_schedule_items")
+}
+
+/// One line of an invoice, copied from a schedule item when the invoice was issued.
+type InvoiceLineRecord {
+  /// classification: internal
+  scheduleItemId   String  @db.ObjectId
+  /// classification: public. The schedule item's name at issue.
+  name             String
+  /// classification: personal. Paisa, before VAT.
+  amountMinor      Int
+  /// classification: personal. Paisa, rounded half up.
+  vatMinor         Int
+  /// classification: public. The schedule's refund share at issue, basis points.
+  refusalRefundBps Int
+  /// classification: personal. Why the amount differs from the schedule's; null when it does not.
+  overrideReason   String?
+}
+
+/// An invoice to a student, numbered in the organisation's continuous series. Never deleted: a
+/// void keeps its number. Retention: at least 5 years.
+model Invoice {
+  id                 String               @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String               @db.ObjectId
+  /// classification: internal. `INV-000001`.
+  number             String
+  /// classification: internal
+  studentId          String               @db.ObjectId
+  /// classification: internal. Copy of the student's scope, kept in step by the students and
+  /// members modules, so the fee lists are indexed.
+  branchId           String               @db.ObjectId
+  /// classification: internal
+  counsellorMemberId String?              @db.ObjectId
+  /// classification: personal. What the student was charged for.
+  lines              InvoiceLineRecord[]
+  /// classification: personal. Paisa.
+  subtotalMinor      Int
+  /// classification: personal. Paisa.
+  vatMinor           Int
+  /// classification: personal. Paisa.
+  totalMinor         Int
+  /// classification: internal
+  currency           String
+  /// classification: personal. Live receipts against the invoice, paisa. Changed only with a
+  /// receipt, in the same transaction.
+  receivedMinor      Int
+  /// classification: personal
+  paymentStatus      InvoicePaymentStatus
+  /// classification: internal. The organisation's VAT number when issued; null without VAT.
+  vatNumber          String?
+  /// classification: internal. The pack's VAT rate used, basis points; null without VAT.
+  vatRateBps         Int?
+  /// classification: internal. The pack the rate came from.
+  vatPackCode        String?
+  /// classification: internal
+  vatPackVersion     String?
+  issuedAt           DateTime
+  /// classification: internal
+  issuedByMemberId   String               @db.ObjectId
+  voidedAt           DateTime?
+  /// classification: personal
+  voidReason         String?
+  /// classification: internal
+  voidedByMemberId   String?              @db.ObjectId
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  // One number is one invoice: the backstop for the number series.
+  @@unique([orgId, number])
+  // /fees lists: the owner's, then by branch and by counsellor, each with the status filter.
+  @@index([orgId, id])
+  @@index([orgId, paymentStatus, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, paymentStatus, id])
+  @@index([orgId, counsellorMemberId, id])
+  @@index([orgId, counsellorMemberId, paymentStatus, id])
+  // A student's invoices, the refund owed and keeping the scope copy in step.
+  @@index([orgId, studentId, id])
+  // Fee ledger export by issue date, and the board's "outstanding over 30 days" flag (area 7).
+  @@index([orgId, issuedAt, id])
+  @@index([orgId, paymentStatus, issuedAt])
+  @@map("invoices")
+}
+
+/// Money a student paid into the consultancy's account against one invoice. Never deleted: a
+/// void keeps its number. Retention: at least 5 years.
+model Receipt {
+  id                 String         @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String         @db.ObjectId
+  /// classification: internal. `RCT-000001`.
+  number             String
+  /// classification: internal
+  invoiceId          String         @db.ObjectId
+  /// classification: internal. Copy, for lists.
+  invoiceNumber      String
+  /// classification: internal
+  studentId          String         @db.ObjectId
+  /// classification: internal. Copy of the student's scope, as on Invoice.
+  branchId           String         @db.ObjectId
+  /// classification: internal
+  counsellorMemberId String?        @db.ObjectId
+  /// classification: personal. Paisa.
+  amountMinor        Int
+  /// classification: internal
+  currency           String
+  /// classification: internal
+  channel            PaymentChannel
+  /// classification: personal. `YYYY-MM-DD`.
+  paidOn             String
+  /// classification: personal. The bank or transaction reference.
+  bankReference      String
+  /// classification: internal
+  state              ReceiptState
+  /// classification: internal
+  recordedByMemberId String         @db.ObjectId
+  recordedAt         DateTime
+  voidedAt           DateTime?
+  /// classification: personal
+  voidReason         String?
+  /// classification: internal
+  voidedByMemberId   String?        @db.ObjectId
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([orgId, number])
+  @@index([orgId, id])
+  @@index([orgId, state, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, state, id])
+  @@index([orgId, counsellorMemberId, id])
+  @@index([orgId, counsellorMemberId, state, id])
+  // An invoice's receipts, and a student's.
+  @@index([orgId, invoiceId, id])
+  @@index([orgId, studentId, id])
+  // Fee ledger export by payment date (area 7).
+  @@index([orgId, paidOn, id])
+  @@map("receipts")
+}
+
+/// Money returned to a student: requested, decided by the owner, then paid.
+/// Retention: at least 5 years, with the receipts.
+model Refund {
+  id                     String          @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String          @db.ObjectId
+  /// classification: internal
+  studentId              String          @db.ObjectId
+  /// classification: internal. Copy of the student's scope, as on Invoice.
+  branchId               String          @db.ObjectId
+  /// classification: internal
+  counsellorMemberId     String?         @db.ObjectId
+  /// classification: internal. Optional: a refund against one invoice.
+  invoiceId              String?         @db.ObjectId
+  /// classification: internal
+  invoiceNumber          String?
+  /// classification: personal. Paisa.
+  amountMinor            Int
+  /// classification: internal
+  currency               String
+  /// classification: personal. A visa refusal reason here is the fact of a refusal.
+  reasonCategory         RefundReason
+  /// classification: personal
+  note                   String?
+  /// classification: internal
+  status                 RefundStatus
+  /// classification: internal
+  requestedByMemberId    String          @db.ObjectId
+  requestedAt            DateTime
+  /// classification: internal
+  decidedByMemberId      String?         @db.ObjectId
+  decidedAt              DateTime?
+  /// classification: personal
+  decisionNote           String?
+  /// classification: personal. `YYYY-MM-DD`.
+  paidOn                 String?
+  /// classification: internal
+  channel                PaymentChannel?
+  /// classification: personal. The bank or transaction reference of the refund.
+  reference              String?
+  /// classification: internal
+  paidRecordedByMemberId String?         @db.ObjectId
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, status, id])
+  @@index([orgId, counsellorMemberId, id])
+  @@index([orgId, counsellorMemberId, status, id])
+  @@index([orgId, studentId, id])
+  @@index([orgId, invoiceId, id])
+  // Fee ledger export by payment date (area 7).
+  @@index([orgId, paidOn, id])
+  @@map("refunds")
+}
+
+/// The next number of an organisation's invoice or receipt series. Incremented inside the
+/// transaction that issues the document, so a rolled-back issue gives its number back and two
+/// writers at once conflict instead of sharing a number. Retention: while the organisation is a
+/// customer.
+model NumberSeries {
+  id        String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String           @db.ObjectId
+  /// classification: internal
+  kind      NumberSeriesKind
+  /// classification: internal. The next sequence to issue, from 1.
+  next      Int
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([orgId, kind])
+  @@map("number_series")
+}
+
+/// One per student with fee records: a counter every change to the student's fee records
+/// increments first, in its transaction. Two changes to one student's money at once then
+/// conflict, and one is asked to try again, so the checks (outstanding, refundable) always read
+/// the latest records. Holds no amounts. Retention: with the student's fee records.
+model FeeAccount {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String   @db.ObjectId
+  /// classification: internal
+  studentId String   @db.ObjectId
+  /// classification: internal
+  version   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, studentId])
+  @@map("fee_accounts")
+}
+
+/// Money sent to the institution for one application (`docs/03-workflows.md`, step 7).
+/// Recorded only once the NOC is issued (`np.noc-before-payment`).
+/// Retention: with the application (the student record).
+model Remittance {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String   @db.ObjectId
+  /// classification: internal
+  applicationId      String   @db.ObjectId
+  /// classification: internal
+  studentId          String   @db.ObjectId
+  /// classification: internal. The sending bank's name.
+  bank               String
+  /// classification: personal. `YYYY-MM-DD`.
+  paidOn             String
+  /// classification: personal. Minor units of `currency`.
+  amountMinor        Int
+  /// classification: internal. ISO 4217.
+  currency           String
+  /// classification: personal. The bank's reference for the transfer.
+  reference          String
+  /// classification: internal
+  recordedByMemberId String   @db.ObjectId
+  createdAt          DateTime @default(now())
+
+  @@index([orgId, applicationId, id])
+  // Compliance reports and the fee ledger: remittances paid in a period (area 7).
+  @@index([orgId, paidOn, id])
+  @@map("remittances")
+}
+
+// ---------- Compliance hub (Release 1, area 7) ----------
+// Retention: docs/04-data-model.md. Branch scope: a branch manager sees the records of their
+// offices only, applied in the compliance service.
+
+/// Mirrors DEPOSIT_FORMS in @aos/shared.
+enum DepositForm {
+  cash_deposit
+  bank_guarantee
+}
+
+/// Mirrors QUALIFICATION_KINDS in @aos/shared.
+enum QualificationKind {
+  degree
+  training
+}
+
+/// Mirrors GRIEVANCE_CHANNELS in @aos/shared.
+enum GrievanceChannel {
+  in_person
+  phone
+  email
+  whatsapp
+  letter
+  other
+  /// Raised by the student in the student portal (Release 1, area 8).
+  portal
+}
+
+/// Mirrors GRIEVANCE_STATUSES in @aos/shared. Changes go through GRIEVANCE_STATUS_MACHINE.
+enum GrievanceStatus {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+/// Mirrors GRIEVANCE_STEP_KINDS in @aos/shared.
+enum GrievanceStepKind {
+  note
+  status_change
+  assignment
+  resolution
+}
+
+/// Mirrors COMPLIANCE_REPORT_KINDS in @aos/shared.
+enum ComplianceReportKind {
+  quarterly
+  annual
+}
+
+/// Mirrors LICENCE_REMINDER_THRESHOLDS in @aos/shared.
+enum LicenceReminderThreshold {
+  days_90
+  days_60
+  days_30
+  on_expiry
+}
+
+/// An office's licence from the regulator, as written on it. One current per branch; a renewal
+/// replaces it and the old one stays as history. Retention: while the organisation is a customer.
+model BranchLicence {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String    @db.ObjectId
+  /// classification: internal
+  branchId            String    @db.ObjectId
+  /// classification: internal. The licence number as written.
+  number              String
+  /// classification: internal. The issuing body as written.
+  issuingBody         String
+  /// classification: internal. `YYYY-MM-DD`.
+  issuedOn            String
+  /// classification: internal. `YYYY-MM-DD`.
+  expiresOn           String
+  /// classification: internal. The branch ID while current, the licence's own ID once replaced.
+  /// Unique, so two current licences for one office cannot exist even when two people record one.
+  currentSlot         String
+  replacedAt          DateTime?
+  /// classification: internal
+  replacedByLicenceId String?   @db.ObjectId
+  /// classification: internal
+  recordedByMemberId  String    @db.ObjectId
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([orgId, currentSlot])
+  // A branch's licence history, newest first.
+  @@index([orgId, branchId, id])
+  @@map("branch_licences")
+}
+
+/// An office's security deposit with the regulator. One current per branch, with history.
+/// Retention: while the organisation is a customer.
+model BranchDeposit {
+  id                  String      @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String      @db.ObjectId
+  /// classification: internal
+  branchId            String      @db.ObjectId
+  /// classification: internal
+  form                DepositForm
+  /// classification: internal. The bank's name.
+  bank                String
+  /// classification: internal. The bank's reference for the deposit.
+  reference           String
+  /// classification: internal. Paisa.
+  amountMinor         Int
+  /// classification: internal. `NPR`.
+  currency            String
+  /// classification: internal. `YYYY-MM-DD`.
+  depositedOn         String
+  /// classification: internal. `YYYY-MM-DD`; unset when the deposit does not expire.
+  expiresOn           String?
+  /// classification: internal. As on BranchLicence.
+  currentSlot         String
+  replacedAt          DateTime?
+  /// classification: internal
+  replacedByDepositId String?     @db.ObjectId
+  /// classification: internal
+  recordedByMemberId  String      @db.ObjectId
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([orgId, currentSlot])
+  @@index([orgId, branchId, id])
+  @@map("branch_deposits")
+}
+
+/// A degree or counselling training of one colleague, for the staff register. Removed records
+/// are kept with `removedAt`. Retention: while the person is a member, then 2 years.
+model StaffQualification {
+  id                 String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String            @db.ObjectId
+  /// classification: internal
+  memberId           String            @db.ObjectId
+  /// classification: internal
+  kind               QualificationKind
+  /// classification: personal. The degree or training as written on the certificate.
+  name               String
+  /// classification: personal. For a degree.
+  institution        String?
+  /// classification: personal. For a training.
+  provider           String?
+  /// classification: personal. For a degree.
+  year               Int?
+  /// classification: personal. For a training, `YYYY-MM-DD`.
+  completedOn        String?
+  /// classification: internal
+  recordedByMemberId String            @db.ObjectId
+  /// classification: internal
+  updatedByMemberId  String?           @db.ObjectId
+  removedAt          DateTime?
+  /// classification: internal
+  removedByMemberId  String?           @db.ObjectId
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  // A member's records, and the records of the counsellors on the board and in the picker.
+  @@index([orgId, memberId, id])
+  @@map("staff_qualifications")
+}
+
+/// A complaint received by the consultancy (`np.grievance`). Retention: kept until the period is
+/// set with counsel.
+model Grievance {
+  id                        String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                     String           @db.ObjectId
+  /// classification: internal. The office that received it.
+  branchId                  String           @db.ObjectId
+  /// classification: internal. `YYYY-MM-DD`.
+  receivedOn                String
+  /// classification: internal
+  channel                   GrievanceChannel
+  /// classification: internal. When the complainant is a student.
+  studentId                 String?          @db.ObjectId
+  /// classification: personal. When the complainant is not a student.
+  complainantName           String?
+  /// classification: personal. Phone or email as given.
+  complainantContact        String?
+  /// classification: personal. Free text; can name people.
+  summary                   String
+  /// classification: internal
+  assignedMemberId          String?          @db.ObjectId
+  /// classification: internal
+  status                    GrievanceStatus
+  statusChangedAt           DateTime
+  /// classification: personal. Free text.
+  resolution                String?
+  /// classification: internal. `YYYY-MM-DD`.
+  resolvedOn                String?
+  /// classification: internal
+  resolvedByMemberId        String?          @db.ObjectId
+  /// classification: internal. Unset when the student raised it in the portal.
+  recordedByMemberId        String?          @db.ObjectId
+  /// classification: internal. The portal account, when the student raised it in the portal.
+  recordedByPortalAccountId String?          @db.ObjectId
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime         @updatedAt
+
+  // The register: the owner's, by branch, and the assigned person's, each with the status filter.
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  @@index([orgId, branchId, id])
+  @@index([orgId, branchId, status, id])
+  @@index([orgId, assignedMemberId, id])
+  @@index([orgId, assignedMemberId, status, id])
+  @@map("grievances")
+}
+
+/// One step on a grievance: a note, a status change, an assignment or the resolution.
+/// Append-only. Retention: with the grievance.
+model GrievanceStep {
+  id               String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId            String            @db.ObjectId
+  /// classification: internal
+  grievanceId      String            @db.ObjectId
+  /// classification: internal
+  kind             GrievanceStepKind
+  /// classification: personal. Free text.
+  text             String?
+  /// classification: internal
+  fromStatus       GrievanceStatus?
+  /// classification: internal
+  toStatus         GrievanceStatus?
+  /// classification: internal. For an assignment.
+  assignedMemberId String?           @db.ObjectId
+  /// classification: internal
+  byMemberId       String            @db.ObjectId
+  createdAt        DateTime          @default(now())
+
+  @@index([orgId, grievanceId, id])
+  @@map("grievance_steps")
+}
+
+/// A quarterly or annual report as the owner saved it: a frozen snapshot of what the builder
+/// found for the period, the income the owner typed, and when and how it was submitted.
+/// Retention: 7 years, with the records it was built from.
+model ComplianceReport {
+  id                  String               @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String               @db.ObjectId
+  /// classification: internal
+  kind                ComplianceReportKind
+  /// classification: internal. `YYYY-MM-DD`, AD.
+  periodStart         String
+  /// classification: internal. `YYYY-MM-DD`, AD.
+  periodEnd           String
+  /// classification: personal. Students' names, institutions, remittance amounts and income.
+  snapshot            Json
+  /// classification: internal
+  studentsSentCount   Int
+  /// classification: internal
+  remittanceCount     Int
+  /// classification: internal
+  createdByMemberId   String               @db.ObjectId
+  /// classification: internal. `YYYY-MM-DD`.
+  submittedOn         String?
+  /// classification: internal. The ministry's reference, as given.
+  submissionReference String?
+  /// classification: internal
+  submittedByMemberId String?              @db.ObjectId
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([orgId, id])
+  @@map("compliance_reports")
+}
+
+/// A renewal reminder task created for one licence, threshold and expiry date. Makes the daily
+/// job idempotent: a rerun finds the row and creates nothing. Retention: with the licence.
+model LicenceReminder {
+  id        String                   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId     String                   @db.ObjectId
+  /// classification: internal
+  licenceId String                   @db.ObjectId
+  /// classification: internal
+  threshold LicenceReminderThreshold
+  /// classification: internal. The licence's expiry date the reminder was for, `YYYY-MM-DD`.
+  expiresOn String
+  /// classification: internal
+  taskId    String                   @db.ObjectId
+  createdAt DateTime                 @default(now())
+
+  @@unique([orgId, licenceId, threshold, expiresOn])
+  @@map("licence_reminders")
+}
+
+enum PortalAccountStatus {
+  invited
+  active
+  disabled
+}
+
+enum ConsentGivenBy {
+  student
+  guardian
+}
+
+enum ConsentChannel {
+  portal
+  paper
+}
+
+/// A student's sign-in to the student portal (Release 1, area 8). One per student. Sign-in is
+/// by a one-time code sent to `email`; there is no password. Retention: with the student record.
+model PortalAccount {
+  id                       String              @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String              @db.ObjectId
+  /// classification: internal
+  studentId                String              @db.ObjectId
+  /// classification: personal. Copied from the student when invited; codes go only here.
+  /// Proved by the first code the student enters (the account then becomes active).
+  email                    String
+  /// classification: internal
+  status                   PortalAccountStatus @default(invited)
+  /// classification: secret. SHA-256 of the invite secret; cleared when the invite is accepted.
+  inviteTokenHash          String?
+  inviteExpiresAt          DateTime?
+  /// classification: internal. Failed tries on the current invite secret, counted up to the
+  /// audit cap only. Never blocks the right secret. Set to 0 when a new secret is issued.
+  inviteFailedAttemptCount Int                 @default(0)
+  /// classification: internal. Invites sent again within the resend window only.
+  inviteResentAt           DateTime[]
+  /// classification: secret. SHA-256 of the current one-time code, bound to this account.
+  /// Cleared when used, after the last allowed wrong try, or when a new code is sent.
+  codeHash                 String?
+  codeExpiresAt            DateTime?
+  /// classification: internal. Tries on the current code. The code is cleared at the limit.
+  codeAttemptCount         Int                 @default(0)
+  /// classification: internal. Codes sent within the last hour only. Bounds how many codes
+  /// one account can be sent, so nobody can flood the student's inbox.
+  codeSentAt               DateTime[]
+  lastSignInAt             DateTime?
+  /// classification: internal
+  invitedByMemberId        String              @db.ObjectId
+  disabledAt               DateTime?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  @@unique([orgId, studentId])
+  // Sign-in by email within one organisation.
+  @@index([orgId, email, status])
+  @@map("portal_accounts")
+}
+
+/// A signed-in portal browser. The cookie is `<orgId>.<sessionId>.<secret>`; only the secret's
+/// SHA-256 is stored. Idle 30 minutes, absolute 7 days. Retention: deleted after it expires
+/// (not enforced until the retention service exists).
+model PortalSession {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId           String    @db.ObjectId
+  /// classification: internal
+  portalAccountId String    @db.ObjectId
+  /// classification: internal
+  studentId       String    @db.ObjectId
+  /// classification: secret
+  secretHash      String
+  lastSeenAt      DateTime
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  // Revoking every session of one account.
+  @@index([orgId, portalAccountId])
+  @@map("portal_sessions")
+}
+
+/// One consent given by a student or guardian, to one version of the notice. Never changed
+/// except to record its withdrawal. The current consent is the latest record, if it is not
+/// withdrawn. Retention: with the student record.
+model ConsentRecord {
+  id                     String         @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String         @db.ObjectId
+  /// classification: internal
+  studentId              String         @db.ObjectId
+  /// classification: internal. The notice version, from modules/consent/consent-notice.ts.
+  noticeVersion          String
+  /// classification: internal. Always true: the service cannot run without it.
+  servicePurposeAccepted Boolean
+  /// classification: internal. Always true: a separate tick for sending data to Australia.
+  crossBorderAccepted    Boolean
+  /// classification: internal. AI reading of documents. Optional for the student.
+  aiReadingAccepted      Boolean
+  /// classification: internal
+  givenBy                ConsentGivenBy
+  /// classification: personal. Only when a guardian gave consent.
+  guardianName           String?
+  /// classification: internal
+  channel                ConsentChannel
+  /// classification: internal. The member who recorded a paper consent.
+  recordedByMemberId     String?        @db.ObjectId
+  /// classification: internal. The portal account that gave a portal consent.
+  portalAccountId        String?        @db.ObjectId
+  acceptedAt             DateTime
+  withdrawnAt            DateTime?
+
+  // The latest record of one student.
+  @@index([orgId, studentId, id])
+  @@map("consent_records")
+}
+
+// ---------- Student portal, part 2 (Release 1, area 8) ----------
+
+/// One sponsor as the student gives them.
+type ProfileSponsor {
+  /// classification: personal
+  name         String
+  /// classification: personal. As written: father, mother, uncle.
+  relationship String
+  /// classification: personal. As written.
+  phone        String
+  /// classification: personal. The last ten digits of `phone`, written on save, so a WhatsApp
+  /// message from a sponsor can be linked to the student. Unset on entries saved before it existed.
+  phoneKey     String?
+}
+
+/// One completed or current level of education, as the student gives it.
+type ProfileEducation {
+  /// classification: personal. As written: SEE, +2, bachelor.
+  level         String
+  /// classification: personal
+  institution   String
+  /// classification: personal. Null while studying.
+  yearCompleted Int?
+  /// classification: personal. GPA, grade or division as written.
+  result        String?
+}
+
+/// One job, as the student gives it.
+type ProfileWork {
+  /// classification: personal
+  employer String
+  /// classification: personal
+  role     String
+  /// classification: personal. `YYYY-MM`.
+  from     String
+  /// classification: personal. `YYYY-MM`; null while working there.
+  to       String?
+}
+
+/// One English or aptitude test, as the student gives it.
+type ProfileTest {
+  /// classification: personal. As written: IELTS Academic, PTE Academic.
+  testName String
+  /// classification: personal. `YYYY-MM-DD`.
+  takenOn  String
+  /// classification: personal. As written.
+  score    String
+}
+
+/// One trip abroad, as the student gives it.
+type ProfileTravel {
+  /// classification: personal. As written.
+  country String
+  /// classification: personal. As written: tourism, study.
+  purpose String
+  /// classification: personal
+  year    Int
+}
+
+/// What the student tells the consultancy about themselves in the portal: sponsors, education,
+/// work, tests, travel and visa history. One per student; the student replaces the lists. Staff
+/// read it on the student record. Retention: with the student record.
+model StudentProfile {
+  id                       String             @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                    String             @db.ObjectId
+  /// classification: internal
+  studentId                String             @db.ObjectId
+  /// classification: personal
+  sponsors                 ProfileSponsor[]
+  /// classification: personal
+  education                ProfileEducation[]
+  /// classification: personal
+  work                     ProfileWork[]
+  /// classification: personal
+  tests                    ProfileTest[]
+  /// classification: personal
+  travel                   ProfileTravel[]
+  /// classification: sensitive. The visa history list as JSON (countries, visa types, years,
+  /// outcomes and refusal notes), sealed with the field key. Staff read it in clear only through
+  /// the audited reveal; the student reads their own.
+  visaHistorySealed        String?
+  /// classification: internal. How many visa history entries are sealed, so staff see that some
+  /// are recorded without opening them.
+  visaHistoryCount         Int                @default(0)
+  /// classification: internal. The portal account that last saved it.
+  updatedByPortalAccountId String?            @db.ObjectId
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  @@unique([orgId, studentId])
+  // The inbound WhatsApp job: a message from a sponsor's number links to their student.
+  @@index([orgId, sponsors.phoneKey])
+  @@map("student_profiles")
+}
+
+/// Mirrors PORTAL_MESSAGE_DIRECTIONS in @aos/shared.
+enum PortalMessageDirection {
+  from_student
+  from_staff
+}
+
+/// A message between the student and the consultancy, in the portal's help page and on the
+/// student record. Never changed except to mark it read. Retention: with the student record.
+model PortalMessage {
+  id              String                 @id @default(auto()) @map("_id") @db.ObjectId
+  orgId           String                 @db.ObjectId
+  /// classification: internal
+  studentId       String                 @db.ObjectId
+  /// classification: internal
+  direction       PortalMessageDirection
+  /// classification: personal. Free text, at most 2000 characters.
+  body            String
+  /// classification: internal. The colleague who wrote a message from staff.
+  authorMemberId  String?                @db.ObjectId
+  /// classification: internal. The portal account that wrote a message from the student.
+  portalAccountId String?                @db.ObjectId
+  /// When the other side first listed it.
+  readAt          DateTime?
+  createdAt       DateTime               @default(now())
+
+  // One student's conversation, newest first.
+  @@index([orgId, studentId, id])
+  // Unread counts and marking read, per side.
+  @@index([orgId, studentId, direction, id])
+  @@map("portal_messages")
+}
+
+/// Mirrors DATA_REQUEST_KINDS in @aos/shared.
+enum DataRequestKind {
+  correction
+  deletion
+}
+
+/// Mirrors DATA_REQUEST_STATUSES in @aos/shared. Changes go through DATA_REQUEST_TRANSITIONS.
+enum DataRequestStatus {
+  open
+  done
+  declined
+}
+
+/// A student's request to correct or delete their data, made in the portal and decided by the
+/// owner. Deciding records the decision only: nothing is deleted automatically (the retention
+/// service does not exist yet). Retention: 7 years, as evidence of how the request was handled.
+model DataRequest {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String            @db.ObjectId
+  /// classification: internal
+  studentId         String            @db.ObjectId
+  /// classification: internal
+  kind              DataRequestKind
+  /// classification: personal. What the student asks for, at most 2000 characters.
+  details           String
+  /// classification: internal
+  status            DataRequestStatus @default(open)
+  /// classification: personal. The owner's note to the student, at most 2000 characters.
+  decisionNote      String?
+  /// classification: internal
+  decidedByMemberId String?           @db.ObjectId
+  decidedAt         DateTime?
+  /// classification: internal. The portal account that made the request.
+  portalAccountId   String            @db.ObjectId
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  // The owner's list, newest first, with the status filter.
+  @@index([orgId, id])
+  @@index([orgId, status, id])
+  // One student's requests.
+  @@index([orgId, studentId, id])
+  @@map("data_requests")
+}
+
+// ---------- WhatsApp inbox (Release 1, area 9) ----------
+
+/// Mirrors CHANNEL_ACCOUNT_STATUSES in @aos/shared.
+enum ChannelAccountStatus {
+  connected
+  disconnected
+}
+
+/// A WhatsApp number connected through Embedded Signup. The webhook accepts events only for a
+/// connected number of the organisation in the callback path. Retention: while the
+/// organisation is a customer; the token is cleared on disconnect.
+model ChannelAccount {
+  id                     String               @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                  String               @db.ObjectId
+  /// classification: internal. The office whose enquiries arrive on this number: new leads go there.
+  branchId               String               @db.ObjectId
+  /// classification: internal. Meta's WhatsApp Business Account ID.
+  wabaId                 String
+  /// classification: internal. Meta's ID for the number; webhook events name it.
+  phoneNumberId          String
+  /// classification: internal. The consultancy's own number as Meta formats it.
+  displayNumber          String
+  /// classification: internal. The business name Meta verified.
+  verifiedName           String?
+  /// classification: secret. The business's access token, sealed with WHATSAPP_TOKEN_KEY.
+  /// Unset once disconnected.
+  tokenSealed            String?
+  /// classification: internal
+  status                 ChannelAccountStatus
+  /// classification: internal
+  connectedByMemberId    String               @db.ObjectId
+  connectedAt            DateTime
+  /// classification: internal
+  disconnectedByMemberId String?              @db.ObjectId
+  disconnectedAt         DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  // The webhook's lookup by Meta's number ID; reconnecting the same number updates its row.
+  @@unique([orgId, phoneNumberId])
+  @@map("channel_accounts")
+}
+
+/// Mirrors WHATSAPP_CONNECT_STATUSES in @aos/shared.
+enum WhatsAppConnectStatus {
+  /// State issued; waiting for the owner to finish Meta's dialog.
+  started
+  /// Code received; the `whatsapp.connect` job is exchanging it.
+  queued
+  connected
+  failed
+}
+
+/// One press of Connect: the single-use OAuth state and, once Meta returns, the code for the
+/// connect job. Retention: 30 days. Not enforced until the retention service exists.
+model WhatsAppConnectAttempt {
+  id                String                @id @default(auto()) @map("_id") @db.ObjectId
+  orgId             String                @db.ObjectId
+  /// classification: secret. SHA-256 of the state sent to Meta.
+  stateHash         String
+  /// classification: secret. SHA-256 of a label and the session cookie that started it.
+  sessionBinding    String
+  /// classification: internal. The person who pressed Connect; only they can complete it.
+  userId            String                @db.ObjectId
+  /// classification: internal
+  startedByMemberId String                @db.ObjectId
+  /// classification: internal. The office new leads from the number go to.
+  branchId          String                @db.ObjectId
+  /// classification: internal
+  status            WhatsAppConnectStatus @default(started)
+  expiresAt         DateTime
+  /// When the state was used. Single use.
+  usedAt            DateTime?
+  /// classification: secret. Meta's code, sealed with WHATSAPP_TOKEN_KEY; unset after the exchange.
+  codeSealed        String?
+  /// classification: internal. A plain failure code, never Meta's message.
+  errorCode         String?
+  /// classification: internal. Numbers connected by this attempt.
+  connectedCount    Int                   @default(0)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  // Completing finds the attempt by its state.
+  @@unique([orgId, stateHash])
+  // The latest attempt, for the settings screen.
+  @@index([orgId, id])
+  @@map("whatsapp_connect_attempts")
+}
+
+/// One accepted webhook delivery for one connected number, waiting for `whatsapp.inbound`.
+/// Retention: the sealed batch is cleared when processed; the row 30 days. Not enforced until
+/// the retention service exists.
+model WhatsAppWebhookEvent {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  orgId            String    @db.ObjectId
+  /// classification: internal
+  channelAccountId String    @db.ObjectId
+  /// classification: internal. SHA-256 of the signed raw delivery for replay deduplication.
+  deliveryHash     String
+  /// classification: personal. The messages and statuses (IDs, sender, type, text), sealed with
+  /// the field key. Unset once processed.
+  batchSealed      String?
+  /// classification: internal
+  messageCount     Int
+  /// classification: internal
+  statusCount      Int
+  receivedAt       DateTime
+  processedAt      DateTime?
+
+  // The retention service removes rows 30 days after they arrived.
+  @@index([orgId, receivedAt])
+  @@unique([orgId, channelAccountId, deliveryHash])
+  @@map("whatsapp_webhook_events")
+}
+
+/// Mirrors CONVERSATION_STATUSES in @aos/shared.
+enum ConversationStatus {
+  open
+  closed
+}
+
+/// Mirrors OPT_IN_SOURCES in @aos/shared. How the contact agreed to template messages.
+enum OptInSource {
+  in_person
+  phone_call
+  paper_form
+  website_form
+  whatsapp_message
+  other
+}
+
+/// One contact's chat with one connected number. Retention: with the lead or student it is
+/// linked to; unlinked, 24 months after the last message. Not enforced until the retention
+/// service exists.
+model Conversation {
+  id                        String             @id @default(auto()) @map("_id") @db.ObjectId
+  orgId                     String             @db.ObjectId
+  /// classification: internal
+  channelAccountId          String             @db.ObjectId
+  /// classification: personal. The contact's WhatsApp ID (country code and number, digits).
+  contactWaId               String
+  /// classification: personal. `+` and the WhatsApp ID.
+  contactPhone              String
+  /// classification: personal. The name the contact set in WhatsApp; not a document name.
+  profileName               String?
+  /// classification: internal
+  leadId                    String?            @db.ObjectId
+  /// classification: internal
+  studentId                 String?            @db.ObjectId
+  /// classification: internal
+  assignedMemberId          String?            @db.ObjectId
+  /// The last message from the contact: free-form replies are allowed for 24 hours after it.
+  lastInboundAt             DateTime?
+  /// classification: internal. Inbox order.
+  lastMessageAt             DateTime
+  /// When the contact agreed to template messages, recorded by staff. Unset by an opt-out:
+  /// templates outside the window need it.
+  optInAt                   DateTime?
+  /// classification: internal. Kept after an opt-out.
+  optInSource               OptInSource?
+  /// classification: internal. Kept after an opt-out: the history below says it ended.
+  optInRecordedByMemberId   String?            @db.ObjectId
+  /// classification: internal. Every opt-in and opt-out, oldest first. Append-only: the
+  /// fields above are the current state, this is the evidence.
+  optInHistory              OptInEvent[]
+  /// classification: internal
+  status                    ConversationStatus @default(open)
+  /// classification: internal. Messages from the contact nobody has opened yet.
+  unreadCount               Int                @default(0)
+  /// classification: internal. A document or image arrived in chat: prompt the upload link.
+  documentReceived          Boolean            @default(false)
+  /// classification: internal. The last time staff cleared that prompt without sending the link:
+  /// why (DOCUMENT_HANDLED_REASONS, or null when none was given), who and when.
+  documentHandledReason     String?
+  /// classification: internal
+  documentHandledByMemberId String?            @db.ObjectId
+  documentHandledAt         DateTime?
+  /// classification: internal. The type of the contact's newest message, so the list can say
+  /// a voice message or a document arrived. Unset before the first inbound message.
+  lastInboundType           MessageType?
+  /// classification: internal. The newest message is from the contact: nobody has answered it.
+  /// Set by an inbound message, cleared by a message staff send. Not set on conversations
+  /// written before this field existed until their next message.
+  awaitingReply             Boolean            @default(false)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  // The inbound job's lookup: one conversation per contact per number.
+  @@unique([orgId, channelAccountId, contactWaId])
+  // The inbox list, newest activity first: everything, or by number for an office.
+  @@index([orgId, status, lastMessageAt, id])
+  // The inbox list: mine, and unassigned.
+  @@index([orgId, assignedMemberId, status, lastMessageAt, id])
+  // The needs-reply view: open, waiting for an answer, oldest wait first.
+  @@index([orgId, status, awaitingReply, lastInboundAt, id])
+  // A student's conversations: counsellor scope, the privacy page, the data download, deletion.
+  @@index([orgId, studentId])
+  @@map("conversations")
+}
+
+/// Mirrors MESSAGE_DIRECTIONS in @aos/shared.
+enum MessageDirection {
+  inbound
+  outbound
+}
+
+/// Mirrors MESSAGE_TYPES in @aos/shared.
+enum MessageType {
+  text
+  template
+  document
+  image
+  audio
+  other
+}
+
+/// Mirrors DELIVERY_STATES in @aos/shared. Outbound only; moves forward only.
+enum DeliveryState {
+  /// Saved when a person pressed send; the `whatsapp.send` job has not sent it yet.
+  queued
+  sent
+  delivered
+  read
+  failed
+  /// Queued before the organisation was suspended and not sent. Sent or cancelled by a person
+  /// after the restore (founder, 10 December 2026).
+  held
+  /// A held send a person cancelled. Final.
+  cancelled
+}
+
+/// One WhatsApp message. Retention: text 24 months, then deleted with the metadata kept.
+/// Not enforced until the retention service exists.
+model Message {
+  id                 String           @id @default(auto()) @map("_id") @db.ObjectId
+  orgId              String           @db.ObjectId
+  /// classification: internal
+  conversationId     String           @db.ObjectId
+  /// classification: internal
+  direction          MessageDirection
+  /// classification: internal
+  type               MessageType
+  /// classification: personal. Retention 24 months.
+  text               String?
+  /// classification: internal
+  templateName       String?
+  /// classification: internal
+  templateLanguage   String?
+  /// classification: personal. A template's variables in order, as staff typed them. Kept with the
+  /// text (24 months); the send job reads them.
+  templateParameters String[]
+  /// classification: internal. Meta's message ID (`wamid...`). One message per ID: replays are skipped.
+  /// An outbound message holds `pending:<random>` until the send job records Meta's ID.
+  metaMessageId      String
+  /// When the contact sent it (Meta's time) or when we sent it.
+  sentAt             DateTime
+  /// classification: internal. Outbound only.
+  deliveryState      DeliveryState?
+  /// classification: internal. Meta's numeric error code for a failed delivery.
+  deliveryErrorCode  Int?
+  /// classification: internal. Why the send job could not send it (SEND_FAILURES), never Meta's text.
+  sendFailureCode    String?
+  deliveryUpdatedAt  DateTime?
+  /// classification: internal. The colleague who sent an outbound message.
+  sentByMemberId     String?          @db.ObjectId
+  /// classification: internal. The ready reply suggestion of this conversation an outbound text
+  /// started from, when the sender used one. Checked through the tenant client before it is stored.
+  fromSuggestionId   String?          @db.ObjectId
+  /// classification: internal. Documents and images: the type Meta reported. The file is not downloaded.
+  mediaMimeType      String?
+  /// classification: internal. When Meta gives it.
+  mediaSizeBytes     Int?
+  createdAt          DateTime         @default(now())
+
+  // Dedupe on Meta's ID, and delivery status updates by it.
+  @@unique([orgId, metaMessageId])
+  // A conversation's messages, newest first.
+  @@index([orgId, conversationId, sentAt, id])
+  // Held sends to send or cancel after a restore.
+  @@index([orgId, deliveryState, id])
+  @@map("messages")
+}
+
+/// Mirrors TEMPLATE_CATEGORIES in modules/messaging.
+enum MessageTemplateCategory {
+  marketing
+  utility
+  authentication
+  other
+}
+
+/// Mirrors TEMPLATE_STATUSES in modules/messaging.
+enum MessageTemplateStatus {
+  approved
+  pending
+  rejected
+  paused
+  disabled
+  other
+}
+
+/// A template as Meta listed it when the owner last pressed Sync. Retention: while the
+/// organisation is a customer.
+model MessageTemplate {
+  id             String                  @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String                  @db.ObjectId
+  /// classification: internal
+  wabaId         String
+  /// classification: internal
+  name           String
+  /// classification: internal. Meta's code, for example en_US.
+  language       String
+  /// classification: internal
+  category       MessageTemplateCategory
+  /// classification: internal
+  status         MessageTemplateStatus
+  /// classification: internal. The body with `{{1}}` placeholders: the consultancy's own wording.
+  bodyText       String?
+  /// classification: internal. How many `{{n}}` variables the body has. Unset on rows synced
+  /// before it existed, read as none.
+  parameterCount Int?
+  /// classification: internal. Kinds of banned wording (WORDING_CATEGORIES) the claims check
+  /// found in bodyText at the last sync. Empty when none, or on rows synced before it existed.
+  wordingWarning String[]
+  syncedAt       DateTime
+
+  // Sync replaces each template by WABA, name and language.
+  @@unique([orgId, wabaId, name, language])
+  // Settings lists a number's templates by name, then ID, a page at a time.
+  @@index([orgId, wabaId, name, id])
+  @@map("message_templates")
+}
+
+/// An internal note on a conversation. Immutable: corrections are new notes. Retention: with
+/// the conversation. Not enforced until the retention service exists.
+model ConversationNote {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  orgId          String   @db.ObjectId
+  /// classification: internal
+  conversationId String   @db.ObjectId
+  /// classification: personal. Free text; can name people.
+  text           String
+  /// classification: internal
+  authorMemberId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  // A conversation's notes, newest first.
+  @@index([orgId, conversationId, id])
+  @@map("conversation_notes")
+}
+
+enum InboxSuggestionKind {
+  reply
+  summary
+}
+
+enum InboxSuggestionStatus {
+  queued
+  ready
+  failed
+}
+
+/// One AI suggestion on a conversation: a reply draft or a summary (docs/07-ai-system.md,
+/// feature 4). Never sent by itself: staff copy it into the compose box, edit it and press send.
+model InboxSuggestion {
+  id                  String                @id @default(auto()) @map("_id") @db.ObjectId
+  orgId               String                @db.ObjectId
+  /// classification: internal
+  conversationId      String                @db.ObjectId
+  /// classification: internal. The student whose consent covered the call.
+  studentId           String                @db.ObjectId
+  /// classification: internal
+  kind                InboxSuggestionKind
+  /// classification: internal
+  status              InboxSuggestionStatus @default(queued)
+  /// classification: internal. One of INBOX_SUGGESTION_OUTCOMES.
+  outcome             String?
+  /// classification: personal. The draft or summary, AI-produced except the fixed referral
+  /// sentence. Can name people. Retention 30 days.
+  text                String?
+  /// classification: internal. One of INBOX_SUGGESTION_DECLINE_REASONS.
+  declineReason       String?
+  /// classification: internal. The conversation held text addressed to an AI.
+  instructionsFound   Boolean               @default(false)
+  /// classification: internal. One of INBOX_SUGGESTION_FAILURES.
+  failureCode         String?
+  /// classification: internal
+  aiRunId             String?               @db.ObjectId
+  /// classification: internal
+  requestedByMemberId String                @db.ObjectId
+  /// classification: internal. How many messages the model read.
+  messagesRead        Int                   @default(0)
+  /// classification: internal. The country packs a reply draft was grounded in, with their
+  /// review state when it ran. Empty for a summary.
+  packVersions        PackVersionUsed[]
+  createdAt           DateTime              @default(now())
+  completedAt         DateTime?
+
+  // The retention service removes rows 30 days after they were made.
+  @@index([orgId, createdAt])
+  // A student's suggestions, counted for a deletion decision.
+  @@index([orgId, studentId])
+  @@map("inbox_suggestions")
 }

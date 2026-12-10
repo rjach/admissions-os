@@ -23,7 +23,7 @@ import { movedSummary, reassignFailure } from './reassign-work';
 
 /**
  * Moves everything a member is working on to a colleague in one step: their
- * students, open leads and open tasks. Used when someone leaves.
+ * students, open leads, open tasks and assigned WhatsApp conversations. Used when someone leaves.
  */
 export function ReassignWorkDialog({ member, onClose }: { member: Member; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -59,8 +59,8 @@ export function ReassignWorkDialog({ member, onClose }: { member: Member; onClos
           <DialogHeader>
             <DialogTitle>Reassign work from {member.name}</DialogTitle>
             <DialogDescription>
-              Their students, open leads and open tasks move to the person you choose. Each move is
-              recorded on the record it changes.
+              Their students, open leads, open tasks and assigned WhatsApp conversations move to the
+              person you choose. Each move is recorded on the record it changes.
             </DialogDescription>
           </DialogHeader>
           <Field label="Give the work to" error={pickError}>

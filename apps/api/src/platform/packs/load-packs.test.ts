@@ -32,7 +32,7 @@ describe('loadPackLibrary on the repository packs', () => {
     expect(packReviewStatus((await npAuCorridor()).manifests, '2026-12-06')).toEqual([
       {
         code: 'np',
-        version: '0.1.0',
+        version: '0.2.0',
         status: 'draft',
         nextReview: '2027-03-05',
         isPastReview: false,
@@ -68,7 +68,7 @@ describe('np-au checklists for synthetic students', () => {
   it.each(NP_AU_STUDENTS)('builds the expected checklist for $description', async (student) => {
     const checklist = buildChecklist(await npAuCorridor(), StudentFactsSchema.parse(student.facts));
     expect(checklist.packVersions).toEqual([
-      { code: 'np', version: '0.1.0', status: 'draft' },
+      { code: 'np', version: '0.2.0', status: 'draft' },
       { code: 'au', version: '0.1.0', status: 'draft' },
       { code: 'np-au', version: '0.1.0', status: 'draft' },
     ]);

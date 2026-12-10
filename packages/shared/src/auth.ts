@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { ObjectIdSchema } from './ids';
+import { ORGANISATION_STATUSES } from './organisation';
 import { ROLES } from './permissions';
 
 /** Password policy for staff. Length is what matters; no composition rules (NIST SP 800-63B). */
@@ -48,9 +49,24 @@ const OrganisationSummarySchema = z.object({ id: z.string(), name: z.string() })
 export const SessionSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   organisation: OrganisationSummarySchema,
+  /** `suspended`: reads and exports work, other changes answer `organisation_suspended`. */
+  organisationStatus: z.enum(ORGANISATION_STATUSES),
   role: z.enum(ROLES),
   /** Every organisation the person can switch to, including the current one. */
   organisations: z.array(OrganisationSummarySchema),
+  /**
+   * Present only in a support session: Admissions OS support reading this
+   * organisation's records with the owner's approval, until `accessEndsAt`.
+   * Members never get it.
+   */
+  support: z.optional(z.object({ accessEndsAt: z.string() })),
+  /**
+   * Present only for a member who decides support requests (the owner): how
+   * many wait for their decision in this organisation. Counted only for them,
+   * so other roles' session reads ask the database nothing more. Never in a
+   * support session.
+   */
+  waitingSupportRequests: z.optional(z.number()),
 });
 
 export const SwitchOrganisationBodySchema = z.strictObject({ organisationId: ObjectIdSchema });

@@ -86,6 +86,8 @@ function FactMeta({
   );
 }
 
+const BASIS_POINTS_PER_PERCENT = 100;
+
 const UNIT_LABEL: Record<string, string> = { months: 'months', years: 'years', words: 'words' };
 
 /** @returns a value as a reader would say it */
@@ -97,6 +99,9 @@ export function formatPackValue(value: PackValue): string {
       return `${String(value.count)} ${UNIT_LABEL[value.unit] ?? value.unit}`;
     case 'date':
       return formatDate(value.date);
+    case 'rate':
+      // Basis points: 1300 is 13 %.
+      return `${String(value.basis_points / BASIS_POINTS_PER_PERCENT)} %`;
   }
 }
 

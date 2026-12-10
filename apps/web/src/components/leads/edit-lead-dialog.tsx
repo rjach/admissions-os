@@ -27,6 +27,7 @@ import { ApiError } from '@/lib/api-client';
 import { optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
 import { updateLead } from '@/lib/leads-actions';
 import { useLeadRefresh } from './use-lead-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Level = (typeof STUDY_LEVELS)[number];
 
@@ -76,7 +77,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'Another enquiry already has this phone number, or this enquiry is now a student.';
   }
-  return 'Could not save the details. Try again.';
+  return failureSentence(error, 'Could not save the details. Try again.');
 }
 
 /** Corrects or completes what is known about an enquiry while it is qualified. */

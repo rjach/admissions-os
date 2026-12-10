@@ -99,5 +99,14 @@
     "retrieved_on": "2026-12-05",
     "confidence": "M",
     "note_en": "Paid online. Sources are cited at section level in research/nepal-regulation.md section 3."
+  },
+  {
+    "code": "np.vat.standard_rate",
+    "label_en": "VAT, standard rate on service fees",
+    "value": { "kind": "rate", "basis_points": 1300 },
+    "source_ids": ["N19", "N20", "N21"],
+    "retrieved_on": "2026-12-07",
+    "confidence": "L",
+    "note_en": "13% is the single rate in section 7(1) as amended in 2011 (N19). The current consolidated Act could not be read. Finance Act 2083 added a 5% rate for ride-sharing and electricity only (N20, N21). The 2011 text names educational consultancy among businesses that must register. Confirm with a Nepali accountant: whether the consultancy's services are exempt, and the registration threshold."
   }
 ]

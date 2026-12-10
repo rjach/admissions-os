@@ -3,10 +3,23 @@ import { ObjectIdSchema } from './ids';
 
 /** Settings: the organisation and its offices (`/settings/organisation`, `/settings/branches`). */
 
+/**
+ * Whether an organisation's account is in use. Admissions OS suspends one for
+ * non-payment or a terms breach (docs/12-platform-admin.md, "Suspension").
+ */
+export const ORGANISATION_STATUSES = ['active', 'suspended'] as const;
+export type OrganisationStatus = (typeof ORGANISATION_STATUSES)[number];
+
 const LEGAL_NAME_MAX_LENGTH = 200;
 const LICENCE_NUMBER_MAX_LENGTH = 100;
 const BRANCH_NAME_MAX_LENGTH = 100;
 const ADDRESS_MAX_LENGTH = 300;
+const VAT_NUMBER_MAX_LENGTH = 30;
+/** How students pay the consultancy, as the owner writes it. Plain text. */
+export const PAYMENT_INSTRUCTIONS_MAX_LENGTH = 2000;
+// Letters, digits and hyphens. The format of a Nepali PAN or VAT number is not checked here:
+// no sourced rule for it is in the packs yet.
+const VAT_NUMBER_PATTERN = /^[A-Za-z0-9-]+$/;
 
 const LegalNameSchema = z
   .string()
@@ -17,6 +30,17 @@ const LicenceNumberSchema = z
 const BranchNameSchema = z
   .string()
   .check(z.trim(), z.minLength(1), z.maxLength(BRANCH_NAME_MAX_LENGTH));
+const VatNumberSchema = z
+  .string()
+  .check(
+    z.trim(),
+    z.minLength(1),
+    z.maxLength(VAT_NUMBER_MAX_LENGTH),
+    z.regex(VAT_NUMBER_PATTERN, 'Expected letters, digits and hyphens'),
+  );
+const PaymentInstructionsSchema = z
+  .string()
+  .check(z.trim(), z.minLength(1), z.maxLength(PAYMENT_INSTRUCTIONS_MAX_LENGTH));
 const AddressSchema = z.string().check(z.trim(), z.minLength(1), z.maxLength(ADDRESS_MAX_LENGTH));
 
 export const OrganisationSettingsSchema = z.object({
@@ -27,12 +51,23 @@ export const OrganisationSettingsSchema = z.object({
   legalName: z.nullable(z.string()),
   /** The consultancy's licence from its regulator. Null until the owner sets it. */
   licenceNumber: z.nullable(z.string()),
+  /** The VAT number (PAN) as registered. VAT is charged on invoices only when it is set. */
+  vatNumber: z.nullable(z.string()),
+  /** How students pay: shown to them in the portal. Plain text; never render it as markup. */
+  paymentInstructions: z.nullable(z.string()),
 });
 
-/** Both fields are required: a PUT replaces what was there. */
+/**
+ * Legal name and licence number are required: a PUT replaces them. The VAT
+ * number and payment instructions are optional so an older client that does
+ * not send them leaves them as they are; `null` clears them.
+ */
 export const UpdateOrganisationBodySchema = z.strictObject({
   legalName: LegalNameSchema,
   licenceNumber: LicenceNumberSchema,
+  vatNumber: z.optional(z.nullable(VatNumberSchema)),
+  /** Optional like the VAT number: absent leaves it as it is, `null` clears it. */
+  paymentInstructions: z.optional(z.nullable(PaymentInstructionsSchema)),
 });
 
 export const OrganisationChangeResultSchema = z.object({ organisationId: z.string() });

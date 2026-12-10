@@ -11,7 +11,7 @@ Sequenced by what must be true before the next step is worth doing. No dates unt
 | Read three agent agreements and three provider portal terms | Commission terms and automation position confirmed. Not a blocker for commission fields: three published agreements were read | Reference |
 | Verify every Australian figure on the official site | `au` pack figures at `[H]` | Reference |
 | Pre-sell | 3 signed letters of intent with a price | Validation |
-| Dodo pre-check | Written confirmation the product is accepted | Gate for USD billing only |
+| Dodo pre-check | Dropped 10 December 2026: the founder chose billing by hand only, by NPR invoice | None |
 | Meta | Business verification submitted; Tech Provider application started | Gate for the WhatsApp inbox |
 | Company and tax | Entity that will invoice in NPR confirmed with an accountant; VAT position known | Gate for charging anyone |
 | Legal | Counsel engaged in Nepal; questions in `11-open-questions.md` sent | Risk reduction |
@@ -55,7 +55,7 @@ The smallest product an owner would pay for.
 - Compliance hub: licences, staff register, agreements coverage, grievances, quarterly report, audit viewer.
 - WhatsApp inbox with coexistence, templates, suggested replies, upload-link button.
 - Tools hub with the first set of tools and Coming soon cards (`13-tools-hub.md`).
-- Billing: NPR invoicing for Nepal; Dodo for others.
+- Billing: NPR invoicing by hand from the admin portal (card payment through Dodo dropped, 10 December 2026).
 - Platform admin portal: NPR payments, manual plan changes, suspension, support sessions.
 
 **Design partners:** 3 to 5 consultancies in Kathmandu, visited weekly.

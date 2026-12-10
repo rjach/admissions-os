@@ -95,6 +95,8 @@ export function documentAiRoutes(
       method: 'POST',
       url: '/students/:studentId/extractions/:extractionId/reveal',
       action: 'document_ai.reveal',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: ExtractionParamsSchema },
       output: RevealedExtractionSchema,
       audit: { action: 'extraction.reveal', resource: extractionResource },
@@ -105,6 +107,8 @@ export function documentAiRoutes(
       method: 'POST',
       url: '/students/:studentId/findings/:findingId/reveal',
       action: 'document_ai.reveal',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: FindingParamsSchema },
       output: RevealedFindingSchema,
       audit: { action: 'finding.reveal', resource: findingResource },

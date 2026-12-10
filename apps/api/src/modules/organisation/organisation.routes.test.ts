@@ -80,6 +80,8 @@ describe('GET /organisation', () => {
       name: 'Synthetic',
       legalName: null,
       licenceNumber: null,
+      vatNumber: null,
+      paymentInstructions: null,
     });
   });
 });
@@ -97,6 +99,90 @@ describe('PUT /organisation', () => {
       expect.objectContaining({ data: { ...settings, orgId: ORG } }),
     );
     expect(auditActionsOf(fake.tenant)).toEqual(['organisation.update']);
+  });
+
+  it('sets the VAT number when it is sent', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: BRANCH });
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, vatNumber: 'SYNTH-VAT-000' },
+    });
+    expect(fake.tenant.organisationProfile?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { ...settings, vatNumber: 'SYNTH-VAT-000' } }),
+    );
+  });
+
+  it('leaves the VAT number alone when it is not sent', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: BRANCH });
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: settings,
+    });
+    expect(fake.tenant.organisationProfile?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: settings }),
+    );
+  });
+
+  it('sets and clears the payment instructions the portal shows students', async () => {
+    const fake = fakeWithMember();
+    fake.tenant.organisationProfile?.findFirst?.mockResolvedValue({ id: BRANCH });
+    const instructions = 'Pay into Synthetic Bank account 000 and quote your invoice number';
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: instructions },
+    });
+    await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: null },
+    });
+    const updates = fake.tenant.organisationProfile?.update?.mock.calls.map(
+      (args: unknown[]) => (args[0] as { data: unknown }).data,
+    );
+    expect(updates).toEqual([
+      { ...settings, paymentInstructions: instructions },
+      { ...settings, paymentInstructions: null },
+    ]);
+  });
+
+  it('refuses payment instructions longer than 2000 characters', async () => {
+    const response = await call(routes, fakeWithMember(), actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: 'x'.repeat(2001) },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+  });
+
+  it('refuses payment instructions that promise an outcome, without echoing them', async () => {
+    const fake = fakeWithMember();
+    const instructions = 'Pay Synthetic Bank and your visa is guaranteed';
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, paymentInstructions: instructions },
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.paymentInstructions' }] },
+    });
+    expect(response.body).not.toContain(instructions);
+    expect(fake.tenant.organisationProfile?.update).not.toHaveBeenCalled();
+    expect(fake.tenant.organisationProfile?.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a VAT number with other characters without echoing it', async () => {
+    const response = await call(routes, fakeWithMember(), actorAs('owner'), {
+      method: 'PUT',
+      url: '/organisation',
+      body: { ...settings, vatNumber: 'SYNTH VAT/000' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(response.body).not.toContain('SYNTH VAT/000');
   });
 });
 

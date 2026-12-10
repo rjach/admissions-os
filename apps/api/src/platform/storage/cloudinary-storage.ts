@@ -47,11 +47,58 @@ const ResourceDetailsSchema = z.object({
   pages: z.number().int().nonnegative().optional(),
 });
 const RenamedResourceSchema = z.object({ type: z.literal(DELIVERY_TYPE) });
+const StoredExportSchema = z.object({
+  type: z.literal(DELIVERY_TYPE),
+  bytes: z.number().int().nonnegative(),
+});
+/** Exports are zip files. Cloudinary stores anything that is not an image or video as raw. */
+const EXPORT_KIND: StoredFileKind = 'raw';
 const DestroyResultSchema = z.object({ result: z.enum(['ok', 'not found']) });
 const VendorErrorSchema = z.object({ error: z.object({ http_code: z.number() }) });
 
 function nowInSeconds(): number {
   return Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
+}
+
+/**
+ * Streams an export into the store with Cloudinary's chunked upload, so the
+ * file is never held whole in memory. A failure on either side ends both.
+ */
+function uploadExport(storageKey: string, body: Readable): Promise<{ bytes: number }> {
+  return new Promise((resolve, reject) => {
+    const upload = cloudinary.uploader.upload_chunked_stream(
+      {
+        public_id: storageKey,
+        resource_type: EXPORT_KIND,
+        type: DELIVERY_TYPE,
+        // A retried export job writes the same key again.
+        overwrite: true,
+        invalidate: true,
+      },
+      (error, result) => {
+        if (error) {
+          reject(
+            new StorageRequestError(
+              `Storing the export failed with status ${vendorStatus({ error })}`,
+            ),
+          );
+          return;
+        }
+        const stored = StoredExportSchema.safeParse(result);
+        if (!stored.success) {
+          reject(new StorageRequestError('Storing the export returned an unexpected answer'));
+          return;
+        }
+        resolve({ bytes: stored.data.bytes });
+      },
+    );
+    body.once('error', () => {
+      // The cause is dropped: it may come from a document read whose error names a URL.
+      upload.destroy();
+      reject(new StorageRequestError('The export stream failed before it was stored'));
+    });
+    body.pipe(upload);
+  });
 }
 
 function vendorStatus(rejection: unknown): string {
@@ -198,6 +245,34 @@ export function createCloudinaryStorage(credentials: CloudinaryCredentials): Doc
       );
       DestroyResultSchema.parse(destroyed);
     },
+
+    async storeExport({ orgId, storageKey, body }) {
+      assertKeyInFolder(storageKey, orgId, 'exports');
+      return uploadExport(storageKey, body);
+    },
+
+    createExportDownloadUrl({ orgId, storageKey, ttlSeconds }) {
+      assertKeyInFolder(storageKey, orgId, 'exports');
+      assertShortLived(ttlSeconds);
+      return cloudinary.utils.private_download_url(storageKey, '', {
+        type: DELIVERY_TYPE,
+        resource_type: EXPORT_KIND,
+        expires_at: nowInSeconds() + ttlSeconds,
+        attachment: true,
+      });
+    },
+
+    async removeExport({ orgId, storageKey }) {
+      assertKeyInFolder(storageKey, orgId, 'exports');
+      const destroyed = await callStore('Removing the export', () =>
+        cloudinary.uploader.destroy(storageKey, {
+          resource_type: EXPORT_KIND,
+          type: DELIVERY_TYPE,
+          invalidate: true,
+        }),
+      );
+      DestroyResultSchema.parse(destroyed);
+    },
   };
 }
 
@@ -220,4 +295,9 @@ export const unconfiguredStorage: DocumentStorage = {
   openReadStream: () => Promise.reject(notConfiguredError()),
   release: () => Promise.reject(notConfiguredError()),
   remove: () => Promise.reject(notConfiguredError()),
+  storeExport: () => Promise.reject(notConfiguredError()),
+  createExportDownloadUrl() {
+    throw notConfiguredError();
+  },
+  removeExport: () => Promise.reject(notConfiguredError()),
 };

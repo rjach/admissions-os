@@ -4,12 +4,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-client';
 import { branchKeys } from '@/lib/organisation-api';
 import { closeBranch } from '@/lib/organisation-actions';
+import { failureSentence } from '@/lib/restricted-errors';
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'This branch still has active students, open leads or staff. Move them to another branch first.';
   }
-  return 'Could not close the branch. Try again.';
+  return failureSentence(error, 'Could not close the branch. Try again.');
 }
 
 /** Closes a branch after confirming. Branches are never deleted: records keep pointing at them. */

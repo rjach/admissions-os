@@ -28,6 +28,7 @@ import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-state
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
 import { requestAgreementUploadTicket } from '@/lib/agreements-actions';
+import { studentUploadChecker } from '@/lib/documents-actions';
 import {
   agreementKeys,
   agreementListQueryOptions,
@@ -315,7 +316,7 @@ function CurrentAgreement({
             {summary.sentAt ? 'Record another handover' : 'Record that the student has it'}
           </Button>
           <UploadControl
-            studentId={studentId}
+            checker={studentUploadChecker(studentId)}
             name="The signed agreement"
             label="Upload the signed copy"
             requestTicket={() => requestAgreementUploadTicket(studentId, summary.id)}

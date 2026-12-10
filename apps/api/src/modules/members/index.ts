@@ -6,6 +6,7 @@ export {
   loadMemberNames,
   loadMembersByUserId,
   memberRef,
+  membersWithQualificationRecord,
   type ActiveMember,
   type MemberNames,
 } from './member-lookup';

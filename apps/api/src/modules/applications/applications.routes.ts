@@ -12,6 +12,7 @@ import {
   ChangeApplicationStageBodySchema,
   CreateApplicationBodySchema,
   pageOf,
+  RecordNocBodySchema,
   StudentApplicationsQuerySchema,
   StudentParamsSchema,
   UpdateApplicationBodySchema,
@@ -35,6 +36,7 @@ import {
   updateApplication,
   type ApplicationWork,
 } from './applications.service';
+import { recordNoc } from './noc.service';
 
 export interface ApplicationDependencies {
   clock: () => Date;
@@ -61,7 +63,7 @@ const applicationResource = (result: { applicationId: string }) => ({
 
 /**
  * Application routes: the board and its columns, a student's applications,
- * one application with its history, create, change, stage moves, and the pack.
+ * one application with its history, create, change, stage moves, the NOC and the pack.
  *
  * @param dependencies - The clock and the country packs
  * @returns The routes, for routes.ts
@@ -175,6 +177,19 @@ export function applicationRoutes(dependencies: ApplicationDependencies): Regist
         changeApplicationStage(await applicationWork(context, clock), {
           applicationId: context.params.applicationId,
           stage: context.body.stage,
+        }),
+    }),
+    tenantRoute({
+      method: 'PUT',
+      url: '/applications/:applicationId/noc',
+      action: 'noc.manage',
+      input: { params: ApplicationParamsSchema, body: RecordNocBodySchema },
+      output: ApplicationChangeResultSchema,
+      audit: { action: 'application.noc_record', resource: applicationResource },
+      handler: async (context) =>
+        recordNoc(await applicationWork(context, clock), {
+          applicationId: context.params.applicationId,
+          body: context.body,
         }),
     }),
   ];

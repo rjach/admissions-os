@@ -97,5 +97,5 @@ Nepal specifics the system must handle:
 Consequences:
 
 1. **Nepali customers cannot reliably pay a USD card subscription.** A $199 monthly plan would use most or all of a small firm's annual dollar allowance, if it has one. Bill Nepal in NPR, from a Nepali entity, by bank transfer, ConnectIPS or Fonepay, with a VAT invoice.
-2. **Dodo Payments is for customers outside Nepal.** Nepal is on Dodo's merchant list, so a Nepali founder can receive payouts `[H]` (I3), by USD SWIFT.
-3. VAT at 13% applies to service fees `[L]`. Confirm registration thresholds with an accountant.
+2. **Dodo Payments is for customers outside Nepal.** Nepal is on Dodo's merchant list, so a Nepali founder can receive payouts `[H]` (I3), by USD SWIFT. (Dropped by the founder on 10 December 2026: billing is by hand, by NPR invoice. Kept as research.)
+3. VAT at 13% applies to service fees `[L]` (as of 7 December 2026). Section 7(1) set a single 13% rate in the 2011 amendment `[H for 2011]` (N19); the current consolidated Act and Schedule 1 could not be read (IRD page N23 had no readable text, the Law Commission site returned 404). Finance Act 2083 added a 5% rate for ride-sharing and electricity only `[M]` (N20, N21); reports disagree on its start date and section number. The 2011 text names educational consultancy among businesses that must register for VAT, which points to taxable, not exempt. The service threshold is reported as NPR 30 lakh `[L]` (N22). Confirm exemption and threshold with a Nepali accountant. Pack figure `np.vat.standard_rate`.

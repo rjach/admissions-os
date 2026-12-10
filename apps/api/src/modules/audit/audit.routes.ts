@@ -1,75 +1,45 @@
 import {
+  AuditEventQuerySchema,
   AuditEventSchema,
-  ObjectIdSchema,
-  PageQuerySchema,
+  AuditExportBodySchema,
+  CsvExportSchema,
   pageOf,
-  type PageQuery,
 } from '@aos/shared';
-import type { TenantTransaction } from '../../platform/db/database';
-import { AppError } from '../../platform/errors';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
+import { exportAuditEvents, listAuditEvents } from './audit.service';
 
-/**
- * One page of the organisation's own audit log, newest first. Events written
- * from the admin portal show as Admissions OS support, with no person named;
- * events written by a background job show as the system, with the person
- * whose action queued it.
- *
- * @param db - The tenant client
- * @param page - Cursor and limit
- * @throws AppError invalid_input for a cursor that is not an event ID
- */
-async function listAuditEvents(db: TenantTransaction, page: PageQuery) {
-  if (page.cursor !== undefined && !ObjectIdSchema.safeParse(page.cursor).success) {
-    throw new AppError('invalid_input', 'The request is not valid', {
-      issues: [{ path: 'query.cursor', message: 'Expected a cursor from a previous page' }],
-    });
-  }
-  const rows = await db.auditEvent.findMany({
-    where: page.cursor ? { id: { lt: page.cursor } } : {},
-    orderBy: { id: 'desc' },
-    take: page.limit + 1,
-    select: {
-      id: true,
-      action: true,
-      resourceType: true,
-      resourceId: true,
-      actorUserId: true,
-      actorKind: true,
-      onBehalfOfUserId: true,
-      occurredAt: true,
-    },
-  });
-  const pageRows = rows.slice(0, page.limit);
-  return {
-    items: pageRows.map((row) => {
-      // Unset on events written before the field existed: those are all members.
-      const actorKind = row.actorKind ?? 'member';
-      return {
-        id: row.id,
-        action: row.action,
-        resourceType: row.resourceType,
-        resourceId: row.resourceId,
-        actorKind,
-        actorUserId: actorKind === 'member' ? row.actorUserId : null,
-        onBehalfOfUserId: actorKind === 'system' ? (row.onBehalfOfUserId ?? null) : null,
-        occurredAt: row.occurredAt.toISOString(),
-      };
-    }),
-    nextCursor: rows.length > page.limit ? (pageRows.at(-1)?.id ?? null) : null,
-  };
-}
-
-/** @returns The audit log route, for routes.ts */
+/** @returns The audit log routes, for routes.ts */
 export function auditRoutes(): RegisteredRoute[] {
   return [
     tenantRoute({
       method: 'GET',
       url: '/audit-events',
       action: 'audit.read',
-      input: { query: PageQuerySchema },
+      input: { query: AuditEventQuerySchema },
       output: pageOf(AuditEventSchema),
       handler: ({ db, query }) => listAuditEvents(db, query),
+    }),
+    tenantRoute({
+      // POST: the export is itself audited, in the same transaction as it is read.
+      method: 'POST',
+      url: '/audit-events/export',
+      action: 'audit.export',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
+      input: { body: AuditExportBodySchema },
+      output: CsvExportSchema,
+      audit: {
+        action: 'audit.export',
+        resource: (output: Record<string, unknown>) => ({
+          type: 'organisation',
+          id: String(output.organisationId),
+        }),
+      },
+      handler: async ({ db, body, actor }) => ({
+        ...(await exportAuditEvents(db, body)),
+        // For the audit event only; the output schema drops it.
+        organisationId: actor.orgId,
+      }),
     }),
   ];
 }

@@ -56,9 +56,15 @@ export const MemberDirectoryEntrySchema = z.object({
   name: z.string(),
   role: z.enum(ROLES),
   branchIds: z.array(z.string()),
+  /**
+   * Whether the staff register holds a degree or training record for them
+   * (Release 1, area 7). The counsellor picker shows a note beside a name
+   * without one; nothing is blocked.
+   */
+  hasQualificationRecord: z.optional(z.boolean()),
 });
 
-/** Moves a member's students, open leads and open tasks to another active member. */
+/** Moves a member's students, open leads, open tasks and WhatsApp conversations to another active member. */
 export const ReassignWorkBodySchema = z.strictObject({ toMemberId: ObjectIdSchema });
 
 export const ReassignWorkResultSchema = z.object({
@@ -66,6 +72,8 @@ export const ReassignWorkResultSchema = z.object({
   students: z.number(),
   leads: z.number(),
   tasks: z.number(),
+  /** WhatsApp conversations that were assigned to the leaver. */
+  conversations: z.number(),
 });
 
 export type MemberDirectoryEntry = z.infer<typeof MemberDirectoryEntrySchema>;

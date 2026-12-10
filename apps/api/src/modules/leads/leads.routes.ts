@@ -12,6 +12,7 @@ import {
   LeadListQuerySchema,
   LeadParamsSchema,
   LeadSchema,
+  LeadSearchBodySchema,
   NoteSchema,
   PageQuerySchema,
   pageOf,
@@ -32,6 +33,7 @@ import {
   listLeads,
   readLead,
   recordLeadContact,
+  searchLeads,
   updateLead,
 } from './leads.service';
 
@@ -44,7 +46,7 @@ export interface LeadDependencies {
 const leadResource = (result: { leadId: string }) => ({ type: 'lead', id: result.leadId });
 
 /**
- * Lead routes: list, board, read, enquiry, update, stage, assign, contact,
+ * Lead routes: list, search, board, read, enquiry, update, stage, assign, contact,
  * convert, notes. Import and routing are Release 2.
  *
  * @returns The routes, for routes.ts
@@ -60,6 +62,20 @@ export function leadRoutes(dependencies: LeadDependencies): RegisteredRoute[] {
       output: pageOf(LeadListItemSchema),
       handler: async ({ db, actor, query }) =>
         listLeads(db, actor, await findActorMemberId(db, actor), query),
+    }),
+    tenantRoute({
+      // Search text is personal data: it travels in a body, never a URL, and each search is audited.
+      method: 'POST',
+      url: '/leads/search',
+      action: 'lead.search',
+      // Open while suspended, and to a support session: a read sent as a POST.
+      allowedWhileSuspended: true,
+      allowedForSupport: true,
+      input: { body: LeadSearchBodySchema },
+      output: pageOf(LeadListItemSchema),
+      audit: { action: 'lead.search', resource: () => ({ type: 'lead', id: 'search' }) },
+      handler: async ({ db, actor, body }) =>
+        searchLeads(db, actor, await findActorMemberId(db, actor), body),
     }),
     tenantRoute({
       method: 'GET',

@@ -6,6 +6,7 @@ import { SYNTHETIC } from '../../test/synthetic';
 import {
   buildSessionApp,
   createTestOrganisation,
+  recordCurrentConsent,
   recordSignedAgreement,
   syntheticPhone,
   type SessionApp,
@@ -27,7 +28,7 @@ let studentOfB: string;
 let providerOfB: string;
 let applicationOfB: string;
 
-type Method = 'GET' | 'POST' | 'PATCH';
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
 
 async function ok<T>(method: Method, url: string, body?: Record<string, unknown>): Promise<T> {
   const response = await session.request(method, url, body);
@@ -85,6 +86,7 @@ async function readyStudent(
     branchId: org.branchId,
     ...extra,
   });
+  await recordCurrentConsent(db, org, studentId);
   await recordSignedAgreement(db, org, studentId);
   await recordFileApproval(org, studentId);
   await ok('POST', `/students/${studentId}/stage`, { stage: 'documents' });
@@ -130,6 +132,7 @@ describe('organisation A cannot reach organisation B’s applications', () => {
     ['read the pack', 'GET', '/pack', undefined],
     ['change it', 'PATCH', '', { externalReference: 'SYNTHETIC-REF-A' }],
     ['move it', 'POST', '/stage', { stage: 'withdrawn' }],
+    ['record its NOC', 'PUT', '/noc', { status: 'applied', appliedOn: '2026-12-01' }],
   ])('cannot %s', async (_label, method, suffix, body) => {
     session.signInAs(orgA.owner);
     const response = await session.request(
@@ -173,7 +176,7 @@ describe('organisation A cannot reach organisation B’s applications', () => {
   it('left it unchanged', async () => {
     session.signInAs(orgB.owner);
     const application = await ok<Record<string, unknown>>('GET', `/applications/${applicationOfB}`);
-    expect(application).toMatchObject({ stage: 'preparing', externalReference: null });
+    expect(application).toMatchObject({ stage: 'preparing', externalReference: null, noc: null });
   });
 });
 
@@ -271,14 +274,37 @@ describe('from preparing to CoE, and the student’s visa gate', () => {
     });
   });
 
+  it('holds the deposit until an issued NOC is recorded (np.noc-before-payment)', async () => {
+    session.signInAs(orgA.owner);
+    await ok('POST', `/applications/${applicationId}/stage`, { stage: 'submitted' });
+    await ok('POST', `/applications/${applicationId}/stage`, { stage: 'unconditional_offer' });
+    await ok('PUT', `/applications/${applicationId}/noc`, {
+      status: 'applied',
+      appliedOn: today(),
+    });
+    const refused = await session.request('POST', `/applications/${applicationId}/stage`, {
+      stage: 'accepted_deposit_paid',
+    });
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        issues: [
+          { path: 'noc_gate', message: 'noc_not_issued' },
+          { path: 'rule', message: 'np.noc-before-payment' },
+        ],
+      },
+    });
+  });
+
   it('moves the application through its stages and records each one', async () => {
     session.signInAs(orgA.owner);
-    for (const stage of [
-      'submitted',
-      'unconditional_offer',
-      'accepted_deposit_paid',
-      'coe_issued',
-    ]) {
+    await ok('PUT', `/applications/${applicationId}/noc`, {
+      status: 'issued',
+      appliedOn: today(),
+      issuedOn: today(),
+      nocNumber: 'SYNTHETIC-NOC-000',
+    });
+    for (const stage of ['accepted_deposit_paid', 'coe_issued']) {
       await ok('POST', `/applications/${applicationId}/stage`, { stage });
     }
     const history = await ok<{ items: { from: string | null; to: string }[] }>(
@@ -293,6 +319,22 @@ describe('from preparing to CoE, and the student’s visa gate', () => {
       'preparing',
     ]);
     expect(history.items.at(-1)?.from).toBeNull();
+  });
+
+  it('keeps the issued NOC the deposit relied on', async () => {
+    session.signInAs(orgA.owner);
+    const response = await session.request('PUT', `/applications/${applicationId}/noc`, {
+      status: 'applied',
+      appliedOn: today(),
+    });
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'noc', message: 'noc_relied_on' }] },
+    });
+    const application = await ok<{ noc: { status: string; nocNumber: string } }>(
+      'GET',
+      `/applications/${applicationId}`,
+    );
+    expect(application.noc).toMatchObject({ status: 'issued', nocNumber: 'SYNTHETIC-NOC-000' });
   });
 
   it('then lets the student move to the visa stage', async () => {

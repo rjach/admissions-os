@@ -382,7 +382,7 @@ export async function readChecklist(work: StaffFileWork, studentId: string): Pro
     documentIds.length === 0
       ? []
       : await db.document.findMany({
-          where: { id: { in: documentIds } },
+          where: { id: { in: documentIds }, studentId: student.id, purpose: 'checklist' },
           select: DOCUMENT_VERSION_FIELDS,
         });
   const approval = await findActiveApproval(db, student.id);

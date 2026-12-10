@@ -1,4 +1,10 @@
-import { can, type Application, type ApplicationStage, type Role } from '@aos/shared';
+import {
+  can,
+  VISA_CASE_OPENS_AT,
+  type Application,
+  type ApplicationStage,
+  type Role,
+} from '@aos/shared';
 import {
   Badge,
   Button,
@@ -14,12 +20,20 @@ import {
   PageHeader,
   Section,
   Skeleton,
+  toast,
 } from '@aos/ui';
-import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { ClipboardList, MoreHorizontal, PencilLine } from 'lucide-react';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { ClipboardList, MoreHorizontal, PencilLine, Stamp } from 'lucide-react';
 import { useState } from 'react';
 import { EditApplicationDialog } from '@/components/applications/application-dialogs';
+import { NocSection } from '@/components/applications/noc-section';
+import { RemittanceSection } from '@/components/applications/remittance-section';
 import {
   explainApplicationRefusal,
   ProviderGateList,
@@ -35,12 +49,16 @@ import { APPLICATION_CONFIRM_STAGES, APPLICATION_STAGE_TONES } from '@/lib/appli
 import { changeApplicationStage } from '@/lib/applications-actions';
 import {
   applicationHistoryQueryOptions,
+  applicationKeys,
   applicationQueryOptions,
   applicationStagesQueryOptions,
 } from '@/lib/applications-api';
 import { formatDateTime, formatIntake } from '@/lib/format';
 import { inSentence } from '@/lib/labels';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { openVisaCase } from '@/lib/visa-actions';
+import { visaKeys } from '@/lib/visa-api';
+import { visaFailureMessage } from '@/lib/visa-errors';
 
 const applicationsCrumb = (
   <Crumb>
@@ -140,6 +158,7 @@ function ApplicationBody({ role }: { role: Role }) {
         }
         actions={
           <>
+            <VisaCaseAction application={application} role={role} />
             {can(role, 'application.pack_read') ? (
               <Link
                 to="/applications/$applicationId/pack"
@@ -195,10 +214,63 @@ function ApplicationBody({ role }: { role: Role }) {
         </Section>
         <StageHistory applicationId={application.id} stageNames={stageNames} />
       </div>
+      <div className="mt-8 grid gap-8">
+        <NocSection application={application} canManage={can(role, 'noc.manage')} />
+        {can(role, 'remittance.read') ? (
+          <RemittanceSection application={application} canRecord={can(role, 'remittance.record')} />
+        ) : null}
+      </div>
       {editing ? (
         <EditApplicationDialog application={application} onClose={() => setEditing(false)} />
       ) : null}
     </Page>
+  );
+}
+
+/**
+ * The way from the application to its visa case: a link once it is open, or
+ * the action that opens it when the CoE is issued (`docs/03-workflows.md`, step 8).
+ */
+function VisaCaseAction({ application, role }: { application: Application; role: Role }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const open = useMutation({
+    mutationFn: () => openVisaCase(application.id),
+    onSuccess: async (result) => {
+      toast.success('Visa case opened');
+      await Promise.all(
+        [
+          applicationKeys.detail(application.id),
+          visaKeys.board(),
+          visaKeys.stages('AU'),
+          visaKeys.student(result.studentId),
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
+      await navigate({ to: '/visa/$visaCaseId', params: { visaCaseId: result.visaCaseId } });
+    },
+    onError: (error) =>
+      toast.error(visaFailureMessage(error, 'Could not open the visa case. Try again.')),
+  });
+
+  if (application.visaCaseId && can(role, 'visa.read')) {
+    return (
+      <Link
+        to="/visa/$visaCaseId"
+        params={{ visaCaseId: application.visaCaseId }}
+        className={buttonVariants({ variant: 'secondary' })}
+      >
+        <Stamp aria-hidden="true" />
+        Visa case
+      </Link>
+    );
+  }
+  if (application.visaCaseId || application.stage !== VISA_CASE_OPENS_AT) return null;
+  if (!can(role, 'visa.update')) return null;
+  return (
+    <Button pending={open.isPending} onClick={() => open.mutate()}>
+      <Stamp aria-hidden="true" />
+      {open.isPending ? 'Opening' : 'Open visa case'}
+    </Button>
   );
 }
 

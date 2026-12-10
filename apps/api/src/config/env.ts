@@ -41,6 +41,146 @@ const AiEnvShape = {
   AI_MONTHLY_BUDGET_MINOR_UNITS: z.coerce.number().int().nonnegative().optional(),
 };
 
+/**
+ * Placeholders for the WhatsApp fake (`WHATSAPP_MODE=fake`), so local work needs no Meta app.
+ * Public, and the fake is refused in production, so they never protect real data.
+ */
+export const DEVELOPMENT_WHATSAPP_APP_SECRET = 'local-development-whatsapp-app-secret';
+export const DEVELOPMENT_WHATSAPP_VERIFY_TOKEN = 'local-development-whatsapp-verify-token';
+export const DEVELOPMENT_WHATSAPP_TOKEN_KEY = 'bG9jYWwtZGV2LXdoYXRzYXBwLXRva2VuLWtleS0hISE=';
+const MIN_WHATSAPP_SECRET_LENGTH = 16;
+// Meta's IDs (app, Embedded Signup configuration) are decimal digits.
+const META_ID_PATTERN = /^\d{1,30}$/;
+// Graph API versions look like v23.0. Which version to use is the founder's choice when the app exists.
+const GRAPH_VERSION_PATTERN = /^v\d{1,3}\.\d{1,2}$/;
+
+/** A 32-byte key as base64, the form AUTH_ENCRYPTION_KEY and WHATSAPP_TOKEN_KEY take. */
+const EncryptionKeySchema = z.string().transform((value, context) => {
+  const key = parseEncryptionKey(value);
+  if (key) return key;
+  context.addIssue({ code: 'custom', message: 'Must be 32 bytes, base64 encoded' });
+  return z.NEVER;
+});
+
+/**
+ * WhatsApp (Release 1, area 9). `fake`: an in-memory gateway for development and tests,
+ * refused in production. `meta`: the Graph API; every key below is then required. Unset in
+ * production: WhatsApp is not set up, connecting answers `unavailable` and the webhook refuses
+ * every request.
+ */
+const WhatsAppEnvShape = {
+  WHATSAPP_MODE: z.enum(['fake', 'meta']).optional(),
+  WHATSAPP_APP_ID: z.string().regex(META_ID_PATTERN).optional(),
+  WHATSAPP_APP_SECRET: z.string().min(MIN_WHATSAPP_SECRET_LENGTH).optional(),
+  WHATSAPP_CONFIG_ID: z.string().regex(META_ID_PATTERN).optional(),
+  WHATSAPP_GRAPH_VERSION: z.string().regex(GRAPH_VERSION_PATTERN).optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().min(MIN_WHATSAPP_SECRET_LENGTH).optional(),
+  WHATSAPP_TOKEN_KEY: EncryptionKeySchema.optional(),
+  // Where Meta reaches this API from the internet. Webhook callback URLs are built from it.
+  PUBLIC_API_ORIGIN: z.url().optional(),
+};
+
+const WHATSAPP_META_REQUIRED = [
+  'WHATSAPP_APP_ID',
+  'WHATSAPP_APP_SECRET',
+  'WHATSAPP_CONFIG_ID',
+  'WHATSAPP_GRAPH_VERSION',
+  'WHATSAPP_WEBHOOK_VERIFY_TOKEN',
+  'WHATSAPP_TOKEN_KEY',
+  'PUBLIC_API_ORIGIN',
+] as const;
+
+/** `off`: WhatsApp is not set up on this server (production without WHATSAPP_MODE). */
+export type WhatsAppMode = 'fake' | 'meta' | 'off';
+
+/**
+ * The WhatsApp mode in effect, and the fake's placeholders. Outside production the fake is
+ * the default, so local work and tests need no Meta app; in production nothing is assumed.
+ */
+function whatsAppDefaults(env: {
+  NODE_ENV: 'development' | 'test' | 'production';
+  WHATSAPP_MODE?: 'fake' | 'meta' | undefined;
+  WHATSAPP_APP_SECRET?: string | undefined;
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN?: string | undefined;
+  WHATSAPP_TOKEN_KEY?: Buffer | undefined;
+}) {
+  const mode: WhatsAppMode = env.WHATSAPP_MODE ?? (env.NODE_ENV === 'production' ? 'off' : 'fake');
+  if (mode !== 'fake') return { WHATSAPP_MODE: mode };
+  return {
+    WHATSAPP_MODE: mode,
+    WHATSAPP_APP_SECRET: env.WHATSAPP_APP_SECRET ?? DEVELOPMENT_WHATSAPP_APP_SECRET,
+    WHATSAPP_WEBHOOK_VERIFY_TOKEN:
+      env.WHATSAPP_WEBHOOK_VERIFY_TOKEN ?? DEVELOPMENT_WHATSAPP_VERIFY_TOKEN,
+    WHATSAPP_TOKEN_KEY:
+      env.WHATSAPP_TOKEN_KEY ?? Buffer.from(DEVELOPMENT_WHATSAPP_TOKEN_KEY, 'base64'),
+  };
+}
+
+/** What we print as the seller on our own invoices outside production, when nothing is set. */
+export const SYNTHETIC_SELLER = {
+  PLATFORM_SELLER_NAME: 'Synthetic Seller, not a real invoice',
+  PLATFORM_SELLER_PAN: '000000000',
+  PLATFORM_SELLER_ADDRESS: 'Synthetic address, not for use',
+  PLATFORM_SELLER_BANK_NAME: 'Synthetic Bank, not for payment',
+  PLATFORM_SELLER_BANK_ACCOUNT_NAME: 'Synthetic Seller, not for payment',
+  PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: 'SYNTHETIC-ACCOUNT-000',
+  PLATFORM_SELLER_BANK_BRANCH: 'Synthetic branch, not for payment',
+} as const;
+/** Days from the issue day to the due date printed on our invoices, when not configured. */
+const DEFAULT_INVOICE_PAYMENT_DAYS = 15;
+const MAX_INVOICE_PAYMENT_DAYS = 90;
+const SELLER_TEXT_MAX_LENGTH = 200;
+const SellerTextSchema = z.string().trim().min(1).max(SELLER_TEXT_MAX_LENGTH).optional();
+
+/**
+ * Our own details as the seller on invoices to consultancies (`docs/12-platform-admin.md`,
+ * "Payments (NPR)"). Unset in production: issuing an invoice is refused. Outside production the
+ * synthetic seller stands in, so local work never needs real details.
+ */
+const SellerEnvShape = {
+  PLATFORM_SELLER_NAME: SellerTextSchema,
+  PLATFORM_SELLER_PAN: SellerTextSchema,
+  PLATFORM_SELLER_ADDRESS: SellerTextSchema,
+  // Our bank account, printed on every invoice so the consultancy knows where to pay.
+  PLATFORM_SELLER_BANK_NAME: SellerTextSchema,
+  PLATFORM_SELLER_BANK_ACCOUNT_NAME: SellerTextSchema,
+  PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: SellerTextSchema,
+  PLATFORM_SELLER_BANK_BRANCH: SellerTextSchema,
+  // The due date printed on an invoice: this many days after the issue day.
+  PLATFORM_INVOICE_PAYMENT_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INVOICE_PAYMENT_DAYS)
+    .default(DEFAULT_INVOICE_PAYMENT_DAYS),
+  // `yes` records that our accountant signed off the invoice and credit note format: the VAT
+  // registration and rate, the BS date, the heading, the total in words and the billing
+  // software rules (founder, 10 December 2026). Unset in production: issuing an invoice or a
+  // credit note is refused. Outside production it defaults to `yes`.
+  PLATFORM_INVOICING_APPROVED: z.enum(['yes']).optional(),
+};
+
+type SellerKey = keyof typeof SYNTHETIC_SELLER;
+
+function sellerDefaults(
+  env: { NODE_ENV: 'development' | 'test' | 'production' } & Partial<
+    Record<SellerKey, string | undefined>
+  > & { PLATFORM_INVOICING_APPROVED?: 'yes' | undefined },
+) {
+  if (env.NODE_ENV === 'production') return {};
+  const or = (key: SellerKey) => env[key] ?? SYNTHETIC_SELLER[key];
+  return {
+    PLATFORM_SELLER_NAME: or('PLATFORM_SELLER_NAME'),
+    PLATFORM_SELLER_PAN: or('PLATFORM_SELLER_PAN'),
+    PLATFORM_SELLER_ADDRESS: or('PLATFORM_SELLER_ADDRESS'),
+    PLATFORM_SELLER_BANK_NAME: or('PLATFORM_SELLER_BANK_NAME'),
+    PLATFORM_SELLER_BANK_ACCOUNT_NAME: or('PLATFORM_SELLER_BANK_ACCOUNT_NAME'),
+    PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: or('PLATFORM_SELLER_BANK_ACCOUNT_NUMBER'),
+    PLATFORM_SELLER_BANK_BRANCH: or('PLATFORM_SELLER_BANK_BRANCH'),
+    PLATFORM_INVOICING_APPROVED: env.PLATFORM_INVOICING_APPROVED ?? ('yes' as const),
+  };
+}
+
 const MAX_TCP_PORT = 65_535;
 const MAX_JOB_CONCURRENCY = 16;
 const DEFAULT_JOB_CONCURRENCY = 2;
@@ -58,14 +198,16 @@ const EnvSchema = z
     // The admin portal's own origin (the admin. subdomain). Admin changes are accepted
     // only from it. Unset: the admin portal is off and its routes are not served.
     ADMIN_ORIGIN: z.url().optional(),
+    // The student portal's own origin. Portal changes are accepted only from it, and portal
+    // invite links point at it. Unset: staff cannot invite students and every portal change is refused.
+    PORTAL_ORIGIN: z.url().optional(),
+    // How portal sign-in codes reach the student. `file`: a development fake that writes them
+    // to aos-portal-codes.jsonl in the temp folder; refused in production. `none`: sign-in
+    // answers `unavailable` (production until an email vendor is added in area 12).
+    PORTAL_CODE_DELIVERY: z.enum(['file', 'none']).optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
-    AUTH_ENCRYPTION_KEY: z.string().transform((value, context) => {
-      const key = parseEncryptionKey(value);
-      if (key) return key;
-      context.addIssue({ code: 'custom', message: 'Must be 32 bytes, base64 encoded' });
-      return z.NEVER;
-    }),
+    AUTH_ENCRYPTION_KEY: EncryptionKeySchema,
     // Checks new passwords against the Have I Been Pwned range API. Off only where there is no network.
     PASSWORD_BREACH_CHECK: z.enum(['on', 'off']).default('on'),
     // How many proxies sit in front of the API. The client address is read that
@@ -83,6 +225,8 @@ const EnvSchema = z
     CLOUDINARY_API_KEY: z.string().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
     ...AiEnvShape,
+    ...WhatsAppEnvShape,
+    ...SellerEnvShape,
 
     // clamd, the malware scanner. Without it every upload stays in quarantine.
     CLAMAV_HOST: z.string().min(1).optional(),
@@ -108,7 +252,55 @@ const EnvSchema = z
         message: 'Required when ANTHROPIC_API_KEY is set',
       });
     }
+    if (env.WHATSAPP_MODE === 'meta') {
+      // Fail at start-up, not on the first message: a half-configured Meta app would drop events.
+      for (const key of WHATSAPP_META_REQUIRED) {
+        if (env[key] === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when WHATSAPP_MODE is meta',
+          });
+        }
+      }
+    }
     if (env.NODE_ENV !== 'production') return;
+    for (const [key, placeholder] of Object.entries(SYNTHETIC_SELLER)) {
+      if (env[key as keyof typeof SYNTHETIC_SELLER] === placeholder) {
+        context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });
+      }
+    }
+    if (env.WHATSAPP_MODE === 'fake') {
+      context.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_MODE'],
+        message: 'The WhatsApp fake is for development only',
+      });
+    }
+    const whatsAppPlaceholders = [
+      ['WHATSAPP_APP_SECRET', env.WHATSAPP_APP_SECRET === DEVELOPMENT_WHATSAPP_APP_SECRET],
+      [
+        'WHATSAPP_WEBHOOK_VERIFY_TOKEN',
+        env.WHATSAPP_WEBHOOK_VERIFY_TOKEN === DEVELOPMENT_WHATSAPP_VERIFY_TOKEN,
+      ],
+      [
+        'WHATSAPP_TOKEN_KEY',
+        env.WHATSAPP_TOKEN_KEY?.equals(Buffer.from(DEVELOPMENT_WHATSAPP_TOKEN_KEY, 'base64')) ??
+          false,
+      ],
+    ] as const;
+    for (const [key, isPlaceholder] of whatsAppPlaceholders) {
+      if (isPlaceholder) {
+        context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });
+      }
+    }
+    if (env.PORTAL_CODE_DELIVERY === 'file') {
+      context.addIssue({
+        code: 'custom',
+        path: ['PORTAL_CODE_DELIVERY'],
+        message: 'The file fake writes codes to disk and is for development only',
+      });
+    }
     if (env.TRUST_PROXY_HOPS === undefined) {
       context.addIssue({
         code: 'custom',
@@ -152,8 +344,12 @@ const EnvSchema = z
   })
   .transform((env) => ({
     ...env,
+    ...whatsAppDefaults(env),
+    ...sellerDefaults(env),
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
     JOB_WORKERS: env.JOB_WORKERS ?? ('on' as const),
+    PORTAL_CODE_DELIVERY:
+      env.PORTAL_CODE_DELIVERY ?? (env.NODE_ENV === 'production' ? 'none' : 'file'),
   }));
 
 export type Env = z.infer<typeof EnvSchema>;

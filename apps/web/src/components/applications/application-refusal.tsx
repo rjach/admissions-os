@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { explainGateRefusal } from '@/components/students/gate-refusal';
 import { refusedForStudentStage, refusedProviderGates } from '@/lib/application-errors';
 import { PROVIDER_GATE_TEXT } from '@/lib/application-labels';
+import { NOC_RULE_CODE, refusedForNoc } from '@/lib/visa-errors';
 
 const LINK_CLASS =
   'text-primary-ink inline-flex items-center gap-1 text-[13px] font-medium hover:underline';
@@ -59,10 +60,25 @@ function StudentStageRefusal({ studentId }: { studentId: string }) {
   );
 }
 
+/** The NOC gate (`np.noc-before-payment`): the deposit goes by bank only after the NOC is issued. */
+export function NocGateRefusal() {
+  return (
+    <div className="grid gap-0.5">
+      <span className="text-[13px] font-medium">
+        The deposit can be recorded only after an issued NOC is recorded on this application.
+      </span>
+      <span className="text-muted-foreground text-[13px]">
+        Record the NOC as issued, with its number and date, in the NOC section of this application.
+      </span>
+      <span className="text-faint-foreground text-xs">{`Rule ${NOC_RULE_CODE}`}</span>
+    </div>
+  );
+}
+
 /**
  * Explains a create or stage move the API refused because a step is not
  * done: the student's stage, the student's gates (signed agreement, file
- * approval) or the provider's gates. Rendered inside a dialog.
+ * approval), the provider's gates or the NOC gate. Rendered inside a dialog.
  *
  * @returns null when the failure was not a gate refusal
  */
@@ -73,9 +89,11 @@ export function explainApplicationRefusal(
   const providerGates = refusedProviderGates(error);
   const studentStage = refusedForStudentStage(error);
   const studentGates = explainGateRefusal(refs.studentId, error);
-  if (providerGates.length === 0 && !studentStage && !studentGates) return null;
+  const noc = refusedForNoc(error);
+  if (providerGates.length === 0 && !studentStage && !studentGates && !noc) return null;
   return (
     <div className="grid gap-4">
+      {noc ? <NocGateRefusal /> : null}
       {studentStage ? <StudentStageRefusal studentId={refs.studentId} /> : null}
       {studentGates}
       {providerGates.length > 0 ? (

@@ -1,5 +1,5 @@
 import { addDays, todayIso } from '@aos/ui';
-import { chooseDatePreset, chooseOption, chooseSegment } from '@aos/ui/test';
+import { chooseDatePreset, chooseOption } from '@aos/ui/test';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, fill, NEVER, ownerSession, press, renderApp } from '@/test/render-app';
@@ -36,7 +36,7 @@ describe('create tenant screen', () => {
     expect(await screen.findByText(/req-synthetic-1/)).toBeInTheDocument();
   });
 
-  it('offers only plans priced for the chosen billing rail', async () => {
+  it('offers only active plans priced in NPR, the one currency we bill in', async () => {
     renderApp('/tenants/new', withPlans);
     await heading();
     const planNames = async () => {
@@ -52,8 +52,7 @@ describe('create tenant screen', () => {
       expect.stringMatching(/^Office/),
       expect.stringMatching(/^Growth/),
     ]);
-    chooseSegment('Dodo Payments');
-    expect(await planNames()).toEqual([expect.stringMatching(/^Office \(USD\)/)]);
+    expect(screen.queryByLabelText('Billing')).not.toBeInTheDocument();
   });
 
   it('requires a reason and the other fields before calling the API', async () => {
@@ -102,7 +101,6 @@ describe('create tenant screen', () => {
       organisationName: 'Synthetic Consultancy',
       countryCode: 'NP',
       branchName: 'Main branch',
-      billingRail: 'npr',
       planCode: 'np-office-monthly',
       status: 'pilot',
       pilotEndsOn: addDays(todayIso(), 30),

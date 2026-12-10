@@ -2,9 +2,14 @@ import { openMenu } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, EMPTY_TODAY, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
+import { sessionKeys } from '@/lib/session';
 import { renderApp } from '@/test/render-app';
 
 const EMPTY_TEAM = { items: [], nextCursor: null };
+const SUPPORT_SESSION = sessionAs({
+  user: { id: 'support-user', name: 'Admissions OS support', email: '' },
+  support: { accessEndsAt: '2026-12-10T12:00:00.000Z' },
+});
 
 /** Opens the account menu, chooses Sign out, and returns the confirmation it asks for. */
 async function chooseSignOut() {
@@ -47,6 +52,50 @@ describe('the sign-in gate', () => {
     const { router } = renderApp('/team');
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
   });
+
+  it('returns support staff to the support sign-in, saying their session ended', async () => {
+    fakeApi({
+      'GET /auth/session': ok(SUPPORT_SESSION),
+      'GET /members': apiError('unauthenticated'),
+    });
+    const { router } = renderApp('/team');
+    expect(await screen.findByRole('status')).toHaveTextContent('Your support session has ended.');
+    expect(router.state.location.pathname).toBe('/support/sign-in');
+  });
+
+  it('returns support staff to the support sign-in on a fresh load after their session ended', async () => {
+    const api = fakeApi({ 'GET /auth/session': apiError('support_session_ended') });
+    const { router } = renderApp('/today');
+    expect(await screen.findByRole('status')).toHaveTextContent('Your support session has ended.');
+    expect(router.state.location.pathname).toBe('/support/sign-in');
+    expect(screen.getByLabelText('Support code')).toBeInTheDocument();
+    // The sign-in page reads the session too; that read must not start another round.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.callsTo('GET /auth/session').length).toBeLessThanOrEqual(2);
+    expect(router.state.location.pathname).toBe('/support/sign-in');
+  });
+
+  it('returns support staff to the support sign-in when a read says the session ended', async () => {
+    fakeApi({
+      'GET /auth/session': ok(SUPPORT_SESSION),
+      'GET /members': apiError('support_session_ended'),
+    });
+    const { router } = renderApp('/team');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/support/sign-in'));
+  });
+
+  it('returns support staff to the support sign-in when the session is read again and gone', async () => {
+    const api = fakeApi({
+      'GET /auth/session': ok(SUPPORT_SESSION),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    const { router, queryClient } = renderApp('/today');
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    api.answer('GET /auth/session', apiError('unauthenticated'));
+    await queryClient.invalidateQueries({ queryKey: sessionKeys.current() });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/support/sign-in'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Your support session has ended.');
+  });
 });
 
 describe('the signed-in frame', () => {
@@ -54,6 +103,39 @@ describe('the signed-in frame', () => {
     fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /today': ok(EMPTY_TODAY) });
     renderApp('/');
     expect(await screen.findByRole('link', { name: 'Team' })).toBeInTheDocument();
+  });
+
+  it('shows the owner how many support requests wait, on the Security link', async () => {
+    fakeApi({
+      'GET /auth/session': ok({ ...OWNER_SESSION, waitingSupportRequests: 2 }),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: 'Security, 2 support requests waiting' });
+    expect(within(link).getByText('2')).toBeInTheDocument();
+  });
+
+  it('says one support request waits in the singular', async () => {
+    fakeApi({
+      'GET /auth/session': ok({ ...OWNER_SESSION, waitingSupportRequests: 1 }),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    renderApp('/');
+    expect(
+      await screen.findByRole('link', { name: 'Security, 1 support request waiting' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['none wait', 0],
+    ['the session has no count', undefined],
+  ])('shows the plain Security link when %s', async (_case, waiting) => {
+    fakeApi({
+      'GET /auth/session': ok({ ...OWNER_SESSION, waitingSupportRequests: waiting }),
+      'GET /today': ok(EMPTY_TODAY),
+    });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: 'Security' })).toBeInTheDocument();
   });
 
   it('hides the team link from a counsellor', async () => {
@@ -144,5 +226,23 @@ describe('the signed-in frame', () => {
       organisationId: 'org-b',
     });
     expect(queryClient.getQueryData(['members', 'list'])).toBeUndefined();
+  });
+});
+
+describe('the area 11 settings links', () => {
+  it.each([
+    ['owner', 'Security', true],
+    ['finance', 'Security', false],
+    ['owner', 'Billing', true],
+    ['finance', 'Billing', true],
+    ['counsellor', 'Billing', false],
+    ['owner', 'Data', true],
+    ['branch_manager', 'Data', true],
+    ['counsellor', 'Data', false],
+  ] as const)('for the %s, the %s link is shown: %s', async (role, label, shown) => {
+    fakeApi({ 'GET /auth/session': ok(sessionAs({ role })), 'GET /today': ok(EMPTY_TODAY) });
+    renderApp('/today');
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    expect(Boolean(screen.queryByRole('link', { name: label }))).toBe(shown);
   });
 });

@@ -20,6 +20,7 @@ import { ArrowRight, ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { inSentence } from '@/lib/labels';
+import { failureSentence } from '@/lib/restricted-errors';
 
 /**
  * Moves a record to another stage. Offers only the stages the API says this
@@ -33,6 +34,7 @@ export function StageMenu<Stage extends string>({
   onChanged,
   confirm = {},
   explainRefusal,
+  askFor,
 }: {
   nextStages: readonly Stage[];
   labels: Record<Stage, string>;
@@ -45,6 +47,11 @@ export function StageMenu<Stage extends string>({
    * signed agreement. Returns null for any other failure.
    */
   explainRefusal?: (error: unknown) => ReactNode;
+  /**
+   * For moves that record something, such as a decision date: returns true
+   * when it took the choice (and opened its own form), so the menu does not move.
+   */
+  askFor?: (stage: Stage) => boolean;
 }) {
   const [confirming, setConfirming] = useState<Stage | null>(null);
   const [refusal, setRefusal] = useState<ReactNode>(null);
@@ -71,6 +78,7 @@ export function StageMenu<Stage extends string>({
   if (nextStages.length === 0) return null;
 
   function choose(stage: Stage) {
+    if (askFor?.(stage)) return;
     if (confirm[stage]) {
       move.reset();
       setConfirming(stage);
@@ -140,5 +148,5 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'forbidden') {
     return 'Your role cannot make this move.';
   }
-  return 'Could not change the stage. Try again.';
+  return failureSentence(error, 'Could not change the stage. Try again.');
 }

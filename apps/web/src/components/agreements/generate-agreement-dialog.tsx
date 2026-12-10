@@ -21,6 +21,7 @@ import { generateAgreement } from '@/lib/agreements-actions';
 import { ApiError } from '@/lib/api-client';
 import { PLACEHOLDER_LABELS } from '@/lib/document-labels';
 import { templateListQueryOptions, templateQueryOptions } from '@/lib/templates-api';
+import { failureSentence } from '@/lib/restricted-errors';
 
 /** The parts of an agreement written for each student, and the placeholder each fills. */
 const PER_STUDENT_PARTS = [
@@ -72,7 +73,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'not_found') {
     return 'This template is no longer available. Choose another.';
   }
-  return 'Could not generate the agreement. Try again.';
+  return failureSentence(error, 'Could not generate the agreement. Try again.');
 }
 
 /**

@@ -313,7 +313,7 @@ export function ChangePlanScreen({
         title="Plan and price"
         description={
           subscription
-            ? `${name} is on ${subscription.planCode}, ${label(subscription.status).toLowerCase()}, billed by ${label(subscription.billingRail)}.`
+            ? `${name} is on ${subscription.planCode}, ${label(subscription.status).toLowerCase()}, billed by NPR invoice.`
             : `${name} has no subscription.`
         }
       />
