@@ -6,6 +6,7 @@ import './globals.css';
 import { type Metadata, type Viewport } from 'next';
 import { connection } from 'next/server';
 import { type ReactNode } from 'react';
+import { InkDefs } from '@/components/ink';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { websiteEnv } from '@/config/env';
@@ -23,8 +24,8 @@ export function generateMetadata(): Metadata {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f2ea' },
-    { media: '(prefers-color-scheme: dark)', color: '#101316' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0c0d0f' },
   ],
 };
 
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />
+        <InkDefs />
       </body>
     </html>
   );

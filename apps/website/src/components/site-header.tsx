@@ -1,7 +1,7 @@
-import { Menu } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { PRIMARY_NAV, SITE_NAME } from '@/content/site';
-import { BrandMark } from './brand-mark';
+import { Brand } from './brand-mark';
 import { NavLink } from './nav-link';
 
 export function SiteHeader() {
@@ -9,8 +9,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="wrap">
         <Link href="/" className="brand" aria-label={`${SITE_NAME}, home`}>
-          <BrandMark />
-          <span>{SITE_NAME}</span>
+          <Brand />
         </Link>
         <nav className="nav-desktop" aria-label="Main">
           {PRIMARY_NAV.map((link) => (
@@ -20,14 +19,14 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="header-actions">
-          <Link href="/demo" className="btn btn-primary">
+          <Link href="/demo" className="btn btn-primary btn-sm">
             Book a demo
           </Link>
           {/* A disclosure, not a script: the phone menu works before any JavaScript loads. */}
           <details className="menu">
-            <summary>
-              <Menu aria-hidden="true" size={18} />
-              Menu
+            <summary aria-label="Menu">
+              <Menu aria-hidden="true" size={20} className="menu-open" />
+              <X aria-hidden="true" size={20} className="menu-close" />
             </summary>
             <nav className="menu-panel" aria-label="Main">
               {PRIMARY_NAV.map((link) => (
