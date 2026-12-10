@@ -16,12 +16,12 @@ import { routeTree } from './routeTree.gen';
  */
 export function createApp(history?: RouterHistory) {
   const queryClient = createQueryClient({
-    onUnauthenticated: () => {
+    onUnauthenticated: (refusal) => {
       // Read who was signed in before forgetting: support staff return to the
       // support sign-in. Leave first, then forget: clearing while the screen is
       // still mounted would make it refetch with no session.
       const previous = queryClient.getQueryData(sessionQueryOptions.queryKey);
-      void router.navigate(signInAfterEnded(previous)).then(() => queryClient.clear());
+      void router.navigate(signInAfterEnded(previous, refusal)).then(() => queryClient.clear());
     },
     onRestricted: (code) => {
       // One toast per kind, however many changes were refused: the id replaces the last one.

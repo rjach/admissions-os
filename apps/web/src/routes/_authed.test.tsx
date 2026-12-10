@@ -63,6 +63,27 @@ describe('the sign-in gate', () => {
     expect(router.state.location.pathname).toBe('/support/sign-in');
   });
 
+  it('returns support staff to the support sign-in on a fresh load after their session ended', async () => {
+    const api = fakeApi({ 'GET /auth/session': apiError('support_session_ended') });
+    const { router } = renderApp('/today');
+    expect(await screen.findByRole('status')).toHaveTextContent('Your support session has ended.');
+    expect(router.state.location.pathname).toBe('/support/sign-in');
+    expect(screen.getByLabelText('Support code')).toBeInTheDocument();
+    // The sign-in page reads the session too; that read must not start another round.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.callsTo('GET /auth/session').length).toBeLessThanOrEqual(2);
+    expect(router.state.location.pathname).toBe('/support/sign-in');
+  });
+
+  it('returns support staff to the support sign-in when a read says the session ended', async () => {
+    fakeApi({
+      'GET /auth/session': ok(SUPPORT_SESSION),
+      'GET /members': apiError('support_session_ended'),
+    });
+    const { router } = renderApp('/team');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/support/sign-in'));
+  });
+
   it('returns support staff to the support sign-in when the session is read again and gone', async () => {
     const api = fakeApi({
       'GET /auth/session': ok(SUPPORT_SESSION),

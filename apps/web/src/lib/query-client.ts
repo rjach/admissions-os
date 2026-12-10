@@ -11,6 +11,11 @@ const STALE_TIME = 30 * SECONDS;
 const GARBAGE_COLLECT_TIME = 5 * MINUTES;
 const MAX_RETRIES = 2;
 const FIRST_SERVER_ERROR_STATUS = 500;
+/** Refusals that mean this browser's session has ended. */
+const SESSION_ENDED_CODES: ReadonlySet<string> = new Set([
+  'unauthenticated',
+  'support_session_ended',
+]);
 
 /**
  * Retries only failures that can succeed on a second try. A 4xx answer
@@ -28,7 +33,7 @@ interface QueryClientOptions {
    * Called when a read is refused because the session has ended (expired,
    * revoked, or signed out in another tab), so the app can return to sign-in.
    */
-  onUnauthenticated?: () => void;
+  onUnauthenticated?: (refusal: ApiError) => void;
   /**
    * Called when a change is refused because the organisation is suspended or
    * the session is Admissions OS support's read-only one. Those refusals say
@@ -47,9 +52,11 @@ interface QueryClientOptions {
 export function createQueryClient(options: QueryClientOptions = {}): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
-      onError: (error) => {
-        if (error instanceof ApiError && error.code === 'unauthenticated') {
-          options.onUnauthenticated?.();
+      onError: (error, query) => {
+        // The session read reports an ended session to its own readers.
+        if (query.meta?.readsSession === true) return;
+        if (error instanceof ApiError && SESSION_ENDED_CODES.has(error.code)) {
+          options.onUnauthenticated?.(error);
         }
       },
     }),
