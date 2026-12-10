@@ -1,6 +1,4 @@
 import type {
-  BILLING_RAILS,
-  DodoSubscriptionStatus,
   PLAN_CHANGE_EFFECTS,
   PLAN_CHANGE_KINDS,
   PLAN_INTERVALS,
@@ -19,11 +17,6 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<(typeof SUBSCRIPTION_STATUSES)[n
   trial: 'Trial',
   pilot: 'Pilot',
   active: 'Active',
-};
-
-export const BILLING_RAIL_LABELS: Record<(typeof BILLING_RAILS)[number], string> = {
-  npr: 'Bank transfer against our VAT invoice, in NPR',
-  dodo: 'Card, through Dodo Payments',
 };
 
 export const PLAN_INTERVAL_LABELS: Record<(typeof PLAN_INTERVALS)[number], string> = {
@@ -53,17 +46,6 @@ export const PAYMENT_STATUS_TONES: Record<PlatformPaymentStatus, BadgeTone> = {
   unpaid: 'warning',
   part_paid: 'primary',
   paid: 'success',
-};
-
-export const DODO_STATUS_LABELS: Record<DodoSubscriptionStatus, string> = {
-  pending: 'Waiting for the first payment',
-  active: 'Active',
-  on_hold: 'On hold',
-  paused: 'Paused',
-  cancelled: 'Cancelled',
-  failed: 'Payment failed',
-  expired: 'Expired',
-  past_due: 'Payment overdue',
 };
 
 /** Who changed a plan, as the organisation sees it: never one of our staff by name. */

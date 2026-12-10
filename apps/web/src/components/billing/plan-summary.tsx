@@ -6,12 +6,7 @@ import {
 } from '@aos/shared';
 import { DescriptionList, Section } from '@aos/ui';
 import { NoRecordsState } from '@/components/states';
-import {
-  BILLING_RAIL_LABELS,
-  DODO_STATUS_LABELS,
-  PLAN_INTERVAL_LABELS,
-  SUBSCRIPTION_STATUS_LABELS,
-} from '@/lib/billing-labels';
+import { PLAN_INTERVAL_LABELS, SUBSCRIPTION_STATUS_LABELS } from '@/lib/billing-labels';
 import { formatBasisPoints } from '@/lib/fees-labels';
 import { formatDate } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
@@ -54,7 +49,6 @@ function planFacts(plan: Plan, subscription: Subscription | null) {
   facts.push(
     { label: 'Status', value: statusText(subscription) },
     { label: 'Next billing date', value: formatDate(subscription.nextBillingDate) },
-    { label: 'Paying by', value: BILLING_RAIL_LABELS[subscription.billingRail] },
   );
   if (subscription.pendingPlanCode) {
     const pendingPlan = subscription.pendingPlanName ?? subscription.pendingPlanCode;
@@ -80,9 +74,8 @@ const branchesText = (count: number): string =>
 /**
  * What the next bill comes to, priced by the same functions as our invoice:
  * the per-branch price in force today times open branches, with VAT on the
- * line rounded half up in paisa. On the card rail Dodo adds its own tax.
- * Nothing is shown for an NPR-rail plan not priced in NPR, which our
- * invoice would refuse.
+ * line rounded half up in paisa. Nothing is shown for a plan not priced in
+ * NPR, which our invoice would refuse.
  */
 function totalFacts(plan: Plan, overview: BillingOverview, now: Date) {
   const subscription = overview.subscription;
@@ -102,10 +95,6 @@ function totalFacts(plan: Plan, overview: BillingOverview, now: Date) {
   const times = `${money(unitAmountMinor)} × ${branchesText(branches)}`;
   const label = TOTAL_LABELS[plan.interval];
   const line = [{ description: ESTIMATE_LINE, quantity: branches, unitAmountMinor }];
-  if (subscription.billingRail === 'dodo') {
-    const { subtotalMinor } = pricePlatformLines(line, 0);
-    return [{ label, value: `${times} = ${money(subtotalMinor)}, tax added by Dodo` }];
-  }
   const vat = overview.vat;
   if (!vat || plan.currency !== PLATFORM_CURRENCY) return [];
   if (vat.rateBasisPoints === null) {
@@ -169,24 +158,5 @@ export function PlanSummary({ overview }: { overview: BillingOverview }) {
         <DescriptionList items={usageFacts(overview)} />
       </Section>
     </div>
-  );
-}
-
-/** What Dodo Payments last told Admissions OS about the card subscription. */
-export function DodoFacts({ dodo }: { dodo: NonNullable<BillingOverview['dodo']> }) {
-  return (
-    <DescriptionList
-      items={[
-        {
-          label: 'Card subscription',
-          value: dodo.status ? DODO_STATUS_LABELS[dodo.status] : 'Not started',
-        },
-        {
-          label: 'Next card payment',
-          value: dodo.nextBillingDate ? formatDate(dodo.nextBillingDate) : 'No payment scheduled',
-        },
-        { label: 'Last payment', value: dodo.lastPaymentStatus ?? 'None yet' },
-      ]}
-    />
   );
 }

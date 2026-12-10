@@ -168,7 +168,6 @@ export const AUDIT_RECORD_TYPE_LABELS: Record<string, string> = {
   platform_invoice: 'Invoice from Admissions OS',
   platform_payment: 'Payment to Admissions OS',
   platform_credit_note: 'Credit note from Admissions OS',
-  billing_event: 'Card payment update',
   message: 'WhatsApp message',
 };
 
@@ -260,10 +259,6 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'platform_invoice.issue': 'Admissions OS issued an invoice',
   'platform_payment.record': 'Admissions OS recorded a payment',
   'platform_credit_note.issue': 'Admissions OS issued a credit note',
-  'billing.checkout_request': 'Asked for a card payment page',
-  'billing.checkout_ready': 'Card payment page ready',
-  'billing.dodo_event_applied': 'Card payment update applied',
-  'billing.dodo_event_ignored': 'Card payment update received, nothing changed',
   // Settings and data (area 11).
   'security_settings.update': 'Changed security settings',
   'organisation.export_request': 'Asked for a full export',

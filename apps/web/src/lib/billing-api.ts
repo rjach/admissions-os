@@ -1,5 +1,4 @@
 import {
-  BillingCheckoutSchema,
   BillingInvoiceDetailSchema,
   BillingInvoicePageSchema,
   BillingOverviewSchema,
@@ -11,12 +10,9 @@ import { segment, withQuery } from './query-string';
 
 /*
   Reads for the organisation's billing page (Release 1, area 11): its plan,
-  usage, plan changes, and Admissions OS's invoices to it. The one change,
-  asking for a card payment page, is in billing-actions.ts.
+  usage, plan changes, and Admissions OS's invoices to it. The page changes
+  nothing: we bill by hand.
 */
-
-/** How often a card payment page being prepared is asked about. */
-const CHECKOUT_POLL_MS = 2000;
 
 export const billingKeys = {
   all: () => ['billing'] as const,
@@ -24,7 +20,6 @@ export const billingKeys = {
   planChanges: () => [...billingKeys.all(), 'plan-changes'] as const,
   invoices: () => [...billingKeys.all(), 'invoices'] as const,
   invoice: (invoiceId: string) => [...billingKeys.invoices(), invoiceId] as const,
-  checkout: () => [...billingKeys.all(), 'checkout'] as const,
 };
 
 export const billingOverviewQueryOptions = queryOptions({
@@ -65,28 +60,4 @@ export function billingInvoiceQueryOptions(invoiceId: string) {
     queryFn: ({ signal }) =>
       apiRequest(`/billing/invoices/${segment(invoiceId)}`, BillingInvoiceDetailSchema, { signal }),
   });
-}
-
-/**
- * Where the card payment page stands. Asked again every two seconds while it
- * is being prepared, and not at all otherwise.
- */
-export const billingCheckoutQueryOptions = queryOptions({
-  queryKey: billingKeys.checkout(),
-  queryFn: ({ signal }) => apiRequest('/billing/checkout', BillingCheckoutSchema, { signal }),
-  refetchInterval: (query) => (query.state.data?.state === 'pending' ? CHECKOUT_POLL_MS : false),
-});
-
-/**
- * Whether an address from the API is one to send the person to. The API
- * offers only Dodo's hosted page over HTTPS; anything else is not followed.
- *
- * @param address - The checkout URL the API returned
- */
-export function isPaymentPageUrl(address: string): boolean {
-  try {
-    return new URL(address).protocol === 'https:';
-  } catch {
-    return false;
-  }
 }

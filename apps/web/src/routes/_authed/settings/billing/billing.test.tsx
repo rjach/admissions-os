@@ -1,5 +1,5 @@
-import { ORGANISATION_SUSPENDED_MESSAGE } from '@aos/shared';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { SUPPORT_CONTACT, SUPPORT_EMAIL_HREF, SUPPORT_PHONE_HREF } from '@aos/shared';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   apiError,
@@ -13,24 +13,17 @@ import { renderApp } from '@/test/render-app';
 import { illustrationIn, page } from '@/test/synthetic-records';
 import {
   BILLING_OVERVIEW,
-  DODO_OFF_OVERVIEW,
-  DODO_OVERVIEW,
   INVOICE_DETAIL,
   INVOICE_ID,
   INVOICE_SUMMARY,
   NO_PLAN_OVERVIEW,
   PLAN_CHANGE,
-  SYNTHETIC_CHECKOUT_URL,
 } from '@/test/synthetic-settings';
 
 const FIRST_RENDER_WAIT = { timeout: 3000 };
-/** Longer than the two-second poll of a payment page being prepared. */
-const POLL_WAIT = { timeout: 5000 };
 const OVERVIEW = 'GET /billing';
 const INVOICES = 'GET /billing/invoices';
 const PLAN_CHANGES = 'GET /billing/plan-changes';
-const CHECKOUT_GET = 'GET /billing/checkout';
-const CHECKOUT_POST = 'POST /billing/checkout';
 const DETAIL = `GET /billing/invoices/${INVOICE_ID}`;
 const FINANCE = sessionAs({ role: 'finance' });
 
@@ -71,7 +64,7 @@ describe('the billing page', () => {
     expect(api.callsTo(OVERVIEW)).toHaveLength(0);
   });
 
-  it('shows finance the plan, usage against it and the invoices, with no card payment', async () => {
+  it('shows finance the plan, usage against it and the invoices', async () => {
     fakeApi(routes({}, FINANCE));
     renderApp('/settings/billing');
     expect(
@@ -85,7 +78,36 @@ describe('the billing page', () => {
       `/settings/billing/invoices/${INVOICE_ID}`,
     );
     expect(within(invoices).getByText('Part paid')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Pay by card' })).not.toBeInTheDocument();
+  });
+
+  it('says to pay by bank transfer and to change plan through support, with links', async () => {
+    fakeApi(routes({}, FINANCE));
+    renderApp('/settings/billing');
+    const section = (
+      await screen.findByRole('heading', { name: 'How to pay' }, FIRST_RENDER_WAIT)
+    ).closest('section');
+    if (!section) throw new Error('the How to pay heading is in a section');
+    expect(
+      within(section).getByText(/Pay each invoice by bank transfer, in NPR/),
+    ).toBeInTheDocument();
+    expect(within(section).getByText(/To change your plan/)).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: SUPPORT_CONTACT.email })).toHaveAttribute(
+      'href',
+      SUPPORT_EMAIL_HREF,
+    );
+    expect(within(section).getByRole('link', { name: SUPPORT_CONTACT.phone })).toHaveAttribute(
+      'href',
+      SUPPORT_PHONE_HREF,
+    );
+    expect(screen.queryByRole('button', { name: /card/i })).not.toBeInTheDocument();
+  });
+
+  it('shows how to pay even before a plan is set up', async () => {
+    fakeApi(routes({ [OVERVIEW]: ok(NO_PLAN_OVERVIEW), [INVOICES]: page([]) }));
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByRole('heading', { name: 'How to pay' }, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
   });
 
   it('says each plan change was made by Admissions OS support', async () => {
@@ -214,41 +236,6 @@ describe('the billing page', () => {
     expect(screen.queryByText(/country pack/)).not.toBeInTheDocument();
   });
 
-  it('on the card rail shows price times branches with tax added by Dodo, and no VAT', async () => {
-    fakeApi(
-      routes({
-        [OVERVIEW]: ok(DODO_OVERVIEW),
-        [CHECKOUT_GET]: ok({ state: 'none', checkoutUrl: null }),
-      }),
-    );
-    renderApp('/settings/billing');
-    expect(
-      await screen.findByText(
-        'NPR 15,000.00 × 2 branches = NPR 30,000.00, tax added by Dodo',
-        {},
-        FIRST_RENDER_WAIT,
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/\+ VAT/)).not.toBeInTheDocument();
-  });
-
-  it('says no card payment is scheduled when Dodo has given no date, never Not set', async () => {
-    fakeApi(
-      routes({
-        [OVERVIEW]: ok({
-          ...DODO_OVERVIEW,
-          dodo: { status: 'pending', nextBillingDate: null, lastPaymentStatus: null },
-        }),
-        [CHECKOUT_GET]: ok({ state: 'none', checkoutUrl: null }),
-      }),
-    );
-    renderApp('/settings/billing');
-    expect(
-      await screen.findByText('No payment scheduled', {}, FIRST_RENDER_WAIT),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Not set')).not.toBeInTheDocument();
-  });
-
   it('says there are no invoices yet, with a picture', async () => {
     fakeApi(routes({ [INVOICES]: page([]) }));
     renderApp('/settings/billing');
@@ -269,87 +256,6 @@ describe('the billing page', () => {
       FIRST_RENDER_WAIT,
     );
     expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
-  });
-
-  it('asks for a card payment page, waits while it is prepared, then offers it in a new tab', async () => {
-    const api = fakeApi(
-      routes({
-        [OVERVIEW]: ok(DODO_OVERVIEW),
-        [CHECKOUT_GET]: ok({ state: 'none', checkoutUrl: null }),
-        [CHECKOUT_POST]: ok({ state: 'pending', checkoutUrl: null, subscriptionId: 'sub-1' }),
-      }),
-    );
-    renderApp('/settings/billing');
-    fireEvent.click(await screen.findByRole('button', { name: 'Pay by card' }, FIRST_RENDER_WAIT));
-    expect(await screen.findByText(/Preparing the payment page on Dodo/)).toBeInTheDocument();
-    expect(api.callsTo(CHECKOUT_POST)[0]?.body).toEqual({});
-    api.answer(CHECKOUT_GET, ok({ state: 'ready', checkoutUrl: SYNTHETIC_CHECKOUT_URL }));
-    const link = await screen.findByRole('link', { name: 'Open the payment page' }, POLL_WAIT);
-    expect(link).toHaveAttribute('href', SYNTHETIC_CHECKOUT_URL);
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  });
-
-  it('never offers a payment page that is not on HTTPS', async () => {
-    fakeApi(
-      routes({
-        [OVERVIEW]: ok(DODO_OVERVIEW),
-        [CHECKOUT_GET]: ok({ state: 'ready', checkoutUrl: 'javascript:alert(1)' }),
-      }),
-    );
-    renderApp('/settings/billing');
-    expect(
-      await screen.findByText(/payment page address was not as expected/, {}, FIRST_RENDER_WAIT),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Open the payment page' })).not.toBeInTheDocument();
-  });
-
-  it('says card payment is not switched on yet, with a picture, without asking for a page', async () => {
-    const api = fakeApi(routes({ [OVERVIEW]: ok(DODO_OFF_OVERVIEW) }));
-    renderApp('/settings/billing');
-    const heading = await screen.findByRole(
-      'heading',
-      { name: 'Card payment is not available yet' },
-      FIRST_RENDER_WAIT,
-    );
-    expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Pay by card' })).not.toBeInTheDocument();
-    expect(api.callsTo(CHECKOUT_GET)).toHaveLength(0);
-  });
-
-  it('still says so when card payment is switched off after the page loaded', async () => {
-    fakeApi(routes({ [OVERVIEW]: ok(DODO_OVERVIEW), [CHECKOUT_GET]: apiError('unavailable') }));
-    renderApp('/settings/billing');
-    expect(
-      await screen.findByRole(
-        'heading',
-        { name: 'Card payment is not available yet' },
-        FIRST_RENDER_WAIT,
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('gives the suspension sentence when a request for a payment page is refused for it', async () => {
-    fakeApi(
-      routes({
-        [OVERVIEW]: ok(DODO_OVERVIEW),
-        [CHECKOUT_GET]: ok({ state: 'none', checkoutUrl: null }),
-        [CHECKOUT_POST]: apiError('organisation_suspended'),
-      }),
-    );
-    renderApp('/settings/billing');
-    fireEvent.click(await screen.findByRole('button', { name: 'Pay by card' }, FIRST_RENDER_WAIT));
-    expect(await screen.findByRole('alert')).toHaveTextContent(ORGANISATION_SUSPENDED_MESSAGE);
-    expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
-  });
-
-  it('never asks for the payment page in a support session', async () => {
-    const support = sessionAs({ support: { accessEndsAt: '2026-12-10T12:00:00.000Z' } });
-    const api = fakeApi(routes({ [OVERVIEW]: ok(DODO_OVERVIEW) }, support));
-    renderApp('/settings/billing');
-    await screen.findByText('Synthetic Standard', {}, FIRST_RENDER_WAIT);
-    expect(screen.queryByRole('button', { name: 'Pay by card' })).not.toBeInTheDocument();
-    expect(api.callsTo(CHECKOUT_GET)).toHaveLength(0);
   });
 });
 
