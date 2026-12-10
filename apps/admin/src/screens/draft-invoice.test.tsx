@@ -47,6 +47,14 @@ describe('draft invoice screen', () => {
     ).toBeInTheDocument();
   });
 
+  it('names the plan on the plan line by its display name', async () => {
+    renderApp(path, api);
+    await loaded();
+    const hint = screen.getByText(/at its per-branch price/);
+    expect(hint).toHaveTextContent(/^Synthetic Office at its per-branch price/);
+    expect(hint).not.toHaveTextContent('np-office-monthly');
+  });
+
   it('needs a reason and complete lines before sending', async () => {
     const { changes } = renderApp(path, api);
     await loaded();

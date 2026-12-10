@@ -45,6 +45,12 @@ describe('tenant detail screen', () => {
     expect(screen.getByRole('region', { name: 'Plan history' })).toHaveTextContent(
       'Signed pilot agreement',
     );
+    expect(screen.getByRole('region', { name: 'Plan history' })).toHaveTextContent(
+      'First plan Synthetic Office, from',
+    );
+    expect(screen.getByRole('region', { name: 'Plan history' })).not.toHaveTextContent(
+      'np-office-monthly',
+    );
     expect(
       within(screen.getByRole('region', { name: 'Feature flags for this tenant' })).getByText(
         'No tenant flags. Global flags apply.',

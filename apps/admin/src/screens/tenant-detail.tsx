@@ -182,8 +182,9 @@ function TenantOverview({ tenant }: { tenant: TenantDetail }) {
                   <span className="font-medium">{label(change.kind)}</span>
                   <span className="text-muted-foreground">
                     {' '}
-                    {change.fromPlanCode ? `${change.fromPlanCode} to ` : ''}
-                    {change.toPlanCode}, from {formatDate(change.effectiveFrom)}
+                    {change.fromPlanCode ? `${change.fromPlanName ?? change.fromPlanCode} to ` : ''}
+                    {change.toPlanName ?? change.toPlanCode}, from{' '}
+                    {formatDate(change.effectiveFrom)}
                   </span>
                 </p>
                 <p className="text-foreground/90">“{change.reason}”</p>

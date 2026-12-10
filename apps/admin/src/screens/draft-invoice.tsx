@@ -223,7 +223,7 @@ function LineEditor({
   );
 }
 
-function DraftForm({ organisationId, planCode }: { organisationId: string; planCode: string }) {
+function DraftForm({ organisationId, planLabel }: { organisationId: string; planLabel: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const today = todayIso();
@@ -297,7 +297,7 @@ function DraftForm({ organisationId, planCode }: { organisationId: string; planC
                 Plan line
               </label>
               <p id="plan-line-hint" className="text-muted-foreground text-[13px]">
-                {`${planCode} at its per-branch price, or the custom price while it lasts, for each open branch.`}
+                {`${planLabel} at its per-branch price, or the custom price while it lasts, for each open branch.`}
               </p>
             </div>
             <Switch
@@ -418,7 +418,10 @@ export function DraftInvoiceScreen({ organisationId }: { organisationId: string 
         description={`A draft VAT invoice to ${name}, in NPR. It gets a number only when you issue it.`}
       />
       {subscription?.billingRail === 'npr' ? (
-        <DraftForm organisationId={organisationId} planCode={subscription.planCode} />
+        <DraftForm
+          organisationId={organisationId}
+          planLabel={subscription.planName ?? subscription.planCode}
+        />
       ) : (
         <NoRecordsState
           title="This tenant is not billed by NPR invoice"
