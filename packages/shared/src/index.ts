@@ -28,6 +28,7 @@ export * from './records';
 export * from './stage-machine';
 export * from './students';
 export * from './support-access';
+export * from './support-contact';
 export * from './tasks';
 export * from './templates';
 export * from './tools';
