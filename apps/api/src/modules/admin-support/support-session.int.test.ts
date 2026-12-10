@@ -332,6 +332,24 @@ describe('the one-time code', () => {
     expect(again.cookies).toEqual([]);
   });
 
+  it('is refused in a browser where a member is signed in, and still works after they sign out', async () => {
+    const tenant = await createTenant(app, clock, 'support-code-member');
+    const requestId = await askForAccess(tenant.orgId);
+    await decide(tenant, requestId, 'approve');
+    const { code } = (await openCode(tenant.orgId, requestId)).json<{ code: string }>();
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/api/auth/support-session',
+      headers: { ...FROM_WEB_APP, cookie: tenant.owner.cookie },
+      remoteAddress: syntheticAddress(),
+      payload: { code },
+    });
+    expect(refused.json()).toMatchObject({ error: { code: 'member_session_active' } });
+    expect(refused.cookies).toEqual([]);
+    expect((await get(app, '/auth/session', tenant.owner.cookie)).statusCode).toBe(200);
+    expect((await enterCode(code)).statusCode).toBe(200);
+  });
+
   it('stops working after two minutes', async () => {
     const localClock = new TestClock();
     const localApp = await buildAdminApp(db, localClock);

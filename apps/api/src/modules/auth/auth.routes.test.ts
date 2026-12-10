@@ -769,8 +769,35 @@ describe('POST /auth/support-session', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ next: 'app', accessEndsAt: ACCESS_ENDS_AT.toISOString() });
     expect(response.cookies[0]).toMatchObject({ name: SESSION_COOKIE_NAME, value: SESSION_TOKEN });
-    expect(fake.startSupportSession).toHaveBeenCalledWith('ABCD-EFGH-JKMN', expect.any(String));
+    // No cookie in this browser: nothing to protect.
+    expect(fake.startSupportSession).toHaveBeenCalledWith(
+      'ABCD-EFGH-JKMN',
+      expect.any(String),
+      undefined,
+    );
     expect(response.body).not.toContain(SESSION_TOKEN);
+  });
+
+  it('passes the browser’s session cookie on, so a signed-in member is not replaced', async () => {
+    const fake = setUp();
+    fake.startSupportSession.mockRejectedValue(
+      new AppError('member_session_active', 'Sign out of your own account first.'),
+    );
+    const app = await appWith(fake.routes, null, fake.db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/support-session',
+      headers: withSession,
+      payload: { code: 'ABCD-EFGH-JKMN' },
+    });
+    expect(fake.startSupportSession).toHaveBeenCalledWith(
+      'ABCD-EFGH-JKMN',
+      expect.any(String),
+      SESSION_TOKEN,
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: { code: 'member_session_active' } });
+    expect(response.cookies).toEqual([]);
   });
 
   it('refuses a malformed code without echoing it and without trying it', async () => {

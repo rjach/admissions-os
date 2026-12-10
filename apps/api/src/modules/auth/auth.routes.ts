@@ -105,7 +105,8 @@ export function authRoutes(dependencies: AuthDependencies): RegisteredRoute[] {
     output: SupportSessionStartedSchema,
     rateLimit: SUPPORT_CODE_RATE_LIMIT,
     handler: async ({ body, sessionCookie, requestId }) => {
-      const started = await startSupportSession(body.code, requestId);
+      // The browser's own cookie: a member signed in here is refused, never replaced.
+      const started = await startSupportSession(body.code, requestId, sessionCookie.read());
       sessionCookie.write(started.token, started.accessEndsAt);
       return { next: 'app' as const, accessEndsAt: started.accessEndsAt.toISOString() };
     },
