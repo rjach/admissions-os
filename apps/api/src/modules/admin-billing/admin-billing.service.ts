@@ -35,6 +35,33 @@ const SUBSCRIPTION_FIELDS = {
   pilotEndsAt: true,
 } as const;
 
+/**
+ * Each plan's display name for a subscription's plan codes, read in one query,
+ * so the admin portal shows "Office" beside `np-office-monthly` as the
+ * organisation's billing page does. A name is null when the plan record is missing.
+ *
+ * @param db - The admin client
+ * @param subscription - The current and pending plan codes
+ * @returns The two names
+ */
+export async function planNamesOf(
+  db: Pick<AdminTransaction, 'plan'>,
+  subscription: { planCode: string; pendingPlanCode: string | null },
+): Promise<{ planName: string | null; pendingPlanName: string | null }> {
+  const codes = [subscription.planCode, subscription.pendingPlanCode].filter(
+    (code): code is string => code !== null,
+  );
+  const plans = await db.plan.findMany({
+    where: { code: { in: codes } },
+    select: { code: true, name: true },
+  });
+  const nameOf = (code: string | null) => plans.find((plan) => plan.code === code)?.name ?? null;
+  return {
+    planName: nameOf(subscription.planCode),
+    pendingPlanName: nameOf(subscription.pendingPlanCode),
+  };
+}
+
 /** @returns every plan, active first, then by code */
 export async function listPlans(db: AdminTransaction): Promise<{ items: Plan[] }> {
   const items = await db.plan.findMany({

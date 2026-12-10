@@ -3,9 +3,9 @@ import {
   BILLING_RAILS,
   PLAN_CHANGE_EFFECTS,
   PLAN_CHANGE_KINDS,
+  NamedSubscriptionSchema,
   PLAN_INTERVALS,
   ReasonSchema,
-  SubscriptionSchema,
 } from './admin';
 import { lineVatMinor } from './fees';
 import { ObjectIdSchema } from './ids';
@@ -503,7 +503,7 @@ export const DodoMirrorSchema = z.object({
 
 export const AdminTenantBillingSchema = z.object({
   organisationId: z.string(),
-  subscription: z.nullable(SubscriptionSchema),
+  subscription: z.nullable(NamedSubscriptionSchema),
   /** Null unless the organisation pays through Dodo and Dodo has told us something. */
   dodo: z.nullable(DodoMirrorSchema),
   /** The plan or price Dodo bills differs from ours (docs/12, "Manual plan changes"). */
@@ -524,16 +524,8 @@ export const BillingPlanSchema = z.object({
   includedFilesPerMonth: z.nullable(z.number()),
 });
 
-/**
- * The subscription as the organisation sees it: the plan codes with each
- * plan's display name beside them. A name is null only when the plan record
- * is missing; the page then shows the code.
- */
-export const BillingSubscriptionSchema = z.object({
-  ...SubscriptionSchema.shape,
-  planName: z.nullable(z.string()),
-  pendingPlanName: z.nullable(z.string()),
-});
+/** The subscription as the organisation sees it: the same shape the admin portal reads. */
+export const BillingSubscriptionSchema = NamedSubscriptionSchema;
 
 export const BillingOverviewSchema = z.object({
   /** The plan in force today; null when the organisation has no subscription. */

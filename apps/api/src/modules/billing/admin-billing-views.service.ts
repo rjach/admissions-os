@@ -8,7 +8,7 @@ import type {
 } from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { notFound } from '../../platform/errors';
-import { planInForce, RAIL_CURRENCY } from '../admin-billing';
+import { planInForce, planNamesOf, RAIL_CURRENCY } from '../admin-billing';
 import {
   CREDIT_NOTE_VIEW_FIELDS,
   INVOICE_DETAIL_FIELDS,
@@ -241,9 +241,11 @@ export async function describeTenantBilling(
       : (plan?.priceMinorUnits ?? null),
   });
   const showDodo = subscription.billingRail === 'dodo';
+  const names = await planNamesOf(db, subscription);
   return {
     organisationId,
     subscription: {
+      ...names,
       planCode: subscription.planCode,
       status: subscription.status,
       billingRail: subscription.billingRail,

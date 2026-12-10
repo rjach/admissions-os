@@ -473,6 +473,11 @@ describe('the Dodo rail', () => {
       `/admin/tenants/${tenant.organisationId}/billing`,
       finance.cookie,
     );
+    // The same display name the organisation's billing page shows, beside the code.
+    const tenantPlanName = overview.json<{ subscription: { planName: string | null } }>()
+      .subscription.planName;
+    expect(tenantPlanName).toEqual(expect.any(String));
+    expect(adminView.json()).toMatchObject({ subscription: { planName: tenantPlanName } });
     // The draft plan has no Dodo product yet, so the mirror cannot match it.
     expect(adminView.json()).toMatchObject({
       dodo: { subscriptionId: 'sub_synthetic_int_000', status: 'active' },

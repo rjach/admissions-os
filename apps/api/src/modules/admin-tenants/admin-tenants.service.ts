@@ -16,6 +16,7 @@ import {
   dateOnly,
   firstBillingDate,
   planInForce,
+  planNamesOf,
   RAIL_CURRENCY,
   requirePlanForRail,
 } from '../admin-billing';
@@ -248,6 +249,7 @@ export async function describeTenant(
     subscription: subscription
       ? {
           ...subscription,
+          ...(await planNamesOf(db, subscription)),
           currency: RAIL_CURRENCY[subscription.billingRail],
           effectiveFrom: subscription.effectiveFrom.toISOString(),
           nextBillingDate: subscription.nextBillingDate.toISOString(),

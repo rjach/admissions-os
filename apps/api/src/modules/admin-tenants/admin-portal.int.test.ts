@@ -421,7 +421,12 @@ describe('plan and price changes', () => {
     expect(changed.statusCode).toBe(200);
     const detail = await adminGet(`/admin/tenants/${tenant.organisationId}`, owner.cookie);
     expect(detail.json()).toMatchObject({
-      subscription: { planCode: 'np-office-monthly', pendingPlanCode: 'np-growth-monthly' },
+      subscription: {
+        planCode: 'np-office-monthly',
+        planName: expect.any(String) as unknown,
+        pendingPlanCode: 'np-growth-monthly',
+        pendingPlanName: expect.any(String) as unknown,
+      },
     });
   });
 

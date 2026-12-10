@@ -149,6 +149,17 @@ export const SubscriptionSchema = z.object({
   pilotEndsAt: z.nullable(z.string()),
 });
 
+/**
+ * The subscription with each plan's display name beside its code, for the
+ * admin portal and the organisation's billing page alike. A name is null only
+ * when the plan record is missing; the screen then shows the code.
+ */
+export const NamedSubscriptionSchema = z.object({
+  ...SubscriptionSchema.shape,
+  planName: z.nullable(z.string()),
+  pendingPlanName: z.nullable(z.string()),
+});
+
 export const PlanChangeSchema = z.object({
   id: z.string(),
   kind: z.enum(PLAN_CHANGE_KINDS),
@@ -245,7 +256,7 @@ export const TenantDetailSchema = z.object({
   ),
   branches: z.array(z.object({ id: z.string(), name: z.string() })),
   activeMemberCount: z.number(),
-  subscription: z.nullable(SubscriptionSchema),
+  subscription: z.nullable(NamedSubscriptionSchema),
   planChanges: z.array(PlanChangeSchema),
   flags: z.array(FeatureFlagSchema),
   adminActions: z.array(AdminAuditEventSchema),
