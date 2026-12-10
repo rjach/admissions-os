@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PRIMARY_NAV, SITE_NAME } from '@/content/site';
 import { Brand } from './brand-mark';
 import { NavLink } from './nav-link';
+import { ThemeSwitch } from './theme-switch';
 
 export function SiteHeader() {
   return (
@@ -19,6 +20,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="header-actions">
+          <ThemeSwitch />
           <Link href="/demo" className="btn btn-primary btn-sm">
             Book a demo
           </Link>

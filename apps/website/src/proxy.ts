@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { websiteEnv } from '@/config/env';
+import { NONCE_HEADER } from '@/lib/nonce-header';
 
 const NONCE_BYTES = 16;
 
@@ -39,13 +40,16 @@ function freshNonce(): string {
 
 export function proxy(request: NextRequest) {
   const env = websiteEnv();
-  const policy = contentSecurityPolicy(freshNonce(), {
+  const nonce = freshNonce();
+  const policy = contentSecurityPolicy(nonce, {
     isDevelopment: env.isDevelopment,
     isHttps: env.siteUrl.startsWith('https://'),
   });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('Content-Security-Policy', policy);
+  // The layout writes one script of its own (the saved theme) and needs the nonce to mark it.
+  requestHeaders.set(NONCE_HEADER, nonce);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', policy);
   return response;

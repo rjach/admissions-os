@@ -95,6 +95,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
         heading: 'This website',
         items: [
           'It sets no cookies and loads no analytics, advertising or third-party scripts.',
+          'If you switch between the light and dark theme, your browser remembers the choice. It is not sent to us.',
           'Fonts and images are served from this site.',
           'Tools on this site run in your browser. What you type into a tool is not sent to us.',
           'If you ask for a demo, we receive the details you enter by email. The website does not store them in a database.',
