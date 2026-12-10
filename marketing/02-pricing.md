@@ -29,7 +29,9 @@ NPR pricing was accepted by the founder on 5 December 2026. Plans and custom pri
 - Extra WhatsApp numbers: NPR 2,000 each.
 - WhatsApp message charges are paid by the consultancy to Meta directly.
 
-### International (USD per branch per month, through Dodo Payments)
+### International (USD per branch per month)
+
+Not billable today. Card payment through Dodo Payments was dropped by the founder on 10 December 2026: we bill only by NPR invoice, by hand. Customers outside Nepal are also outside the first corridor. Kept as a proposal.
 
 | Plan | Price |
 |---|---|
@@ -73,7 +75,6 @@ Use the owner's own numbers, never ours:
 | Item | Estimate | Status |
 |---|---|---|
 | AI cost per complete file | Unknown; target under NPR 100 | Measure on 20 synthetic files |
-| Dodo fee on an international subscription | About 6% plus USD 0.40; payouts by SWIFT cost USD 25 | From Dodo's pricing page |
 | Local payment collection | Bank transfer; manual matching at first | Founder time |
 | Support and onboarding | One visit and weekly check-ins for partners | Founder time |
 | Hosting and storage per tenant | Small | Measure |

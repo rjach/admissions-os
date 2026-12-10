@@ -9,7 +9,7 @@ Desk research for Admissions OS, done 5 December 2026. Scope: Nepal (source mark
 | `nepal-regulation.md` | What a Nepali consultancy is legally required to do, and what students need (NOC, bank rules) |
 | `australia-regulation.md` | Subclass 500 rules, agent law (ESOS, National Code), who may give visa advice, privacy law |
 | `market-and-competitors.md` | Market size, what is happening in the corridor right now, who else sells software here |
-| `integrations-research.md` | WhatsApp, Dodo Payments, storage, AI, university portals: what is allowed and what it costs |
+| `integrations-research.md` | WhatsApp, Dodo Payments (dropped 10 December 2026), storage, AI, university portals: what is allowed and what it costs |
 | `sources.md` | Every URL used, grouped by topic |
 | `field-validation/interview-guide.md` | Questions to put to real consultancy owners, counsellors and students |
 

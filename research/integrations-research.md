@@ -44,6 +44,8 @@ Product position:
 
 ## 2. Dodo Payments
 
+> **Dropped, 10 December 2026.** The founder decided not to approach Dodo: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Consultancies are billed by hand, by NPR invoice and bank transfer, from the admin portal. The research below is kept as it was found; it no longer describes the product.
+
 ### Facts `[H]` (I3)
 
 - Merchant of record. Handles VAT, GST and sales tax.
