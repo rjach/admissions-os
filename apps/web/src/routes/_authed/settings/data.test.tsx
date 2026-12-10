@@ -357,6 +357,36 @@ describe('the deletion request', () => {
     expect(api.callsTo(DELETION)).toHaveLength(0);
   });
 
+  it('records the request when Enter is pressed in the name', async () => {
+    const api = fakeApi(routes({ [DELETION]: CHANGED(DELETION_REQUEST_ID) }));
+    renderApp('/settings/data');
+    const dialog = await openDeletion();
+    const name = dialog.getByLabelText('Type the organisation’s name to confirm');
+    fireEvent.change(name, { target: { value: 'Synthetic Consultancy' } });
+    // Enter in a form's only text field submits it; jsdom does not, so submit as Enter would.
+    const form = name.closest('form');
+    expect(form).not.toBeNull();
+    if (form) fireEvent.submit(form);
+    await waitFor(() =>
+      expect(api.callsTo(DELETION)[0]?.body).toEqual({
+        confirmOrganisationName: 'Synthetic Consultancy',
+      }),
+    );
+    expect(await screen.findByText('Deletion request recorded')).toBeInTheDocument();
+  });
+
+  it('clears the mismatch message as the name is corrected', async () => {
+    fakeApi(routes());
+    renderApp('/settings/data');
+    const dialog = await openDeletion();
+    const name = dialog.getByLabelText('Type the organisation’s name to confirm');
+    fireEvent.change(name, { target: { value: 'Another Consultancy' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Record the request' }));
+    expect(await dialog.findByText(/Type Synthetic Consultancy exactly/)).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: 'Synthetic' } });
+    expect(dialog.queryByText(/Type Synthetic Consultancy exactly/)).not.toBeInTheDocument();
+  });
+
   it('records the request with the typed name', async () => {
     const api = fakeApi(routes({ [DELETION]: CHANGED(DELETION_REQUEST_ID) }));
     renderApp('/settings/data');
