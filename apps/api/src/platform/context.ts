@@ -7,6 +7,11 @@ export interface Actor {
   orgId: string;
   role: Role;
   branchIds: readonly string[];
+  /**
+   * `support`: Admissions OS support in a support session, read only, with
+   * `userId` PLATFORM_SUPPORT_ACTOR_ID. Absent or `member`: a member of staff.
+   */
+  kind?: 'member' | 'support';
 }
 
 /**

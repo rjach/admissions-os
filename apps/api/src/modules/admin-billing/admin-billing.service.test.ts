@@ -26,7 +26,6 @@ const pilot = {
   id: 's1',
   planCode: 'np-office-monthly',
   status: 'pilot',
-  billingRail: 'npr',
   nextBillingDate: dateOnly('2027-02-09'),
   pilotEndsAt: dateOnly('2027-02-09'),
 };
@@ -44,12 +43,12 @@ describe('changePlan', () => {
     ).rejects.toMatchObject({ code: 'conflict' });
   });
 
-  it('refuses a plan in the other rail currency', async () => {
+  it('refuses a plan not priced in NPR', async () => {
     const { db } = fakeDb(pilot, { ...growth, currency: 'USD' });
     await expect(
       changePlan(
         db,
-        { planCode: 'np-growth-monthly', effect: 'now', reason: 'Wrong rail' },
+        { planCode: 'np-growth-monthly', effect: 'now', reason: 'Wrong currency' },
         context,
       ),
     ).rejects.toMatchObject({ code: 'invalid_input' });

@@ -97,6 +97,8 @@ export function portalStaffRoutes(dependencies: PortalStaffDependencies): Regist
       method: 'POST',
       url: '/students/:studentId/portal/disable',
       action: 'portal.invite',
+      // Open while suspended: removing access is never blocked.
+      allowedWhileSuspended: true,
       input: { params: StudentParamsSchema },
       output: PortalAccountChangeResultSchema,
       audit: { action: 'portal.disable', resource: studentResource },
@@ -230,6 +232,8 @@ export function studentPortalRoutes(dependencies: StudentPortalDependencies): Re
     portalRoute({
       method: 'POST',
       url: '/portal/consent',
+      // Open while suspended: consent stays the student's to give, change or withdraw.
+      allowedWhileSuspended: true,
       input: { body: GiveConsentBodySchema },
       output: ConsentChangeResultSchema,
       audit: { action: 'consent.give', resource: studentResource },
@@ -238,6 +242,8 @@ export function studentPortalRoutes(dependencies: StudentPortalDependencies): Re
     portalRoute({
       method: 'POST',
       url: '/portal/consent/ai-reading',
+      // Open while suspended: consent stays the student's to give, change or withdraw.
+      allowedWhileSuspended: true,
       input: { body: ChangeAiReadingBodySchema },
       output: ConsentChangeResultSchema,
       audit: { action: 'consent.ai_change', resource: studentResource },
@@ -247,6 +253,8 @@ export function studentPortalRoutes(dependencies: StudentPortalDependencies): Re
     portalRoute({
       method: 'POST',
       url: '/portal/consent/withdraw',
+      // Open while suspended: consent stays the student's to give, change or withdraw.
+      allowedWhileSuspended: true,
       output: ConsentChangeResultSchema,
       audit: { action: 'consent.withdraw', resource: studentResource },
       handler: ({ db, student }) => withdrawPortalConsent(db, student, clock()),

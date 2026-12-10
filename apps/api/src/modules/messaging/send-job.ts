@@ -1,3 +1,4 @@
+import { TENANT_SUSPEND_AUDIT_ACTION } from '@aos/shared';
 import { recordAudit, systemAuditActor } from '../../platform/audit/audit';
 import {
   handleJob,
@@ -19,6 +20,14 @@ import { openAccessToken } from './whatsapp-token';
  * Meta takes no idempotency key, so a send is never repeated: a second attempt
  * (after a crash or a lost lease, when the first may have reached Meta) marks
  * the message `send_interrupted` instead, and the person sends again if needed.
+ *
+ * A send queued before its organisation was suspended is not sent after the
+ * restore (founder, 10 December 2026): the job parks while the organisation is
+ * suspended, and when it runs and finds a suspension recorded since the message
+ * was queued, it marks the message `held` for a person to send or cancel. The
+ * suspension is read from the organisation's own audit log, where the admin
+ * portal copies it. That copy can over-report (docs/12, "Accepted trade-offs"):
+ * then a send is held that could have gone, which a person releases.
  */
 
 type SendContext = JobContext<JobPayload<'messageId'>>;
@@ -38,6 +47,8 @@ interface QueuedMessage {
   templateName: string | null;
   templateLanguage: string | null;
   templateParameters: string[];
+  /** When the person pressed send, or released a held send. */
+  sentAt: Date;
 }
 
 async function loadQueued(context: SendContext): Promise<QueuedMessage | null> {
@@ -53,6 +64,7 @@ async function loadQueued(context: SendContext): Promise<QueuedMessage | null> {
       templateLanguage: true,
       templateParameters: true,
       deliveryState: true,
+      sentAt: true,
     },
   });
   if (message?.direction !== 'outbound') throw new JobError('message_missing', false);
@@ -104,6 +116,35 @@ async function sendAtMeta(
   }
 }
 
+/** Whether the organisation was suspended after the message was queued. */
+async function suspendedSinceQueued(context: SendContext, message: QueuedMessage) {
+  const suspension = await context.db.auditEvent.findFirst({
+    where: { action: TENANT_SUSPEND_AUDIT_ACTION, occurredAt: { gte: message.sentAt } },
+    select: { id: true },
+  });
+  return suspension !== null;
+}
+
+async function hold(context: SendContext, messageId: string) {
+  await context.db.$transaction(async (transaction) => {
+    await transaction.message.updateMany({
+      where: { id: messageId, deliveryState: 'queued' },
+      data: { deliveryState: 'held', deliveryUpdatedAt: context.now() },
+    });
+    await recordAudit(
+      transaction,
+      systemAuditActor(context.job.orgId, context.enqueuedByUserId),
+      context.requestId,
+      { action: 'whatsapp_message.held', resourceType: 'message', resourceId: messageId },
+    );
+    await context.completeIn(transaction);
+  });
+  context.logger.info(
+    { jobId: context.job.id, orgId: context.job.orgId, messageId, code: 'held' },
+    'whatsapp send held after a suspension',
+  );
+}
+
 async function record(context: SendContext, messageId: string, outcome: SendOutcome) {
   const now = context.now();
   await context.db.$transaction(async (transaction) => {
@@ -153,6 +194,10 @@ export function whatsAppSendJob(dependencies: { setup: WhatsAppSetup }): Registe
     if (!message) {
       // Recorded by an earlier run.
       await context.db.$transaction((transaction) => context.completeIn(transaction));
+      return;
+    }
+    if (context.job.attempt === 1 && (await suspendedSinceQueued(context, message))) {
+      await hold(context, message.id);
       return;
     }
     const outcome =

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { currentContext, type Actor, type StudentActor } from '../context';
+import type { StaffSessionActor } from '../auth/session';
+import { currentContext, type StudentActor } from '../context';
 import type { Database } from '../db/database';
 import { createLogger } from '../logger';
 import type { PortalSessionResolver } from '../portal-auth/portal-session';
@@ -22,15 +23,18 @@ const STUDENT: StudentActor = {
   studentId: STUDENT_ID,
   orgId: ORG_A,
 };
-const STAFF: Actor = {
+const STAFF: StaffSessionActor = {
+  kind: 'member',
   userId: 'cccccccccccccccccccccccc',
   orgId: ORG_A,
   role: 'owner',
   branchIds: [],
+  organisationStatus: 'active',
 };
 
-function fakeDatabase() {
+function fakeDatabase(organisationStatus: 'active' | 'suspended' = 'active') {
   const auditCreate = vi.fn().mockResolvedValue({});
+  const findOrganisation = vi.fn().mockResolvedValue({ status: organisationStatus });
   const transaction = { auditEvent: { create: auditCreate } };
   const tenant = {
     ...transaction,
@@ -39,17 +43,17 @@ function fakeDatabase() {
   const db = {
     tenant,
     global: {},
-    directory: {},
+    directory: { organisation: { findUnique: findOrganisation } },
     ping: vi.fn(),
     disconnect: vi.fn(),
   } as unknown as Database;
-  return { db, auditCreate, runTransaction: tenant.$transaction };
+  return { db, auditCreate, findOrganisation, runTransaction: tenant.$transaction };
 }
 
 /** The real app with a fixed staff actor and a fixed portal student (or nobody for either). */
 async function appWith(
   routes: (portal: ReturnType<typeof createPortalRoutes>) => RegisteredRoute[],
-  who: { staff?: Actor | null; student?: StudentActor | null },
+  who: { staff?: StaffSessionActor | null; student?: StudentActor | null },
   db: Database = fakeDatabase().db,
 ) {
   const resolvePortalSession: PortalSessionResolver = () => Promise.resolve(who.student ?? null);
@@ -88,6 +92,17 @@ const portalOnly = (portal: ReturnType<typeof createPortalRoutes>) => [
     input: { body: ConsentBody },
     output: z.object({ studentId: z.string() }),
     audit: { action: 'consent.give', resource: (out) => ({ type: 'student', id: out.studentId }) },
+    handler: ({ student }) => Promise.resolve({ studentId: student.studentId }),
+  }),
+  portal.portalRoute({
+    method: 'POST',
+    url: '/portal/privacy-test',
+    allowedWhileSuspended: true,
+    output: z.object({ studentId: z.string() }),
+    audit: {
+      action: 'data_request.create',
+      resource: (out) => ({ type: 'student', id: out.studentId }),
+    },
     handler: ({ student }) => Promise.resolve({ studentId: student.studentId }),
   }),
   portal.portalPublicRoute({
@@ -216,6 +231,60 @@ describe('portalRoute pipeline', () => {
     expect((await send()).statusCode).toBe(200);
     expect((await send()).statusCode).toBe(200);
     expect((await send()).json()).toMatchObject({ error: { code: 'rate_limited' } });
+  });
+});
+
+describe('a portal student whose organisation is suspended', () => {
+  const send = (app: Awaited<ReturnType<typeof appWith>>, url: string, payload?: unknown) =>
+    app.inject({ method: 'POST', url, headers: FROM_PORTAL, ...(payload ? { payload } : {}) });
+
+  it('refuses a change with organisation_suspended and runs nothing', async () => {
+    const { db, runTransaction, findOrganisation } = fakeDatabase('suspended');
+    const app = await appWith(portalOnly, { student: STUDENT }, db);
+    const response = await send(app, '/api/portal/consent-test', { aiReadingAccepted: true });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+    expect(runTransaction).not.toHaveBeenCalled();
+    expect(findOrganisation).toHaveBeenCalledWith({
+      where: { id: ORG_A },
+      select: { status: true },
+    });
+  });
+
+  it('refuses the change before reading its input', async () => {
+    const app = await appWith(portalOnly, { student: STUDENT }, fakeDatabase('suspended').db);
+    const response = await send(app, '/api/portal/consent-test', { aiReadingAccepted: 'no' });
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+  });
+
+  it('keeps reads open without looking up the organisation', async () => {
+    const { db, findOrganisation } = fakeDatabase('suspended');
+    const app = await appWith(portalOnly, { student: STUDENT }, db);
+    const response = await app.inject({ method: 'GET', url: '/api/portal/whoami' });
+    expect(response.statusCode).toBe(200);
+    expect(findOrganisation).not.toHaveBeenCalled();
+  });
+
+  it('runs a change marked as allowed while suspended, with its audit event', async () => {
+    const { db, auditCreate } = fakeDatabase('suspended');
+    const app = await appWith(portalOnly, { student: STUDENT }, db);
+    const response = await send(app, '/api/portal/privacy-test');
+    expect(response.statusCode).toBe(200);
+    expect(auditCreate).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a student of an active organisation unaffected', async () => {
+    const app = await appWith(portalOnly, { student: STUDENT }, fakeDatabase('active').db);
+    const response = await send(app, '/api/portal/consent-test', { aiReadingAccepted: true });
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('refuses a change when the organisation cannot be found', async () => {
+    const { db, findOrganisation } = fakeDatabase();
+    findOrganisation.mockResolvedValue(null);
+    const app = await appWith(portalOnly, { student: STUDENT }, db);
+    const response = await send(app, '/api/portal/consent-test', { aiReadingAccepted: true });
+    expect(response.statusCode).toBe(401);
   });
 });
 

@@ -1,3 +1,4 @@
+import type { OrganisationStatus } from '@aos/shared';
 import type { FastifyContextConfig } from 'fastify';
 import { parse, type $ZodType } from 'zod/v4/core';
 import { recordAudit, studentAuditActor } from '../audit/audit';
@@ -9,15 +10,22 @@ import {
   type PortalCookie,
   type PortalSessionResolver,
 } from '../portal-auth/portal-session';
-import { parseInput, type InputSchemas, type RegisteredRoute } from './route';
+import {
+  assertChangeAllowed,
+  assertSuspensionMarkOnChange,
+  parseInput,
+  type InputSchemas,
+  type RegisteredRoute,
+} from './route';
 
 /**
  * The student portal's request pipeline (founder's decision, area 8). The same
  * order as tenantRoute, with the portal session in place of the staff one:
  *
- *   authenticate the portal session -> validate input -> run inside the
- *   tenant context as the student (and a transaction, with the audit event,
- *   for changes) -> validate output
+ *   authenticate the portal session -> refuse a change when the student's
+ *   organisation is suspended -> validate input -> run inside the tenant
+ *   context as the student (and a transaction, with the audit event, for
+ *   changes) -> validate output
  *
  * There is no permission check: a student acts only on their own record, and
  * every handler is given the student's ID from the session, never from input.
@@ -88,6 +96,12 @@ interface PortalRouteDefinition<TBody, TQuery, TParams, TOutput> {
     action: string;
     resource: (output: TOutput) => { type: string; id: string };
   };
+  /**
+   * A change the student may still make while their organisation is
+   * suspended: consent, data requests, complaints, the portal language.
+   * Uploads, messages and the rest are refused. Reads are always open.
+   */
+  allowedWhileSuspended?: true;
   handler: (context: PortalHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
@@ -115,6 +129,24 @@ function assertPortalPath(method: string, url: string): void {
   }
 }
 
+/**
+ * The status of the student's organisation. A portal session whose
+ * organisation is gone acts as nobody.
+ *
+ * @throws AppError unauthenticated when the organisation does not exist
+ */
+async function organisationStatusOf(
+  directory: DirectoryDb,
+  orgId: string,
+): Promise<OrganisationStatus> {
+  const organisation = await directory.organisation.findUnique({
+    where: { id: orgId },
+    select: { status: true },
+  });
+  if (!organisation) throw new AppError('unauthenticated', 'Sign in to continue');
+  return organisation.status;
+}
+
 function portalConfig(rateLimit?: { max: number; timeWindow: string }): FastifyContextConfig {
   return { aosPipeline: PORTAL_PIPELINE, ...(rateLimit ? { rateLimit } : {}) };
 }
@@ -138,6 +170,11 @@ export function createPortalRoutes(pipeline: PortalPipelineDependencies) {
     TOutput = unknown,
   >(definition: PortalRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
     assertPortalPath(definition.method, definition.url);
+    assertSuspensionMarkOnChange(
+      definition.method,
+      definition.url,
+      definition.allowedWhileSuspended,
+    );
     const changesData = definition.method !== READ_METHOD;
     if (changesData && !definition.audit) {
       throw new Error(
@@ -153,6 +190,14 @@ export function createPortalRoutes(pipeline: PortalPipelineDependencies) {
         handler: async (request, reply) => {
           const student = await pipeline.resolvePortalSession(request);
           if (!student) throw new AppError('unauthenticated', 'Sign in to continue');
+          if (changesData && !definition.allowedWhileSuspended) {
+            // Looked up only for the changes it can refuse, so reads cost nothing extra.
+            const status = await organisationStatusOf(db.directory, student.orgId);
+            assertChangeAllowed(definition.method, status, undefined, {
+              portalAccountId: student.portalAccountId,
+              orgId: student.orgId,
+            });
+          }
           const input = parseInput(definition.input, request);
           const requestId = request.id;
           const shared = {

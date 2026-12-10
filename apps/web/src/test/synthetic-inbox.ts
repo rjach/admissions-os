@@ -22,6 +22,8 @@ export const ATTEMPT_ID = '00000000000000000000f401';
 export const CONVERSATIONS_PATH = '/inbox/conversations';
 export const CONVERSATION_PATH = `${CONVERSATIONS_PATH}/${CONVERSATION_ID}`;
 export const DEFAULT_LIST = `GET ${CONVERSATIONS_PATH}?view=all&status=open`;
+export const HELD_LIST = 'GET /inbox/held-messages';
+export const HELD_MESSAGE_ID = '00000000000000000000f601';
 
 export const CONVERSATION_ROW: ConversationListItem = {
   id: CONVERSATION_ID,

@@ -10,6 +10,10 @@ import {
   ChannelTemplatePageSchema,
   ChannelTemplatesQuerySchema,
   ConversationTemplatesSchema,
+  HeldMessageChangeResultSchema,
+  HeldMessageParamsSchema,
+  HeldMessageSchema,
+  HeldMessagesQuerySchema,
   CreateConversationNoteBodySchema,
   DocumentHandledBodySchema,
   InboxMessageSchema,
@@ -42,6 +46,7 @@ import {
   recordOptOut,
   setConversationStatus,
 } from './conversation-changes.service';
+import { cancelHeldMessage, listHeldMessages, sendHeldMessage } from './held-sends.service';
 import type { InboxViewer } from './inbox-scope';
 import {
   listConversationNotes,
@@ -75,6 +80,10 @@ const conversationResource = (result: { conversationId: string }) => ({
   id: result.conversationId,
 });
 const messageResource = (result: { id: string }) => ({ type: 'message', id: result.id });
+const heldMessageResource = (result: { messageId: string }) => ({
+  type: 'message',
+  id: result.messageId,
+});
 
 async function viewerOf(db: TenantTransaction, actor: Actor): Promise<InboxViewer> {
   return { actor, memberId: await findActorMemberId(db, actor) };
@@ -97,6 +106,9 @@ function readRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/inbox/conversations/search',
       action: 'inbox.read',
+      // Open while suspended, and to a support session: a read sent as a POST.
+      allowedWhileSuspended: true,
+      allowedForSupport: true,
       input: { body: ConversationSearchBodySchema },
       output: pageOf(ConversationListItemSchema),
       audit: {
@@ -141,11 +153,54 @@ function readRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: `${BASE}/read`,
       action: 'inbox.read',
+      // Open while suspended: marking a conversation read is part of reading.
+      allowedWhileSuspended: true,
       input: { params: ConversationParamsSchema },
       output: ConversationChangeResultSchema,
       audit: { action: 'conversation.mark_read', resource: conversationResource },
       handler: async ({ db, actor, params }) =>
         markConversationRead(db, await viewerOf(db, actor), params.conversationId),
+    }),
+  ];
+}
+
+/**
+ * Sends held after a suspension (founder, 10 December 2026): the people who may
+ * reply list them, and send or cancel each. Neither runs while suspended.
+ */
+function heldSendRoutes(clock: Clock): RegisteredRoute[] {
+  return [
+    tenantRoute({
+      method: 'GET',
+      url: '/inbox/held-messages',
+      action: 'inbox.reply',
+      input: { query: HeldMessagesQuerySchema },
+      output: pageOf(HeldMessageSchema),
+      handler: async ({ db, actor, query }) =>
+        listHeldMessages(db, await viewerOf(db, actor), query),
+    }),
+    tenantRoute({
+      method: 'POST',
+      url: '/inbox/held-messages/:messageId/send',
+      action: 'inbox.reply',
+      input: { params: HeldMessageParamsSchema },
+      output: HeldMessageChangeResultSchema,
+      audit: { action: 'whatsapp_message.send_held', resource: heldMessageResource },
+      handler: async ({ db, actor, params, requestId }) =>
+        sendHeldMessage(db, await viewerOf(db, actor), params.messageId, {
+          now: clock(),
+          requestId,
+        }),
+    }),
+    tenantRoute({
+      method: 'POST',
+      url: '/inbox/held-messages/:messageId/cancel',
+      action: 'inbox.reply',
+      input: { params: HeldMessageParamsSchema },
+      output: HeldMessageChangeResultSchema,
+      audit: { action: 'whatsapp_message.cancel_held', resource: heldMessageResource },
+      handler: async ({ db, actor, params }) =>
+        cancelHeldMessage(db, await viewerOf(db, actor), params.messageId, clock()),
     }),
   ];
 }
@@ -263,6 +318,8 @@ function changeRoutes(dependencies: InboxDependencies): RegisteredRoute[] {
       method: 'POST',
       url: `${BASE}/opt-out`,
       action: 'inbox.update',
+      // Open while suspended: recording that a contact asked to stop messages is never blocked.
+      allowedWhileSuspended: true,
       input: { params: ConversationParamsSchema },
       output: ConversationChangeResultSchema,
       audit: { action: 'conversation.opt_out', resource: conversationResource },
@@ -351,6 +408,7 @@ export function inboxRoutes(dependencies: InboxDependencies): RegisteredRoute[] 
   return [
     ...readRoutes(dependencies),
     ...sendRoutes(dependencies),
+    ...heldSendRoutes(dependencies.clock),
     ...changeRoutes(dependencies),
     ...suggestionRoutes(dependencies),
     ...templateSyncRoutes(dependencies),

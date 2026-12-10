@@ -3,6 +3,8 @@ import {
   JoinedOrganisationResultSchema,
   SignedInResultSchema,
   SignInResultSchema,
+  SupportCodeSchema,
+  SupportSessionStartedSchema,
   TwoFactorEnrolmentSchema,
   type AcceptInviteBody,
   type AcceptInviteResult,
@@ -63,5 +65,26 @@ export async function acceptInviteAsCurrentUser(token: string): Promise<void> {
   await apiRequest('/auth/accept-invite/current-user', JoinedOrganisationResultSchema, {
     method: 'POST',
     body: { token },
+  });
+}
+
+/**
+ * Reads a support handoff code as typed: upper case, with or without hyphens.
+ *
+ * @returns The code to send, or null when it is not in the code's format
+ */
+export function parseSupportCode(typed: string): string | null {
+  const parsed = SupportCodeSchema.safeParse(typed);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Turns Admissions OS support's one-time code into a read-only session in the
+ * organisation that approved it. The code travels in the body, never the address.
+ */
+export async function startSupportSession(code: string): Promise<void> {
+  await apiRequest('/auth/support-session', SupportSessionStartedSchema, {
+    method: 'POST',
+    body: { code },
   });
 }

@@ -20,6 +20,7 @@ import { ApiError } from '@/lib/api-client';
 import { portalKeys } from '@/lib/portal-api';
 import { recordPaperConsent } from '@/lib/portal-actions';
 import { studentKeys } from '@/lib/students-api';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Giver = (typeof CONSENT_GIVERS)[number];
 type Tick = 'service' | 'abroad' | 'ai';
@@ -62,7 +63,7 @@ function failureText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'The consent notice changed while you were recording. Check the version on the paper form and try again.';
   }
-  return 'Could not record the consent. Try again.';
+  return failureSentence(error, 'Could not record the consent. Try again.');
 }
 
 /**

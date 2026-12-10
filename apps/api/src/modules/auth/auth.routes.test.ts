@@ -8,8 +8,11 @@ import { createToken, hashToken } from '../../platform/auth/tokens';
 import { createTotpSecret, totpAt, totpStepAt } from '../../platform/auth/totp';
 import type { Actor } from '../../platform/context';
 import { appWith, auditedActions, fakeDatabase, FROM_WEB_APP } from '../../test/fake-app';
+import { supportSessionActor } from '../../test/session-actor';
+import { AppError } from '../../platform/errors';
 import { SYNTHETIC } from '../../test/synthetic';
 import { createStaffAuth } from '../../platform/auth/staff-auth';
+import { createSupportSessions } from '../../platform/auth/support-session';
 import { authRoutes } from './auth.routes';
 import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from '../../platform/auth/lockout';
 import { ENROLMENT_WINDOW_MS, PENDING_SESSION_LIFETIME_MS } from '../../platform/auth/session';
@@ -24,6 +27,8 @@ const NOW = new Date('2026-12-06T10:00:00Z');
 const UNKNOWN_PERSON = '000000000000000000000000';
 const PASSWORD = 'synthetic-password-000';
 const SESSION_TOKEN = 'synthetic-session-token';
+const SUPPORT_REQUEST = 'ffffffffffffffffffffffff';
+const STAFF = '111111111111111111111111';
 const encryptionKey = randomBytes(32);
 const totpSecret = createTotpSecret();
 
@@ -41,11 +46,12 @@ function setUp(options: { breached?: boolean } = {}) {
     encryptionKey,
     checkPasswordBreached,
   });
-  const routes = authRoutes({ auth });
+  const startSupportSession = vi.fn(createSupportSessions({ db: fake.db, clock: () => NOW }).start);
+  const routes = authRoutes({ auth, startSupportSession });
   answerUpdates(fake);
   fake.global.session.updateMany?.mockResolvedValue({ count: 1 });
   fake.tenant.membership.updateMany?.mockResolvedValue({ count: 1 });
-  return { ...fake, routes, checkPasswordBreached };
+  return { ...fake, routes, checkPasswordBreached, startSupportSession };
 }
 
 const isClaim = (data: Record<string, unknown>) =>
@@ -705,6 +711,124 @@ describe('POST /auth/sign-out', () => {
     ).inject({ method: 'POST', url: '/api/auth/sign-out', headers: FROM_WEB_APP });
     expect(response.json()).toEqual({ next: 'sign_in' });
   });
+
+  it('ends a support session and audits it as support, with our staff member only in the admin log', async () => {
+    const fake = setUp();
+    const adminAuditCreate = vi.fn().mockResolvedValue({ id: 'admin-audit-1' });
+    Object.assign(fake.db, { admin: { platformAuditEvent: { create: adminAuditCreate } } });
+    fake.global.session.findUnique?.mockResolvedValue(
+      storedSession({
+        twoFactorVerifiedAt: NOW,
+        supportAccessRequestId: SUPPORT_REQUEST,
+        platformStaffId: STAFF,
+      }),
+    );
+    const response = await (
+      await appWith(fake.routes, null, fake.db)
+    ).inject({ method: 'POST', url: '/api/auth/sign-out', headers: withSession });
+    expect(response.json()).toEqual({ next: 'sign_in' });
+    expect(fake.global.session.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: SESSION }, data: { revokedAt: NOW } }),
+    );
+    expect(auditedActions(fake.tenant)).toEqual(['support.session_sign_out']);
+    expect(JSON.stringify(fake.tenant.auditEvent.create?.mock.calls)).not.toContain(STAFF);
+    expect(adminAuditCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          staffId: STAFF,
+          action: 'support.session_sign_out',
+          targetId: ORG,
+        }) as unknown,
+      }),
+    );
+  });
+});
+
+describe('POST /auth/support-session', () => {
+  const ACCESS_ENDS_AT = new Date(NOW.getTime() + 60 * 60_000);
+
+  const start = async (
+    fake: ReturnType<typeof setUp>,
+    code: unknown,
+    app?: Awaited<ReturnType<typeof appWith>>,
+  ) =>
+    (app ?? (await appWith(fake.routes, null, fake.db))).inject({
+      method: 'POST',
+      url: '/api/auth/support-session',
+      headers: FROM_WEB_APP,
+      payload: { code } as Record<string, unknown>,
+    });
+
+  it('sets the session cookie until access ends and says when that is', async () => {
+    const fake = setUp();
+    fake.startSupportSession.mockResolvedValue({
+      token: SESSION_TOKEN,
+      accessEndsAt: ACCESS_ENDS_AT,
+    });
+    const response = await start(fake, 'abcd-efgh-jkmn');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ next: 'app', accessEndsAt: ACCESS_ENDS_AT.toISOString() });
+    expect(response.cookies[0]).toMatchObject({ name: SESSION_COOKIE_NAME, value: SESSION_TOKEN });
+    // No cookie in this browser: nothing to protect.
+    expect(fake.startSupportSession).toHaveBeenCalledWith(
+      'ABCD-EFGH-JKMN',
+      expect.any(String),
+      undefined,
+    );
+    expect(response.body).not.toContain(SESSION_TOKEN);
+  });
+
+  it('passes the browser’s session cookie on, so a signed-in member is not replaced', async () => {
+    const fake = setUp();
+    fake.startSupportSession.mockRejectedValue(
+      new AppError('member_session_active', 'Sign out of your own account first.'),
+    );
+    const app = await appWith(fake.routes, null, fake.db);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/support-session',
+      headers: withSession,
+      payload: { code: 'ABCD-EFGH-JKMN' },
+    });
+    expect(fake.startSupportSession).toHaveBeenCalledWith(
+      'ABCD-EFGH-JKMN',
+      expect.any(String),
+      SESSION_TOKEN,
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: { code: 'member_session_active' } });
+    expect(response.cookies).toEqual([]);
+  });
+
+  it('refuses a malformed code without echoing it and without trying it', async () => {
+    const fake = setUp();
+    const response = await start(fake, 'SYNTHETIC-0000');
+    expect(response.statusCode).toBe(400);
+    expect(response.body).not.toContain('SYNTHETIC-0000');
+    expect(fake.startSupportSession).not.toHaveBeenCalled();
+  });
+
+  it('answers a wrong code with unauthenticated and sets no cookie', async () => {
+    const fake = setUp();
+    fake.global.session.findFirst = vi.fn().mockResolvedValue(null);
+    const response = await start(fake, 'ABCD-EFGH-JKMN');
+    expect(response.statusCode).toBe(401);
+    expect(response.cookies).toEqual([]);
+  });
+
+  it('limits each address to five codes a minute', async () => {
+    const fake = setUp();
+    fake.startSupportSession.mockRejectedValue(
+      new AppError('unauthenticated', 'That code is not valid'),
+    );
+    const app = await appWith(fake.routes, null, fake.db);
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      statuses.push((await start(fake, 'ABCD-EFGH-JKMN', app)).statusCode);
+    }
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+    expect(fake.startSupportSession).toHaveBeenCalledTimes(5);
+  });
 });
 
 describe('POST /auth/accept-invite', () => {
@@ -1097,10 +1221,42 @@ describe('POST /auth/accept-invite/current-user', () => {
     expect(response.statusCode).toBe(400);
     expect(response.body).not.toContain(PASSWORD);
   });
+
+  it('refuses a support session: it is nobody’s account', async () => {
+    const fake = setUp();
+    signedIn(fake, { supportAccessRequestId: SUPPORT_REQUEST, platformStaffId: STAFF });
+    const response = await acceptSignedIn(fake);
+    expect(response.statusCode).toBe(401);
+    expect(fake.tenant.membership.updateMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('GET /auth/session', () => {
   const actor: Actor = { userId: USER, orgId: ORG, role: 'counsellor', branchIds: [] };
+
+  it('says a support session is Admissions OS support, for this organisation only, and when it ends', async () => {
+    const fake = setUp();
+    const accessEndsAt = new Date(NOW.getTime() + 60 * 60_000);
+    fake.global.organisation.findUnique?.mockResolvedValue({
+      id: ORG,
+      name: 'Synthetic A',
+      status: 'active',
+    });
+    const response = await (
+      await appWith(fake.routes, supportSessionActor(ORG, SUPPORT_REQUEST, accessEndsAt), fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      user: { id: '000000000000000000000000', name: 'Admissions OS support', email: '' },
+      organisation: { id: ORG, name: 'Synthetic A' },
+      organisationStatus: 'active',
+      role: 'owner',
+      organisations: [{ id: ORG, name: 'Synthetic A' }],
+      support: { accessEndsAt: accessEndsAt.toISOString() },
+    });
+    expect(fake.global.user.findUnique).not.toHaveBeenCalled();
+    expect(auditedActions(fake.tenant)).toEqual(['support.read']);
+  });
 
   it('refuses a request with no session', async () => {
     const fake = setUp();
@@ -1123,8 +1279,8 @@ describe('GET /auth/session', () => {
       ?.mockResolvedValueOnce(activeMembership)
       .mockResolvedValueOnce({ ...activeMembership, orgId: OTHER_ORG });
     fake.global.organisation.findMany?.mockResolvedValue([
-      { id: ORG, name: 'Synthetic A' },
-      { id: OTHER_ORG, name: 'Synthetic B' },
+      { id: ORG, name: 'Synthetic A', status: 'active' },
+      { id: OTHER_ORG, name: 'Synthetic B', status: 'suspended' },
     ]);
     const response = await (
       await appWith(fake.routes, actor, fake.db)
@@ -1132,12 +1288,89 @@ describe('GET /auth/session', () => {
     expect(response.json()).toEqual({
       user: { id: USER, name: SYNTHETIC.studentName, email: SYNTHETIC.email },
       organisation: { id: ORG, name: 'Synthetic A' },
+      organisationStatus: 'active',
       role: 'counsellor',
       organisations: [
         { id: ORG, name: 'Synthetic A' },
         { id: OTHER_ORG, name: 'Synthetic B' },
       ],
     });
+  });
+
+  function signedInMember(fake: ReturnType<typeof setUp>) {
+    fake.global.user.findUnique?.mockResolvedValue({
+      id: USER,
+      email: SYNTHETIC.email,
+      membershipOrgIds: [ORG],
+    });
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    fake.global.organisation.findMany?.mockResolvedValue([
+      { id: ORG, name: 'Synthetic A', status: 'active' },
+    ]);
+  }
+
+  it('tells the owner how many support requests wait for their decision', async () => {
+    const fake = setUp();
+    signedInMember(fake);
+    fake.tenant.supportAccessRequest.count?.mockResolvedValue(2);
+    const response = await (
+      await appWith(fake.routes, { ...actor, role: 'owner' }, fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.json()).toMatchObject({ role: 'owner', waitingSupportRequests: 2 });
+    // The tenant scope adds orgId on the real client; support-session.int.test.ts proves it.
+    expect(fake.tenant.supportAccessRequest.count).toHaveBeenCalledWith({
+      where: { status: 'requested' },
+    });
+  });
+
+  it.each(['counsellor', 'finance', 'branch_manager'] as const)(
+    'gives a %s no count and asks the database nothing for it',
+    async (role) => {
+      const fake = setUp();
+      signedInMember(fake);
+      const response = await (
+        await appWith(fake.routes, { ...actor, role }, fake.db)
+      ).inject({ method: 'GET', url: '/api/auth/session' });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).not.toHaveProperty('waitingSupportRequests');
+      expect(fake.tenant.supportAccessRequest.count).not.toHaveBeenCalled();
+    },
+  );
+
+  it('gives a support session, which reads as the owner, no count', async () => {
+    const fake = setUp();
+    fake.global.organisation.findUnique?.mockResolvedValue({
+      id: ORG,
+      name: 'Synthetic A',
+      status: 'active',
+    });
+    const accessEndsAt = new Date(NOW.getTime() + 60 * 60_000);
+    const response = await (
+      await appWith(fake.routes, supportSessionActor(ORG, SUPPORT_REQUEST, accessEndsAt), fake.db)
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.json()).not.toHaveProperty('waitingSupportRequests');
+    expect(fake.tenant.supportAccessRequest.count).not.toHaveBeenCalled();
+  });
+
+  it('says when the active organisation is suspended', async () => {
+    const fake = setUp();
+    fake.global.user.findUnique?.mockResolvedValue({
+      id: USER,
+      email: SYNTHETIC.email,
+      membershipOrgIds: [ORG],
+    });
+    fake.tenant.membership.findFirst?.mockResolvedValue(activeMembership);
+    fake.global.organisation.findMany?.mockResolvedValue([
+      { id: ORG, name: 'Synthetic A', status: 'suspended' },
+    ]);
+    const response = await (
+      await appWith(fake.routes, actor, fake.db, 'suspended')
+    ).inject({ method: 'GET', url: '/api/auth/session' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ organisationStatus: 'suspended' });
+    expect(fake.global.organisation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { id: true, name: true, status: true } }),
+    );
   });
 });
 
@@ -1174,6 +1407,22 @@ describe('POST /auth/switch-organisation', () => {
     const response = await switchTo(fake, { organisationId: OTHER_ORG });
     expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
     expect(fake.global.session.update).not.toHaveBeenCalled();
+  });
+
+  it('lets a member of a suspended organisation move to another one', async () => {
+    const fake = setUp();
+    fake.tenant.membership.findFirst?.mockResolvedValue({ ...activeMembership, orgId: OTHER_ORG });
+    fake.global.organisation.findUnique?.mockResolvedValue({ id: OTHER_ORG, name: 'Synthetic B' });
+    fake.global.session.findUnique?.mockResolvedValue(storedSession({ twoFactorVerifiedAt: NOW }));
+    const response = await (
+      await appWith(fake.routes, actor, fake.db, 'suspended')
+    ).inject({
+      method: 'POST',
+      url: '/api/auth/switch-organisation',
+      headers: withSession,
+      payload: { organisationId: OTHER_ORG },
+    });
+    expect(response.statusCode).toBe(200);
   });
 
   it('refuses an orgId field: the organisation is never taken from input', async () => {

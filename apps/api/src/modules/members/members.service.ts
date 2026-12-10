@@ -1,4 +1,6 @@
 import {
+  EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE,
+  isEmailDomainAllowed,
   ObjectIdSchema,
   type InviteMemberBody,
   type Member,
@@ -124,6 +126,21 @@ export interface Invitation {
 }
 
 /**
+ * Refuses an invite to an address outside the owner's allowed domains. An
+ * empty list, or no settings yet, allows every domain. Checked before anyone
+ * is created, so a refused invite leaves nothing behind.
+ *
+ * @throws AppError email_domain_not_allowed, never echoing the address
+ */
+async function assertEmailDomainAllowed(db: TenantTransaction, email: string): Promise<void> {
+  const profile = await db.organisationProfile.findFirst({
+    select: { allowedEmailDomains: true },
+  });
+  if (isEmailDomainAllowed(email, profile?.allowedEmailDomains ?? [])) return;
+  throw new AppError('email_domain_not_allowed', EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE);
+}
+
+/**
  * Invites a person to the organisation, or renews the invite of someone
  * invited or deactivated before. The secret is returned once, inside the
  * link, and only its hash is stored.
@@ -134,7 +151,8 @@ export interface Invitation {
  * @returns The membership ID and the invite link, with the token in the fragment
  *   so it never reaches a server log
  * @throws AppError conflict when the person is already an active member, or the invite
- *   was sent again too often in the resend window; not_found for a branch outside the organisation
+ *   was sent again too often in the resend window; not_found for a branch outside the organisation;
+ *   email_domain_not_allowed when the owner listed domains and the address is on none of them
  */
 export async function inviteMember(
   db: TenantTransaction,
@@ -144,6 +162,7 @@ export async function inviteMember(
   context: { now: Date; webOrigin: string },
 ): Promise<{ memberId: string; inviteUrl: string }> {
   await assertBranchesInOrganisation(db, invitation.branchIds);
+  await assertEmailDomainAllowed(db, invitation.email);
   const userId = await findOrCreateUser(directory, invitation.email, inviter.orgId);
   const existing = await db.membership.findFirst({
     where: { userId },

@@ -162,12 +162,14 @@ export function post(
   url: string,
   payload: Record<string, unknown> | undefined,
   cookie?: string,
+  remoteAddress?: string,
 ) {
   return app.inject({
     method: 'POST',
     url: `/api${url}`,
     headers: cookie ? { ...FROM_WEB_APP, cookie } : FROM_WEB_APP,
     ...(payload ? { payload } : {}),
+    ...(remoteAddress ? { remoteAddress } : {}),
   });
 }
 
@@ -192,21 +194,30 @@ export async function acceptAndEnrol(
   app: FastifyInstance,
   clock: TestClock,
   inviteUrl: string,
+  /** For a file that signs in many people: its own address keeps the per-address limit apart. */
+  remoteAddress?: string,
 ): Promise<SignedIn> {
-  const accepted = await post(app, '/auth/accept-invite', {
-    token: tokenFromInviteUrl(inviteUrl),
-    name: 'Synthetic Person',
-    password: SYNTHETIC_PASSWORD,
-  });
+  const accepted = await post(
+    app,
+    '/auth/accept-invite',
+    {
+      token: tokenFromInviteUrl(inviteUrl),
+      name: 'Synthetic Person',
+      password: SYNTHETIC_PASSWORD,
+    },
+    undefined,
+    remoteAddress,
+  );
   if (accepted.statusCode !== 200) throw new Error(`accept-invite: ${accepted.body}`);
   const pending = sessionCookieFrom(accepted);
-  const enrolment = await post(app, '/auth/two-factor/enrol', undefined, pending);
+  const enrolment = await post(app, '/auth/two-factor/enrol', undefined, pending, remoteAddress);
   const totpSecret = base32Decode(enrolment.json<{ secret: string }>().secret);
   const confirmed = await post(
     app,
     '/auth/two-factor/enrol/confirm',
     { code: totpAt(totpSecret, clock.now()) },
     pending,
+    remoteAddress,
   );
   return { cookie: sessionCookieFrom(confirmed), totpSecret };
 }

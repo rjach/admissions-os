@@ -17,13 +17,19 @@ export const MAX_DOWNLOAD_LINK_SECONDS = 300;
 const ORG_PREFIX = 'org';
 const QUARANTINE_FOLDER = 'quarantine';
 const DOCUMENTS_FOLDER = 'documents';
+/** The organisation's full exports, written by the export job. Deleted 7 days after they are ready. */
+const EXPORTS_FOLDER = 'exports';
 /** Organisation IDs are MongoDB ObjectIds, as Prisma returns them. */
 const ORG_ID_PATTERN = /^[0-9a-f]{24}$/;
 /** File IDs are UUIDs from `newQuarantineKey`; the pattern also refuses `.` and `..`. */
 const FILE_ID_PATTERN = /^[0-9A-Za-z][0-9A-Za-z-]*$/;
 
-/** Where a file sits: in quarantine until checked, in documents once released. */
-export type StorageFolder = typeof QUARANTINE_FOLDER | typeof DOCUMENTS_FOLDER;
+/**
+ * Where a file sits: in quarantine until checked, in documents once released,
+ * or in exports for an organisation's own full export.
+ */
+export type StorageFolder =
+  typeof QUARANTINE_FOLDER | typeof DOCUMENTS_FOLDER | typeof EXPORTS_FOLDER;
 
 export const STORED_FILE_KINDS = ['image', 'raw', 'video'] as const;
 /** How the store classified a file when it arrived. Every later call on the file needs it. */
@@ -91,6 +97,24 @@ export interface DocumentStorage {
    * succeeds. Released documents are deleted only by the retention service.
    */
   remove(file: ClassifiedFileRef): Promise<void>;
+  /**
+   * Stores an organisation's full export from a stream, under an
+   * `org/{orgId}/exports/{id}` key, readable only with a signature. Storing
+   * again under the same key replaces the file (a retried export job).
+   *
+   * @returns The stored size in bytes
+   */
+  storeExport(input: { orgId: string; storageKey: string; body: Readable }): Promise<{
+    bytes: number;
+  }>;
+  /**
+   * A link that downloads one export and stops working after `ttlSeconds`.
+   * Call only after the database has confirmed the export is ready and the
+   * caller may download it.
+   */
+  createExportDownloadUrl(input: { orgId: string; storageKey: string; ttlSeconds: number }): string;
+  /** Deletes an export file. Deleting one that is already gone succeeds. Only export keys. */
+  removeExport(file: StoredFileRef): Promise<void>;
 }
 
 export class StorageKeyError extends Error {
@@ -156,6 +180,20 @@ export function releasedKeyFor(storageKey: string, orgId: string): string {
   assertKeyInFolder(storageKey, orgId, QUARANTINE_FOLDER);
   const fileId = storageKey.split('/').at(-1) ?? '';
   return `${ORG_PREFIX}/${orgId}/${DOCUMENTS_FOLDER}/${fileId}`;
+}
+
+/**
+ * The key of an organisation's export file: `org/{orgId}/exports/{exportId}`,
+ * IDs only.
+ *
+ * @param orgId - The organisation
+ * @param exportId - The export request's ID
+ * @throws StorageKeyError when either is not an ID
+ */
+export function exportKeyFor(orgId: string, exportId: string): string {
+  const storageKey = `${ORG_PREFIX}/${orgId}/${EXPORTS_FOLDER}/${exportId}`;
+  assertKeyInFolder(storageKey, orgId, EXPORTS_FOLDER);
+  return storageKey;
 }
 
 /** @throws StorageKeyError when a link would live longer than the allowed maximum */

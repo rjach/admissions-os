@@ -4,10 +4,18 @@ import { adminAuthRoutes } from './modules/admin-auth';
 import { adminBillingRoutes } from './modules/admin-billing';
 import { adminFlagRoutes } from './modules/admin-flags';
 import { adminStaffRoutes } from './modules/admin-staff';
+import { adminSupportRoutes } from './modules/admin-support';
 import { adminTenantRoutes } from './modules/admin-tenants';
 import { applicationRoutes } from './modules/applications';
 import { auditRoutes } from './modules/audit';
 import { authRoutes } from './modules/auth';
+import {
+  adminInvoiceRoutes,
+  billingRoutes,
+  createPlanLookup,
+  createPlanNameLookup,
+  type PlatformInvoicing,
+} from './modules/billing';
 import { complianceRoutes } from './modules/compliance';
 import { agreementRoutes, documentRoutes } from './modules/documents';
 import { feeRoutes } from './modules/fees';
@@ -16,15 +24,21 @@ import { leadRoutes } from './modules/leads';
 import { messagingRoutes, type WhatsAppSetup } from './modules/messaging';
 import { inviteMember, memberRoutes } from './modules/members';
 import { organisationRoutes } from './modules/organisation';
+import {
+  adminOrganisationDataRequestRoutes,
+  organisationDataRoutes,
+} from './modules/organisation-data';
 import { portalStaffRoutes, studentPortalRoutes } from './modules/portal';
 import { providerRoutes } from './modules/providers';
 import { studentRoutes } from './modules/students';
+import { supportAccessRoutes } from './modules/support-access';
 import { taskRoutes } from './modules/tasks';
 import { templateRoutes } from './modules/templates';
 import { toolRoutes } from './modules/tools';
 import { visaRoutes } from './modules/visa';
 import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
+import { createSupportSessions, type SupportSessions } from './platform/auth/support-session';
 import { deriveFieldKey, type FieldKey } from './platform/field-encryption';
 import { healthRoute, readyRoute } from './platform/http/health';
 import { createPortalRoutes } from './platform/http/portal-route';
@@ -59,7 +73,18 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   portal?: StudentPortalSetup;
   /** WhatsApp (area 9). Absent: off, as in production without WHATSAPP_MODE. */
   whatsApp?: WhatsAppSetup;
+  /** Our billing (area 11). Absent: no seller details, so issuing is refused. */
+  billing?: BillingSetup;
 }
+
+export interface BillingSetup {
+  /** How our invoices are issued, from configuration. */
+  invoicing: PlatformInvoicing;
+}
+
+const BILLING_OFF: BillingSetup = {
+  invoicing: { approved: false, seller: null, bank: null, paymentDays: 0 },
+};
 
 export interface StudentPortalSetup {
   /** PORTAL_ORIGIN. Invite links point at it. Undefined: staff cannot invite students. */
@@ -93,6 +118,7 @@ function portalRoutes(
 function adminPortalRoutes(
   dependencies: RouteListDependencies,
   adminAccounts: AdminAccounts,
+  supportSessions: SupportSessions,
 ): RegisteredRoute[] {
   return [
     ...adminAuthRoutes({ adminAccounts }),
@@ -106,7 +132,18 @@ function adminPortalRoutes(
       }),
     }),
     ...adminBillingRoutes({ clock: dependencies.clock }),
+    ...adminInvoiceRoutes({
+      clock: dependencies.clock,
+      packs: dependencies.packs,
+      invoicing: (dependencies.billing ?? BILLING_OFF).invoicing,
+    }),
     ...adminFlagRoutes(),
+    ...adminSupportRoutes({
+      clock: dependencies.clock,
+      supportSessions,
+      webOrigin: dependencies.webOrigin,
+    }),
+    ...adminOrganisationDataRequestRoutes({ clock: dependencies.clock }),
     ...adminAuditRoutes(),
   ];
 }
@@ -122,19 +159,31 @@ function adminPortalRoutes(
  */
 export function createRoutes(dependencies: RouteListDependencies): readonly RegisteredRoute[] {
   const auth = createStaffAuth(dependencies);
+  const supportSessions = createSupportSessions(dependencies);
   const { adminAccounts, clock } = dependencies;
   const fieldKey = deriveFieldKey(dependencies.encryptionKey);
+  // Plans are global: the module gets lookups, never the global client.
+  const plans = {
+    findPlan: createPlanLookup(dependencies.db.global),
+    planNames: createPlanNameLookup(dependencies.db.global),
+  };
   return [
     healthRoute,
     readyRoute(() => dependencies.db.ping()),
-    ...authRoutes({ auth }),
+    ...authRoutes({ auth, startSupportSession: supportSessions.start }),
     ...memberRoutes({
       clock: dependencies.clock,
       webOrigin: dependencies.webOrigin,
       revokeMemberSessions: auth.revokeMemberSessions,
     }),
     ...auditRoutes(),
+    ...supportAccessRoutes({ clock, revokeSupportSessions: supportSessions.revokeForRequest }),
     ...organisationRoutes({ clock }),
+    ...organisationDataRoutes({
+      clock,
+      storage: dependencies.storage,
+      alerts: dependencies.logger,
+    }),
     ...leadRoutes({ clock, fieldKey }),
     ...studentRoutes({ fieldKey }),
     ...taskRoutes({ clock }),
@@ -164,7 +213,8 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       portalOrigin: dependencies.portal?.origin,
       ai: dependencies.ai,
     }),
+    ...billingRoutes({ clock, plans, packs: dependencies.packs }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
-    ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts) : []),
+    ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),
   ];
 }

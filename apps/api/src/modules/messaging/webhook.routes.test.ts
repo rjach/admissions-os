@@ -26,9 +26,9 @@ const ON: WhatsAppSetup = {
   redirectUri: 'http://localhost:5173/settings/whatsapp/callback',
 };
 
-function setUp(setup: WhatsAppSetup = ON) {
+function setUp(setup: WhatsAppSetup = ON, status: 'active' | 'suspended' = 'active') {
   const fake = flexibleFakeDatabase();
-  fake.directory.organisation.findUnique?.mockResolvedValue({ id: ORG, status: 'active' });
+  fake.directory.organisation.findUnique?.mockResolvedValue({ id: ORG, status });
   fake.tenant.whatsAppWebhookEvent?.create?.mockResolvedValue({ id: EVENT });
   fake.tenant.job?.create?.mockResolvedValue({ id: 'job-1' });
   const routes = messagingRoutes({
@@ -112,6 +112,25 @@ describe('WhatsApp deliveries', () => {
       messageCount: 1,
       statusCount: 0,
     });
+    expect(String(stored.data.batchSealed)).not.toContain('Synthetic hello');
+    const queued = context.fake.tenant.job?.create?.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(queued.data).toMatchObject({ kind: 'whatsapp.inbound', payload: { eventId: EVENT } });
+  });
+
+  // Founder, 10 December 2026: stored as for an active organisation; the job waits for a restore.
+  it('stores a suspended organisation’s delivery sealed and queues the inbound job', async () => {
+    const context = setUp(ON, 'suspended');
+    context.fake.tenant.channelAccount?.findMany?.mockResolvedValue([
+      { id: CHANNEL, phoneNumberId: SYNTHETIC_NUMBER_ID },
+    ]);
+    const response = await deliver(context, delivery);
+    expect(response.json()).toEqual({ received: true });
+    const stored = context.fake.tenant.whatsAppWebhookEvent?.create?.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(stored.data).toMatchObject({ orgId: ORG, channelAccountId: CHANNEL });
     expect(String(stored.data.batchSealed)).not.toContain('Synthetic hello');
     const queued = context.fake.tenant.job?.create?.mock.calls[0]?.[0] as {
       data: Record<string, unknown>;

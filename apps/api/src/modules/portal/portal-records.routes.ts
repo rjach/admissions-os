@@ -136,6 +136,8 @@ function profileRoutes(dependencies: PortalRecordDependencies): RegisteredRoute[
     portalRoute({
       method: 'PATCH',
       url: '/portal/profile/language',
+      // Open while suspended: only the language the portal is shown in.
+      allowedWhileSuspended: true,
       input: { body: ChangePortalLanguageBodySchema },
       output: PortalProfileChangeResultSchema,
       audit: { action: 'student.language_change', resource: studentResource },
@@ -254,6 +256,8 @@ function accountRoutes(dependencies: PortalRecordDependencies): RegisteredRoute[
     portalRoute({
       method: 'POST',
       url: '/portal/complaints',
+      // Open while suspended: a complaint about the consultancy is never blocked.
+      allowedWhileSuspended: true,
       input: { body: PortalComplaintBodySchema },
       output: PortalComplaintResultSchema,
       audit: {
@@ -280,6 +284,8 @@ function accountRoutes(dependencies: PortalRecordDependencies): RegisteredRoute[
     portalRoute({
       method: 'POST',
       url: '/portal/privacy/requests',
+      // Open while suspended: a data request is the student's right whatever the account's state.
+      allowedWhileSuspended: true,
       input: { body: CreateDataRequestBodySchema },
       output: DataRequestChangeResultSchema,
       audit: { action: 'data_request.create', resource: dataRequestResource },
@@ -334,6 +340,8 @@ export function staffRecordRoutes(dependencies: StaffRecordDependencies): Regist
       method: 'POST',
       url: '/students/:studentId/profile/reveal-visa-history',
       action: 'student.reveal_sensitive',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: StudentParamsSchema },
       output: RevealedVisaHistorySchema,
       audit: { action: 'student_profile.reveal_visa_history', resource: studentResource },
@@ -400,6 +408,8 @@ export function staffRecordRoutes(dependencies: StaffRecordDependencies): Regist
       method: 'POST',
       url: '/data-requests/:dataRequestId/decide',
       action: 'data_request.manage',
+      // Open while suspended: a student's data request is answered whatever the account's state.
+      allowedWhileSuspended: true,
       input: { params: DataRequestParamsSchema, body: DataRequestDecisionBodySchema },
       output: DataRequestDecisionResultSchema,
       audit: { action: 'data_request.decide', resource: dataRequestResource },

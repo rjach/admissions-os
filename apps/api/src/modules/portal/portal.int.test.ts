@@ -24,6 +24,7 @@ import {
   type TestMember,
   type TestOrganisation,
 } from '../../test/tenant-harness';
+import { sessionOf } from '../../test/session-actor';
 import { CONSENT_NOTICE, createAiConsentCheck } from '../consent';
 
 /**
@@ -150,7 +151,7 @@ async function auditActions(org: TestOrganisation, resourceId: string): Promise<
 beforeAll(async () => {
   db = createDatabase(inject('databaseUrl'));
   app = await buildAuthApp(db, clock, {
-    resolveSession: () => Promise.resolve(staff),
+    resolveSession: () => Promise.resolve(sessionOf(staff)),
     portal: { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: codes.sender },
   });
   orgA = await createTestOrganisation(db, 'portal-a');

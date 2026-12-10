@@ -3,10 +3,12 @@ import { cn, Crumb, Page, PageHeader } from '@aos/ui';
 import { createFileRoute, Outlet, useNavigate, useParams } from '@tanstack/react-router';
 import * as z from 'zod/mini';
 import { ConversationsPane } from '@/components/inbox/conversation-list';
+import { HeldMessagesNotice } from '@/components/inbox/held-messages';
 import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
 import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
 import {
   conversationListQueryOptions,
+  heldMessagesQueryOptions,
   inboxFiltersOf,
   type ConversationFilters,
 } from '@/lib/inbox-api';
@@ -36,9 +38,15 @@ export const Route = createFileRoute('/_authed/inbox')({
   loader: async ({ context, deps }) => {
     if (!can(context.session.role, 'inbox.read')) return;
     // A failure is shown by the list region with its own retry, so the open conversation still works.
-    await context.queryClient
-      .infiniteQuery(conversationListQueryOptions(inboxFiltersOf(deps)))
-      .catch(ignorePrefetchFailure);
+    // Held sends load beside the list, so their notice is there on first paint.
+    await Promise.all([
+      context.queryClient
+        .infiniteQuery(conversationListQueryOptions(inboxFiltersOf(deps)))
+        .catch(ignorePrefetchFailure),
+      can(context.session.role, 'inbox.reply')
+        ? context.queryClient.infiniteQuery(heldMessagesQueryOptions()).catch(ignorePrefetchFailure)
+        : undefined,
+    ]);
   },
   pendingComponent: () => (
     <ListPageSkeleton crumbs={crumbs} label="Loading conversations" filters={2} width="wide" />
@@ -54,6 +62,7 @@ function InboxScreen() {
 }
 
 function InboxBody() {
+  const role = Route.useRouteContext({ select: (context) => context.session.role });
   const filters = inboxFiltersOf(Route.useSearch());
   const navigate = useNavigate();
   const { conversationId } = useParams({ strict: false });
@@ -72,6 +81,7 @@ function InboxBody() {
       </div>
       <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <div className={cn('grid min-w-0 gap-4', inThread && 'max-lg:hidden')}>
+          {can(role, 'inbox.reply') ? <HeldMessagesNotice filters={filters} /> : null}
           <ConversationsPane filters={filters} onFiltersChange={setFilters} />
         </div>
         <div className={cn('min-w-0', !inThread && 'max-lg:hidden')}>

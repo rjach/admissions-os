@@ -41,7 +41,6 @@ declare module 'fastify' {
 }
 
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/;
-const ACTIVE_ORGANISATION = 'active';
 
 /** What a webhook handler may log: IDs, codes and counts. */
 export interface WebhookLogger {
@@ -78,9 +77,9 @@ interface SignedWebhookDefinition<TOutput> {
   verifySignature: (rawBody: Buffer, header: (name: string) => string | undefined) => boolean;
   output: Schema<TOutput>;
   /**
-   * The answer to a signed request for an organisation that does not exist or is
-   * suspended. The same as a success, so a vendor does not retry and nobody learns
-   * which organisations exist.
+   * The answer to a signed request for an organisation that does not exist. The
+   * same as a success, so a vendor does not retry and nobody learns which
+   * organisations exist.
    */
   dropped: TOutput;
   handler: (context: SignedWebhookContext) => Promise<TOutput>;
@@ -117,6 +116,10 @@ function headerReader(request: FastifyRequest): (name: string) => string | undef
 
 /**
  * Declares a webhook a vendor signs, for one organisation named in the path.
+ *
+ * A suspended organisation's events run too (founder, 10 December 2026): the
+ * handler stores and queues them, and the job runner holds unmarked kinds until
+ * a restore, so nothing is processed or sent while it is suspended.
  *
  * @param definition - Path, body cap, signature check, output and handler
  * @returns The route, for the module's route list
@@ -159,10 +162,10 @@ export function signedWebhookRoute<TOutput>(
           const organisation = orgId
             ? await db.directory.organisation.findUnique({
                 where: { id: orgId },
-                select: { id: true, status: true },
+                select: { id: true },
               })
             : null;
-          if (organisation?.status !== ACTIVE_ORGANISATION) {
+          if (!organisation) {
             request.log.warn({ code: 'webhook_unknown_organisation' }, 'webhook dropped');
             return parse(definition.output, definition.dropped);
           }

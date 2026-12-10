@@ -91,14 +91,26 @@ export const ReplyWindowSchema = z.object({
   closesAt: z.nullable(z.string()),
 });
 
-export const ConversationListItemSchema = z.object({
-  id: z.string(),
-  status: z.enum(CONVERSATION_STATUSES),
+/**
+ * Who a conversation is with, as the inbox names it: the linked record's
+ * name, else the WhatsApp profile name, else the number. Shared by the
+ * conversation list and the held-messages list, so both show the same name
+ * under the same visibility rules.
+ */
+export const ConversationContactSchema = z.object({
   /** `+` and the WhatsApp ID. Personal. */
   contactPhone: z.string(),
   /** The name the contact set in WhatsApp. Personal, and not a document name. */
   profileName: z.nullable(z.string()),
   link: z.nullable(ConversationLinkSchema),
+});
+
+export type ConversationContact = z.infer<typeof ConversationContactSchema>;
+
+export const ConversationListItemSchema = z.object({
+  id: z.string(),
+  status: z.enum(CONVERSATION_STATUSES),
+  ...ConversationContactSchema.shape,
   assignedTo: z.nullable(MemberRefSchema),
   unreadCount: z.number(),
   lastMessageAt: z.string(),
@@ -394,6 +406,38 @@ export const ConversationChangeResultSchema = z.object({ conversationId: z.strin
 
 /** `POST .../messages` and `POST .../upload-link`: the message, saved as `queued`. */
 export const SendMessageResultSchema = InboxMessageSchema;
+
+/**
+ * A send held because it was queued before the organisation was suspended (founder,
+ * 10 December 2026). It is not sent until a person sends or cancels it.
+ * `GET /inbox/held-messages`.
+ */
+export const HeldMessageSchema = z.object({
+  conversationId: z.string(),
+  /** The conversation's contact, exactly as the conversation list gives it. */
+  ...ConversationContactSchema.shape,
+  message: InboxMessageSchema,
+});
+
+export type HeldMessage = z.infer<typeof HeldMessageSchema>;
+
+export const HeldMessageParamsSchema = z.strictObject({ messageId: ObjectIdSchema });
+
+/** `GET /inbox/held-messages`: oldest first; the cursor is the last message's ID. */
+export const HeldMessagesQuerySchema = z.strictObject({
+  ...PageQuerySchema.shape,
+  cursor: z.optional(ObjectIdSchema),
+});
+
+export type HeldMessagesQuery = z.infer<typeof HeldMessagesQuerySchema>;
+
+/** `POST /inbox/held-messages/:messageId/send` and `/cancel`. */
+export const HeldMessageChangeResultSchema = z.object({
+  messageId: z.string(),
+  deliveryState: z.enum(DELIVERY_STATES),
+});
+
+export type HeldMessageChangeResult = z.infer<typeof HeldMessageChangeResultSchema>;
 
 export const INBOX_SUGGESTION_KINDS = ['reply', 'summary'] as const;
 export type InboxSuggestionKind = (typeof INBOX_SUGGESTION_KINDS)[number];

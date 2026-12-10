@@ -7,6 +7,7 @@ import { describeDue, formatDate } from '@/lib/format';
 import { homeKeys } from '@/lib/home-api';
 import { taskKeys } from '@/lib/tasks-api';
 import { setTaskDone } from '@/lib/tasks-actions';
+import { restrictionOf } from '@/lib/restricted-errors';
 
 const DUE_TONES = { overdue: 'danger', today: 'warning', later: 'neutral' } as const;
 
@@ -63,7 +64,10 @@ export function TaskRow({
       toast.success(done ? 'Task done' : 'Task reopened');
       await refresh();
     },
-    onError: () => toast.error('Could not change the task. Try again.'),
+    onError: (error) => {
+      // A suspension or a support session already has its own toast.
+      if (!restrictionOf(error)) toast.error('Could not change the task. Try again.');
+    },
   });
   const done = toggle.isPending ? toggle.variables : task.state === 'done';
   const due = describeDue(task.dueAt, now);

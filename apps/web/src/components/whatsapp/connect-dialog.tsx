@@ -15,6 +15,7 @@ import { BranchSelect } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { startWhatsAppConnect } from '@/lib/whatsapp-api';
 import { goToConnectDialog, openConnectPopup } from '@/lib/whatsapp-popup';
+import { failureSentence } from '@/lib/restricted-errors';
 
 function failureText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'unavailable') {
@@ -23,7 +24,7 @@ function failureText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'not_found') {
     return 'This office is closed or no longer available. Choose another.';
   }
-  return 'Could not start the connection. Try again.';
+  return failureSentence(error, 'Could not start the connection. Try again.');
 }
 
 /**

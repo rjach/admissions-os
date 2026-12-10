@@ -165,4 +165,14 @@ describe('assertGlobalModel', () => {
     expect(() => assertGlobalModel('Plan')).not.toThrow();
     expect(() => assertGlobalModel('FeatureFlag')).not.toThrow();
   });
+
+  // Founder approval, 10 December 2026: our own invoice and credit note number series per
+  // fiscal year. A kind, a label, a counter and a flag; no tenant data.
+  it('allows our invoice number series, which holds no tenant data', () => {
+    expect(() => assertGlobalModel('PlatformInvoiceSeries')).not.toThrow();
+  });
+
+  it('refuses our invoice number series on the tenant client', () => {
+    expect(() => scopeToTenant('PlatformInvoiceSeries', 'findMany', {}, ORG_A)).toThrow(/globalDb/);
+  });
 });

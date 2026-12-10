@@ -4,13 +4,22 @@ import type { Database, TenantTransaction } from '../db/database';
 /**
  * Who an audit event names. A member by default; a background job of the
  * system when `kind` is `system`, with the person whose action queued it; the
- * student in the portal when `kind` is `student`, with `userId` the portal account.
+ * student in the portal when `kind` is `student`, with `userId` the portal
+ * account; Admissions OS support in a support session when `kind` is `support`.
  */
 export type AuditActor = Pick<Actor, 'userId' | 'orgId'> & {
-  kind?: 'system' | 'student';
+  kind?: 'member' | 'support' | 'system' | 'student';
   /** For a system actor: the user whose action queued the work, or null. */
   onBehalfOfUserId?: string | null;
 };
+
+/**
+ * Stands in for "a person at Admissions OS" in a tenant's audit log, from the admin
+ * portal or in a support session. Not a user:
+ * the tenant sees "changed by Admissions OS support", never which of our staff.
+ * The named person is in the admin audit log.
+ */
+export const PLATFORM_SUPPORT_ACTOR_ID = '000000000000000000000000';
 
 /**
  * Stands in for "Admissions OS itself" in a tenant's audit log: a background
@@ -38,6 +47,14 @@ export function studentAuditActor(student: StudentActor): AuditActor {
 
 /** The fields that name the actor on an audit event row. */
 function actorFields(actor: AuditActor) {
+  // A support session never names a person to the organisation, whatever the actor carries.
+  if (actor.kind === 'support') {
+    return {
+      orgId: actor.orgId,
+      actorUserId: PLATFORM_SUPPORT_ACTOR_ID,
+      actorKind: 'platform_support' as const,
+    };
+  }
   const base = { orgId: actor.orgId, actorUserId: actor.userId };
   if (actor.kind === 'student') return { ...base, actorKind: 'student' as const };
   if (actor.kind !== 'system') return base;
@@ -110,13 +127,6 @@ export async function recordAuditEvents(
     })),
   });
 }
-
-/**
- * Stands in for "a person at Admissions OS" in a tenant's audit log. Not a user:
- * the tenant sees "changed by Admissions OS support", never which of our staff.
- * The named person is in the admin audit log.
- */
-export const PLATFORM_SUPPORT_ACTOR_ID = '000000000000000000000000';
 
 /**
  * Writes one event to an organisation's audit log as Admissions OS support,

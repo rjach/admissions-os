@@ -15,6 +15,7 @@ import { useState, type SubmitEvent } from 'react';
 import { memberKeys } from '@/lib/members-api';
 import { setMemberBranches } from '@/lib/members-actions';
 import { BranchCheckboxes } from './branch-checkboxes';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const sameSet = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && left.every((id) => right.includes(id));
@@ -49,7 +50,9 @@ export function MemberBranchesDialog({ member, onClose }: { member: Member; onCl
           </DialogHeader>
           <BranchCheckboxes value={branchIds} onChange={setBranchIds} />
           {save.isError ? (
-            <FormMessage>Could not change the branches. Try again.</FormMessage>
+            <FormMessage>
+              {failureSentence(save.error, 'Could not change the branches. Try again.')}
+            </FormMessage>
           ) : null}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose} disabled={save.isPending}>

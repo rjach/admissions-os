@@ -32,6 +32,13 @@ export const AuditEventSchema = z.object({
 
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
 
+/**
+ * The event the admin portal copies into an organisation's own audit log when it
+ * suspends the organisation. The WhatsApp send job reads it to hold a send queued
+ * before a suspension.
+ */
+export const TENANT_SUSPEND_AUDIT_ACTION = 'tenant.suspend';
+
 const ACTION_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*$/;
 const RESOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_]*$/;
 const FILTER_MAX_LENGTH = 80;

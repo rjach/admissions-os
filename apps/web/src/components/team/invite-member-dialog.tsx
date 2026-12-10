@@ -19,6 +19,7 @@ import { ApiError } from '@/lib/api-client';
 import { memberKeys } from '@/lib/members-api';
 import { inviteMember } from '@/lib/members-actions';
 import { BranchCheckboxes } from './branch-checkboxes';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const DEFAULT_ROLE: AssignableRole = 'counsellor';
 
@@ -41,7 +42,10 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'invalid_input') {
     return 'Check the name and email, then try again.';
   }
-  return 'Could not create the invite. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not create the invite. Check your connection and try again.',
+  );
 }
 
 /** The owner invites a person and receives a link to send them, shown once. */

@@ -180,6 +180,60 @@ describe('POST /members/invite', () => {
     expect(auditedActions(fake.tenant)).toEqual(['member.invite']);
   });
 
+  describe('with allowed email domains', () => {
+    const allowOnly = (fake: ReturnType<typeof setUp>, domains: string[]) =>
+      fake.tenant.organisationProfile.findFirst?.mockResolvedValue({
+        allowedEmailDomains: domains,
+      });
+
+    it('invites an address on an allowed domain, in any case', async () => {
+      const fake = setUp();
+      newPerson(fake);
+      allowOnly(fake, ['other.invalid', 'synthetic.invalid']);
+      const response = await invite(fake, actorWithRole('owner'), {
+        ...inviteBody,
+        email: 'Nobody@SYNTHETIC.invalid',
+      });
+      expect(response.statusCode).toBe(200);
+      expect(fake.tenant.organisationProfile.findFirst).toHaveBeenCalledWith({
+        select: { allowedEmailDomains: true },
+      });
+    });
+
+    it('refuses an address outside the list before creating anyone, without echoing it', async () => {
+      const fake = setUp();
+      newPerson(fake);
+      allowOnly(fake, ['other.invalid']);
+      const response = await invite(fake, actorWithRole('owner'));
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code: 'email_domain_not_allowed' } });
+      expect(response.body).not.toContain(SYNTHETIC.email);
+      expect(response.body).not.toContain('synthetic.invalid');
+      expect(fake.global.user.create).not.toHaveBeenCalled();
+      expect(fake.global.user.update).not.toHaveBeenCalled();
+      expect(fake.tenant.membership.create).not.toHaveBeenCalled();
+      expect(auditedActions(fake.tenant)).toEqual([]);
+    });
+
+    it('refuses a subdomain of an allowed domain', async () => {
+      const fake = setUp();
+      newPerson(fake);
+      allowOnly(fake, ['synthetic.invalid']);
+      const response = await invite(fake, actorWithRole('owner'), {
+        ...inviteBody,
+        email: 'nobody@mail.synthetic.invalid',
+      });
+      expect(response.json()).toMatchObject({ error: { code: 'email_domain_not_allowed' } });
+    });
+
+    it('allows any domain when the list is empty', async () => {
+      const fake = setUp();
+      newPerson(fake);
+      allowOnly(fake, []);
+      expect((await invite(fake, actorWithRole('owner'))).statusCode).toBe(200);
+    });
+  });
+
   it('adds the organisation to a person who already has an account', async () => {
     const fake = setUp();
     newPerson(fake);

@@ -6,7 +6,9 @@ export {
   JobError,
   LeaseLostError,
   type JobContext,
+  type FailedJobContext,
   type JobDefinition,
+  type JobFailureHook,
   type JobPayload,
   type JobStatus,
   type RegisteredJob,
@@ -27,3 +29,4 @@ export {
   type JobRunnerOptions,
 } from './job-runner';
 export { systemActor } from './system-actor';
+export { isFinalJobFailure, jobOutcomeOf, type JobOutcome } from './job-outcome';

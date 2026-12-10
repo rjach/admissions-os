@@ -161,6 +161,14 @@ export const AUDIT_RECORD_TYPE_LABELS: Record<string, string> = {
   portal_account: 'Portal account',
   portal_message: 'Portal message',
   data_request: 'Data request',
+  // Release 1 area 11.
+  route: 'Page',
+  support_access_request: 'Support access request',
+  organisation_data_request: 'Export or deletion request',
+  platform_invoice: 'Invoice from Admissions OS',
+  platform_payment: 'Payment to Admissions OS',
+  platform_credit_note: 'Credit note from Admissions OS',
+  message: 'WhatsApp message',
 };
 
 /** Actions people look for most in the audit log. Others can be typed as a code. */
@@ -168,6 +176,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'auth.sign_in': 'Signed in',
   'auth.sign_in_failed': 'Sign-in failed',
   'auth.sign_out': 'Signed out',
+  'auth.two_factor_enrol': 'Set up two-factor',
   'member.invite': 'Invited a colleague',
   'member.role_change': 'Changed a role',
   'member.deactivate': 'Deactivated a colleague',
@@ -230,11 +239,64 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'data_request.create': 'Asked for a data correction or deletion',
   'data_request.decide': 'Decided a data request',
   'privacy.export': 'Downloaded their own data',
+  // Admissions OS support (area 11). The actor shows as "Admissions OS support".
+  'support.request': 'Admissions OS support asked for access',
+  'support.approve': 'Approved support access',
+  'support.deny': 'Denied support access',
+  'support.end': 'Ended support access',
+  'support.issue_code': 'Admissions OS support was given a sign-in code',
+  'support.session_open': 'Admissions OS support signed in',
+  'support.session_sign_out': 'Admissions OS support signed out',
+  'support.read': 'Admissions OS support opened this',
+  'support.refused': 'Admissions OS support was refused this',
+  // The account, as Admissions OS changed it. Copies of our own audit events.
+  'tenant.create': 'Admissions OS created the account',
+  'tenant.suspend': 'Admissions OS suspended the account',
+  'tenant.restore': 'Admissions OS restored the account',
+  'plan.change': 'Admissions OS changed the plan',
+  'plan.custom_price': 'Admissions OS set a custom price',
+  'plan.extend_pilot': 'Admissions OS extended the pilot',
+  'platform_invoice.issue': 'Admissions OS issued an invoice',
+  'platform_payment.record': 'Admissions OS recorded a payment',
+  'platform_credit_note.issue': 'Admissions OS issued a credit note',
+  // Settings and data (area 11).
+  'security_settings.update': 'Changed security settings',
+  'organisation.export_request': 'Asked for a full export',
+  'organisation.export_sealed_values': 'Asked for sealed values in the full export',
+  'organisation.export_ready': 'Full export ready',
+  'organisation.export_failed': 'Full export could not be prepared',
+  'organisation.export_download': 'Downloaded the full export',
+  'organisation.export_deleted': 'Full export file deleted',
+  'organisation.deletion_request': 'Asked to delete the organisation',
+  'organisation.deletion_withdraw': 'Withdrew the deletion request',
+  // WhatsApp sends held after a suspension.
+  'whatsapp_message.held': 'Held a WhatsApp message queued before the suspension',
+  'whatsapp_message.send_held': 'Sent a held WhatsApp message',
+  'whatsapp_message.cancel_held': 'Cancelled a held WhatsApp message',
 };
 
 /** @returns the action's plain name, or its code when it has none yet */
 export function auditActionLabel(action: string): string {
   return AUDIT_ACTION_LABELS[action] ?? action;
+}
+
+/** The value the API writes for a path part that was not in the ID format. */
+const NOT_AN_ID = 'not_an_id';
+
+/**
+ * A support event's record, `GET /students/:studentId studentId=<id>`, split
+ * into the route pattern and the record IDs in the path, in order.
+ *
+ * @returns The pattern and the IDs, or null when the value is not in that shape
+ */
+export function supportRouteOf(resourceId: string): { route: string; recordIds: string[] } | null {
+  const [method, pattern, ...parameters] = resourceId.split(' ');
+  if (!method || !pattern?.startsWith('/')) return null;
+  const recordIds = parameters.map((part) => {
+    const value = part.slice(part.indexOf('=') + 1);
+    return value === NOT_AN_ID ? 'not an ID' : value;
+  });
+  return { route: `${method} ${pattern}`, recordIds };
 }
 
 /** @returns the record type's plain name, or its code when it has none yet */

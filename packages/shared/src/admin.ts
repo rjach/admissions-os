@@ -3,6 +3,7 @@ import { PLATFORM_ROLES } from './admin-permissions';
 import { EmailSchema, NewPasswordSchema, PersonNameSchema } from './auth';
 import { ObjectIdSchema } from './ids';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './pagination';
+import { ORGANISATION_STATUSES } from './organisation';
 import { DateOnlySchema } from './records';
 
 /**
@@ -23,7 +24,7 @@ const MIN_PAGE_SIZE = 1;
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
 const PLAN_CODE_PATTERN = /^[a-z0-9-]+$/;
 const ACTION_PATTERN = /^[a-z_]+(\.[a-z_]+)*$/;
-/** `ai.document_extraction`, `billing.dodo`. Lower case, dot-separated. */
+/** `ai.document_reading`, `ai.inbox_assistance`. Lower case, dot-separated. */
 const FLAG_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)*$/;
 
 /** Why an admin is doing this. Required on every change and kept in the admin audit log. */
@@ -114,7 +115,6 @@ export const StaffChangeResultSchema = z.object({ staffId: z.string() });
 // ---------- Plans ----------
 
 export const PLAN_INTERVALS = ['month', 'year'] as const;
-export const BILLING_RAILS = ['npr', 'dodo'] as const;
 export const SUBSCRIPTION_STATUSES = ['trial', 'pilot', 'active'] as const;
 export const PLAN_CHANGE_KINDS = ['initial', 'plan', 'custom_price', 'pilot_extension'] as const;
 export const PLAN_CHANGE_EFFECTS = ['now', 'next_billing_date'] as const;
@@ -136,8 +136,7 @@ export const PlanListSchema = z.object({ items: z.array(PlanSchema) });
 export const SubscriptionSchema = z.object({
   planCode: z.string(),
   status: z.enum(SUBSCRIPTION_STATUSES),
-  billingRail: z.enum(BILLING_RAILS),
-  /** The currency the rail bills in; custom prices are in it. */
+  /** NPR: we bill only by NPR invoice. Custom prices are in it. */
   currency: z.string(),
   effectiveFrom: z.string(),
   nextBillingDate: z.string(),
@@ -148,11 +147,26 @@ export const SubscriptionSchema = z.object({
   pilotEndsAt: z.nullable(z.string()),
 });
 
+/**
+ * The subscription with each plan's display name beside its code, for the
+ * admin portal and the organisation's billing page alike. A name is null only
+ * when the plan record is missing; the screen then shows the code.
+ */
+export const NamedSubscriptionSchema = z.object({
+  ...SubscriptionSchema.shape,
+  planName: z.nullable(z.string()),
+  pendingPlanName: z.nullable(z.string()),
+});
+
 export const PlanChangeSchema = z.object({
   id: z.string(),
   kind: z.enum(PLAN_CHANGE_KINDS),
   fromPlanCode: z.nullable(z.string()),
+  /** Null when there was no earlier plan, or its record is missing. */
+  fromPlanName: z.nullable(z.string()),
   toPlanCode: z.string(),
+  /** Null only when the plan record is missing; the screen then shows the code. */
+  toPlanName: z.nullable(z.string()),
   effect: z.enum(PLAN_CHANGE_EFFECTS),
   effectiveFrom: z.string(),
   customPriceMinorUnits: z.nullable(z.number()),
@@ -235,7 +249,7 @@ export const TenantDetailSchema = z.object({
     id: z.string(),
     name: z.string(),
     countryCode: z.string(),
-    status: z.enum(['active', 'suspended']),
+    status: z.enum(ORGANISATION_STATUSES),
     createdAt: z.string(),
   }),
   /** The one person whose contact details the portal shows. No other member is named. */
@@ -244,7 +258,7 @@ export const TenantDetailSchema = z.object({
   ),
   branches: z.array(z.object({ id: z.string(), name: z.string() })),
   activeMemberCount: z.number(),
-  subscription: z.nullable(SubscriptionSchema),
+  subscription: z.nullable(NamedSubscriptionSchema),
   planChanges: z.array(PlanChangeSchema),
   flags: z.array(FeatureFlagSchema),
   adminActions: z.array(AdminAuditEventSchema),
@@ -254,7 +268,6 @@ export const CreateTenantBodySchema = z.strictObject({
   organisationName: OrganisationNameSchema,
   countryCode: CountryCodeSchema,
   branchName: OrganisationNameSchema,
-  billingRail: z.enum(BILLING_RAILS),
   planCode: PlanCodeSchema,
   status: z.enum(SUBSCRIPTION_STATUSES),
   /** Required for a trial; ignored otherwise. */
@@ -264,6 +277,12 @@ export const CreateTenantBodySchema = z.strictObject({
   ownerName: PersonNameSchema,
   ownerEmail: EmailSchema,
   reason: ReasonSchema,
+});
+
+/** Suspend or restore: the organisation and the status it now has. */
+export const OrganisationStatusChangeResultSchema = z.object({
+  organisationId: z.string(),
+  status: z.enum(ORGANISATION_STATUSES),
 });
 
 /** The owner's invite link is returned once, to the admin who created the tenant. */
@@ -346,6 +365,7 @@ export type ChangePlanBody = z.infer<typeof ChangePlanBodySchema>;
 export type SetCustomPriceBody = z.infer<typeof SetCustomPriceBodySchema>;
 export type ExtendPilotBody = z.infer<typeof ExtendPilotBodySchema>;
 export type TenantListQuery = z.infer<typeof TenantListQuerySchema>;
+export type OrganisationStatusChangeResult = z.infer<typeof OrganisationStatusChangeResultSchema>;
 export type TenantSummary = z.infer<typeof TenantSummarySchema>;
 export type TenantDetail = z.infer<typeof TenantDetailSchema>;
 export type CreateTenantBody = z.infer<typeof CreateTenantBodySchema>;

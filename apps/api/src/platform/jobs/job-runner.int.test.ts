@@ -9,7 +9,9 @@ import {
   createJobRegistry,
   defineJob,
   handleJob,
+  JobError,
   type JobContext,
+  type JobFailureHook,
   type JobPayload,
 } from './job-definition';
 import { enqueueJob } from './job-queue';
@@ -32,6 +34,16 @@ const PROBE = defineJob({
   maxAttempts: 2,
 });
 
+/** Like an export: marked to run while its organisation is suspended. */
+const PROBE_WHILE_SUSPENDED = defineJob({
+  kind: 'synthetic.probe_suspended',
+  payloadIds: ['studentId'],
+  resourceType: 'student',
+  resourceKey: 'studentId',
+  maxAttempts: 2,
+  runsWhileSuspended: true,
+});
+
 type ProbeContext = JobContext<JobPayload<'studentId'>>;
 
 let db: Database;
@@ -46,12 +58,13 @@ function runnerFor(
   orgIds: string[],
   run: (context: ProbeContext) => Promise<void>,
   workerId = 'worker',
+  hooks: { onFailed?: JobFailureHook<JobPayload<'studentId'>> } = {},
 ) {
   const faults: unknown[] = [];
   const runner = createJobRunner(
     {
       db,
-      jobs: createJobRegistry([handleJob(PROBE, run)]),
+      jobs: createJobRegistry([handleJob(PROBE, run, hooks)]),
       logger: createLogger({ level: 'silent', pretty: false }),
       reportError: (error) => {
         faults.push(error);
@@ -257,5 +270,116 @@ describe('leases', () => {
     );
     expect(branches).toBe(0);
     expect((await jobsOf(orgA, ids))[0]?.status).toBe('running');
+  });
+});
+
+describe('a job that fails for good', () => {
+  const failWithNoRetry = () => Promise.reject(new JobError('synthetic_final', false));
+  const branchesNamed = (name: string) =>
+    runWithContext({ requestId: 'test', actor: systemActor(orgA) }, () =>
+      db.tenant.branch.count({ where: { name } }),
+    );
+
+  it('commits the kind’s record of the failure with the job’s end', async () => {
+    const ids = await enqueue(orgA, 1);
+    const { runner } = runnerFor([orgA], failWithNoRetry, 'worker', {
+      onFailed: async (context, transaction) => {
+        await transaction.branch.create({
+          data: { orgId: context.job.orgId, name: `Synthetic failed ${context.job.id}` },
+          select: { id: true },
+        });
+      },
+    });
+    await runner.runDue();
+    expect((await jobsOf(orgA, ids))[0]?.status).toBe('failed');
+    expect(await branchesNamed(`Synthetic failed ${ids[0] ?? ''}`)).toBe(1);
+  });
+
+  it('rolls the record back when it cannot finish, ends the job anyway and reports it', async () => {
+    const ids = await enqueue(orgA, 1);
+    const { runner, faults } = runnerFor([orgA], failWithNoRetry, 'worker', {
+      onFailed: async (context, transaction) => {
+        await transaction.branch.create({
+          data: { orgId: context.job.orgId, name: `Synthetic half ${context.job.id}` },
+          select: { id: true },
+        });
+        throw new Error('synthetic hook failure');
+      },
+    });
+    await runner.runDue();
+    expect((await jobsOf(orgA, ids))[0]).toMatchObject({
+      status: 'failed',
+      lastErrorCode: 'synthetic_final',
+    });
+    expect(await branchesNamed(`Synthetic half ${ids[0] ?? ''}`)).toBe(0);
+    expect(faults).toHaveLength(1);
+  });
+});
+
+describe('a suspended organisation', () => {
+  async function setStatus(orgId: string, status: 'active' | 'suspended') {
+    await db.global.organisation.update({
+      where: { id: orgId },
+      data: { status },
+      select: { id: true },
+    });
+  }
+
+  async function enqueueKind(orgId: string, definition: typeof PROBE): Promise<string> {
+    return runWithContext({ requestId: 'test', actor: systemActor(orgId) }, () =>
+      db.tenant.$transaction(async (transaction) => {
+        const { jobId } = await enqueueJob(
+          transaction,
+          { orgId, userId: null, requestId: 'test' },
+          definition,
+          { studentId: objectId() },
+          new Date(Date.now() - 1_000),
+        );
+        return jobId;
+      }),
+    );
+  }
+
+  function bothKinds(orgId: string, ran: string[]) {
+    return createJobRunner(
+      {
+        db,
+        jobs: createJobRegistry([
+          handleJob(PROBE, (context) => {
+            ran.push(context.job.kind);
+            return Promise.resolve();
+          }),
+          handleJob(PROBE_WHILE_SUSPENDED, (context) => {
+            ran.push(context.job.kind);
+            return Promise.resolve();
+          }),
+        ]),
+        logger: createLogger({ level: 'silent', pretty: false }),
+        reportError: () => Promise.resolve(),
+        clock: () => new Date(),
+        organisationIds: () => Promise.resolve([orgId]),
+      },
+      { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'worker-suspended' },
+    );
+  }
+
+  it('runs only the marked kind while suspended, and the parked one after a restore', async () => {
+    const orgId = await createOrganisation(db, 'jobs-suspended');
+    await setStatus(orgId, 'suspended');
+    const parked = await enqueueKind(orgId, PROBE);
+    const marked = await enqueueKind(orgId, PROBE_WHILE_SUSPENDED);
+    const ran: string[] = [];
+    const runner = bothKinds(orgId, ran);
+
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([PROBE_WHILE_SUSPENDED.kind]);
+    const whileSuspended = await jobsOf(orgId, [parked, marked]);
+    expect(whileSuspended.find((job) => job.id === parked)?.status).toBe('queued');
+    expect(whileSuspended.find((job) => job.id === marked)?.status).toBe('succeeded');
+
+    await setStatus(orgId, 'active');
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([PROBE_WHILE_SUSPENDED.kind, PROBE.kind]);
+    expect((await jobsOf(orgId, [parked]))[0]?.status).toBe('succeeded');
   });
 });

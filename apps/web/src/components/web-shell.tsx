@@ -1,6 +1,7 @@
 import {
   AppearanceDialog,
   AppFrame,
+  Badge,
   CommandMenu,
   ShortcutsDialog,
   Sidebar,
@@ -23,12 +24,15 @@ import {
   CalendarCheck,
   ChartColumn,
   Contact,
+  CreditCard,
+  DatabaseBackup,
   FileBadge,
   FileSpreadsheet,
   FileText,
   GraduationCap,
   Landmark,
   ListChecks,
+  LockKeyhole,
   MapPin,
   MessageCircle,
   MessageSquareWarning,
@@ -45,8 +49,10 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { SessionBanners } from '@/components/session-banners';
 import { signOut, switchOrganisation } from '@/lib/auth-api';
 import { ROLE_LABELS } from '@/lib/roles';
+import { restrictionOf } from '@/lib/restricted-errors';
 
 type Place =
   | '/today'
@@ -72,7 +78,10 @@ type Place =
   | '/settings/organisation'
   | '/settings/branches'
   | '/settings/team'
-  | '/settings/whatsapp';
+  | '/settings/whatsapp'
+  | '/settings/security'
+  | '/settings/billing'
+  | '/settings/data';
 
 interface NavItem {
   to: Place;
@@ -221,14 +230,65 @@ const SETTINGS: NavItem[] = [
     icon: <MessageCircle aria-hidden="true" />,
     action: 'whatsapp.read',
   },
+  {
+    to: '/settings/security',
+    label: 'Security',
+    icon: <LockKeyhole aria-hidden="true" />,
+    action: 'security_settings.read',
+  },
+  {
+    to: '/settings/billing',
+    label: 'Billing',
+    icon: <CreditCard aria-hidden="true" />,
+    action: 'billing.read',
+  },
+  {
+    to: '/settings/data',
+    label: 'Data',
+    icon: <DatabaseBackup aria-hidden="true" />,
+    // Managers read the retention schedule there; the export and deletion parts are the owner's.
+    action: 'retention.read',
+  },
 ];
 
-function NavSection({ label, items }: { label: string; items: NavItem[] }) {
+/** Whole phrases, so each can be translated as one. */
+function waitingSupportText(count: number): string {
+  return count === 1 ? '1 support request waiting' : `${String(count)} support requests waiting`;
+}
+
+/**
+ * The owner's count of support requests waiting for a decision, beside
+ * Security, where they are decided. The number is shown; the words are read
+ * out, so neither colour nor a bare number carries the meaning alone.
+ */
+function navBadges(session: Session): Partial<Record<Place, ReactNode>> {
+  const waiting = session.waitingSupportRequests ?? 0;
+  if (waiting === 0) return {};
+  return {
+    '/settings/security': (
+      <Badge tone="warning">
+        <span aria-hidden="true">{waiting}</span>
+        {/* Read after the label as "Security, 2 support requests waiting". */}
+        <span className="sr-only">, {waitingSupportText(waiting)}</span>
+      </Badge>
+    ),
+  };
+}
+
+function NavSection({
+  label,
+  items,
+  badges = {},
+}: {
+  label: string;
+  items: NavItem[];
+  badges?: Partial<Record<Place, ReactNode>>;
+}) {
   if (items.length === 0) return null;
   return (
     <SidebarSection label={label}>
       {items.map((item) => (
-        <SidebarItem key={item.to} icon={item.icon} label={item.label}>
+        <SidebarItem key={item.to} icon={item.icon} label={item.label} badge={badges[item.to]}>
           <Link to={item.to} />
         </SidebarItem>
       ))}
@@ -251,7 +311,10 @@ function useOrganisationSwitch() {
       await router.navigate({ to: '/today' });
       await router.invalidate();
     },
-    onError: () => toast.error('Could not switch organisation. Try again.'),
+    onError: (error) => {
+      // A suspension or a support session already has its own toast.
+      if (!restrictionOf(error)) toast.error('Could not switch organisation. Try again.');
+    },
   });
 }
 
@@ -303,7 +366,7 @@ export function WebShell({ session, children }: { session: Session; children: Re
           <SidebarContent>
             <NavSection label="Workspace" items={work} />
             <NavSection label="Compliance" items={compliance} />
-            <NavSection label="Settings" items={settings} />
+            <NavSection label="Settings" items={settings} badges={navBadges(session)} />
           </SidebarContent>
           <SidebarFooter>
             <UserMenu
@@ -318,6 +381,7 @@ export function WebShell({ session, children }: { session: Session; children: Re
         </Sidebar>
       }
     >
+      <SessionBanners session={session} />
       {children}
       <CommandMenu sections={[{ heading: 'Go to', actions: goTo }]} />
       <AppearanceDialog />

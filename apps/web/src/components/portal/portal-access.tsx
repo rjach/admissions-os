@@ -19,6 +19,7 @@ import { formatDateTime } from '@/lib/format';
 import { portalKeys } from '@/lib/portal-api';
 import { disablePortalAccess, inviteToPortal } from '@/lib/portal-actions';
 import { studentKeys } from '@/lib/students-api';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Account = NonNullable<StudentPortalStatus['account']>;
 type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
@@ -74,7 +75,7 @@ function inviteFailure(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict') {
     return 'Could not send the invite. Another student’s portal account may use this email, the student may already use the portal, or the invite was sent again too often today. Check the email, or try again tomorrow.';
   }
-  return 'Could not create the invite. Try again.';
+  return failureSentence(error, 'Could not create the invite. Try again.');
 }
 
 function inviteLabel(account: Account | null): string {
@@ -212,7 +213,11 @@ export function PortalAccess({
         onConfirm={() => disable.mutate()}
         icon={<UserX />}
       >
-        {disable.isError ? <FormMessage>Could not disable access. Try again.</FormMessage> : null}
+        {disable.isError ? (
+          <FormMessage>
+            {failureSentence(disable.error, 'Could not disable access. Try again.')}
+          </FormMessage>
+        ) : null}
       </ConfirmDialog>
       {editing ? (
         <EditProfileDialog student={student} role={role} onClose={() => setEditing(false)} />

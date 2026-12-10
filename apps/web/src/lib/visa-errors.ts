@@ -1,5 +1,6 @@
 import { NOC_BEFORE_PAYMENT_RULE, VISA_LODGE_GATES, type VisaLodgeGate } from '@aos/shared';
 import { ApiError } from './api-client';
+import { restrictionMessage } from './restricted-errors';
 
 /*
   Reads refusals in the NOC and visa area. Screens switch on the error code
@@ -57,6 +58,9 @@ export function nocFailureMessage(error: unknown): string {
  * @param fallback - The whole sentence when nothing more specific applies
  */
 export function visaFailureMessage(error: unknown, fallback: string): string {
+  // A suspension or a read-only support session is said in its own words, before anything else.
+  const restriction = restrictionMessage(error);
+  if (restriction) return restriction;
   if (!(error instanceof ApiError)) return fallback;
   if (error.code === 'forbidden') return 'Your role cannot do this.';
   if (error.code === 'not_found') return 'This is no longer available. Refresh the page.';

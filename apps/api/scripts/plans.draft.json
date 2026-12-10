@@ -27,33 +27,6 @@
       "interval": "month",
       "includedSeats": null,
       "includedFilesPerMonth": 300
-    },
-    {
-      "code": "intl-office-monthly",
-      "name": "Office (international)",
-      "priceMinorUnits": 19900,
-      "currency": "USD",
-      "interval": "month",
-      "includedSeats": 6,
-      "includedFilesPerMonth": 40
-    },
-    {
-      "code": "intl-growth-monthly",
-      "name": "Growth (international)",
-      "priceMinorUnits": 34900,
-      "currency": "USD",
-      "interval": "month",
-      "includedSeats": 15,
-      "includedFilesPerMonth": 120
-    },
-    {
-      "code": "intl-network-monthly",
-      "name": "Network (international)",
-      "priceMinorUnits": 49900,
-      "currency": "USD",
-      "interval": "month",
-      "includedSeats": null,
-      "includedFilesPerMonth": 300
     }
   ]
 }

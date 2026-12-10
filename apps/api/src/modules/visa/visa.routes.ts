@@ -163,6 +163,8 @@ export function visaRoutes(dependencies: VisaDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/visa-cases/:visaCaseId/reveal/health-examination',
       action: 'visa.reveal_sensitive',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: VisaCaseParamsSchema },
       output: RevealedHealthExaminationSchema,
       audit: { action: 'visa_case.reveal_health_examination', resource: visaCaseResource },
@@ -179,6 +181,8 @@ export function visaRoutes(dependencies: VisaDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/visa-cases/:visaCaseId/reveal/refusal',
       action: 'visa.reveal_sensitive',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: VisaCaseParamsSchema },
       output: RevealedRefusalSchema,
       audit: { action: 'visa_case.reveal_refusal', resource: visaCaseResource },
@@ -189,6 +193,8 @@ export function visaRoutes(dependencies: VisaDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/visa-cases/:visaCaseId/funds-worksheet/read',
       action: 'funds_worksheet.read',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: VisaCaseParamsSchema },
       output: FundsWorksheetSchema,
       audit: { action: 'funds_worksheet.read', resource: visaCaseResource },

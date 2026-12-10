@@ -89,6 +89,8 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     method: 'POST',
     url: '/members/:memberId/deactivate',
     action: 'member.manage',
+    // Open while suspended: removing access is never blocked.
+    allowedWhileSuspended: true,
     input: { params: MemberParamsSchema },
     output: MemberChangeResultSchema,
     audit: { action: 'member.deactivate', resource: memberResource },

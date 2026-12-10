@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { toast } from '@aos/ui';
 import { fillJsdomGaps } from '@aos/ui/test';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
@@ -13,6 +14,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   // The held invite lives in module memory, which tests share.
   forgetHeldInviteToken();
+  // Toasts live in the toast library's module memory too: one left by a test
+  // would appear in the next test's screen.
+  toast.dismiss();
 });
 
 fillJsdomGaps();

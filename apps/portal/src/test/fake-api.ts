@@ -42,6 +42,12 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   whatsapp_not_linked_to_student: 409,
   portal_account_missing: 409,
   ai_consent_missing: 409,
+  organisation_suspended: 403,
+  support_read_only: 403,
+  email_domain_not_allowed: 409,
+  platform_invoicing_not_approved: 503,
+  member_session_active: 409,
+  support_session_ended: 401,
   internal: 500,
 };
 

@@ -11,6 +11,7 @@ import {
   CONVERSATION_PATH,
   CONVERSATION_ROW,
   DEFAULT_LIST,
+  HELD_LIST,
   message,
   suggestion,
   SUGGESTION_ID,
@@ -30,6 +31,7 @@ function routes(overrides: Record<string, unknown> = {}) {
   return {
     'GET /auth/session': ok(OWNER_SESSION),
     ...LOOKUPS,
+    [HELD_LIST]: page([]),
     [DEFAULT_LIST]: page([CONVERSATION_ROW]),
     [DETAIL]: ok(CONVERSATION),
     [`GET ${CONVERSATION_PATH}/messages`]: page([message()]),

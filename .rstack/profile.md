@@ -13,7 +13,7 @@ value metric: branch (subscription per branch in NPR, never per visa or enrolmen
 constraints: student identity and financial data (tenant isolation, synthetic fixtures, no personal data in logs); never-build list in docs/00-vision-and-scope.md; no guarantee or outcome claims; Nepal 2083 consultancy rules and Australian education agent rules; NPR invoicing by bank transfer in Nepal; new packages need founder approval
 surfaces: staff web app and API (local: http://localhost:8080 via Docker), student portal and admin portal planned
 analytics: none yet (no third-party analytics in the staff app; any product metrics must come from our own server-side events)
-payments: none yet (NPR invoices by bank transfer in Nepal; Dodo Payments outside Nepal after pre-check)
+payments: by hand only: NPR invoices paid by bank transfer, recorded in the admin portal (Dodo dropped, 10 December 2026)
 content skills: launch-content-pack, linkedin-create, tweet-create, reddit-content-pack, video-content-pack, marketing-copy (project)
 weekly review day: Monday
 interview cadence: one consultancy owner or documentation officer per week; 10 owner interviews first (Phase 0)

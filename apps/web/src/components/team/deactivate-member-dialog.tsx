@@ -9,6 +9,7 @@ import { deactivateMember, reassignMemberWork } from '@/lib/members-actions';
 import { studentKeys } from '@/lib/students-api';
 import { taskKeys } from '@/lib/tasks-api';
 import { movedSummary, reassignFailure } from './reassign-work';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Step = 'reassign' | 'deactivate';
 
@@ -93,9 +94,12 @@ export function DeactivateMemberDialog({
       ) : null}
       {failure?.step === 'deactivate' ? (
         <FormMessage>
-          {toMemberId
-            ? 'Their work was moved, but they could not be deactivated. Try again.'
-            : 'Could not deactivate this member. Try again.'}
+          {failureSentence(
+            failure.reason,
+            toMemberId
+              ? 'Their work was moved, but they could not be deactivated. Try again.'
+              : 'Could not deactivate this member. Try again.',
+          )}
         </FormMessage>
       ) : null}
     </ConfirmDialog>

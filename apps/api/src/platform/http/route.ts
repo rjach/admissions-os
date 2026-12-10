@@ -1,12 +1,21 @@
-import { can, type Action, type FieldIssue } from '@aos/shared';
+import {
+  can,
+  ObjectIdSchema,
+  ORGANISATION_SUSPENDED_MESSAGE,
+  SUPPORT_READ_ONLY_MESSAGE,
+  type Action,
+  type FieldIssue,
+  type OrganisationStatus,
+} from '@aos/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse, safeParse, type $ZodType } from 'zod/v4/core';
 import { recordAudit } from '../audit/audit';
 import type { AdminSessionResolver } from '../admin-auth/admin-session';
-import type { SessionResolver } from '../auth/session';
+import type { SessionResolver, StaffSessionActor } from '../auth/session';
 import { sessionCookieFor, type SessionCookie } from '../auth/session-cookie';
-import { runWithContext, type Actor } from '../context';
+import { runWithContext, TenantContextMissingError } from '../context';
 import type { Database, DirectoryDb, TenantTransaction } from '../db/database';
+import { TenantScopeError } from '../db/tenant-scope';
 import { AppError } from '../errors';
 
 /**
@@ -14,9 +23,12 @@ import { AppError } from '../errors';
  * `publicRoute`; there is no other way to add one. That is what makes the
  * order below impossible to skip:
  *
- *   authenticate -> authorise -> validate input -> run inside the tenant
- *   context (and a transaction, with the audit event, for changes) ->
- *   validate output
+ *   authenticate -> refuse an actor of unknown kind -> authorise -> keep a
+ *   support session to reads, auditing a refusal -> refuse a change by a
+ *   suspended organisation -> validate input -> audit a support session's
+ *   request -> run inside the
+ *   tenant context (and a transaction, with the audit event, for changes)
+ *   -> validate output
  *
  * See .claude/rules/security.md.
  */
@@ -28,8 +40,19 @@ import { AppError } from '../errors';
  */
 type Schema<TValue> = $ZodType<TValue>;
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const READ_METHOD: HttpMethod = 'GET';
+
+/** Written to the organisation's audit log for every request a support session runs. */
+export const SUPPORT_READ_AUDIT_ACTION = 'support.read';
+/** Written to the organisation's audit log for every request a support session is refused. */
+export const SUPPORT_REFUSED_AUDIT_ACTION = 'support.refused';
+const SUPPORT_RESOURCE_TYPE = 'route';
+/** Written in place of a path value that is not an ID, so free text never reaches the audit log. */
+const NOT_AN_ID = 'not_an_id';
+const PATH_PARAMETER = /:([A-Za-z0-9_]+)/g;
+const ACTOR_KINDS: ReadonlySet<unknown> = new Set(['member', 'support']);
+const NOT_FOR_SUPPORT = 'Support access cannot open this';
 
 /**
  * Admin portal routes live under this path and nowhere else, and customer
@@ -68,7 +91,8 @@ export interface TenantHandlerContext<TBody, TQuery, TParams> extends ParsedInpu
   TQuery,
   TParams
 > {
-  actor: Actor;
+  /** A member of staff, or Admissions OS support in a support session (`kind`). */
+  actor: StaffSessionActor;
   /** Already limited to the actor's organisation. Handlers have no other way to reach data. */
   db: TenantTransaction;
   /** People by email and organisation names. Never sessions or credentials. */
@@ -96,6 +120,26 @@ interface TenantRouteDefinition<TBody, TQuery, TParams, TOutput> {
     action: string;
     resource: (output: TOutput) => { type: string; id: string };
   };
+  /**
+   * A change a suspended organisation may still make: leaving it, reading or
+   * exporting through a POST, answering a data request, removing access.
+   * Every other change is refused with `organisation_suspended`. Reads are
+   * always open, so a GET may not set this.
+   */
+  allowedWhileSuspended?: true;
+  /**
+   * A read sent as a POST (a search) that a support session may run. Every
+   * other change is refused to support with `support_read_only`. Never set it
+   * on a reveal, a download link or an export. Reads are open to support, so
+   * a GET may not set this.
+   */
+  allowedForSupport?: true;
+  /**
+   * A read a support session may not run: one that returns a credential, a
+   * document link or a value revealed in clear. Only a GET may set this;
+   * changes are refused to support already.
+   */
+  forbiddenForSupport?: true;
   handler: (context: TenantHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
@@ -123,6 +167,159 @@ function assertNotAdminPath(method: string, url: string): void {
       `Route ${method} ${url} is under ${ADMIN_PATH_PREFIX}/, which only adminRoute may use.`,
     );
   }
+}
+
+/**
+ * Refuses at start-up a read marked as allowed while suspended. Reads are
+ * always open, and the mark on a read would only hide that it means nothing.
+ */
+export function assertSuspensionMarkOnChange(
+  method: HttpMethod,
+  url: string,
+  allowedWhileSuspended: true | undefined,
+): void {
+  if (method === READ_METHOD && allowedWhileSuspended) {
+    throw new Error(
+      `Route ${method} ${url} is a read: reads are always open, so it cannot set allowedWhileSuspended.`,
+    );
+  }
+}
+
+/**
+ * Refuses at start-up a support mark that means nothing: allowing a read
+ * (reads are open to support) or forbidding a change (changes are refused).
+ */
+export function assertSupportMarks(
+  method: HttpMethod,
+  url: string,
+  marks: { allowedForSupport?: true; forbiddenForSupport?: true },
+): void {
+  if (method === READ_METHOD && marks.allowedForSupport) {
+    throw new Error(
+      `Route ${method} ${url} is a read: reads are open to support, so it cannot set allowedForSupport.`,
+    );
+  }
+  if (method !== READ_METHOD && marks.forbiddenForSupport) {
+    throw new Error(
+      `Route ${method} ${url} is a change: changes are refused to support, so it cannot set forbiddenForSupport.`,
+    );
+  }
+}
+
+/**
+ * Refuses an actor whose kind is not one this pipeline knows. The resolver
+ * only makes members and support, so anything else is a bug: fail closed.
+ *
+ * @throws AppError forbidden
+ */
+function assertKnownActorKind(actor: StaffSessionActor): void {
+  if (ACTOR_KINDS.has(actor.kind)) return;
+  throw new AppError('forbidden', 'You do not have permission to do this', {
+    logContext: { reason: 'unknown_actor_kind' },
+  });
+}
+
+/**
+ * Keeps a support session to reading. A GET runs unless the route forbids it
+ * to support; any other method runs only when the route allows it to support.
+ *
+ * @returns null when support may run the route; otherwise the refusal to throw:
+ *   support_read_only for a change, forbidden for a read forbidden to support
+ */
+function supportRefusal(
+  method: HttpMethod,
+  marks: { allowedForSupport?: true; forbiddenForSupport?: true },
+  logContext: Record<string, string>,
+): AppError | null {
+  if (method === READ_METHOD) {
+    if (!marks.forbiddenForSupport) return null;
+    return new AppError('forbidden', NOT_FOR_SUPPORT, { logContext });
+  }
+  if (marks.allowedForSupport) return null;
+  return new AppError('support_read_only', SUPPORT_READ_ONLY_MESSAGE, { logContext });
+}
+
+/**
+ * The route a support session asked for, as its audit resource: the method,
+ * the route pattern, then each path parameter in the pattern's order as
+ * `name=id`. Only values in the ID format are kept; anything else is written
+ * as `not_an_id`. Query and body values are never included.
+ */
+function supportResourceId(route: { method: HttpMethod; url: string }, params: unknown): string {
+  const values = (typeof params === 'object' && params !== null ? params : {}) as Record<
+    string,
+    unknown
+  >;
+  const parts = [`${route.method} ${route.url}`];
+  for (const [, name] of route.url.matchAll(PATH_PARAMETER)) {
+    if (name === undefined) continue;
+    const value = values[name];
+    const id = typeof value === 'string' && safeParse(ObjectIdSchema, value).success ? value : null;
+    parts.push(`${name}=${id ?? NOT_AN_ID}`);
+  }
+  return parts.join(' ');
+}
+
+/** Writes one support event in its own short transaction, before the request runs or is refused. */
+async function auditSupportRequest(
+  db: Database,
+  actor: StaffSessionActor,
+  requestId: string,
+  event: { action: string; resourceId: string },
+): Promise<void> {
+  await runWithContext({ requestId, actor }, () =>
+    db.tenant.$transaction((transaction) =>
+      recordAudit(transaction, actor, requestId, {
+        action: event.action,
+        resourceType: SUPPORT_RESOURCE_TYPE,
+        resourceId: event.resourceId,
+      }),
+    ),
+  );
+}
+
+/**
+ * Writes `support.refused`, then the caller throws the refusal. A refusal
+ * changes nothing, so it has no transaction of its own to join. If the event
+ * cannot be written the request is refused all the same (fail closed); the
+ * failure is logged with IDs only. A tenant guard error is never swallowed.
+ */
+async function auditSupportRefusal(
+  db: Database,
+  actor: StaffSessionActor,
+  request: FastifyRequest,
+  resourceId: string,
+): Promise<void> {
+  try {
+    await auditSupportRequest(db, actor, request.id, {
+      action: SUPPORT_REFUSED_AUDIT_ACTION,
+      resourceId,
+    });
+  } catch (error) {
+    if (error instanceof TenantScopeError || error instanceof TenantContextMissingError)
+      throw error;
+    request.log.error(
+      { event: 'support_refusal_not_audited', orgId: actor.orgId },
+      'support.refused could not be written; the request is refused anyway',
+    );
+  }
+}
+
+/**
+ * Refuses a change by a suspended organisation unless the route allows it.
+ * Shared with the portal pipeline so both refuse with the same code and words.
+ *
+ * @throws AppError organisation_suspended
+ */
+export function assertChangeAllowed(
+  method: HttpMethod,
+  organisationStatus: OrganisationStatus,
+  allowedWhileSuspended: true | undefined,
+  logContext: Record<string, string>,
+): void {
+  if (method === READ_METHOD || allowedWhileSuspended) return;
+  if (organisationStatus === 'active') return;
+  throw new AppError('organisation_suspended', ORGANISATION_SUSPENDED_MESSAGE, { logContext });
 }
 
 function parsePart<TValue>(
@@ -171,6 +368,8 @@ export function tenantRoute<
   TOutput = unknown,
 >(definition: TenantRouteDefinition<TBody, TQuery, TParams, TOutput>): RegisteredRoute {
   assertNotAdminPath(definition.method, definition.url);
+  assertSuspensionMarkOnChange(definition.method, definition.url, definition.allowedWhileSuspended);
+  assertSupportMarks(definition.method, definition.url, definition);
   const changesData = definition.method !== READ_METHOD;
   if (changesData && !definition.audit) {
     throw new Error(
@@ -185,13 +384,38 @@ export function tenantRoute<
       handler: async (request, reply) => {
         const actor = await resolveSession(request);
         if (!actor) throw new AppError('unauthenticated', 'Sign in to continue');
+        assertKnownActorKind(actor);
         if (!can(actor.role, definition.action)) {
           throw new AppError('forbidden', 'You do not have permission to do this', {
             logContext: { action: definition.action, userId: actor.userId },
           });
         }
+        const supportResource =
+          actor.kind === 'support' ? supportResourceId(definition, request.params) : null;
+        if (supportResource !== null) {
+          const refusal = supportRefusal(definition.method, definition, {
+            action: definition.action,
+            orgId: actor.orgId,
+          });
+          if (refusal) {
+            await auditSupportRefusal(db, actor, request, supportResource);
+            throw refusal;
+          }
+        }
+        assertChangeAllowed(
+          definition.method,
+          actor.organisationStatus,
+          definition.allowedWhileSuspended,
+          { action: definition.action, orgId: actor.orgId },
+        );
         const input = parseInput(definition.input, request);
         const requestId = request.id;
+        if (supportResource !== null) {
+          await auditSupportRequest(db, actor, requestId, {
+            action: SUPPORT_READ_AUDIT_ACTION,
+            resourceId: supportResource,
+          });
+        }
         const shared = {
           ...input,
           actor,

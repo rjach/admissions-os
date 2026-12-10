@@ -1,5 +1,6 @@
 import type { ErrorCode } from '@aos/shared';
 import { ApiError } from './api-client';
+import { failureSentence } from './restricted-errors';
 
 /*
   What a refused inbox or WhatsApp change means, in words. Screens switch on
@@ -9,7 +10,10 @@ import { ApiError } from './api-client';
 type Sentences = Partial<Record<ErrorCode, string>>;
 
 function sentenceFor(error: unknown, sentences: Sentences, fallback: string): string {
-  return (error instanceof ApiError ? sentences[error.code] : undefined) ?? fallback;
+  return (
+    (error instanceof ApiError ? sentences[error.code] : undefined) ??
+    failureSentence(error, fallback)
+  );
 }
 
 const SEND_FAILURES: Sentences = {
@@ -22,6 +26,21 @@ const SEND_FAILURES: Sentences = {
   invalid_input:
     'Check the message. Fill in every template value, and keep the text within WhatsApp’s length limit.',
   not_found: 'This conversation is no longer available to you.',
+};
+
+const HELD_SEND_FAILURES: Sentences = {
+  conflict:
+    'This message cannot be sent now. Someone may already have sent or cancelled it, the number may be disconnected, or the template may no longer be approved. Check WhatsApp settings.',
+  whatsapp_window_closed:
+    'The 24-hour reply window has closed, so this text cannot be sent. Cancel it, and send an approved template instead.',
+  whatsapp_opt_in_missing:
+    'Outside the 24-hour window, a template needs the contact’s opt-in. Record it first, then send.',
+  not_found: 'This message is no longer held, or is no longer in a conversation you can see.',
+};
+
+const HELD_CANCEL_FAILURES: Sentences = {
+  conflict: 'Someone already sent or cancelled this message.',
+  not_found: 'This message is no longer held, or is no longer in a conversation you can see.',
 };
 
 const UPLOAD_LINK_FAILURES: Sentences = {
@@ -64,6 +83,16 @@ const CONNECT_COMPLETE_FAILURES: Sentences = {
  */
 export function sendFailureText(error: unknown): string {
   return sentenceFor(error, SEND_FAILURES, 'Could not send the message. Try again.');
+}
+
+/** @returns The sentence to show when a held message could not be sent */
+export function heldSendFailureText(error: unknown): string {
+  return sentenceFor(error, HELD_SEND_FAILURES, 'Could not send the message. Try again.');
+}
+
+/** @returns The sentence to show when a held message could not be cancelled */
+export function heldCancelFailureText(error: unknown): string {
+  return sentenceFor(error, HELD_CANCEL_FAILURES, 'Could not cancel the message. Try again.');
 }
 
 /** @returns The sentence to show when the upload link could not be sent */

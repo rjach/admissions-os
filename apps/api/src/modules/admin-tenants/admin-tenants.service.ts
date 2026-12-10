@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import type {
-  AdminAuditEvent,
-  CreateTenantBody,
-  FeatureFlag,
-  TenantDetail,
-  TenantListQuery,
-  TenantSummary,
+import {
+  PLATFORM_CURRENCY,
+  type AdminAuditEvent,
+  type CreateTenantBody,
+  type FeatureFlag,
+  type OrganisationStatus,
+  type OrganisationStatusChangeResult,
+  type TenantDetail,
+  type TenantListQuery,
+  type TenantSummary,
 } from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
 import { AppError, notFound } from '../../platform/errors';
@@ -13,9 +16,10 @@ import type { ProvisionNewTenant } from '../../platform/provisioning/new-tenant'
 import {
   dateOnly,
   firstBillingDate,
+  namedSubscriptionPlans,
   planInForce,
-  RAIL_CURRENCY,
-  requirePlanForRail,
+  planNamesByCode,
+  requireBillablePlan,
 } from '../admin-billing';
 
 /**
@@ -196,7 +200,6 @@ export async function describeTenant(
         select: {
           planCode: true,
           status: true,
-          billingRail: true,
           effectiveFrom: true,
           nextBillingDate: true,
           pendingPlanCode: true,
@@ -238,6 +241,14 @@ export async function describeTenant(
       }),
     ]);
 
+  // Every plan named on the page, in one query.
+  const planNames = await planNamesByCode(db, [
+    subscription?.planCode ?? null,
+    subscription?.pendingPlanCode ?? null,
+    ...planChanges.flatMap((change) => [change.fromPlanCode, change.toPlanCode]),
+  ]);
+  const nameOf = (code: string | null) => (code === null ? null : (planNames.get(code) ?? null));
+
   return {
     organisation: { ...organisation, createdAt: organisation.createdAt.toISOString() },
     owner,
@@ -246,7 +257,8 @@ export async function describeTenant(
     subscription: subscription
       ? {
           ...subscription,
-          currency: RAIL_CURRENCY[subscription.billingRail],
+          ...namedSubscriptionPlans(planNames, subscription),
+          currency: PLATFORM_CURRENCY,
           effectiveFrom: subscription.effectiveFrom.toISOString(),
           nextBillingDate: subscription.nextBillingDate.toISOString(),
           customPriceEndsAt: toIso(subscription.customPriceEndsAt),
@@ -256,6 +268,8 @@ export async function describeTenant(
       : null,
     planChanges: planChanges.map((change) => ({
       ...change,
+      fromPlanName: nameOf(change.fromPlanCode),
+      toPlanName: nameOf(change.toPlanCode),
       effectiveFrom: change.effectiveFrom.toISOString(),
       customPriceEndsAt: toIso(change.customPriceEndsAt),
       pilotEndsAt: toIso(change.pilotEndsAt),
@@ -308,15 +322,15 @@ export interface ProvisioningContext {
  * failure there undoes the organisation.
  *
  * @returns The organisation and the owner's invite link, shown once
- * @throws AppError not_found for an unknown plan; invalid_input for a plan on
- *   the other rail or a missing end date
+ * @throws AppError not_found for an unknown plan; invalid_input for a plan not
+ *   in NPR or a missing end date
  */
 export async function createTenant(
   db: AdminTransaction,
   body: CreateTenantBody,
   context: ProvisioningContext,
 ): Promise<{ organisationId: string; inviteUrl: string }> {
-  const plan = await requirePlanForRail(db, body.planCode, body.billingRail);
+  const plan = await requireBillablePlan(db, body.planCode);
   const endsAt = endDateFor(body, context.now);
   const organisation = await db.organisation.create({
     data: {
@@ -331,7 +345,6 @@ export async function createTenant(
       orgId: organisation.id,
       planCode: plan.code,
       status: body.status,
-      billingRail: body.billingRail,
       effectiveFrom: context.now,
       nextBillingDate: firstBillingDate(context.now, body.status, plan.interval, endsAt),
       ...endsAt,
@@ -357,4 +370,73 @@ export async function createTenant(
     { requestId: context.requestId, now: context.now },
   );
   return { organisationId: organisation.id, inviteUrl };
+}
+
+/**
+ * The two moves an organisation's status can make. Who may make them is the
+ * admin permission `tenant.suspend`; this table says from where to where.
+ */
+const STATUS_MOVES = {
+  suspend: { from: 'active', to: 'suspended' },
+  restore: { from: 'suspended', to: 'active' },
+} as const satisfies Record<string, { from: OrganisationStatus; to: OrganisationStatus }>;
+
+const STATUS_CONFLICT: Record<keyof typeof STATUS_MOVES, string> = {
+  suspend: 'The organisation is already suspended',
+  restore: 'The organisation is not suspended',
+};
+
+async function moveOrganisationStatus(
+  db: AdminTransaction,
+  organisationId: string,
+  move: keyof typeof STATUS_MOVES,
+): Promise<OrganisationStatusChangeResult> {
+  const { from, to } = STATUS_MOVES[move];
+  const organisation = await db.organisation.findUnique({
+    where: { id: organisationId },
+    select: { id: true, status: true },
+  });
+  if (!organisation) throw notFound('Organisation', { organisationId });
+  if (organisation.status !== from) {
+    throw new AppError('conflict', STATUS_CONFLICT[move], { logContext: { organisationId } });
+  }
+  // Two admins at once: the admin transaction loses a write conflict and nothing is written.
+  await db.organisation.update({
+    where: { id: organisationId },
+    data: { status: to },
+    select: { id: true },
+  });
+  return { organisationId, status: to };
+}
+
+/**
+ * Suspends an organisation (docs/12-platform-admin.md, "Suspension"). Nothing
+ * is deleted: its staff can still sign in, read and export, and the route
+ * pipeline refuses their other changes from the next request.
+ *
+ * @param db - The admin client, inside the change's transaction
+ * @param organisationId - The organisation to suspend
+ * @returns The organisation and its new status
+ * @throws AppError not_found for an unknown organisation; conflict when it is already suspended
+ */
+export function suspendTenant(
+  db: AdminTransaction,
+  organisationId: string,
+): Promise<OrganisationStatusChangeResult> {
+  return moveOrganisationStatus(db, organisationId, 'suspend');
+}
+
+/**
+ * Restores a suspended organisation. Its jobs, held while it was suspended, run again.
+ *
+ * @param db - The admin client, inside the change's transaction
+ * @param organisationId - The organisation to restore
+ * @returns The organisation and its new status
+ * @throws AppError not_found for an unknown organisation; conflict when it is not suspended
+ */
+export function restoreTenant(
+  db: AdminTransaction,
+  organisationId: string,
+): Promise<OrganisationStatusChangeResult> {
+  return moveOrganisationStatus(db, organisationId, 'restore');
 }

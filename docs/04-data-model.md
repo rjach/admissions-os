@@ -104,11 +104,11 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 ### Platform
 - **country_pack_version**: pack code, version, effective dates, reviewed by, source list. Records that used a pack store its version.
 - **ai_run**: feature, model, prompt version, token counts, cost, latency, tenant, outcome. No raw document content.
-- **subscription**, **billing_event**: the plan each branch is on and the source of entitlements, whichever rail the customer pays through. Mirrors the billing provider for Dodo customers.
+- **subscription**: the plan each branch is on and the source of entitlements. Billed by hand, by NPR invoice (founder, 10 December 2026).
 - **plan_change**: from, to, effective date, custom price and its end date, reason, changed by. Readable by the tenant.
-- **platform_invoice**, **platform_payment**: our invoices to consultancies and the bank transfers recorded against them (NPR rail).
+- **platform_invoice**, **platform_payment**, **platform_credit_note**, **platform_invoice_series**: our invoices to consultancies, the bank transfers recorded against them, credit notes, and their number series, in NPR. Built in area 11 (below).
 - **platform_staff**, **platform_audit_event**: our own admin users and every action they take in the admin portal.
-- **support_access_request**: reason, requested by, approved by (tenant owner), start, end. No student data is readable by our staff without an open one.
+- **support_access_request**: reason, requested by, approved by (tenant owner), start, end. No student data is readable by our staff without an open one. Built in area 11 as the tenant model `SupportAccessRequest` (below).
 - **feature_flag**: feature, tenant, state, changed by.
 - **data_request**: access, correction, deletion; decision and reason.
 - **outbox_event**, **webhook_receipt**: idempotent processing.
@@ -517,6 +517,7 @@ Rules as built:
 - **Matching a sender.** The sender's number (`+` and the WhatsApp ID) becomes a phone key as for leads (digits, last ten). Exactly one student with that key: the conversation is linked to the student. More than one: linked to nobody and no lead is made (staff link it). None: the lead with that key, or a new lead in the number's office with source `whatsapp`, stage `new`, no owner, the profile name (or "WhatsApp enquiry") as its name, created by the system. Duplicates merge, never fork (workflow 1).
 - **Messages.** One row per Meta message ID in an organisation; a replay is skipped. Each new inbound message raises the unread count and sets the last inbound time; a document or image sets `documentReceived`. The file is not downloaded; its type and, when Meta gives it, size are kept.
 - **Delivery states** move forward only: `sent` to `delivered` to `read`; `failed` from `sent` or `delivered`. A replayed or late status changes nothing.
+- **Held sends** (10 December 2026). Delivery state gains `held` (a send queued before a suspension, stopped by its job after the restore until a person decides) and `cancelled` (a held send a person cancelled; final). A held message is sent again as `queued` with a new `sentAt` and the deciding colleague as sender. Adds index `orgId, deliveryState, id` (held messages, oldest first). Classification unchanged. Retention: as any message. `12-platform-admin.md`, "Suspension".
 - **Audit.** The job writes `lead.whatsapp_enquiry` for a lead it creates and `whatsapp_message.receive` for each message, as the system. Delivery status updates are not audited (metadata on our own sends). Connect start, completion, the connect job's result and disconnect are audited.
 - **Opt-in** for templates outside the 24-hour window is recorded by staff (part B); the fields exist.
 
@@ -677,3 +678,116 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | Student profiles (`StudentProfile`), with the sealed visa history | With the student record | Delete with the student record. Not enforced until the retention service exists |
 | Portal messages (`PortalMessage`) | With the student record | Delete with the student record. Not enforced until the retention service exists |
 | Correction and deletion requests (`DataRequest`), decided ones included | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |
+| Support access requests (`SupportAccessRequest`), every state | 7 years, with the audit events they explain | Delete. Not enforced until the retention service exists |
+| Support session and handoff rows (`Session` with `supportAccessRequestId`) | Until they expire (two minutes for an unused code, four hours at most for a session) | Delete. Not enforced until the retention service exists |
+| Our invoices to consultancies (`PlatformInvoice`, issued and discarded), payments (`PlatformPayment`) and credit notes (`PlatformCreditNote`) | Retention to be confirmed with the accountant. No sourced Nepali figure for our own tax records yet; kept until then | Not enforced until the retention service exists |
+| Invoice number series (`PlatformInvoiceSeries`) | As long as the invoices numbered in it | With the last of them |
+| Organisation export and deletion requests (`OrganisationDataRequest`), every state | 7 years, as evidence of how the request was handled | Delete. Not enforced until the retention service exists |
+| Organisation export files (`org/{orgId}/exports/{id}`) | 7 days after the export is ready | Delete. Enforced by the `organisation.export_expire` job |
+
+## Built: suspension (Release 1, area 11, 9 December 2026)
+
+No new model or field. `Organisation.status` (`active`, `suspended`) existed and is now enforced and written:
+
+- The admin client (`platform/db/admin-client.ts`) may `update` `Organisation` and write `status`, by ID only.
+- The staff session resolver reads `status` on every request; the route pipeline refuses changes by a suspended organisation (`12-platform-admin.md`, "Suspension").
+- `GET /auth/session` adds `organisationStatus`.
+
+| Route | Permission | Audit |
+|---|---|---|
+| `POST /admin/tenants/:organisationId/suspend` | admin `tenant.suspend` | admin `tenant.suspend` with the reason; tenant copy `tenant.suspend` as `platform_support` |
+| `POST /admin/tenants/:organisationId/restore` | admin `tenant.suspend` | admin `tenant.restore` with the reason; tenant copy `tenant.restore` as `platform_support` |
+
+## Built: support sessions (Release 1, area 11, 9 December 2026)
+
+Product rules: `12-platform-admin.md`, "Support sessions". Security: `08-security-soc2.md`, "Support sessions".
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `SupportAccessRequest` (tenant, `orgId`) | Reason (10 to 500 characters, shown to the owner), length (15 to 240 minutes), the staff member who asked, `requestedAt`, `status` (`requested`, `approved`, `denied`, `ended`), the owner who decided and when, `accessEndsAt` (approval plus the length), `endedAt`, `endedBy` (`member` or `support`) | none. All fields `internal` | `orgId, id` (both lists, newest first); `orgId, status, id` (the open request) |
+| `Session` (changed, global) | Adds `supportAccessRequestId` and `platformStaffId` (internal), `handoffSelector` (internal; the first four characters of the code), `handoffCodeHash` (secret), `handoffFailedCount` (internal). On a support session `userId` is the fixed Admissions OS support ID, never a person | `handoffCodeHash`: secret, on the logger's redaction list | `handoffSelector` (find a code); `supportAccessRequestId` (end a request's sessions) |
+
+Rules as built:
+
+- **Expiry is not stored.** `active` or `expired` is worked out from `accessEndsAt` each time (`supportAccessState` in `@aos/shared`).
+- **Who writes what.** The admin client creates requests and ends them (`status`, `endedAt`, `endedBy`), and cannot write the decision, `accessEndsAt`, or read the deciding member (`platform/db/admin-client.ts`). The owner's routes write the decision through the tenant client.
+- **Not a global model.** The request is tenant data; nothing was added to `GLOBAL_MODELS`. The session resolver and the code check read it through the tenant client in the session's organisation.
+- **Retention.** 7 years, with the audit log (table above).
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /admin/tenants/:organisationId/support-requests` | admin `support_access.read` | none (read) |
+| `POST /admin/tenants/:organisationId/support-requests` | admin `support_access.manage` | admin `support.request` with the reason; tenant copy as `platform_support` |
+| `POST /admin/tenants/:organisationId/support-requests/:requestId/open` | admin `support_access.manage`, the staff member who asked | admin `support.issue_code` with the reason; tenant copy |
+| `POST /admin/tenants/:organisationId/support-requests/:requestId/end` | admin `support_access.manage` | admin `support.end` with the reason; tenant copy |
+| `POST /auth/support-session` | public; the code | tenant `support.session_open` as `platform_support`; admin `support.session_open` with the staff member |
+| `GET /support-access-requests` | `support_access.read` (owner) | none (read) |
+| `POST /support-access-requests/:requestId/approve`, `/deny`, `/end` | `support_access.decide` (owner); open while suspended | `support.approve`, `support.deny`, `support.end` |
+| Any route run by a support session | as the owner, read only | `support.read` with the route pattern and the record IDs in its path, before it runs |
+| Any route refused to a support session | none | `support.refused` with the route pattern and the record IDs in its path, before the refusal |
+
+## Built: our billing of consultancies (Release 1, area 11, 10 December 2026)
+
+Product rules: `12-platform-admin.md`, "Billing, as built". Money is integer paisa (NPR).
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `PlatformInvoiceSeries` (global, in `GLOBAL_MODELS`, founder's approval 10 December 2026) | `kind` (`invoice`, `credit_note`), `fiscalYearLabel` (`2083/84`), `nextNumber`, `current`. No tenant data | none | `kind, fiscalYearLabel` unique (one series per kind and year); `kind, current` (the series to number from) |
+| `PlatformInvoice` (tenant, `orgId`) | `status` (`draft`, `issued`, `discarded`), `number` and `fiscalYearLabel` once issued, period, lines (description, quantity, unit amount, amount, VAT), subtotal, VAT, total, `receivedMinor`, `creditedMinor`, `paymentStatus` (`unpaid`, `part_paid`, `paid`), VAT rate in basis points with the pack code and version, `seller` and `buyer` as issued (name, PAN or VAT number, address of a business), `sellerBank` as issued (bank name, account name, account number, branch: our own account) and `dueOn` (issue day plus the payment days; 10 December 2026), the staff member and time of draft, issue, discard and paid | none. All `internal`: the parties are businesses | `orgId, id` (the organisation's invoices, newest first); `orgId, status, id` (issued ones only). No unique index on `number`: drafts have none, and the series guarantees uniqueness |
+| `PlatformPayment` (tenant) | Invoice, amount, currency, date received, `bankReference` as written, `bankName` (which of our banks), the staff member and time | `bankReference`: `personal` (may name a person); on the logger's redaction list | `orgId, invoiceId, id` (an invoice's payments) |
+| `PlatformCreditNote` (tenant) | Invoice and its number, `number`, `fiscalYearLabel`, `reason` (printed), subtotal, VAT, total, the invoice's VAT rate, seller and buyer as on the invoice, the staff member and time | none | `orgId, invoiceId, id` (an invoice's credit notes) |
+| `Subscription` (changed 10 December 2026) | `billingRail` removed: every subscription is billed by NPR invoice, and a plan must be priced in NPR to be chosen | none | unchanged |
+| `PlanChange` (changed) | Adds the index `orgId, id` for the organisation's billing page | none | `orgId, id` |
+
+Removed 10 December 2026, when the founder dropped card payment through Dodo: the `BillingEvent` model, `Plan.dodoProductId`, the Dodo mirror on `Subscription` (`dodoCustomerId` to `dodoCheckoutCreatedAt`), the `BillingRail`, `DodoSubscriptionStatus` and `BillingEventOutcome` enums, the checkout routes, the Dodo webhook and the `billing.dodo_checkout` and `billing.dodo_event` jobs. `prisma db push` does not drop a collection on MongoDB: a database that had `billing_events` keeps it, and old subscription documents keep the removed fields, which Prisma ignores. Drop them by hand if wanted.
+
+Rules as built:
+
+- **Never edited after issue.** An issued invoice changes only its `receivedMinor`, `creditedMinor` and payment status. Corrections are credit notes.
+- **Admin access.** The admin client (`platform/db/admin-client.ts`) lists each model's operations and fields: invoices find, create and update; payments and credit notes find and create only; series find, create and update. It reads `OrganisationProfile.legalName` and `vatNumber` and `Branch.address` for the buyer.
+- **Retention.** To be confirmed with the accountant (table above, and the plan's blocked table).
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /admin/fiscal-years` | admin `billing.read` | none (read) |
+| `POST /admin/fiscal-years` | admin `fiscal_year.start` | admin `fiscal_year.start` with the reason |
+| `GET /admin/platform-invoices` (filters: organisation, status, `paymentStatus`), `GET /admin/platform-invoices/:invoiceId` | admin `billing.read` | none (read) |
+| `GET /admin/platform-vat` | admin `billing.read` | none (read). The `np` pack's VAT rate and version our invoices use today; null rate when the pack has none |
+| `GET /admin/tenants/:organisationId/billing` | admin `billing.read` | none (read) |
+| `POST /admin/tenants/:organisationId/platform-invoices` | admin `billing.manage` | admin `platform_invoice.draft` |
+| `POST /admin/platform-invoices/:invoiceId/issue` | admin `billing.manage` | admin `platform_invoice.issue`; tenant copy as `platform_support` |
+| `POST /admin/platform-invoices/:invoiceId/discard` | admin `billing.manage` | admin `platform_invoice.discard` |
+| `POST /admin/platform-invoices/:invoiceId/payments` | admin `billing.manage` | admin `platform_payment.record`; tenant copy |
+| `POST /admin/platform-invoices/:invoiceId/mark-paid` | admin `billing.manage` | admin `platform_invoice.mark_paid` |
+| `POST /admin/platform-invoices/:invoiceId/credit-notes` | admin `billing.manage` | admin `platform_credit_note.issue`; tenant copy |
+| `GET /billing`, `/billing/plan-changes`, `/billing/invoices`, `/billing/invoices/:invoiceId` | `billing.read` (owner, finance) | none (read) |
+
+## Built: security settings and organisation data requests (Release 1, area 11, 10 December 2026)
+
+Product rules: `12-platform-admin.md`, "Organisation data requests". Security: `08-security-soc2.md`, "Organisation export" and "Sessions". Kept apart from the student `DataRequest`: these are the consultancy's requests about its own account.
+
+| Model | Holds | Personal or sensitive fields | Indexes (each serves a query) |
+|---|---|---|---|
+| `OrganisationProfile` (changed) | Adds `staffIdleTimeoutHours` (1, 4, 8 or 12; unset means the 12-hour default) and `allowedEmailDomains` (up to 10 lowercase hostnames, no wildcards, none of the free providers in `FREE_EMAIL_DOMAINS`; empty means no restriction) | none. Both `internal` | unchanged |
+| `OrganisationDataRequest` (tenant, `orgId`) | `kind` (`export`, `deletion`), `status` (`requested`, `in_progress`, `ready`, `completed`, `withdrawn`, `failed`), the member who asked, `requestedAt`, `dueAt` (30 days on), and for an export the storage key, size, `exportReadyAt`, `exportExpiresAt` (ready plus 7 days), `exportDeletedAt`, a `failureCode` and `includeSealedValues` (the owner asked for sealed values in clear, 10 December 2026; unset means no); for a deletion the member who withdrew it and when | none. All fields `internal`. The export file itself holds the organisation's personal and sensitive data and lives only in storage | `orgId, id` (the owner's list, newest first); `orgId, kind, status, id` (one open request per kind); `orgId, status, id` (open counts on the security page) |
+
+Rules as built:
+
+- **Status moves** through `ORGANISATION_DATA_REQUEST_TRANSITIONS` in `@aos/shared`. Export: `requested` to `in_progress` or `failed`; `in_progress` to `ready` or `failed`; `ready` to `completed` when the file is deleted. Deletion: `requested` to `withdrawn` (by the owner) or `completed` (by the retention service, not built).
+- **One open request per kind.** A second export or deletion request while one is `requested` or `in_progress` is refused with `conflict`.
+- **Admin access.** The admin client (`platform/db/admin-client.ts`) may `findMany` `OrganisationDataRequest` and read `id`, `orgId`, `kind`, `status`, `requestedAt` and `dueAt` only. It cannot write it, and never reads student `DataRequest` rows.
+- **Retention.** Requests 7 years; export files 7 days after ready (table above).
+
+| Route | Permission | Audit |
+|---|---|---|
+| `GET /settings/security` | `security_settings.read` (owner) | none (read) |
+| `PUT /settings/security` | `security_settings.update` (owner) | `security_settings.update` |
+| `GET /retention-schedule` | `retention.read` (owner, branch manager) | none (read). Returns the table above as shared constants, `enforced: false`, `editable: false`, and `source` in plain words for the owner ("Admissions OS retention schedule" with its date), never a path to this document or another internal reference |
+| `GET /organisation-data-requests` | `organisation_data_request.read` (owner) | none (read) |
+| `POST /organisation-data-requests/export` | `organisation.export` (owner); open while suspended; not for support | `organisation.export_request`; bulk export alert |
+| `POST /organisation-data-requests/:requestId/download` | `organisation.export` (owner); open while suspended; not for support | `organisation.export_download` every time; bulk export alert |
+| `POST /organisation-data-requests/deletion` | `organisation.deletion_request` (owner), typing the organisation name; open while suspended | `organisation.deletion_request` |
+| `POST /organisation-data-requests/:requestId/withdraw` | `organisation.deletion_request` (owner); open while suspended | `organisation.deletion_withdraw` |
+| `GET /admin/organisation-data-requests` | admin `organisation_data_request.read` (platform owner, support) | none (read) |
+| Job `organisation.export` | queued by the owner's request | `organisation.export_ready` or `organisation.export_failed` as the system on the owner's behalf |
+| Job `organisation.export_expire` | queued when the export is ready, to run 7 days later | `organisation.export_deleted` as the system |

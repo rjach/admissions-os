@@ -1,6 +1,7 @@
 import { AlertDialog as AlertPrimitive } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { focusOriginNow, returnFocusNear, type FocusOrigin } from '../lib/focus-return';
 import { Button } from './button';
 
 interface ConfirmDialogProps {
@@ -24,7 +25,9 @@ interface ConfirmDialogProps {
 /**
  * Asks before an action that is hard to undo or leaves the page. The safe
  * choice has focus first, so Enter never confirms by accident. Escape and the
- * cancel button close it unless the action is already running.
+ * cancel button close it unless the action is already running. When it
+ * closes, focus goes back to the button that opened it, or, when the action
+ * replaced or removed that button, to the nearest control or heading nearby.
  */
 export function ConfirmDialog({
   open,
@@ -40,11 +43,21 @@ export function ConfirmDialog({
   children,
   icon,
 }: ConfirmDialogProps) {
+  const origin = useRef<FocusOrigin | null>(null);
   return (
     <AlertPrimitive.Root open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className="bg-overlay motion-fade fixed inset-0 z-50 backdrop-blur-[2px]" />
         <AlertPrimitive.Content
+          onOpenAutoFocus={() => {
+            // Still the element the person used to open the dialog.
+            origin.current = focusOriginNow();
+          }}
+          onCloseAutoFocus={(event) => {
+            // Radix returns focus to a Trigger; these dialogs are opened by the caller's own button.
+            event.preventDefault();
+            if (origin.current) returnFocusNear(origin.current);
+          }}
           className={cn(
             'bg-popover text-popover-foreground shadow-overlay motion-dialog fixed z-50 grid gap-5 p-6 outline-none',
             'inset-x-0 bottom-0 rounded-t-xl pb-[max(1.5rem,env(safe-area-inset-bottom))]',

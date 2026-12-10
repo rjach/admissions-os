@@ -35,6 +35,7 @@ import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { studentKeys } from '@/lib/students-api';
 import { createStudent } from '@/lib/students-actions';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const crumbs = (
   <>
@@ -129,7 +130,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'invalid_input') {
     return 'Some details are not in the expected form. Check them and try again.';
   }
-  return 'Could not add the student. Check your connection and try again.';
+  return failureSentence(error, 'Could not add the student. Check your connection and try again.');
 }
 
 function NewStudentForm({ role }: { role: Role }) {

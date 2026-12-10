@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/format';
 import { addConversationNote } from '@/lib/inbox-actions';
 import { conversationNotesQueryOptions, inboxKeys } from '@/lib/inbox-api';
 import { ThreadListSkeleton } from './inbox-skeletons';
+import { failureSentence } from '@/lib/restricted-errors';
 
 /** Its own component, so typing a note does not re-render the list. */
 function AddConversationNote({ conversationId }: { conversationId: string }) {
@@ -47,7 +48,11 @@ function AddConversationNote({ conversationId }: { conversationId: string }) {
       >
         <Textarea value={text} onChange={(event) => setText(event.target.value)} />
       </Field>
-      {add.isError ? <FormMessage>Could not save the note. Try again.</FormMessage> : null}
+      {add.isError ? (
+        <FormMessage>
+          {failureSentence(add.error, 'Could not save the note. Try again.')}
+        </FormMessage>
+      ) : null}
       <div className="flex items-center justify-between gap-3">
         <p className="text-faint-foreground text-xs">Notes cannot be edited once saved.</p>
         <Button type="submit" size="sm" pending={add.isPending}>

@@ -5,6 +5,7 @@ import type { AdminActor } from '../admin-auth/admin-session';
 import type { Actor } from '../context';
 import type { Database } from '../db/database';
 import { createLogger } from '../logger';
+import { sessionOf } from '../../test/session-actor';
 import { adminPublicRoute, adminRoute } from './admin-route';
 import { buildApp } from './app';
 import { publicRoute, tenantRoute, type RegisteredRoute } from './route';
@@ -66,7 +67,7 @@ function appWith(routes: RegisteredRoute[], db: Database, options: AppOptions = 
     },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
-    resolveSession: () => Promise.resolve(options.customer ?? null),
+    resolveSession: () => Promise.resolve(sessionOf(options.customer ?? null)),
     resolveAdminSession: () => Promise.resolve(options.admin ?? null),
     routes,
   });

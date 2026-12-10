@@ -24,6 +24,7 @@ import { signLikeMeta } from './meta-signature';
  */
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
+const ONE_MINUTE_MS = 60 * 1000;
 
 let db: Database;
 let session: SessionApp;
@@ -390,5 +391,183 @@ describe('the webhook', () => {
       }),
     );
     expect(await eventsFor(other, number.channelAccountId)).toBe(0);
+  });
+});
+
+describe('a suspended organisation’s webhook', () => {
+  const setStatus = (orgId: string, status: 'active' | 'suspended') =>
+    db.global.organisation.update({ where: { id: orgId }, data: { status }, select: { id: true } });
+
+  it('stores the event sealed, holds its processing, and processes it after a restore', async () => {
+    const org = await createTestOrganisation(db, 'whatsapp-suspended');
+    const number = await connect(org);
+    await setStatus(org.orgId, 'suspended');
+    const waId = syntheticWaId();
+    const response = await deliver(
+      org.orgId,
+      syntheticDelivery({
+        phoneNumberId: number.phoneNumberId,
+        waId,
+        messages: [{ id: `wamid.${waId}.1`, type: 'text', text: 'Synthetic hello' }],
+      }),
+    );
+    expect(response.json()).toEqual({ received: true });
+    const stored = await asOrg(org, () =>
+      db.tenant.whatsAppWebhookEvent.findFirstOrThrow({
+        where: { channelAccountId: number.channelAccountId },
+        select: { batchSealed: true, processedAt: true },
+      }),
+    );
+    expect(stored.batchSealed).not.toBeNull();
+    expect(stored.batchSealed).not.toContain('Synthetic hello');
+    expect(stored.processedAt).toBeNull();
+    expect(await session.runJobs(org.orgId)).toBe(0);
+
+    await setStatus(org.orgId, 'active');
+    expect(await session.runJobs(org.orgId)).toBe(1);
+    expect(session.jobFaults).toEqual([]);
+    const conversations = await asOrg(org, () =>
+      db.tenant.conversation.count({
+        where: { channelAccountId: number.channelAccountId, contactWaId: waId },
+      }),
+    );
+    expect(conversations).toBe(1);
+  });
+});
+
+describe('sends held after a suspension', () => {
+  const setStatus = (orgId: string, status: 'active' | 'suspended') =>
+    db.global.organisation.update({ where: { id: orgId }, data: { status }, select: { id: true } });
+
+  /** What the admin portal's suspend writes to the tenant: the status, and its audit copy. */
+  async function suspend(org: TestOrganisation) {
+    await setStatus(org.orgId, 'suspended');
+    await asOrg(org, () =>
+      db.tenant.auditEvent.create({
+        data: {
+          orgId: org.orgId,
+          actorUserId: randomBytes(12).toString('hex'),
+          actorKind: 'platform_support',
+          action: 'tenant.suspend',
+          resourceType: 'organisation',
+          resourceId: org.orgId,
+          requestId: 'test',
+          occurredAt: new Date(session.clock.now().getTime() + 1),
+        },
+        select: { id: true },
+      }),
+    );
+    // Time passes before anyone restores it.
+    session.clock.advance(ONE_MINUTE_MS);
+  }
+
+  async function conversationWithInbound(org: TestOrganisation, phoneNumberId: string) {
+    const waId = syntheticWaId();
+    await deliver(
+      org.orgId,
+      syntheticDelivery({
+        phoneNumberId,
+        waId,
+        sentAt: session.clock.now(),
+        messages: [{ id: `wamid.${waId}.1`, type: 'text', text: 'Synthetic hello' }],
+      }),
+    );
+    await session.runJobs(org.orgId);
+    const conversation = await asOrg(org, () =>
+      db.tenant.conversation.findFirstOrThrow({
+        where: { contactWaId: waId },
+        select: { id: true },
+      }),
+    );
+    return conversation.id;
+  }
+
+  async function queueText(org: TestOrganisation, conversationId: string): Promise<string> {
+    session.signInAs(org.owner);
+    const sent = await session.request('POST', `/inbox/conversations/${conversationId}/messages`, {
+      kind: 'text',
+      text: 'Synthetic reply',
+    });
+    if (sent.statusCode !== 200) throw new Error(`send: ${sent.body}`);
+    return sent.json<{ id: string }>().id;
+  }
+
+  const stateOf = (org: TestOrganisation, messageId: string) =>
+    asOrg(org, () =>
+      db.tenant.message.findUniqueOrThrow({
+        where: { id: messageId },
+        select: { deliveryState: true },
+      }),
+    ).then((message) => message.deliveryState);
+
+  it('holds sends queued before a suspension, then a person sends one and cancels another', async () => {
+    const org = await createTestOrganisation(db, 'whatsapp-held');
+    const number = await connect(org);
+    const conversationId = await conversationWithInbound(org, number.phoneNumberId);
+    const toSend = await queueText(org, conversationId);
+    const toCancel = await queueText(org, conversationId);
+    const sentBefore = setup.gateway.sent.length;
+
+    await suspend(org);
+    expect(await session.runJobs(org.orgId)).toBe(0);
+    await setStatus(org.orgId, 'active');
+    expect(await session.runJobs(org.orgId)).toBe(2);
+    expect(session.jobFaults).toEqual([]);
+    expect(setup.gateway.sent.length).toBe(sentBefore);
+    expect([await stateOf(org, toSend), await stateOf(org, toCancel)]).toEqual(['held', 'held']);
+
+    session.signInAs(org.owner);
+    const listed = await session.request('GET', '/inbox/held-messages');
+    const ids = listed
+      .json<{ items: { message: { id: string } }[] }>()
+      .items.map((i) => i.message.id);
+    expect(ids).toEqual(expect.arrayContaining([toSend, toCancel]));
+    const detail = (await session.request('GET', `/inbox/conversations/${conversationId}`)).json<{
+      contactPhone: string;
+      profileName: string | null;
+      link: unknown;
+    }>();
+    const heldItem = listed
+      .json<{ items: { conversationId: string; message: { id: string } }[] }>()
+      .items.find((item) => item.message.id === toSend);
+    expect(heldItem).toMatchObject({
+      conversationId,
+      contactPhone: detail.contactPhone,
+      profileName: detail.profileName,
+      link: detail.link,
+    });
+
+    const sent = await session.request('POST', `/inbox/held-messages/${toSend}/send`);
+    expect(sent.json()).toEqual({ messageId: toSend, deliveryState: 'queued' });
+    const cancelled = await session.request('POST', `/inbox/held-messages/${toCancel}/cancel`);
+    expect(cancelled.json()).toEqual({ messageId: toCancel, deliveryState: 'cancelled' });
+    expect(await session.runJobs(org.orgId)).toBe(1);
+    expect(setup.gateway.sent.length).toBe(sentBefore + 1);
+    expect([await stateOf(org, toSend), await stateOf(org, toCancel)]).toEqual([
+      'sent',
+      'cancelled',
+    ]);
+    const again = await session.request('POST', `/inbox/held-messages/${toCancel}/send`);
+    expect(again.json()).toMatchObject({ error: { code: 'not_found' } });
+  });
+
+  it('keeps one organisation’s held sends from another', async () => {
+    const org = await createTestOrganisation(db, 'whatsapp-held-b');
+    const number = await connect(org);
+    const conversationId = await conversationWithInbound(org, number.phoneNumberId);
+    const held = await queueText(org, conversationId);
+    await suspend(org);
+    await setStatus(org.orgId, 'active');
+    await session.runJobs(org.orgId);
+    expect(await stateOf(org, held)).toBe('held');
+
+    session.signInAs(orgA.owner);
+    const listed = await session.request('GET', '/inbox/held-messages?limit=100');
+    expect(listed.body).not.toContain(held);
+    for (const action of ['send', 'cancel']) {
+      const response = await session.request('POST', `/inbox/held-messages/${held}/${action}`);
+      expect(response.json()).toMatchObject({ error: { code: 'not_found' } });
+    }
+    expect(await stateOf(org, held)).toBe('held');
   });
 });

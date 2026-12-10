@@ -1,5 +1,6 @@
 import { ApiError } from './api-client';
 import { STORAGE_NOT_SET_UP } from './document-errors';
+import { restrictionMessage } from './restricted-errors';
 
 /*
   Sentences for refusals in the compliance hub. Screens switch on the error
@@ -67,6 +68,9 @@ function conflictSentence(error: ApiError): string {
  * @param fallback - The whole sentence when nothing more specific applies
  */
 export function complianceFailureMessage(error: unknown, fallback: string): string {
+  // A suspension or a read-only support session is said in its own words, before anything else.
+  const restriction = restrictionMessage(error);
+  if (restriction) return restriction;
   if (!(error instanceof ApiError)) return fallback;
   if (error.code === 'forbidden') return 'Your role cannot do this.';
   if (error.code === 'not_found') return 'This is no longer available. Refresh the page.';

@@ -67,7 +67,7 @@ Things we do not know yet. Each has an owner and a way to close it. When one clo
 
 | # | Question | How to close |
 |---|---|---|
-| C1 | Will Dodo accept the product? | Email compliance before building billing |
+| C1 | Will Dodo accept the product? | Closed 10 December 2026: Dodo dropped, billing is by hand (ADR-0005, superseded) |
 | C2 | Can Nepali consultancies pay in USD at all? | Ask 10 owners |
 | C3 | Will an owner pay NPR 15,000 or more per branch? | Pre-sell |
 | C4 | How many branches survive the deposit rule? | Interviews; ministry list |

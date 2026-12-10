@@ -27,6 +27,27 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-10: Card billing through a merchant of record was dropped; billing is by hand
+- **We believed:** consultancies outside Nepal would pay by card through Dodo Payments as merchant of record, a second billing rail beside NPR invoices (ADR-0005; `docs/12-platform-admin.md`, "Dodo rail"; `research/integrations-research.md`, section 2). It was built against a fake and waited on Dodo's written pre-approval.
+- **We learned:** the founder does not want to approach Dodo: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Every consultancy is billed by hand: our VAT invoice in NPR, a bank transfer recorded by finance, credit notes and plan changes, all from the admin portal. Customers reach us at the support contact the founder gave for the product.
+- **Source of correction:** founder
+- **Changed:** removed the Dodo gateway, fake and client, checkout routes and `billing.checkout`, the Dodo webhook and `signedAccountWebhookRoute`, the two Dodo jobs, the subscription's Dodo mirror, `Plan.dodoProductId`, `BillingEvent`, the billing rail, `DODO_*` configuration, the card payment section of `/settings/billing`, the admin mismatch warning, the USD draft plans and the two Dodo rules in `check-edit.py`. Added `SUPPORT_CONTACT` in `@aos/shared`, shown on the billing page, the suspended banner (owner and finance) and the deletion request. ADR-0005 marked superseded; docs 04, 05, 08, 09, 10, 11, 12, vendors and glossary, the plan, marketing 02 and 07, and a dated note in the research.
+- **Rule going forward:** there is one way to bill: NPR invoices from the admin portal, paid by bank transfer and recorded by a person. Do not add a payment provider, a checkout or a card field without the founder's say-so. A plan must be priced in NPR to be chosen. The support contact lives only in `SUPPORT_CONTACT`; never copy the address or number into other code, and never show it in the student portal.
+
+### 2026-12-10: Parking every job of a suspended organisation broke the promise that it can export and pay
+- **We believed:** a suspended organisation's jobs could all wait for a restore (`docs/05-architecture-and-stack.md`, "Background jobs"; `docs/12-platform-admin.md`, "Suspension"), and two plan rows accepted that the export and Dodo events would wait.
+- **We learned:** `docs/12-platform-admin.md` promises a suspended tenant can export everything and pay. Opening the routes is not enough when the work they start is a job.
+- **Source of correction:** review
+- **Changed:** `platform/jobs` (`runsWhileSuspended` on the job definition; the runner asks a suspended organisation's queue for marked kinds only), the four export and billing kinds, `job-kinds.test.ts`, docs 05, 08 and 12, the plan's area 11 rows.
+- **Rule going forward:** when a route is marked `allowedWhileSuspended` and queues a job, mark that job kind `runsWhileSuspended` too, and add it to the list in `job-kinds.test.ts`. Never mark a kind that sends, calls a model or checks an upload.
+
+### 2026-12-10: A billing provider's webhook cannot name the organisation in its URL
+- **We believed:** every vendor webhook could follow the WhatsApp pattern, with the organisation in the path (`/webhooks/whatsapp/{orgId}`), as `platform/http/webhook-route.ts` required.
+- **We learned:** Dodo Payments has one webhook endpoint per merchant, so every organisation's events arrive at one URL (docs.dodopayments.com, "Webhooks", read 10 December 2026). The organisation must come from the signed body: our own ID, which we put in the Dodo customer's metadata when we create it.
+- **Source of correction:** research
+- **Changed:** `platform/http/webhook-route.ts` (`signedAccountWebhookRoute`: the organisation is read from the body only after the signature is checked), `modules/billing/dodo-webhook.ts`, `docs/12-platform-admin.md`
+- **Rule going forward:** an organisation named in a signed body says where to look, never who may act. The handler must match what the event names (here the Dodo customer and subscription) against the organisation's own stored IDs before storing anything.
+
 ### 2026-12-09: The router's scroll restoration undoes a scroll made when a screen first renders
 - **We believed:** a screen can open at a scroll position by calling `scrollIntoView` in an effect when its content first shows (`apps/web/src/components/inbox/conversation-thread.tsx`, area 9).
 - **We learned:** the web app's router runs with `scrollRestoration: true` (`apps/web/src/router.tsx`). TanStack Router restores the window scroll when it emits `onRendered`, after the route's components have mounted and run their effects (`@tanstack/router-core` `scroll-restoration.js`). When the messages were already loaded on hover, the thread scrolled to the latest message and the router then put the page back at the top. At 360px the latest message and the reply box were off screen. The unit test passed because it only counted the scroll calls and never compared them with the router's restore.
@@ -256,6 +277,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-10: Founder dropped card billing through Dodo; billing is by hand only
+- See the entry of the same date under Entries. We had built a second rail for customers outside Nepal; the founder chose to bill every consultancy by NPR invoice from the admin portal.
 
 ### 2026-12-06: Founder rejected the first UI as full of friction
 - Typed IDs, native controls, a header bar and one-click sign-out are out. See the entry of the same date under Entries and `.claude/skills/ui-craft`.

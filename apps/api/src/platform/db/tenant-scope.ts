@@ -23,6 +23,9 @@ export const GLOBAL_MODELS: ReadonlySet<string> = new Set([
   'PlatformAuditEvent',
   'Plan',
   'FeatureFlag',
+  // Our own invoice and credit note number series per fiscal year: a counter, no tenant data.
+  // Founder approval, 10 December 2026 (.rstack/plans/release-1.md, area 11).
+  'PlatformInvoiceSeries',
 ]);
 
 export class TenantScopeError extends Error {

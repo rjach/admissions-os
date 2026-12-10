@@ -46,7 +46,6 @@ Use these terms the same way in code, documents and the interface.
 | **Application pack** | The prepared set of field values and files for a provider's application form |
 | **Coexistence** | Using the WhatsApp Business phone app and the Cloud API on the same number |
 | **Tech Provider** | Meta's status for a software company onboarding its customers to WhatsApp |
-| **Merchant of record** | A payment company that is the legal seller and handles sales tax (Dodo Payments) |
 | **RLS** | Row-level security in Postgres |
 | **Controller / processor** | The party deciding why data is processed (the consultancy) and the party processing it on instruction (us) |
 | **APPs** | Australian Privacy Principles |

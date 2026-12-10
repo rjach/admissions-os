@@ -13,6 +13,8 @@ const CONVERSATION = '666666666666666666666666';
 const CHANNEL = '777777777777777777777777';
 const WA_ID = '0009800000001';
 const NOW = new Date('2026-12-09T06:00:00.000Z');
+const QUEUED_AT = new Date('2026-12-08T06:00:00.000Z');
+const SUSPENSION_EVENT = '888888888888888888888888';
 
 interface Options {
   attempt?: number;
@@ -47,6 +49,7 @@ function setUp(options: Options = {}) {
     templateLanguage: null,
     templateParameters: [],
     deliveryState: options.deliveryState ?? 'queued',
+    sentAt: QUEUED_AT,
     ...options.message,
   });
   fake.tenant.conversation?.findUniqueOrThrow?.mockResolvedValue({
@@ -162,5 +165,36 @@ describe('whatsapp.send', () => {
     const logged = JSON.stringify(logger.info.mock.calls);
     expect(logged).not.toContain('Synthetic reply');
     expect(logged).not.toContain(WA_ID);
+  });
+});
+
+describe('whatsapp.send after a suspension', () => {
+  it('looks for a suspension recorded since the message was queued', async () => {
+    const { fake, run } = setUp();
+    await run();
+    expect(fake.tenant.auditEvent?.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { action: 'tenant.suspend', occurredAt: { gte: QUEUED_AT } },
+      }),
+    );
+  });
+
+  it('holds a send queued before a suspension, without calling Meta', async () => {
+    const { fake, gateway, completeIn, run } = setUp();
+    fake.tenant.auditEvent?.findFirst?.mockResolvedValue({ id: SUSPENSION_EVENT });
+    await run();
+    expect(gateway.sent).toEqual([]);
+    expect(messageUpdate(fake)).toEqual({
+      where: { id: MESSAGE, deliveryState: 'queued' },
+      data: { deliveryState: 'held', deliveryUpdatedAt: NOW },
+    });
+    expect(auditActionsOf(fake.tenant)).toEqual(['whatsapp_message.held']);
+    expect(completeIn).toHaveBeenCalledOnce();
+  });
+
+  it('sends when no suspension was recorded since it was queued', async () => {
+    const { gateway, run } = setUp();
+    await run();
+    expect(gateway.sent).toHaveLength(1);
   });
 });

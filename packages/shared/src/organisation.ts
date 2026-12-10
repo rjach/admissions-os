@@ -3,6 +3,13 @@ import { ObjectIdSchema } from './ids';
 
 /** Settings: the organisation and its offices (`/settings/organisation`, `/settings/branches`). */
 
+/**
+ * Whether an organisation's account is in use. Admissions OS suspends one for
+ * non-payment or a terms breach (docs/12-platform-admin.md, "Suspension").
+ */
+export const ORGANISATION_STATUSES = ['active', 'suspended'] as const;
+export type OrganisationStatus = (typeof ORGANISATION_STATUSES)[number];
+
 const LEGAL_NAME_MAX_LENGTH = 200;
 const LICENCE_NUMBER_MAX_LENGTH = 100;
 const BRANCH_NAME_MAX_LENGTH = 100;

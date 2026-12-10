@@ -18,11 +18,12 @@ import { useState, type SubmitEvent } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { branchKeys } from '@/lib/organisation-api';
 import { createBranch, updateBranch } from '@/lib/organisation-actions';
+import { failureSentence } from '@/lib/restricted-errors';
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'conflict')
     return 'Another branch already has this name.';
-  return 'Could not save the branch. Try again.';
+  return failureSentence(error, 'Could not save the branch. Try again.');
 }
 
 /** Adds a branch, or renames one and changes its address. */

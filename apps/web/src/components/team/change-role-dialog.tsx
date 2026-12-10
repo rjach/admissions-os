@@ -17,6 +17,7 @@ import { ApiError } from '@/lib/api-client';
 import { memberKeys } from '@/lib/members-api';
 import { changeMemberRole } from '@/lib/members-actions';
 import { ROLE_LABELS } from '@/lib/roles';
+import { failureSentence } from '@/lib/restricted-errors';
 
 function startingRole(member: Member): AssignableRole {
   return ASSIGNABLE_ROLES.find((role) => role === member.role) ?? 'counsellor';
@@ -57,7 +58,10 @@ export function ChangeRoleDialog({ member, onClose }: { member: Member; onClose:
             <FormMessage>
               {change.error instanceof ApiError && change.error.code === 'conflict'
                 ? 'This role cannot be changed. You cannot change your own role or the role of a deactivated member.'
-                : 'Could not change the role. Check your connection and try again.'}
+                : failureSentence(
+                    change.error,
+                    'Could not change the role. Check your connection and try again.',
+                  )}
             </FormMessage>
           ) : null}
           <DialogFooter>

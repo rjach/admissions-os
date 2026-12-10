@@ -151,4 +151,21 @@ describe('documents', () => {
     chooseFile(itemRow('Synthetic passport copy'), PDF);
     expect(await screen.findByText(/does not take an upload now/)).toBeInTheDocument();
   });
+
+  it('says calmly that uploads are paused when the consultancy’s account is suspended', async () => {
+    if (!ITEM) throw new Error('The synthetic checklist needs an item');
+    signedIn({
+      'GET /portal/documents': ok(syntheticChecklist),
+      [`POST /portal/documents/${ITEM.id}/uploads`]: apiError('organisation_suspended'),
+    });
+    renderApp('/documents');
+    await screen.findByRole('heading', { name: 'Synthetic passport copy' });
+    chooseFile(itemRow('Synthetic passport copy'), PDF);
+    expect(
+      await screen.findByText(
+        'Uploads and messages to your consultancy are paused for now. Your saved documents are safe. Contact your counsellor directly.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/suspended/i)).not.toBeInTheDocument();
+  });
 });

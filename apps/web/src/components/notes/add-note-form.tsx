@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { studentKeys } from '@/lib/students-api';
 import { addStudentNote } from '@/lib/students-actions';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type WritableKind = (typeof WRITABLE_NOTE_KINDS)[number];
 
@@ -67,7 +68,11 @@ export function AddNoteForm({ studentId }: { studentId: string }) {
       >
         <Textarea value={text} onChange={(event) => setText(event.target.value)} />
       </Field>
-      {add.isError ? <FormMessage>Could not save the note. Try again.</FormMessage> : null}
+      {add.isError ? (
+        <FormMessage>
+          {failureSentence(add.error, 'Could not save the note. Try again.')}
+        </FormMessage>
+      ) : null}
       <div className="flex items-center justify-between gap-3">
         <p className="text-faint-foreground text-xs">Notes cannot be edited once saved.</p>
         <Button type="submit" size="sm" pending={add.isPending}>

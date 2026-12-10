@@ -104,16 +104,24 @@ describe('signed webhook routes', () => {
     expect(seen).toHaveLength(0);
   });
 
-  it.each([
-    ['does not exist', null],
-    ['is suspended', 'suspended' as const],
-  ])('answers 200 and runs nothing when the organisation %s', async (_label, status) => {
-    const { fake, seen, route } = setUp(status);
+  it('answers 200 and runs nothing when the organisation does not exist', async () => {
+    const { fake, seen, route } = setUp(null);
     const response = await post(route, fake);
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ received: true });
     expect(seen).toHaveLength(0);
     expect(fake.tenant.$transaction).not.toHaveBeenCalled();
+  });
+
+  // Founder, 10 December 2026: a suspended organisation's events are stored and
+  // processed after a restore. The handler stores and queues; the job waits.
+  it('runs for a suspended organisation, in its context as the system', async () => {
+    const { fake, seen, route } = setUp('suspended');
+    const response = await post(route, fake);
+    expect(response.statusCode).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.orgInContext).toBe(ORG);
+    expect(fake.tenant.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it('answers 200 and looks nothing up for a path that is not an organisation ID', async () => {

@@ -12,7 +12,7 @@ Three stages. Each has an exit test. Do not move on until it is met.
 | 1 to 3 | Visit 10 owners with the review PDF. Run the interview guide. File a snapshot for each |
 | 2 | Publish the 2083 pillar page and the compliance self-check. Share only where someone asks a relevant question |
 | 2 to 4 | Get the ministry report form, three agent agreements, three provider GS forms |
-| 3 | Email Dodo compliance for written acceptance. Start Meta business verification |
+| 3 | Start Meta business verification (Dodo dropped 10 December 2026: no acceptance email) |
 | 4 | Offer the founding-partner deal to the five most engaged owners. Ask for a signed letter of intent with the price on it |
 
 **Exit test:** 3 letters of intent at NPR 12,000 or more per branch; the top three problems named by owners match our three pillars, or we have rewritten the pillars.
@@ -57,7 +57,7 @@ Three stages. Each has an exit test. Do not move on until it is met.
 - Use the case studies and a short paper: "Screening sub-agent files under Evidence Level 3".
 - Ask partner consultancies and friendly provider regional managers for introductions.
 - Offer a pilot: the network plus five sub-agent offices for 60 days.
-- USD pricing through Dodo.
+- USD pricing: no way to bill it since Dodo was dropped on 10 December 2026. Decide with the founder before this phase.
 
 ## Launch checklist
 
@@ -65,7 +65,6 @@ Three stages. Each has an exit test. Do not move on until it is met.
 - [ ] Security page live with a contact for reporting vulnerabilities
 - [ ] Pricing page in NPR and USD
 - [ ] NPR invoicing with VAT works end to end
-- [ ] Dodo acceptance in writing; test purchase completed
 - [ ] WhatsApp onboarding tested with a real Nepali number, including coexistence
 - [ ] Nepali text reviewed by a native speaker
 - [ ] Case studies approved by the customers named

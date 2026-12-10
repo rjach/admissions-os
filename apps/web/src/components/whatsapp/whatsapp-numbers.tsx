@@ -31,6 +31,7 @@ import {
   whatsAppKeys,
 } from '@/lib/whatsapp-api';
 import { NumberTemplates } from './number-templates';
+import { failureSentence, restrictionOf } from '@/lib/restricted-errors';
 
 function templateCountText(count: number): string {
   if (count === 0) return 'No templates fetched';
@@ -100,7 +101,12 @@ function DisconnectDialog({ number, onClose }: { number: WhatsAppNumber; onClose
       onConfirm={() => disconnect.mutate()}
     >
       {disconnect.isError ? (
-        <FormMessage>Could not disconnect the number. It may already be disconnected.</FormMessage>
+        <FormMessage>
+          {failureSentence(
+            disconnect.error,
+            'Could not disconnect the number. It may already be disconnected.',
+          )}
+        </FormMessage>
       ) : null}
     </ConfirmDialog>
   );
@@ -148,7 +154,10 @@ function NumberRow({ number, canManage }: { number: WhatsAppNumber; canManage: b
       toast.success('Template fetch started');
       queryClient.setQueryData(whatsAppKeys.templateSync(number.id), status);
     },
-    onError: () => toast.error('Could not start the template fetch. Try again.'),
+    onError: (error) => {
+      // A suspension or a support session already has its own toast.
+      if (!restrictionOf(error)) toast.error('Could not start the template fetch. Try again.');
+    },
   });
   return (
     <RecordRow className="items-start">

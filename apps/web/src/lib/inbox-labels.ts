@@ -33,6 +33,8 @@ export const DELIVERY_STATE_LABELS: Record<DeliveryState, string> = {
   delivered: 'Delivered',
   read: 'Read',
   failed: 'Not delivered',
+  held: 'Held: not sent',
+  cancelled: 'Cancelled',
 };
 
 export const SEND_FAILURE_TEXT: Record<SendFailure, string> = {

@@ -9,6 +9,7 @@ import { complianceJobs, complianceRecurringJobs } from '../modules/compliance';
 import { documentJobs } from '../modules/documents';
 import { messagingJobs, type WhatsAppSetup } from '../modules/messaging';
 import { deriveFieldKey } from '../platform/field-encryption';
+import { organisationDataJobs } from '../modules/organisation-data';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
 import { createLogger } from '../platform/logger';
 import type { Scanner } from '../platform/storage/clamav';
@@ -20,6 +21,7 @@ import {
   uniqueSuffix,
 } from './auth-harness';
 import { createFakeStorage, fakeScanner, type FakeStorage } from './fake-storage';
+import { sessionOf } from './session-actor';
 
 /**
  * Organisations with members, on the real database, and the real app with a
@@ -147,7 +149,7 @@ export async function buildSessionApp(
   const jobFaults: unknown[] = [];
   const app = await buildAuthApp(db, clock, {
     storage: storage.storage,
-    resolveSession: () => Promise.resolve(current),
+    resolveSession: () => Promise.resolve(sessionOf(current)),
     logger,
     encryptionKey,
     ...(options.ai ? { ai: options.ai } : {}),
@@ -162,6 +164,10 @@ export async function buildSessionApp(
       ...(options.ai ? { ai: options.ai } : {}),
     }),
     ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
+    ...organisationDataJobs({
+      storage: storage.storage,
+      fieldKey: deriveFieldKey(encryptionKey),
+    }),
     ...messagingJobs({
       setup: options.whatsApp ?? { mode: 'off' },
       fieldKey: deriveFieldKey(encryptionKey),

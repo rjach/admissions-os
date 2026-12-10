@@ -196,6 +196,25 @@ export const PERMISSIONS = {
   'inbox.assign': COUNSELLING_STAFF,
   // Ask AI for a suggested reply or a summary. Costs money; audited. Never sent by itself.
   'inbox.suggest': LEAD_STAFF,
+  // Support sessions (Release 1, area 11): see Admissions OS support's requests for access, and
+  // approve, deny or end them. Only the owner: it opens every record, read only, for a while.
+  'support_access.read': ['owner'],
+  'support_access.decide': ['owner'],
+  // Our billing of the organisation (Release 1, area 11): its plan, usage against the plan,
+  // plan changes, our invoices, payments and credit notes. Money people only.
+  'billing.read': ['owner', 'finance'],
+  // Security settings (Release 1, area 11): two-factor (always on), the staff idle timeout and
+  // the allowed email domains for invites. They decide who can join and how long sessions last.
+  'security_settings.read': ['owner'],
+  'security_settings.update': ['owner'],
+  // The organisation's own export and deletion requests (`/settings/security`, `/settings/data`).
+  'organisation_data_request.read': ['owner'],
+  // Ask for the full export and download it: every record and document. Audited and alerted.
+  'organisation.export': ['owner'],
+  // Ask for the organisation's deletion, or withdraw that request. Deletes nothing by itself.
+  'organisation.deletion_request': ['owner'],
+  // The retention schedule, read only. Compliance work, so the managers.
+  'retention.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

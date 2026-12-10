@@ -29,6 +29,7 @@ import { endOfLocalDay } from '@/lib/format';
 import { CONTACT_CHANNEL_LABELS, optionsOf } from '@/lib/labels';
 import { recordLeadContact } from '@/lib/leads-actions';
 import { useLeadRefresh } from './use-lead-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Channel = (typeof CONTACT_CHANNELS)[number];
 
@@ -164,7 +165,7 @@ export function RecordContactDialog({
             <FormMessage>
               {record.error instanceof ApiError && record.error.code === 'conflict'
                 ? 'This enquiry is now a student. Add a note on the student instead.'
-                : 'Could not record the contact. Try again.'}
+                : failureSentence(record.error, 'Could not record the contact. Try again.')}
             </FormMessage>
           ) : null}
           <DialogFooter>

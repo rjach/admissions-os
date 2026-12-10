@@ -55,6 +55,8 @@ function revealRoute(field: SensitiveStudentField, fieldKey: FieldKey): Register
     method: 'POST',
     url: `/students/:studentId/reveal/${SENSITIVE_STUDENT_FIELDS[field]}`,
     action: 'student.reveal_sensitive',
+    // Open while suspended: a read sent as a POST.
+    allowedWhileSuspended: true,
     input: { params: StudentParamsSchema },
     output: RevealedStudentFieldSchema,
     audit: { action: revealAction(field), resource: studentResource },
@@ -90,6 +92,9 @@ export function studentRoutes(dependencies: StudentDependencies): RegisteredRout
       method: 'POST',
       url: '/students/search',
       action: 'student.search',
+      // Open while suspended, and to a support session: a read sent as a POST.
+      allowedWhileSuspended: true,
+      allowedForSupport: true,
       input: { body: StudentSearchBodySchema },
       output: pageOf(StudentListItemSchema),
       audit: { action: 'student.search', resource: () => ({ type: 'student', id: 'search' }) },

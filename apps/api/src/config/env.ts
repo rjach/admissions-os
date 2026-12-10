@@ -116,6 +116,71 @@ function whatsAppDefaults(env: {
   };
 }
 
+/** What we print as the seller on our own invoices outside production, when nothing is set. */
+export const SYNTHETIC_SELLER = {
+  PLATFORM_SELLER_NAME: 'Synthetic Seller, not a real invoice',
+  PLATFORM_SELLER_PAN: '000000000',
+  PLATFORM_SELLER_ADDRESS: 'Synthetic address, not for use',
+  PLATFORM_SELLER_BANK_NAME: 'Synthetic Bank, not for payment',
+  PLATFORM_SELLER_BANK_ACCOUNT_NAME: 'Synthetic Seller, not for payment',
+  PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: 'SYNTHETIC-ACCOUNT-000',
+  PLATFORM_SELLER_BANK_BRANCH: 'Synthetic branch, not for payment',
+} as const;
+/** Days from the issue day to the due date printed on our invoices, when not configured. */
+const DEFAULT_INVOICE_PAYMENT_DAYS = 15;
+const MAX_INVOICE_PAYMENT_DAYS = 90;
+const SELLER_TEXT_MAX_LENGTH = 200;
+const SellerTextSchema = z.string().trim().min(1).max(SELLER_TEXT_MAX_LENGTH).optional();
+
+/**
+ * Our own details as the seller on invoices to consultancies (`docs/12-platform-admin.md`,
+ * "Payments (NPR)"). Unset in production: issuing an invoice is refused. Outside production the
+ * synthetic seller stands in, so local work never needs real details.
+ */
+const SellerEnvShape = {
+  PLATFORM_SELLER_NAME: SellerTextSchema,
+  PLATFORM_SELLER_PAN: SellerTextSchema,
+  PLATFORM_SELLER_ADDRESS: SellerTextSchema,
+  // Our bank account, printed on every invoice so the consultancy knows where to pay.
+  PLATFORM_SELLER_BANK_NAME: SellerTextSchema,
+  PLATFORM_SELLER_BANK_ACCOUNT_NAME: SellerTextSchema,
+  PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: SellerTextSchema,
+  PLATFORM_SELLER_BANK_BRANCH: SellerTextSchema,
+  // The due date printed on an invoice: this many days after the issue day.
+  PLATFORM_INVOICE_PAYMENT_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INVOICE_PAYMENT_DAYS)
+    .default(DEFAULT_INVOICE_PAYMENT_DAYS),
+  // `yes` records that our accountant signed off the invoice and credit note format: the VAT
+  // registration and rate, the BS date, the heading, the total in words and the billing
+  // software rules (founder, 10 December 2026). Unset in production: issuing an invoice or a
+  // credit note is refused. Outside production it defaults to `yes`.
+  PLATFORM_INVOICING_APPROVED: z.enum(['yes']).optional(),
+};
+
+type SellerKey = keyof typeof SYNTHETIC_SELLER;
+
+function sellerDefaults(
+  env: { NODE_ENV: 'development' | 'test' | 'production' } & Partial<
+    Record<SellerKey, string | undefined>
+  > & { PLATFORM_INVOICING_APPROVED?: 'yes' | undefined },
+) {
+  if (env.NODE_ENV === 'production') return {};
+  const or = (key: SellerKey) => env[key] ?? SYNTHETIC_SELLER[key];
+  return {
+    PLATFORM_SELLER_NAME: or('PLATFORM_SELLER_NAME'),
+    PLATFORM_SELLER_PAN: or('PLATFORM_SELLER_PAN'),
+    PLATFORM_SELLER_ADDRESS: or('PLATFORM_SELLER_ADDRESS'),
+    PLATFORM_SELLER_BANK_NAME: or('PLATFORM_SELLER_BANK_NAME'),
+    PLATFORM_SELLER_BANK_ACCOUNT_NAME: or('PLATFORM_SELLER_BANK_ACCOUNT_NAME'),
+    PLATFORM_SELLER_BANK_ACCOUNT_NUMBER: or('PLATFORM_SELLER_BANK_ACCOUNT_NUMBER'),
+    PLATFORM_SELLER_BANK_BRANCH: or('PLATFORM_SELLER_BANK_BRANCH'),
+    PLATFORM_INVOICING_APPROVED: env.PLATFORM_INVOICING_APPROVED ?? ('yes' as const),
+  };
+}
+
 const MAX_TCP_PORT = 65_535;
 const MAX_JOB_CONCURRENCY = 16;
 const DEFAULT_JOB_CONCURRENCY = 2;
@@ -161,6 +226,7 @@ const EnvSchema = z
     CLOUDINARY_API_SECRET: z.string().min(1).optional(),
     ...AiEnvShape,
     ...WhatsAppEnvShape,
+    ...SellerEnvShape,
 
     // clamd, the malware scanner. Without it every upload stays in quarantine.
     CLAMAV_HOST: z.string().min(1).optional(),
@@ -199,6 +265,11 @@ const EnvSchema = z
       }
     }
     if (env.NODE_ENV !== 'production') return;
+    for (const [key, placeholder] of Object.entries(SYNTHETIC_SELLER)) {
+      if (env[key as keyof typeof SYNTHETIC_SELLER] === placeholder) {
+        context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });
+      }
+    }
     if (env.WHATSAPP_MODE === 'fake') {
       context.addIssue({
         code: 'custom',
@@ -274,6 +345,7 @@ const EnvSchema = z
   .transform((env) => ({
     ...env,
     ...whatsAppDefaults(env),
+    ...sellerDefaults(env),
     TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? DEVELOPMENT_PROXY_HOPS,
     JOB_WORKERS: env.JOB_WORKERS ?? ('on' as const),
     PORTAL_CODE_DELIVERY:

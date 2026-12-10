@@ -11,6 +11,10 @@ import { ROLES } from './permissions';
 describe('canAdmin', () => {
   it.each<[PlatformRole, AdminAction, boolean]>([
     ['support', 'tenant.read', true],
+    ['support', 'organisation_data_request.read', true],
+    ['platform_owner', 'organisation_data_request.read', true],
+    ['finance', 'organisation_data_request.read', false],
+    ['pack_editor', 'organisation_data_request.read', false],
     ['support', 'tenant.create', false],
     ['support', 'flag.manage', true],
     ['support', 'plan.change', false],
@@ -24,6 +28,21 @@ describe('canAdmin', () => {
     ['support', 'admin_audit.read', false],
     ['platform_owner', 'plan.custom_price', true],
     ['platform_owner', 'staff.manage', true],
+    ['finance', 'tenant.suspend', true],
+    ['support', 'tenant.suspend', false],
+    ['pack_editor', 'tenant.suspend', false],
+    ['support', 'support_access.read', true],
+    ['support', 'support_access.manage', true],
+    ['finance', 'support_access.read', false],
+    ['finance', 'support_access.manage', false],
+    ['pack_editor', 'support_access.manage', false],
+    ['finance', 'billing.read', true],
+    ['finance', 'billing.manage', true],
+    ['finance', 'fiscal_year.start', true],
+    ['support', 'billing.read', false],
+    ['support', 'billing.manage', false],
+    ['support', 'fiscal_year.start', false],
+    ['pack_editor', 'billing.manage', false],
   ])('%s -> %s is %s', (role, action, expected) => {
     expect(canAdmin([role], action)).toBe(expected);
   });

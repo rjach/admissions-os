@@ -167,6 +167,9 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/fees/students/search',
       action: 'fee.read',
+      // Open while suspended, and to a support session: a read sent as a POST.
+      allowedWhileSuspended: true,
+      allowedForSupport: true,
       input: { body: FeeStudentSearchBodySchema },
       output: FeeStudentSearchResultSchema,
       audit: { action: 'fee.student_search', resource: () => ({ type: 'student', id: 'search' }) },
@@ -272,6 +275,8 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
       input: { params: InvoiceParamsSchema, body: RecordReceiptBodySchema },
       output: ReceiptChangeResultSchema,
       audit: { action: 'receipt.record', resource: receiptResource },
+      // Open while suspended (founder, 10 December 2026): Nepali fee rules, money received must still be receipted.
+      allowedWhileSuspended: true,
       handler: async (context) => {
         const work = await feeWork(context);
         return retryableFeeChange(() =>
@@ -325,6 +330,8 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
       input: { params: RefundParamsSchema, body: DecideRefundBodySchema },
       output: RefundChangeResultSchema,
       audit: { action: 'refund.decide', resource: refundResource },
+      // Open while suspended (founder, 10 December 2026): Nepali fee rules, a refund owed must still be decided.
+      allowedWhileSuspended: true,
       handler: async (context) => {
         const work = await feeWork(context);
         return retryableFeeChange(() =>
@@ -339,6 +346,8 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
       input: { params: RefundParamsSchema, body: RecordRefundPaymentBodySchema },
       output: RefundChangeResultSchema,
       audit: { action: 'refund.record_payment', resource: refundResource },
+      // Open while suspended (founder, 10 December 2026): Nepali fee rules, a refund paid must still be recorded.
+      allowedWhileSuspended: true,
       handler: async (context) => {
         const work = await feeWork(context);
         return retryableFeeChange(() =>
