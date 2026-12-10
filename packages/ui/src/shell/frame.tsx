@@ -179,7 +179,12 @@ export function Section({
 }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className={cn('grid content-start gap-3', className)}>
+    // `min-w-0` on the section and its card: as grid items they would otherwise grow to
+    // their widest child, and a wide table would scroll the whole page at 360px.
+    <section
+      aria-labelledby={headingId}
+      className={cn('grid min-w-0 content-start gap-3', className)}
+    >
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id={headingId} className="text-sm font-semibold tracking-[-0.005em]">
@@ -191,7 +196,7 @@ export function Section({
         </div>
         {actions}
       </div>
-      <div className={cn(card && 'bg-card shadow-raised rounded-lg')}>{children}</div>
+      <div className={cn('min-w-0', card && 'bg-card shadow-raised rounded-lg')}>{children}</div>
     </section>
   );
 }
