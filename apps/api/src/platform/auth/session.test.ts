@@ -344,6 +344,10 @@ describe('createSessionResolver for a support session', () => {
     expect(await resolve(db)).toMatchObject({ kind: 'support', organisationStatus: 'suspended' });
   });
 
+  // The browser holding the cookie already knows it was a support session; saying it
+  // ended lets the staff app send support back to the support sign-in on a fresh load.
+  const ENDED = { code: 'support_session_ended' };
+
   it.each([
     ['ended', approvedRequest({ status: 'ended' })],
     ['denied', approvedRequest({ status: 'denied' })],
@@ -352,41 +356,52 @@ describe('createSessionResolver for a support session', () => {
     ['without an end', approvedRequest({ accessEndsAt: null })],
     ['asked for by someone else', approvedRequest({ requestedByStaffId: USER })],
     ['gone, or in another organisation', null],
-  ])('returns nobody when the request is %s', async (_case, request) => {
+  ])('says the support session ended when the request is %s', async (_case, request) => {
     const { db } = supportDatabase(supportSession(), request);
-    expect(await resolve(db)).toBeNull();
+    await expect(resolve(db)).rejects.toMatchObject(ENDED);
   });
 
   it.each([
     ['deactivated', { status: 'deactivated' }],
     ['gone', null],
-  ])('returns nobody when our staff member is %s', async (_case, staff) => {
+  ])('says the support session ended when our staff member is %s', async (_case, staff) => {
     const { db } = supportDatabase(supportSession(), approvedRequest(), staff);
-    expect(await resolve(db)).toBeNull();
+    await expect(resolve(db)).rejects.toMatchObject(ENDED);
   });
 
-  it('returns nobody when the organisation no longer exists', async () => {
+  it('says the support session ended when the organisation no longer exists', async () => {
     const { db } = supportDatabase(supportSession(), approvedRequest(), undefined, null);
-    expect(await resolve(db)).toBeNull();
+    await expect(resolve(db)).rejects.toMatchObject(ENDED);
   });
 
-  it('returns nobody for a support session without the staff member', async () => {
+  it('says the support session ended for one without the staff member', async () => {
     const { db } = supportDatabase(supportSession({ platformStaffId: null }), approvedRequest());
-    expect(await resolve(db)).toBeNull();
+    await expect(resolve(db)).rejects.toMatchObject(ENDED);
   });
 
   it.each([
     ['revoked', { revokedAt: new Date(NOW.getTime() - MINUTE) }],
     ['past its expiry', { expiresAt: NOW }],
     ['idle for 12 hours', { lastSeenAt: new Date(NOW.getTime() - STAFF_IDLE_TIMEOUT_MS) }],
-    ['a handoff whose code was never used', { twoFactorVerifiedAt: null }],
-  ])('returns nobody for a support session %s, without reading the request', async (_c, change) => {
-    const { db, findRequest } = supportDatabase(supportSession(change), approvedRequest());
+  ])(
+    'says the support session ended when it is %s, without reading the request',
+    async (_c, change) => {
+      const { db, findRequest } = supportDatabase(supportSession(change), approvedRequest());
+      await expect(resolve(db)).rejects.toMatchObject(ENDED);
+      expect(findRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns nobody for a handoff whose code was never used, which no browser holds', async () => {
+    const { db, findRequest } = supportDatabase(
+      supportSession({ twoFactorVerifiedAt: null }),
+      approvedRequest(),
+    );
     expect(await resolve(db)).toBeNull();
     expect(findRequest).not.toHaveBeenCalled();
   });
 
-  it('applies the organisation’s shorter idle timeout, as for anyone', async () => {
+  it('says the support session ended after the organisation’s shorter idle timeout', async () => {
     const { db } = supportDatabase(
       supportSession({ lastSeenAt: new Date(NOW.getTime() - HOUR) }),
       approvedRequest(),
@@ -394,7 +409,12 @@ describe('createSessionResolver for a support session', () => {
       undefined,
       { staffIdleTimeoutHours: 1 },
     );
-    expect(await resolve(db)).toBeNull();
+    await expect(resolve(db)).rejects.toMatchObject(ENDED);
+  });
+
+  it('says nothing about support to a request without a cookie', async () => {
+    const { db } = supportDatabase(supportSession({ revokedAt: NOW }), approvedRequest());
+    expect(await createSessionResolver(db, clock, false)(requestWith(undefined))).toBeNull();
   });
 
   it('records activity like a member session', async () => {

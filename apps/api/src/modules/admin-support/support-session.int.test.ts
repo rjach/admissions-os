@@ -438,6 +438,19 @@ describe('when support access ends', () => {
     expect(list.json()).toMatchObject({ items: [{ state: 'ended', endedBy: 'support' }] });
   });
 
+  it('tells only the browser holding the ended session that support access ended', async () => {
+    const tenant = await createTenant(app, clock, 'support-ended-reason');
+    const { requestId, cookie } = await supportSessionIn(tenant);
+    expect((await decide(tenant, requestId, 'end')).statusCode).toBe(200);
+    const withCookie = await get(app, '/auth/session', cookie);
+    expect(withCookie.statusCode).toBe(401);
+    expect(withCookie.json()).toMatchObject({ error: { code: 'support_session_ended' } });
+    const withoutCookie = await get(app, '/auth/session', undefined);
+    expect(withoutCookie.json()).toMatchObject({ error: { code: 'unauthenticated' } });
+    const unknownCookie = await get(app, '/auth/session', cookie.replace(/=[^;]*/, '=synthetic'));
+    expect(unknownCookie.json()).toMatchObject({ error: { code: 'unauthenticated' } });
+  });
+
   it('lets support sign out, audited on both sides', async () => {
     const tenant = await createTenant(app, clock, 'support-sign-out');
     const { cookie } = await supportSessionIn(tenant);

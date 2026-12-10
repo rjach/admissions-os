@@ -42,6 +42,9 @@ export const ERROR_CODES = [
   // their own account first; the member's session is never replaced (founder's default,
   // 10 December 2026).
   'member_session_active',
+  // The browser's cookie belongs to a support session that has ended. Sent only to the
+  // browser holding that cookie, so the staff app can return to the support sign-in.
+  'support_session_ended',
   'internal',
 ] as const;
 
@@ -62,6 +65,10 @@ export const EMAIL_DOMAIN_NOT_ALLOWED_MESSAGE =
 /** The safe message sent with `member_session_active`. */
 export const MEMBER_SESSION_ACTIVE_MESSAGE =
   'Sign out of your own account first. A support session cannot start in a browser where you are signed in.';
+
+/** The safe message sent with `support_session_ended`. */
+export const SUPPORT_SESSION_ENDED_MESSAGE =
+  'Your support session has ended. Enter a new code to read again.';
 
 /** One rejected input field. Carries the path and the reason, never the value. */
 export const FieldIssueSchema = z.object({

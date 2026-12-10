@@ -1,8 +1,14 @@
-import { isStaffIdleTimeoutHours, type OrganisationStatus, type Role } from '@aos/shared';
+import {
+  isStaffIdleTimeoutHours,
+  SUPPORT_SESSION_ENDED_MESSAGE,
+  type OrganisationStatus,
+  type Role,
+} from '@aos/shared';
 import type { FastifyRequest } from 'fastify';
 import { PLATFORM_SUPPORT_ACTOR_ID } from '../audit/audit';
 import type { Actor } from '../context';
 import type { Database, GlobalDb } from '../db/database';
+import { AppError } from '../errors';
 import { findActiveMembership, runInOrganisation } from './organisation-scope';
 import { readSessionToken } from './session-cookie';
 import { createToken, hashToken } from './tokens';
@@ -153,12 +159,20 @@ export async function findUsableSession(
   token: string | undefined,
   now: Date,
 ): Promise<StoredSession | null> {
+  const session = await findStoredSession(globalDb, token);
+  return session && sessionIsUsable(session, now) ? session : null;
+}
+
+/** The session a token names, usable or not. */
+async function findStoredSession(
+  globalDb: GlobalDb,
+  token: string | undefined,
+): Promise<StoredSession | null> {
   if (!token) return null;
-  const session = await globalDb.session.findUnique({
+  return globalDb.session.findUnique({
     where: { tokenHash: hashToken(token) },
     select: SESSION_FIELDS,
   });
-  return session && sessionIsUsable(session, now) ? session : null;
 }
 
 /**
@@ -302,11 +316,13 @@ async function resolveSupportSession(
  * timeout (shorter than the default, never longer), so shortening it signs out
  * sessions already idle for longer on their next request and ends no other.
  * A support session resolves
- * to Admissions OS support instead (resolveSupportSession).
+ * to Admissions OS support instead (resolveSupportSession). One that no longer
+ * works is refused with `support_session_ended` rather than treated as no session.
  *
  * @param db - Both database clients
  * @param clock - The current time
  * @param secureCookies - Whether the cookie is Secure and __Host- named, from usesSecureCookies
+ * @throws AppError support_session_ended when the cookie names a support session that has ended
  */
 export function createSessionResolver(
   db: Database,
@@ -316,12 +332,19 @@ export function createSessionResolver(
   return async (request) => {
     const now = clock();
     const token = readSessionToken(request, secureCookies);
-    const session = await findUsableSession(db.global, token, now);
+    const session = await findStoredSession(db.global, token);
     if (!session?.twoFactorVerifiedAt) return null;
     const supportAccessRequestId = session.supportAccessRequestId;
     if (supportAccessRequestId) {
-      return resolveSupportSession(db, { ...session, supportAccessRequestId }, request.id, now);
+      const support = sessionIsUsable(session, now)
+        ? await resolveSupportSession(db, { ...session, supportAccessRequestId }, request.id, now)
+        : null;
+      // Only the browser holding this cookie is told, and it already knows it held a
+      // support session: the staff app sends it back to the support sign-in.
+      if (!support) throw new AppError('support_session_ended', SUPPORT_SESSION_ENDED_MESSAGE);
+      return support;
     }
+    if (!sessionIsUsable(session, now)) return null;
 
     // Membership is a tenant model with no relation to Organisation, so the
     // status is a second read. Both run at once to keep the request short.
