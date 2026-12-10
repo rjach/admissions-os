@@ -3,7 +3,7 @@ import { Button, ConfirmDialog, Field, FormMessage, Textarea } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { MessageSquareWarning } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { FormError } from '@/components/form-error';
+import { failedWith, FormError } from '@/components/form-error';
 import { MessageItem } from '@/components/message-item';
 import { PortalPage, PortalSection } from '@/components/portal-page';
 import { NoRecordsState } from '@/components/states';
@@ -89,7 +89,12 @@ function Compose() {
       <Field label={t('help.compose.label')} error={problem}>
         <Textarea value={body} onChange={(event) => setBody(event.target.value)} />
       </Field>
-      <FormError error={send.error} />
+      <FormError
+        error={send.error}
+        message={
+          failedWith(send.error, 'organisation_suspended') ? t('form.error.paused') : undefined
+        }
+      />
       {send.isSuccess && body === '' ? (
         <FormMessage tone="success">{t('help.compose.sent')}</FormMessage>
       ) : null}

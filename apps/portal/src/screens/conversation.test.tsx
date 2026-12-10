@@ -54,6 +54,25 @@ describe('help', () => {
     expect(screen.getByLabelText('Message to your counsellor')).toHaveValue('');
   });
 
+  it('says calmly that messages are paused when the consultancy’s account is suspended', async () => {
+    signedIn({
+      'GET /portal/messages': ok(page([])),
+      'POST /portal/messages': apiError('organisation_suspended'),
+    });
+    renderApp('/help');
+    await screen.findByRole('heading', { name: 'No messages yet' });
+    fireEvent.change(screen.getByLabelText('Message to your counsellor'), {
+      target: { value: 'Synthetic question.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText(
+        'Uploads and messages to your consultancy are paused for now. Your saved documents are safe. Contact your counsellor directly.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/suspended/i)).not.toBeInTheDocument();
+  });
+
   it('does not send an empty message', async () => {
     const api = signedIn({ 'GET /portal/messages': ok(page([])) });
     renderApp('/help');

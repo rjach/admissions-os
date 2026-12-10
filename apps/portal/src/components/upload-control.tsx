@@ -29,6 +29,9 @@ function failureText(error: unknown): string {
   }
   if (error instanceof ApiError && error.code === 'conflict')
     return t('documents.error.notAllowed');
+  if (error instanceof ApiError && error.code === 'organisation_suspended') {
+    return t('form.error.paused');
+  }
   if (error instanceof ApiError && error.code === 'storage_not_configured') {
     return t('documents.error.storage');
   }

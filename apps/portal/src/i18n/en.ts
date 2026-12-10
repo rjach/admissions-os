@@ -41,6 +41,9 @@ export const en = {
   'form.error.general': 'Something went wrong. Check your connection and try again.',
   'form.error.reference': 'Something went wrong. Reference {reference}',
   'form.error.rateLimited': 'Too many tries from this device. Wait a minute, then try again.',
+  // When the consultancy's account is suspended. Never says "suspended" to a student.
+  'form.error.paused':
+    'Uploads and messages to your consultancy are paused for now. Your saved documents are safe. Contact your counsellor directly.',
   'form.required': 'Fill this in.',
   'form.optional': 'Optional',
   'action.print': 'Print',
