@@ -391,3 +391,44 @@ describe('the webhook', () => {
     expect(await eventsFor(other, number.channelAccountId)).toBe(0);
   });
 });
+
+describe('a suspended organisation’s webhook', () => {
+  const setStatus = (orgId: string, status: 'active' | 'suspended') =>
+    db.global.organisation.update({ where: { id: orgId }, data: { status }, select: { id: true } });
+
+  it('stores the event sealed, holds its processing, and processes it after a restore', async () => {
+    const org = await createTestOrganisation(db, 'whatsapp-suspended');
+    const number = await connect(org);
+    await setStatus(org.orgId, 'suspended');
+    const waId = syntheticWaId();
+    const response = await deliver(
+      org.orgId,
+      syntheticDelivery({
+        phoneNumberId: number.phoneNumberId,
+        waId,
+        messages: [{ id: `wamid.${waId}.1`, type: 'text', text: 'Synthetic hello' }],
+      }),
+    );
+    expect(response.json()).toEqual({ received: true });
+    const stored = await asOrg(org, () =>
+      db.tenant.whatsAppWebhookEvent.findFirstOrThrow({
+        where: { channelAccountId: number.channelAccountId },
+        select: { batchSealed: true, processedAt: true },
+      }),
+    );
+    expect(stored.batchSealed).not.toBeNull();
+    expect(stored.batchSealed).not.toContain('Synthetic hello');
+    expect(stored.processedAt).toBeNull();
+    expect(await session.runJobs(org.orgId)).toBe(0);
+
+    await setStatus(org.orgId, 'active');
+    expect(await session.runJobs(org.orgId)).toBe(1);
+    expect(session.jobFaults).toEqual([]);
+    const conversations = await asOrg(org, () =>
+      db.tenant.conversation.count({
+        where: { channelAccountId: number.channelAccountId, contactWaId: waId },
+      }),
+    );
+    expect(conversations).toBe(1);
+  });
+});
