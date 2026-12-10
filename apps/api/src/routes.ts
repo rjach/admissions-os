@@ -218,7 +218,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       portalOrigin: dependencies.portal?.origin,
       ai: dependencies.ai,
     }),
-    ...billingRoutes({ clock, plans, dodo: billing.dodo }),
+    ...billingRoutes({ clock, plans, dodo: billing.dodo, packs: dependencies.packs }),
     ...dodoWebhookRoutes({ setup: billing.dodo, clock }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
     ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),

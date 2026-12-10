@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import { VAT_RATE_FIGURE_CODE } from '@aos/shared';
+import type { PackLibrary } from '@aos/shared/packs';
 import { describe, expect, it } from 'vitest';
+import { loadPackLibrary } from '../../platform/packs/load-packs';
 import { appWith, FROM_WEB_APP } from '../../test/fake-app';
 import { auditActionsOf } from '../../test/fake-tenant';
 import {
@@ -18,6 +21,10 @@ import { createDodoSetup, type DodoSetup } from './dodo-setup';
 const NOW = new Date('2027-01-10T08:00:00.000Z');
 const SUBSCRIPTION = '777777777777777777777777';
 const HOUR_MS = 60 * 60 * 1000;
+const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const packs = await loadPackLibrary(PACKS_DIRECTORY);
+const np = packs.countries.get('np');
+const npVat = np?.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);
 
 const FAKE_DODO = createDodoSetup(
   { DODO_MODE: 'fake', DODO_WEBHOOK_SECRET: randomBytes(32), WEB_ORIGIN: 'http://localhost:5173' },
@@ -40,9 +47,10 @@ const PLAN_NAMES = new Map([
   ['np-growth-monthly', 'Growth'],
 ]);
 
-const routesWith = (dodo: DodoSetup = FAKE_DODO) =>
+const routesWith = (dodo: DodoSetup = FAKE_DODO, library: PackLibrary = packs) =>
   billingRoutes({
     clock: () => NOW,
+    packs: library,
     plans: {
       findPlan: (code) => Promise.resolve(code === office.code ? office : null),
       planNames: (codes) =>
@@ -193,6 +201,55 @@ describe('GET /billing', () => {
       url: '/billing',
     });
     expect(response.json()).toMatchObject({ plan: null, cardPaymentAvailable: false });
+  });
+});
+
+describe('GET /billing VAT', () => {
+  const read = (subscription: object | null, library: PackLibrary = packs) =>
+    call(routesWith(FAKE_DODO, library), withSubscription(subscription), actorAs('owner'), {
+      method: 'GET',
+      url: '/billing',
+    });
+
+  it('gives the NPR rail the rate and pack version our invoices are priced at', async () => {
+    const response = await read(nprSubscription);
+    expect(response.json()).toMatchObject({
+      vat: {
+        rateBasisPoints: npVat?.value?.kind === 'rate' ? npVat.value.basis_points : null,
+        packCode: 'np',
+        packVersion: np?.manifest.version,
+      },
+    });
+  });
+
+  it('gives no VAT on the Dodo rail, which adds its own tax', async () => {
+    const response = await read(dodoSubscription);
+    expect(response.json()).toMatchObject({ vat: null });
+  });
+
+  it('gives no VAT without a subscription', async () => {
+    const response = await read(null);
+    expect(response.json()).toMatchObject({ vat: null });
+  });
+
+  it('says the rate is null when the pack has no settled rate, without refusing the page', async () => {
+    if (!np) throw new Error('the np pack is loaded');
+    const withoutRate: PackLibrary = {
+      ...packs,
+      countries: new Map([
+        ...packs.countries,
+        [
+          'np',
+          {
+            ...np,
+            figures: np.figures.filter((candidate) => candidate.code !== VAT_RATE_FIGURE_CODE),
+          },
+        ],
+      ]),
+    };
+    const response = await read(nprSubscription, withoutRate);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ vat: { rateBasisPoints: null, packCode: 'np' } });
   });
 });
 

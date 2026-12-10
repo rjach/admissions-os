@@ -134,6 +134,104 @@ describe('the billing page', () => {
     expect(screen.queryByText(/synthetic-growth/)).not.toBeInTheDocument();
   });
 
+  it('shows the monthly total as our invoice would price it: per-branch price, branches and VAT', async () => {
+    fakeApi(routes());
+    renderApp('/settings/billing');
+    // 2 branches at NPR 15,000.00 is 30,000.00; 13 % VAT is 3,900.00.
+    expect(
+      await screen.findByText(
+        'NPR 15,000.00 × 2 branches + VAT = NPR 33,900.00',
+        {},
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Your monthly total')).toBeInTheDocument();
+    expect(screen.getByText('13%, from the Nepal country pack version 0.2.0')).toBeInTheDocument();
+  });
+
+  it('rounds VAT half up in paisa, as the invoice does', async () => {
+    const plan = BILLING_OVERVIEW.plan;
+    if (!plan) throw new Error('fixture has a plan');
+    // 3 × 333 paisa is 999; 13 % of it is 129.87, which rounds to 130.
+    fakeApi(
+      routes({
+        [OVERVIEW]: ok({
+          ...BILLING_OVERVIEW,
+          plan: { ...plan, priceMinorUnits: 333 },
+          usage: { activeMembers: 1, openBranches: 3 },
+        }),
+      }),
+    );
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByText('NPR 3.33 × 3 branches + VAT = NPR 11.29', {}, FIRST_RENDER_WAIT),
+    ).toBeInTheDocument();
+  });
+
+  it('prices the total at the custom price while it is in force', async () => {
+    const subscription = BILLING_OVERVIEW.subscription;
+    if (!subscription) throw new Error('fixture has a subscription');
+    fakeApi(
+      routes({
+        [OVERVIEW]: ok({
+          ...BILLING_OVERVIEW,
+          subscription: {
+            ...subscription,
+            customPriceMinorUnits: 1_000_000,
+            customPriceEndsAt: '2999-01-01T00:00:00.000Z',
+          },
+          usage: { activeMembers: 1, openBranches: 1 },
+        }),
+      }),
+    );
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByText(
+        'NPR 10,000.00 × 1 branch + VAT = NPR 11,300.00',
+        {},
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says the VAT will be on the invoice when the pack has no settled rate', async () => {
+    fakeApi(
+      routes({
+        [OVERVIEW]: ok({
+          ...BILLING_OVERVIEW,
+          vat: { rateBasisPoints: null, packCode: 'np', packVersion: '0.2.0' },
+        }),
+      }),
+    );
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByText(
+        'NPR 15,000.00 × 2 branches = NPR 30,000.00, plus VAT, shown on your invoice',
+        {},
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/country pack/)).not.toBeInTheDocument();
+  });
+
+  it('on the card rail shows price times branches with tax added by Dodo, and no VAT', async () => {
+    fakeApi(
+      routes({
+        [OVERVIEW]: ok(DODO_OVERVIEW),
+        [CHECKOUT_GET]: ok({ state: 'none', checkoutUrl: null }),
+      }),
+    );
+    renderApp('/settings/billing');
+    expect(
+      await screen.findByText(
+        'NPR 15,000.00 × 2 branches = NPR 30,000.00, tax added by Dodo',
+        {},
+        FIRST_RENDER_WAIT,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\+ VAT/)).not.toBeInTheDocument();
+  });
+
   it('says there are no invoices yet, with a picture', async () => {
     fakeApi(routes({ [INVOICES]: page([]) }));
     renderApp('/settings/billing');

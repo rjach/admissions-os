@@ -5,6 +5,7 @@ import {
   isFiscalYearLabel,
   nextFiscalYearLabel,
   platformAmountDueMinor,
+  platformBranchPriceMinor,
   platformCoveredByPayments,
   platformCreditRoomMinor,
   platformOutstandingMinor,
@@ -46,6 +47,31 @@ describe('pricePlatformLines', () => {
       RATE_13,
     );
     expect(priced.lines[0]).toMatchObject({ amountMinor: 999, vatMinor: 130 });
+  });
+});
+
+describe('platformBranchPriceMinor', () => {
+  const PLAN_PRICE = 500_000;
+  const CUSTOM_PRICE = 400_000;
+  const ON = new Date('2027-01-10T00:00:00.000Z');
+
+  it.each([
+    ['no custom price', null, null, PLAN_PRICE],
+    ['a custom price ending after the day', CUSTOM_PRICE, '2027-02-01T00:00:00.000Z', CUSTOM_PRICE],
+    ['a custom price ending on the day', CUSTOM_PRICE, '2027-01-10T00:00:00.000Z', PLAN_PRICE],
+    ['a custom price that has ended', CUSTOM_PRICE, '2027-01-01T00:00:00.000Z', PLAN_PRICE],
+    ['a custom price with no end date', CUSTOM_PRICE, null, PLAN_PRICE],
+  ])('uses the right price with %s', (_label, customPrice, endsAt, expected) => {
+    expect(
+      platformBranchPriceMinor(
+        PLAN_PRICE,
+        {
+          customPriceMinorUnits: customPrice,
+          customPriceEndsAt: endsAt === null ? null : new Date(endsAt),
+        },
+        ON,
+      ),
+    ).toBe(expected);
   });
 });
 

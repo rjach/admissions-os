@@ -8,6 +8,7 @@ import {
   BillingPlanChangePageSchema,
   PlatformInvoiceParamsSchema,
 } from '@aos/shared';
+import type { PackLibrary } from '@aos/shared/packs';
 import type { Clock } from '../../platform/auth/session';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 import {
@@ -25,6 +26,8 @@ export interface BillingDependencies {
   /** Plans are global: the module gets lookups, never the global client. */
   plans: PlanReads;
   dodo: DodoSetup;
+  /** The country packs: the VAT figure our invoices use, shown on the NPR rail. */
+  packs: PackLibrary;
 }
 
 /**
@@ -34,7 +37,12 @@ export interface BillingDependencies {
  *
  * @returns The routes, for routes.ts
  */
-export function billingRoutes({ clock, plans, dodo }: BillingDependencies): RegisteredRoute[] {
+export function billingRoutes({
+  clock,
+  plans,
+  dodo,
+  packs,
+}: BillingDependencies): RegisteredRoute[] {
   return [
     tenantRoute({
       method: 'GET',
@@ -42,7 +50,7 @@ export function billingRoutes({ clock, plans, dodo }: BillingDependencies): Regi
       action: 'billing.read',
       output: BillingOverviewSchema,
       handler: ({ db }) =>
-        readBillingOverview(db, plans, { now: clock(), dodoOn: dodo.mode !== 'off' }),
+        readBillingOverview(db, plans, { now: clock(), dodoOn: dodo.mode !== 'off', packs }),
     }),
     tenantRoute({
       method: 'GET',

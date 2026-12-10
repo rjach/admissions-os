@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { nextFiscalYearLabel } from '@aos/shared';
+import { nextFiscalYearLabel, platformBranchPriceMinor, pricePlatformLines } from '@aos/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { runWithContext } from '../../platform/context';
@@ -267,6 +267,38 @@ describe('our NPR invoices', () => {
     }>();
     expect(vat.rateBasisPoints).toBe(invoice.vatRateBasisPoints);
     expect(vat.packVersion).toBe(invoice.vatPackVersion);
+  });
+
+  it('gives the organisation the VAT its invoice used, so its estimate matches the invoice', async () => {
+    const overview = (await get(app, '/billing', tenantA.cookie)).json<{
+      plan: { priceMinorUnits: number };
+      subscription: { customPriceMinorUnits: number | null; customPriceEndsAt: string | null };
+      usage: { openBranches: number };
+      vat: { rateBasisPoints: number | null; packVersion: string } | null;
+    }>();
+    const invoice = (await get(app, `/billing/invoices/${invoiceId}`, tenantA.cookie)).json<{
+      vatRateBasisPoints: number;
+      vatPackVersion: string;
+      totalMinor: number;
+    }>();
+    expect(overview.vat).toMatchObject({
+      rateBasisPoints: invoice.vatRateBasisPoints,
+      packVersion: invoice.vatPackVersion,
+    });
+    const { customPriceMinorUnits, customPriceEndsAt } = overview.subscription;
+    const unitAmountMinor = platformBranchPriceMinor(
+      overview.plan.priceMinorUnits,
+      {
+        customPriceMinorUnits,
+        customPriceEndsAt: customPriceEndsAt ? new Date(customPriceEndsAt) : null,
+      },
+      clock.now(),
+    );
+    const estimate = pricePlatformLines(
+      [{ description: 'Estimate', quantity: overview.usage.openBranches, unitAmountMinor }],
+      invoice.vatRateBasisPoints,
+    );
+    expect(estimate.totalMinor).toBe(invoice.totalMinor);
   });
 
   it('takes partial payments, refuses paid until covered, then marks paid', async () => {

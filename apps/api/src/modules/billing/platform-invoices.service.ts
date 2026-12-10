@@ -1,5 +1,6 @@
 import {
   PLATFORM_CURRENCY,
+  platformBranchPriceMinor,
   platformCoveredByPayments,
   platformCreditRoomMinor,
   platformOutstandingMinor,
@@ -138,18 +139,15 @@ async function planLineFor(
     where: { orgId: context.organisationId, ...OPEN_BRANCH },
   });
   if (openBranches === 0) throw refuse('The organisation has no open branch', 'plan', 'no_branch');
-  const customInForce =
-    subscription.customPriceMinorUnits !== null &&
-    subscription.customPriceEndsAt !== null &&
-    subscription.customPriceEndsAt.getTime() > dateOnly(context.periodStart).getTime();
   const description = `${plan.name}, per branch, ${context.periodStart} to ${context.periodEnd}`;
   return {
     description: description.slice(0, DESCRIPTION_MAX_LENGTH),
     quantity: openBranches,
-    unitAmountMinor:
-      customInForce && subscription.customPriceMinorUnits !== null
-        ? subscription.customPriceMinorUnits
-        : plan.priceMinorUnits,
+    unitAmountMinor: platformBranchPriceMinor(
+      plan.priceMinorUnits,
+      subscription,
+      dateOnly(context.periodStart),
+    ),
   };
 }
 

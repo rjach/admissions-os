@@ -50,6 +50,7 @@ export const BILLING_OVERVIEW: BillingOverview = {
   usage: { activeMembers: 4, openBranches: 2 },
   billingRail: 'npr',
   cardPaymentAvailable: false,
+  vat: { rateBasisPoints: 1300, packCode: 'np', packVersion: '0.2.0' },
   dodo: null,
 };
 
@@ -61,6 +62,7 @@ export const DODO_OVERVIEW: BillingOverview = {
     : null,
   billingRail: 'dodo',
   cardPaymentAvailable: true,
+  vat: null,
   dodo: { status: 'active', nextBillingDate: '2027-01-01T00:00:00.000Z', lastPaymentStatus: null },
 };
 
@@ -73,6 +75,7 @@ export const NO_PLAN_OVERVIEW: BillingOverview = {
   usage: { activeMembers: 1, openBranches: 1 },
   billingRail: null,
   cardPaymentAvailable: false,
+  vat: null,
   dodo: null,
 };
 

@@ -5,6 +5,7 @@ import type {
   BillingPageQuery,
   BillingPlanChange,
 } from '@aos/shared';
+import type { PackLibrary } from '@aos/shared/packs';
 import type { TenantTransaction } from '../../platform/db/database';
 import { notFound } from '../../platform/errors';
 import { planInForce, RAIL_CURRENCY } from '../admin-billing';
@@ -16,6 +17,7 @@ import {
   toInvoiceDetail,
   toInvoiceSummary,
 } from './invoice-view';
+import { readPlatformVatRate } from './platform-vat';
 
 /**
  * The organisation's own billing page (owner and finance): its plan, usage,
@@ -58,15 +60,18 @@ const nameOf = (names: ReadonlyMap<string, string>, code: string | null): string
 
 /**
  * The plan in force, the subscription with its plan names, usage, whether
- * card payment can be asked for and, on the Dodo rail, what Dodo last said.
+ * card payment can be asked for, on the NPR rail the VAT rate our invoices
+ * use, and on the Dodo rail what Dodo last said.
  *
  * @param plans - Reads global plans: the one in force, and names by code
- * @param context - `now` decides which plan is in force; `dodoOn` is false while Dodo is off
+ * @param context - `now` decides which plan is in force; `dodoOn` is false while Dodo is off;
+ *   `packs` holds the VAT figure, read as our invoices read it
+ * @throws Error when the `np` pack is missing (a deployment fault, caught by the pack test)
  */
 export async function readBillingOverview(
   db: TenantTransaction,
   plans: PlanReads,
-  context: { now: Date; dodoOn: boolean },
+  context: { now: Date; dodoOn: boolean; packs: PackLibrary },
 ): Promise<BillingOverview> {
   const [subscription, activeMembers, openBranches] = await Promise.all([
     db.subscription.findFirst({
@@ -97,6 +102,7 @@ export async function readBillingOverview(
       usage,
       billingRail: null,
       cardPaymentAvailable: false,
+      vat: null,
       dodo: null,
     };
   }
@@ -138,6 +144,8 @@ export async function readBillingOverview(
     usage,
     billingRail: subscription.billingRail,
     cardPaymentAvailable: subscription.billingRail === 'dodo' && context.dodoOn,
+    // Dodo adds its own tax to a card payment; our VAT applies to NPR invoices only.
+    vat: subscription.billingRail === 'npr' ? readPlatformVatRate(context.packs) : null,
     dodo:
       subscription.billingRail === 'dodo'
         ? {

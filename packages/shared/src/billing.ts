@@ -157,6 +157,28 @@ export function pricePlatformLines(
   return { lines: priced, subtotalMinor, vatMinor, totalMinor: subtotalMinor + vatMinor };
 }
 
+/**
+ * The per-branch price an invoice's plan line uses: a custom price while it
+ * is in force on the given day, otherwise the plan's price. A custom price is
+ * in force only before its end date; one with no end date is not applied.
+ * The organisation's billing page uses the same rule, so its estimate and
+ * our invoice agree.
+ *
+ * @param planPriceMinor - The plan's per-branch price
+ * @param subscription - The custom price and its end, if any
+ * @param on - The period start on an invoice; today on the billing page
+ * @returns The per-branch price, in minor units
+ */
+export function platformBranchPriceMinor(
+  planPriceMinor: number,
+  subscription: { customPriceMinorUnits: number | null; customPriceEndsAt: Date | null },
+  on: Date,
+): number {
+  const { customPriceMinorUnits, customPriceEndsAt } = subscription;
+  if (customPriceMinorUnits === null || customPriceEndsAt === null) return planPriceMinor;
+  return customPriceEndsAt.getTime() > on.getTime() ? customPriceMinorUnits : planPriceMinor;
+}
+
 /** What the organisation owes on an invoice: its total less credit notes. Never below zero. */
 export function platformAmountDueMinor(totalMinor: number, creditedMinor: number): number {
   return Math.max(0, totalMinor - creditedMinor);
@@ -527,6 +549,13 @@ export const BillingOverviewSchema = z.object({
    * Dodo and Dodo is switched on for Admissions OS. False on the NPR rail.
    */
   cardPaymentAvailable: z.boolean(),
+  /**
+   * The VAT our invoices would add today, from the same pack figure the
+   * invoices use, so the page can show a total. NPR rail only: null on the
+   * Dodo rail (Dodo adds its own tax) and without a subscription. Its
+   * `rateBasisPoints` is null when the pack has no settled rate.
+   */
+  vat: z.nullable(PlatformVatRateSchema),
   dodo: z.nullable(
     z.object({
       status: z.nullable(z.enum(DODO_SUBSCRIPTION_STATUSES)),
