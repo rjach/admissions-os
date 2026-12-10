@@ -438,6 +438,19 @@ type BillingParty {
   address   String?
 }
 
+/// Our own bank account as printed on our invoices (configuration, copied at issue). Our
+/// business account, not a person's: internal.
+type PlatformBankDetails {
+  /// classification: internal
+  bankName      String
+  /// classification: internal
+  accountName   String
+  /// classification: internal
+  accountNumber String
+  /// classification: internal
+  branch        String
+}
+
 /// One line of one of our invoices. Amounts in paisa.
 type PlatformInvoiceLine {
   /// classification: internal
@@ -1065,6 +1078,11 @@ model PlatformInvoice {
   seller             BillingParty?
   /// classification: internal. The organisation as printed, copied at issue.
   buyer              BillingParty?
+  /// classification: internal. Our bank account as printed, copied at issue. Unset on invoices
+  /// issued before 10 December 2026.
+  sellerBank         PlatformBankDetails?
+  /// classification: internal. Midnight UTC of the issue day plus PLATFORM_INVOICE_PAYMENT_DAYS.
+  dueOn              DateTime?
   /// classification: internal. Payments recorded against it.
   receivedMinor      Int                   @default(0)
   /// classification: internal. Credit notes issued against it.
