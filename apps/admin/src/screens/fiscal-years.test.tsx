@@ -80,4 +80,34 @@ describe('fiscal years screen', () => {
     ).toBeInTheDocument();
     expect(changes()[0]?.body).toEqual({ label: '2083/84', reason: 'New year began' });
   });
+
+  it('fills in the year after the latest one', async () => {
+    renderApp(path, api);
+    await screen.findByText(/AOS-CN-2083/);
+    press('Start fiscal year');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Fiscal year')).toHaveValue('2084/85');
+  });
+
+  it('says only the next year can be started when the API refuses another', async () => {
+    renderApp(path, {
+      ...api,
+      'POST /admin/fiscal-years': apiError(409, 'conflict', {
+        message: 'Synthetic error',
+        issues: [{ path: 'fiscal_year', message: 'not_next_fiscal_year' }],
+      }),
+    });
+    await screen.findByText(/AOS-CN-2083/);
+    press('Start fiscal year');
+    const dialog = await screen.findByRole('dialog');
+    fill('Fiscal year', '2085/86');
+    fill('Reason', 'New year began');
+    press(/^Start fiscal year$/);
+    expect(
+      await within(dialog).findByText(
+        'Only the year after the latest one can be started: 2084/85.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('Synthetic error')).not.toBeInTheDocument();
+  });
 });

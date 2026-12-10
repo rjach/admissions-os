@@ -15,7 +15,12 @@ import {
   PageHeader,
   toast,
 } from '@aos/ui';
-import { formatPlatformDocumentNumber, isFiscalYearLabel, type FiscalYear } from '@aos/shared';
+import {
+  formatPlatformDocumentNumber,
+  isFiscalYearLabel,
+  nextFiscalYearLabel,
+  type FiscalYear,
+} from '@aos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CalendarPlus } from 'lucide-react';
@@ -53,15 +58,33 @@ function byYear(series: readonly FiscalYear[]): YearRow[] {
   return [...rows.values()];
 }
 
+/**
+ * The year after the latest one started, the only one the API accepts. Labels
+ * of one form (`2083/84`) sort as text in year order.
+ *
+ * @returns The next label, or null when no year has been started
+ */
+export function nextYearAfter(rows: readonly YearRow[]): string | null {
+  const latest = rows
+    .map((row) => row.label)
+    .sort()
+    .at(-1);
+  return latest ? nextFiscalYearLabel(latest) : null;
+}
+
+/** The API's issue when the year asked for is not the one after the latest. */
+const NOT_NEXT_FISCAL_YEAR = 'not_next_fiscal_year';
+
 function StartDialog({
-  open,
-  onOpenChange,
+  suggestedLabel,
+  onClose,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** The year after the latest one, filled in; null before any year is started. */
+  suggestedLabel: string | null;
+  onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [label, setLabel] = useState('');
+  const [label, setLabel] = useState(suggestedLabel ?? '');
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
   const start = useMutation({
@@ -76,12 +99,13 @@ function StartDialog({
   });
 
   function close() {
-    onOpenChange(false);
-    setLabel('');
-    setReason('');
-    setChecked(false);
-    start.reset();
+    onClose();
   }
+
+  const notNext = issueFor(start.error, 'fiscal_year') === NOT_NEXT_FISCAL_YEAR;
+  const notNextText = suggestedLabel
+    ? `Only the year after the latest one can be started: ${suggestedLabel}.`
+    : 'Only the year after the latest one can be started.';
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,7 +115,7 @@ function StartDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !start.isPending && close()}>
+    <Dialog open onOpenChange={(next) => !next && !start.isPending && close()}>
       <DialogContent className="sm:max-w-lg">
         <form noValidate onSubmit={submit} className="grid gap-5">
           <DialogHeader>
@@ -107,7 +131,9 @@ function StartDialog({
             error={
               (checked && !isFiscalYearLabel(label.trim())
                 ? 'Write it as 2083/84: a year, a slash and the next year’s last two digits'
-                : undefined) ?? issueFor(start.error, 'body.label')
+                : undefined) ??
+              (notNext ? notNextText : undefined) ??
+              issueFor(start.error, 'body.label')
             }
           >
             <Input
@@ -128,7 +154,7 @@ function StartDialog({
             }
             placeholder="For example: new fiscal year began today"
           />
-          <FormError error={start.error} />
+          {notNext ? null : <FormError error={start.error} />}
           <DialogFooter>
             <Button variant="secondary" onClick={close} disabled={start.isPending}>
               Cancel
@@ -200,7 +226,9 @@ export function FiscalYearsScreen({ canStart }: { canStart: boolean }) {
           ))}
         </ul>
       )}
-      <StartDialog open={starting} onOpenChange={setStarting} />
+      {starting ? (
+        <StartDialog suggestedLabel={nextYearAfter(rows)} onClose={() => setStarting(false)} />
+      ) : null}
     </Page>
   );
 }
