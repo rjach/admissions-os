@@ -281,6 +281,7 @@ describe('GET /organisation-data-requests', () => {
           dueAt: DUE.toISOString(),
           overdue: false,
           exportFile: { bytes: 2048, readyAt: NOW.toISOString(), expiresAt: LATER.toISOString() },
+          includesSealedValues: false,
           failureCode: null,
           withdrawnAt: null,
         },
@@ -293,6 +294,7 @@ describe('GET /organisation-data-requests', () => {
           dueAt: '2026-10-31T00:00:00.000Z',
           overdue: true,
           exportFile: null,
+          includesSealedValues: false,
           failureCode: null,
           withdrawnAt: null,
         },
@@ -334,6 +336,7 @@ describe('POST /organisation-data-requests/export', () => {
         requestedByMemberId: ME,
         requestedAt: NOW,
         dueAt: DUE,
+        includeSealedValues: false,
       },
       select: { id: true },
     });
@@ -352,6 +355,7 @@ describe('POST /organisation-data-requests/export', () => {
       {
         alert: 'bulk_export',
         event: 'organisation.export_request',
+        sensitive: false,
         orgId: ORG,
         userId: ACTOR_USER,
         organisationDataRequestId: RECORD,
@@ -561,5 +565,94 @@ describe('POST /organisation-data-requests/:requestId/withdraw', () => {
     expect((await withdraw(fake, supportInOrg())).json()).toMatchObject({
       error: { code: 'support_read_only' },
     });
+  });
+});
+
+describe('POST /organisation-data-requests/export with sealed values', () => {
+  function ask(body: Record<string, unknown>, fake: Fake = withOrganisationName(fakeWithMember())) {
+    fake.tenant.organisationDataRequest?.create?.mockResolvedValue({ id: RECORD });
+    fake.tenant.job?.create?.mockResolvedValue({ id: 'cccccccccccccccccccccccd' });
+    const context = setUp();
+    return {
+      fake,
+      context,
+      response: call(context.routes, fake, actorAs('owner'), {
+        method: 'POST',
+        url: '/organisation-data-requests/export',
+        body,
+      }),
+    };
+  }
+
+  it('records the choice, writes the sealed values event beside the request, and alerts as sensitive', async () => {
+    const { fake, context, response } = ask({
+      includeSealedValues: true,
+      confirmOrganisationName: ORGANISATION_NAME,
+    });
+    expect((await response).json()).toEqual({ requestId: RECORD });
+    expect(fake.tenant.organisationDataRequest?.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ includeSealedValues: true }) as unknown,
+      }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual([
+      'organisation.export_sealed_values',
+      'organisation.export_request',
+    ]);
+    expect(context.alerts.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'organisation.export_request', sensitive: true }),
+      'bulk export',
+    );
+  });
+
+  it.each([
+    ['a wrong name', { includeSealedValues: true, confirmOrganisationName: 'Synthetic Other Ltd' }],
+    ['no name', { includeSealedValues: true }],
+  ])('refuses %s without echoing it, writing or alerting', async (_label, body) => {
+    const { fake, context, response } = ask(body);
+    const answer = await response;
+    expect(answer.json()).toMatchObject({
+      error: { code: 'invalid_input', issues: [{ path: 'body.confirmOrganisationName' }] },
+    });
+    expect(answer.body).not.toContain('Synthetic Other Ltd');
+    expect(fake.tenant.organisationDataRequest?.create).not.toHaveBeenCalled();
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+    expect(context.alerts.warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves sealed values out by default, even when a name is typed', async () => {
+    const { fake, response } = ask({ confirmOrganisationName: ORGANISATION_NAME });
+    expect((await response).statusCode).toBe(200);
+    expect(fake.tenant.organisationDataRequest?.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ includeSealedValues: false }) as unknown,
+      }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['organisation.export_request']);
+  });
+
+  it('refuses a support session', async () => {
+    const fake = withOrganisationName(fakeWithMember());
+    const response = await call(setUp().routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/organisation-data-requests/export',
+      body: { includeSealedValues: true, confirmOrganisationName: ORGANISATION_NAME },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+  });
+
+  it('alerts a download of an export with sealed values as sensitive', async () => {
+    const fake = withExport(fakeWithMember(), { includeSealedValues: true });
+    const context = setUp();
+    const response = await call(context.routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: `/organisation-data-requests/${RECORD}/download`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(Object.keys(response.json<Record<string, unknown>>())).not.toContain('sensitive');
+    expect(context.alerts.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'organisation.export_download', sensitive: true }),
+      'bulk export',
+    );
   });
 });

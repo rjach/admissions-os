@@ -6,6 +6,7 @@ import {
   OrganisationDataRequestPageSchema,
   OrganisationDataRequestParamsSchema,
   OrganisationExportLinkSchema,
+  RequestOrganisationExportInputSchema,
   RequestOrganisationDeletionBodySchema,
   RETENTION_SCHEDULE,
   RETENTION_SCHEDULE_SOURCE,
@@ -46,6 +47,7 @@ export interface OrganisationDataDependencies {
 
 export const BULK_EXPORT_ALERT = 'bulk_export';
 const BASE = '/organisation-data-requests';
+const WITHOUT_SEALED_VALUES = { includeSealedValues: false };
 const requestResource = (result: { requestId: string }) => ({
   type: 'organisation_data_request',
   id: result.requestId,
@@ -64,15 +66,17 @@ function raiseBulkExportAlert(
   alerts: BulkExportAlertSink,
   event: 'organisation.export_request' | 'organisation.export_download',
   actor: StaffSessionActor,
-  requestId: string,
+  request: { requestId: string; sensitive: boolean },
 ): void {
   alerts.warn(
     {
       alert: BULK_EXPORT_ALERT,
       event,
+      // True when the export holds sealed values in clear (founder, 10 December 2026).
+      sensitive: request.sensitive,
       orgId: actor.orgId,
       userId: actor.userId,
-      organisationDataRequestId: requestId,
+      organisationDataRequestId: request.requestId,
     },
     'bulk export',
   );
@@ -141,14 +145,19 @@ export function organisationDataRoutes(
       url: `${BASE}/export`,
       action: 'organisation.export',
       allowedWhileSuspended: true,
+      input: { body: RequestOrganisationExportInputSchema },
       output: OrganisationDataRequestChangeResultSchema,
       audit: { action: 'organisation.export_request', resource: requestResource },
-      handler: async ({ db, actor, requestId }) => {
-        const result = await requestOrganisationExport(db, actor, {
+      handler: async ({ db, directory, actor, body: given, requestId }) => {
+        const body = given ?? WITHOUT_SEALED_VALUES;
+        const result = await requestOrganisationExport(db, directory, actor, body, {
           now: clock(),
           httpRequestId: requestId,
         });
-        raiseBulkExportAlert(alerts, 'organisation.export_request', actor, result.requestId);
+        raiseBulkExportAlert(alerts, 'organisation.export_request', actor, {
+          requestId: result.requestId,
+          sensitive: body.includeSealedValues,
+        });
         return result;
       },
     }),
@@ -161,11 +170,14 @@ export function organisationDataRoutes(
       output: OrganisationExportLinkSchema,
       audit: { action: 'organisation.export_download', resource: requestResource },
       handler: async ({ db, actor, params }) => {
-        const link = await createOrganisationExportLink(db, storage, actor, {
+        const { sensitive, ...link } = await createOrganisationExportLink(db, storage, actor, {
           requestId: params.requestId,
           now: clock(),
         });
-        raiseBulkExportAlert(alerts, 'organisation.export_download', actor, link.requestId);
+        raiseBulkExportAlert(alerts, 'organisation.export_download', actor, {
+          requestId: link.requestId,
+          sensitive,
+        });
         return link;
       },
     }),

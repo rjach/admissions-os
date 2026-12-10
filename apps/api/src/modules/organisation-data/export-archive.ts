@@ -1,6 +1,8 @@
 import { PassThrough, type Readable } from 'node:stream';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
+import { ORGANISATION_EXPORT_SEALED_FOLDER } from '@aos/shared';
 import type { TenantDb } from '../../platform/db/database';
+import type { FieldKey } from '../../platform/field-encryption';
 import { JobError } from '../../platform/jobs';
 import {
   assertKeyInFolder,
@@ -16,6 +18,13 @@ import {
   omittedFieldsOf,
   recordFileName,
 } from './export-manifest';
+import {
+  openSealedRow,
+  SEALED_EXPORT_MODELS,
+  sealedFileName,
+  sealedSelectOf,
+  type UnopenedValue,
+} from './sealed-export';
 
 /**
  * Builds an organisation's full export as one zip, streamed into storage:
@@ -52,6 +61,8 @@ export interface ExportSummary {
   bytes: number;
   recordCounts: Record<string, number>;
   documentCount: number;
+  /** Sealed values the owner asked for that did not open. Zero when none were asked for. */
+  unopenedSealedValues: number;
 }
 
 export interface ExportJob {
@@ -65,6 +76,11 @@ export interface ExportJob {
   generatedAt: Date;
   /** Aborted when the job loses its lease or the process stops. */
   signal: AbortSignal;
+  /**
+   * Set only when the owner included sealed values: they are opened with this
+   * key into `sealed/<Model>.json`. Absent, nothing sealed is opened.
+   */
+  sealedValues?: { fieldKey: FieldKey };
 }
 
 interface RecordPageArgs {
@@ -72,6 +88,7 @@ interface RecordPageArgs {
   orderBy: { id: 'asc' };
   take: number;
   omit?: Record<string, true>;
+  select?: Record<string, true>;
 }
 
 interface RecordReader {
@@ -322,6 +339,62 @@ async function writeRecords(
   }
 }
 
+/**
+ * One model's sealed values in clear, as a JSON object keyed by record ID, read
+ * a page at a time. Rows with no sealed value are left out.
+ */
+async function* sealedValueChunks(
+  reader: RecordReader,
+  model: string,
+  job: ExportJob & { sealedValues: { fieldKey: FieldKey } },
+  unopened: UnopenedValue[],
+): AsyncIterable<Uint8Array> {
+  const select = sealedSelectOf(model);
+  yield encoder.encode('{');
+  let cursor: string | undefined;
+  let first = true;
+  for (;;) {
+    throwIfAborted(job.signal);
+    const rows = await reader.findMany({
+      where: cursor ? { id: { gt: cursor } } : {},
+      orderBy: { id: 'asc' },
+      take: RECORD_PAGE_SIZE,
+      select,
+    });
+    let page = '';
+    for (const row of rows) {
+      if (!isRecord(row)) continue;
+      const opened = openSealedRow(job.sealedValues.fieldKey, job.orgId, model, row, unopened);
+      if (!opened) continue;
+      page += `${first ? '\n' : ',\n'}${JSON.stringify(String(row.id))}: ${JSON.stringify(opened)}`;
+      first = false;
+    }
+    if (page) yield encoder.encode(page);
+    const last = rows.at(-1);
+    const lastId = isRecord(last) ? last.id : undefined;
+    if (rows.length < RECORD_PAGE_SIZE || typeof lastId !== 'string') break;
+    cursor = lastId;
+  }
+  yield encoder.encode('\n}\n');
+}
+
+async function writeSealedValues(
+  writer: ArchiveWriter,
+  job: ExportJob,
+  unopened: UnopenedValue[],
+): Promise<void> {
+  const { sealedValues } = job;
+  if (!sealedValues) return;
+  for (const model of SEALED_EXPORT_MODELS) {
+    const reader = recordReaderFor(job.db, model);
+    await writer.addEntry(
+      sealedFileName(model),
+      true,
+      sealedValueChunks(reader, model, { ...job, sealedValues }, unopened),
+    );
+  }
+}
+
 /** Whether a key is a released document of this organisation. Anything else is never read. */
 function isReleasedKey(storageKey: string, orgId: string): boolean {
   try {
@@ -354,11 +427,27 @@ async function writeDocuments(
   return count;
 }
 
+function sealedManifest(job: ExportJob, unopened: UnopenedValue[]) {
+  if (!job.sealedValues) {
+    return {
+      included: false,
+      note: 'Sealed values were not included. They are listed under excludedFields.',
+    };
+  }
+  return {
+    included: true,
+    folder: `${ORGANISATION_EXPORT_SEALED_FOLDER}/`,
+    note: 'Sealed values in clear, one file per record type, keyed by record ID. The owner asked for them. Keep this file as you would a passport.',
+    notOpened: unopened,
+  };
+}
+
 function manifestText(
   job: ExportJob,
   recordCounts: Record<string, number>,
   documentCount: number,
   skippedDocumentIds: string[],
+  unopened: UnopenedValue[],
 ): string {
   return `${JSON.stringify(
     {
@@ -372,6 +461,7 @@ function manifestText(
         note: `Released document files only, named by document ID. ${exclusionReason('unchecked_files')}`,
         notIncluded: skippedDocumentIds,
       },
+      sealedValues: sealedManifest(job, unopened),
       excludedRecordTypes: excludedRecordTypeReasons(),
       excludedFields: excludedFieldReasons(),
     },
@@ -387,15 +477,17 @@ async function writeArchive(
 ): Promise<Omit<ExportSummary, 'bytes'>> {
   const recordCounts: Record<string, number> = {};
   const skippedDocumentIds: string[] = [];
+  const unopened: UnopenedValue[] = [];
   await writeRecords(writer, job, recordCounts);
+  await writeSealedValues(writer, job, unopened);
   const documentCount = await writeDocuments(writer, job, skippedDocumentIds);
   await writer.addEntry(
     MANIFEST_FILE,
     true,
-    once(manifestText(job, recordCounts, documentCount, skippedDocumentIds)),
+    once(manifestText(job, recordCounts, documentCount, skippedDocumentIds, unopened)),
   );
   writer.finish();
-  return { recordCounts, documentCount };
+  return { recordCounts, documentCount, unopenedSealedValues: unopened.length };
 }
 
 /**

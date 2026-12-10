@@ -1,5 +1,8 @@
+import { randomBytes } from 'node:crypto';
+import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { TenantScopeError } from '../../platform/db/tenant-scope';
+import { deriveFieldKey } from '../../platform/field-encryption';
 import { exportKeyFor } from '../../platform/storage/storage';
 import { fakeJobRun, JOB_USER } from '../../test/fake-job-context';
 import { createFakeStorage } from '../../test/fake-storage';
@@ -12,6 +15,7 @@ const NOW = new Date('2026-12-10T10:00:00Z');
 const SEVEN_DAYS_LATER = new Date('2026-12-17T10:00:00Z');
 const payload = { organisationDataRequestId: REQUEST };
 const storageKey = exportKeyFor(ORG, REQUEST);
+const FIELD_KEY = deriveFieldKey(randomBytes(32));
 
 function withRequest(overrides: Record<string, unknown> = {}) {
   const fake = flexibleFakeDatabase();
@@ -37,7 +41,7 @@ describe('organisation.export', () => {
     const fake = withRequest();
     const storage = createFakeStorage();
     const { run, completeIn } = fakeJobRun(
-      organisationExportJob({ storage: storage.storage }),
+      organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
       fake,
       {
         payload,
@@ -85,7 +89,7 @@ describe('organisation.export', () => {
       const fake = withRequest({ status });
       const storage = createFakeStorage();
       const { run, completeIn } = fakeJobRun(
-        organisationExportJob({ storage: storage.storage }),
+        organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
         fake,
         {
           payload,
@@ -106,7 +110,7 @@ describe('organisation.export', () => {
     const fake = flexibleFakeDatabase();
     fake.tenant.organisationDataRequest?.findUnique?.mockResolvedValue(request);
     const { run } = fakeJobRun(
-      organisationExportJob({ storage: createFakeStorage().storage }),
+      organisationExportJob({ storage: createFakeStorage().storage, fieldKey: FIELD_KEY }),
       fake,
       {
         payload,
@@ -120,11 +124,15 @@ describe('organisation.export', () => {
     const fake = withRequest();
     const storage = createFakeStorage();
     storage.exportFailure.failNextStore = true;
-    const { run } = fakeJobRun(organisationExportJob({ storage: storage.storage }), fake, {
-      payload,
-      now: NOW,
-      attempt: 1,
-    });
+    const { run } = fakeJobRun(
+      organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
+      fake,
+      {
+        payload,
+        now: NOW,
+        attempt: 1,
+      },
+    );
     await expect(run()).rejects.toThrow();
     expect(statusWrites(fake)).toEqual(['in_progress']);
     expect(auditActionsOf(fake.tenant)).toEqual([]);
@@ -134,11 +142,15 @@ describe('organisation.export', () => {
     const fake = withRequest({ status: 'in_progress' });
     const storage = createFakeStorage();
     storage.exportFailure.failNextStore = true;
-    const { run } = fakeJobRun(organisationExportJob({ storage: storage.storage }), fake, {
-      payload,
-      now: NOW,
-      attempt: 3,
-    });
+    const { run } = fakeJobRun(
+      organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
+      fake,
+      {
+        payload,
+        now: NOW,
+        attempt: 3,
+      },
+    );
     await expect(run()).rejects.toThrow();
     expect(fake.tenant.organisationDataRequest?.update).toHaveBeenLastCalledWith({
       where: { id: REQUEST },
@@ -152,7 +164,7 @@ describe('organisation.export', () => {
     const fake = withRequest();
     fake.tenant.student?.findMany?.mockRejectedValue(new TenantScopeError('synthetic'));
     const { run } = fakeJobRun(
-      organisationExportJob({ storage: createFakeStorage().storage }),
+      organisationExportJob({ storage: createFakeStorage().storage, fieldKey: FIELD_KEY }),
       fake,
       { payload, now: NOW, attempt: 3 },
     );
@@ -174,7 +186,7 @@ describe('organisation.export_expire', () => {
     const storage = createFakeStorage();
     storage.exports.set(storageKey, Buffer.from('zip'));
     const { run, completeIn } = fakeJobRun(
-      organisationExportExpireJob({ storage: storage.storage }),
+      organisationExportExpireJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
       fake,
       { payload, now: SEVEN_DAYS_LATER },
     );
@@ -193,10 +205,14 @@ describe('organisation.export_expire', () => {
     const fake = withRequest(ready);
     const storage = createFakeStorage();
     storage.exports.set(storageKey, Buffer.from('zip'));
-    const { run } = fakeJobRun(organisationExportExpireJob({ storage: storage.storage }), fake, {
-      payload,
-      now: NOW,
-    });
+    const { run } = fakeJobRun(
+      organisationExportExpireJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
+      fake,
+      {
+        payload,
+        now: NOW,
+      },
+    );
     await expect(run()).rejects.toMatchObject({ code: 'export_not_due', retry: true });
     expect(storage.exports.has(storageKey)).toBe(true);
   });
@@ -204,7 +220,7 @@ describe('organisation.export_expire', () => {
   it('changes nothing for a request that is not ready', async () => {
     const fake = withRequest({ ...ready, status: 'completed' });
     const { run } = fakeJobRun(
-      organisationExportExpireJob({ storage: createFakeStorage().storage }),
+      organisationExportExpireJob({ storage: createFakeStorage().storage, fieldKey: FIELD_KEY }),
       fake,
       { payload, now: SEVEN_DAYS_LATER },
     );
@@ -218,11 +234,29 @@ describe('organisation.export_expire', () => {
       exportStorageKey: exportKeyFor('bbbbbbbbbbbbbbbbbbbbbbbb', REQUEST),
     });
     const { run } = fakeJobRun(
-      organisationExportExpireJob({ storage: createFakeStorage().storage }),
+      organisationExportExpireJob({ storage: createFakeStorage().storage, fieldKey: FIELD_KEY }),
       fake,
       { payload, now: SEVEN_DAYS_LATER },
     );
     await expect(run()).rejects.toMatchObject({ code: 'export_not_removed', report: true });
     expect(statusWrites(fake)).toEqual([]);
+  });
+});
+
+describe('organisation.export with sealed values', () => {
+  it('builds the sealed folder only when the owner included sealed values', async () => {
+    for (const includeSealedValues of [true, false, null]) {
+      const fake = withRequest({ includeSealedValues });
+      const storage = createFakeStorage();
+      const { run } = fakeJobRun(
+        organisationExportJob({ storage: storage.storage, fieldKey: FIELD_KEY }),
+        fake,
+        { payload, now: NOW },
+      );
+      await run();
+      const zip = unzipSync(new Uint8Array(storage.exports.get(storageKey) ?? []));
+      const sealed = Object.keys(zip).filter((name) => name.startsWith('sealed/'));
+      expect(sealed.length > 0).toBe(includeSealedValues === true);
+    }
   });
 });

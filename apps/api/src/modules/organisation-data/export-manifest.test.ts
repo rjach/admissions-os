@@ -10,6 +10,7 @@ import {
   excludedRecordTypeReasons,
   omittedFieldsOf,
 } from './export-manifest';
+import { SEALED_EXPORT_FIELDS } from './sealed-export';
 
 /**
  * Reads the schema itself, so a tenant model or a secret, sealed or hashed
@@ -136,5 +137,19 @@ describe('the export manifest', () => {
     expect(excludedFieldReasons().Student?.passportNumberSealed).toContain(
       ORGANISATION_EXPORT_EXCLUSIONS.sealed_sensitive.why,
     );
+  });
+});
+
+describe('sealed values the owner may include', () => {
+  it('covers exactly the sealed_sensitive fields, model by model', () => {
+    const excluded = Object.entries(EXPORT_EXCLUDED_FIELDS).flatMap(([model, fields]) =>
+      Object.entries(fields)
+        .filter(([, kind]) => kind === 'sealed_sensitive')
+        .map(([field]) => `${model}.${field}`),
+    );
+    const openable = Object.entries(SEALED_EXPORT_FIELDS).flatMap(([model, columns]) =>
+      columns.map((column) => `${model}.${column.column}`),
+    );
+    expect(openable.sort()).toEqual(excluded.sort());
   });
 });

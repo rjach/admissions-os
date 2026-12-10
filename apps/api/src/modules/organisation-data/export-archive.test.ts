@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import { currentContext, runWithContext } from '../../platform/context';
 import type { TenantDb } from '../../platform/db/database';
 import { JobError, systemActor } from '../../platform/jobs';
+import { deriveFieldKey, sealField, type FieldKey } from '../../platform/field-encryption';
 import { exportKeyFor } from '../../platform/storage/storage';
 import { createFakeStorage, SYNTHETIC_PDF } from '../../test/fake-storage';
 import { flexibleFakeDatabase } from '../../test/fake-tenant';
@@ -88,6 +90,7 @@ function build(
   fake: ReturnType<typeof flexibleFakeDatabase>,
   storage: ReturnType<typeof createFakeStorage>,
   signal = new AbortController().signal,
+  sealedValues?: { fieldKey: FieldKey },
 ) {
   return runWithContext({ requestId: 'job:test', actor: systemActor(ORG) }, () =>
     buildOrganisationExport({
@@ -98,6 +101,7 @@ function build(
       storageKey,
       generatedAt: NOW,
       signal,
+      ...(sealedValues ? { sealedValues } : {}),
     }),
   );
 }
@@ -272,5 +276,124 @@ describe('buildOrganisationExport', () => {
       strFromU8(storedZip(storage)['manifest.json'] ?? new Uint8Array()),
     ) as { documents: { notIncluded: string[] } };
     expect(manifest.documents.notIncluded).toEqual([DOCUMENT_CURRENT]);
+  });
+});
+
+describe('sealed values in the export', () => {
+  const key = deriveFieldKey(randomBytes(32));
+  const OTHER_ORG = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+  const VISA_CASE = '555555555555555555555555';
+  const OTHER_VISA_CASE = '666666666666666666666666';
+
+  function withSealedRows() {
+    const context = setUp();
+    const seen: (string | undefined)[] = [];
+    context.fake.tenant.student?.findMany?.mockImplementation(
+      rowsAsDatabase(
+        [
+          {
+            id: STUDENT,
+            orgId: ORG,
+            fullName: SYNTHETIC.studentName,
+            dateOfBirthSealed: sealField(key, '2000-01-01', {
+              orgId: ORG,
+              model: 'Student',
+              field: 'dateOfBirth',
+            }),
+            passportNumberSealed: sealField(key, SYNTHETIC.passportNumber, {
+              orgId: ORG,
+              model: 'Student',
+              field: 'passportNumber',
+            }),
+          },
+        ],
+        seen,
+      ),
+    );
+    context.fake.tenant.visaCase?.findMany?.mockImplementation(
+      rowsAsDatabase(
+        [
+          {
+            id: VISA_CASE,
+            orgId: ORG,
+            refusalSealed: sealField(key, JSON.stringify({ refusedOn: '2025-01-01' }), {
+              orgId: ORG,
+              model: 'VisaCase',
+              field: 'refusal',
+            }),
+            healthExaminationSealed: null,
+          },
+          {
+            // A value sealed for another organisation, as if copied in: it must not open here.
+            id: OTHER_VISA_CASE,
+            orgId: ORG,
+            refusalSealed: sealField(key, JSON.stringify({ refusedOn: '2024-02-02' }), {
+              orgId: OTHER_ORG,
+              model: 'VisaCase',
+              field: 'refusal',
+            }),
+            healthExaminationSealed: null,
+          },
+        ],
+        seen,
+      ),
+    );
+    return context;
+  }
+
+  it('writes no sealed file and opens nothing by default', async () => {
+    const { fake, storage } = withSealedRows();
+    await build(fake, storage);
+    const zip = storedZip(storage);
+    expect(Object.keys(zip).some((name) => name.startsWith('sealed/'))).toBe(false);
+    const manifest = JSON.parse(strFromU8(zip['manifest.json'] ?? new Uint8Array())) as {
+      sealedValues: { included: boolean };
+    };
+    expect(manifest.sealedValues.included).toBe(false);
+    expect(JSON.stringify(Object.values(zip).map((bytes) => strFromU8(bytes)))).not.toContain(
+      SYNTHETIC.passportNumber,
+    );
+  });
+
+  it('writes each model’s opened values keyed by record ID when included', async () => {
+    const { fake, storage } = withSealedRows();
+    const summary = await build(fake, storage, new AbortController().signal, { fieldKey: key });
+    const zip = storedZip(storage);
+    const students = JSON.parse(
+      strFromU8(zip['sealed/Student.json'] ?? new Uint8Array()),
+    ) as unknown;
+    expect(students).toEqual({
+      [STUDENT]: { dateOfBirth: '2000-01-01', passportNumber: SYNTHETIC.passportNumber },
+    });
+    const visaCases = JSON.parse(
+      strFromU8(zip['sealed/VisaCase.json'] ?? new Uint8Array()),
+    ) as Record<string, unknown>;
+    expect(visaCases).toEqual({ [VISA_CASE]: { refusal: { refusedOn: '2025-01-01' } } });
+    expect(summary.unopenedSealedValues).toBe(1);
+  });
+
+  it('never opens a value sealed for another organisation, and lists it by ID', async () => {
+    const { fake, storage } = withSealedRows();
+    await build(fake, storage, new AbortController().signal, { fieldKey: key });
+    const zip = storedZip(storage);
+    const all = Object.values(zip)
+      .map((bytes) => strFromU8(bytes))
+      .join('');
+    expect(all).not.toContain('2024-02-02');
+    const manifest = JSON.parse(strFromU8(zip['manifest.json'] ?? new Uint8Array())) as {
+      sealedValues: { included: boolean; notOpened: unknown[] };
+    };
+    expect(manifest.sealedValues).toMatchObject({
+      included: true,
+      notOpened: [{ model: 'VisaCase', id: OTHER_VISA_CASE, name: 'refusal' }],
+    });
+  });
+
+  it('keeps sealed text out of the record files when included', async () => {
+    const { fake, storage } = withSealedRows();
+    await build(fake, storage, new AbortController().signal, { fieldKey: key });
+    const records = strFromU8(storedZip(storage)['records/Student.json'] ?? new Uint8Array());
+    expect(records).not.toContain('passportNumberSealed');
+    expect(records).not.toContain(SYNTHETIC.passportNumber);
   });
 });

@@ -10,7 +10,9 @@ import {
   type OrganisationExportLink,
   type PageQuery,
   type RequestOrganisationDeletionBody,
+  type RequestOrganisationExportBody,
 } from '@aos/shared';
+import { recordAudit } from '../../platform/audit/audit';
 import type { StaffSessionActor } from '../../platform/auth/session';
 import type { DirectoryDb, TenantTransaction } from '../../platform/db/database';
 import { AppError, notFound } from '../../platform/errors';
@@ -35,6 +37,8 @@ const DELETION_ALREADY_OPEN = 'A deletion request is already open.';
 const EXPORT_NOT_READY = 'This export is not ready, or its 7 days have passed. Ask for a new one.';
 const NOT_WITHDRAWABLE = 'Only an open deletion request can be withdrawn.';
 const NAME_MISMATCH = 'Type the organisation’s name exactly as it is shown';
+/** Written beside `organisation.export_request` when the owner includes sealed values. */
+export const SEALED_EXPORT_AUDIT_ACTION = 'organisation.export_sealed_values';
 
 const REQUEST_FIELDS = {
   id: true,
@@ -48,6 +52,7 @@ const REQUEST_FIELDS = {
   exportExpiresAt: true,
   failureCode: true,
   withdrawnAt: true,
+  includeSealedValues: true,
 } as const;
 
 interface RequestRow {
@@ -62,6 +67,7 @@ interface RequestRow {
   exportExpiresAt: Date | null;
   failureCode: string | null;
   withdrawnAt: Date | null;
+  includeSealedValues: boolean | null;
 }
 
 /** The due date: 30 days from the request, our own commitment and not a legal figure. */
@@ -115,6 +121,7 @@ export async function listOrganisationDataRequests(
       dueAt: row.dueAt.toISOString(),
       overdue: isOrganisationDataRequestOverdue(row, now),
       exportFile: exportFileOf(row, now),
+      includesSealedValues: row.includeSealedValues === true,
       failureCode: row.failureCode,
       withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
     })),
@@ -141,18 +148,55 @@ export interface DataRequestContext {
 }
 
 /**
+ * Checks the name the owner typed against the organisation's name.
+ *
+ * @throws AppError invalid_input at `path` when it does not match, never echoing it
+ */
+async function assertOrganisationNameConfirmed(
+  directory: DirectoryDb,
+  orgId: string,
+  typed: string | undefined,
+  path: string,
+): Promise<void> {
+  const organisation = await directory.organisation.findUnique({
+    where: { id: orgId },
+    select: { name: true },
+  });
+  if (!organisation) throw notFound('Organisation', { orgId });
+  if (typed !== undefined && organisation.name.trim() === typed) return;
+  throw new AppError('invalid_input', 'The request is not valid', {
+    issues: [{ path, message: NAME_MISMATCH }],
+  });
+}
+
+/**
  * Asks for the full export and queues the job that builds it, in the route's
- * transaction. One export at a time.
+ * transaction. One export at a time. Sealed values are included only when the
+ * owner asks and types the organisation's name again; that request writes
+ * its own audit event beside the route's, in the same transaction.
  *
  * @param db - The tenant client in the route's transaction
+ * @param directory - For the organisation's name
  * @param actor - The owner
- * @throws AppError conflict when an export is already being prepared
+ * @param body - Whether to include sealed values, and the name typed to confirm
+ * @throws AppError invalid_input when sealed values are asked for without the right name;
+ *   conflict when an export is already being prepared
  */
 export async function requestOrganisationExport(
   db: TenantTransaction,
+  directory: DirectoryDb,
   actor: StaffSessionActor,
+  body: RequestOrganisationExportBody,
   context: DataRequestContext,
 ): Promise<{ requestId: string }> {
+  if (body.includeSealedValues) {
+    await assertOrganisationNameConfirmed(
+      directory,
+      actor.orgId,
+      body.confirmOrganisationName,
+      'body.confirmOrganisationName',
+    );
+  }
   await assertNoOpenRequest(db, 'export', EXPORT_ALREADY_OPEN);
   const memberId = await findActorMemberId(db, actor);
   const created = await db.organisationDataRequest.create({
@@ -163,9 +207,17 @@ export async function requestOrganisationExport(
       requestedByMemberId: memberId,
       requestedAt: context.now,
       dueAt: dueDateFrom(context.now),
+      includeSealedValues: body.includeSealedValues,
     },
     select: { id: true },
   });
+  if (body.includeSealedValues) {
+    await recordAudit(db, actor, context.httpRequestId, {
+      action: SEALED_EXPORT_AUDIT_ACTION,
+      resourceType: 'organisation_data_request',
+      resourceId: created.id,
+    });
+  }
   await enqueueJob(
     db,
     { orgId: actor.orgId, userId: actor.userId, requestId: context.httpRequestId },
@@ -185,6 +237,7 @@ async function loadRequest(db: TenantTransaction, requestId: string) {
       status: true,
       exportStorageKey: true,
       exportExpiresAt: true,
+      includeSealedValues: true,
     },
   });
   if (!request) throw notFound('Data request', { requestId });
@@ -208,7 +261,7 @@ export async function createOrganisationExportLink(
   storage: DocumentStorage,
   actor: StaffSessionActor,
   request: { requestId: string; now: Date },
-): Promise<OrganisationExportLink> {
+): Promise<OrganisationExportLink & { sensitive: boolean }> {
   const stored = await loadRequest(db, request.requestId);
   if (stored.kind !== 'export') throw notFound('Data request', { requestId: stored.id });
   const expiresAt = stored.exportExpiresAt?.getTime() ?? 0;
@@ -220,7 +273,12 @@ export async function createOrganisationExportLink(
     storageKey: stored.exportStorageKey,
     ttlSeconds: ORGANISATION_EXPORT_LINK_SECONDS,
   });
-  return { requestId: stored.id, url, expiresInSeconds: ORGANISATION_EXPORT_LINK_SECONDS };
+  return {
+    requestId: stored.id,
+    url,
+    expiresInSeconds: ORGANISATION_EXPORT_LINK_SECONDS,
+    sensitive: stored.includeSealedValues === true,
+  };
 }
 
 /**
@@ -243,16 +301,12 @@ export async function requestOrganisationDeletion(
   body: RequestOrganisationDeletionBody,
   context: Pick<DataRequestContext, 'now'>,
 ): Promise<{ requestId: string }> {
-  const organisation = await directory.organisation.findUnique({
-    where: { id: actor.orgId },
-    select: { name: true },
-  });
-  if (!organisation) throw notFound('Organisation', { orgId: actor.orgId });
-  if (organisation.name.trim() !== body.confirmOrganisationName) {
-    throw new AppError('invalid_input', 'The request is not valid', {
-      issues: [{ path: 'body.confirmOrganisationName', message: NAME_MISMATCH }],
-    });
-  }
+  await assertOrganisationNameConfirmed(
+    directory,
+    actor.orgId,
+    body.confirmOrganisationName,
+    'body.confirmOrganisationName',
+  );
   await assertNoOpenRequest(db, 'deletion', DELETION_ALREADY_OPEN);
   const memberId = await findActorMemberId(db, actor);
   const created = await db.organisationDataRequest.create({

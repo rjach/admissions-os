@@ -138,7 +138,7 @@ async function main(): Promise<void> {
         }),
         ...complianceJobs({ storage, scan, logger }),
         ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
-        ...organisationDataJobs({ storage }),
+        ...organisationDataJobs({ storage, fieldKey }),
         ...billingJobs({
           setup: dodo,
           findPlan: createPlanLookup(db.global),

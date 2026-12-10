@@ -2,6 +2,7 @@ import { ORGANISATION_EXPORT_KEEP_DAYS } from '@aos/shared';
 import { recordAudit, systemAuditActor } from '../../platform/audit/audit';
 import { TenantContextMissingError } from '../../platform/context';
 import { TenantScopeError } from '../../platform/db/tenant-scope';
+import type { FieldKey } from '../../platform/field-encryption';
 import {
   enqueueJob,
   handleJob,
@@ -32,6 +33,8 @@ type ExportJobContext = JobContext<JobPayload<'organisationDataRequestId'>>;
 
 export interface OrganisationDataJobDependencies {
   storage: DocumentStorage;
+  /** Opens sealed values, only for an export whose owner included them. */
+  fieldKey: FieldKey;
 }
 
 /** Whether the runner will give up on the job after this failure. */
@@ -81,7 +84,7 @@ export function organisationExportJob(
     const { db, job, payload } = context;
     const request = await db.organisationDataRequest.findUnique({
       where: { id: payload.organisationDataRequestId },
-      select: { id: true, kind: true, status: true },
+      select: { id: true, kind: true, status: true, includeSealedValues: true },
     });
     if (request?.kind !== 'export') throw new JobError('request_missing', false);
     // Already built, or failed for good: a repeated job changes nothing.
@@ -107,6 +110,9 @@ export function organisationExportJob(
         storageKey,
         generatedAt: context.now(),
         signal: context.signal,
+        ...(request.includeSealedValues === true
+          ? { sealedValues: { fieldKey: dependencies.fieldKey } }
+          : {}),
       });
     } catch (error) {
       await recordFinalFailure(context, request.id, error);
@@ -153,9 +159,24 @@ export function organisationExportJob(
         organisationDataRequestId: request.id,
         bytes: summary.bytes,
         documentCount: summary.documentCount,
+        sealedValues: request.includeSealedValues === true,
+        unopenedSealedValues: summary.unopenedSealedValues,
       },
       'organisation export ready',
     );
+    if (summary.unopenedSealedValues > 0) {
+      // Listed by record ID in the zip's manifest; here only the count.
+      context.logger.warn(
+        {
+          jobId: job.id,
+          orgId: job.orgId,
+          organisationDataRequestId: request.id,
+          code: 'sealed_values_not_opened',
+          count: summary.unopenedSealedValues,
+        },
+        'organisation export left sealed values it could not open',
+      );
+    }
   });
 }
 

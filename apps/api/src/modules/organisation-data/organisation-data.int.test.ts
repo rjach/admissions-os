@@ -403,3 +403,84 @@ describe('the staff idle timeout, on the real session resolver', () => {
     expect(idle.json()).toMatchObject({ error: { code: 'unauthenticated' } });
   });
 });
+
+describe('an export with sealed values', () => {
+  const PASSPORT_A = 'SYNTHETIC-PASSPORT-AAA';
+  const PASSPORT_B = 'SYNTHETIC-PASSPORT-BBB';
+
+  async function studentWithPassport(org: TestOrganisation, passportNumber: string) {
+    session.signInAs(org.owner);
+    const created = await session.request('POST', '/students', {
+      fullName: 'Synthetic Sealed Student',
+      phone: syntheticPhone(),
+      branchId: org.branchId,
+      passportNumber,
+      dateOfBirth: '2000-01-01',
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    return created.json<{ studentId: string }>().studentId;
+  }
+
+  async function organisationName(org: TestOrganisation): Promise<string> {
+    const organisation = await db.global.organisation.findUniqueOrThrow({
+      where: { id: org.orgId },
+      select: { name: true },
+    });
+    return organisation.name;
+  }
+
+  it('opens only this organisation’s values, into the sealed folder, and audits the choice', async () => {
+    const sealedA = await createTestOrganisation(db, `org-data-sealed-a-${Date.now().toString()}`);
+    const sealedB = await createTestOrganisation(db, `org-data-sealed-b-${Date.now().toString()}`);
+    await studentWithPassport(sealedA, PASSPORT_A);
+    const studentB = await studentWithPassport(sealedB, PASSPORT_B);
+
+    session.signInAs(sealedB.owner);
+    const asked = await session.request('POST', '/organisation-data-requests/export', {
+      includeSealedValues: true,
+      confirmOrganisationName: await organisationName(sealedB),
+    });
+    expect(asked.statusCode, asked.body).toBe(200);
+    const requestId = asked.json<{ requestId: string }>().requestId;
+    await session.runJobs(sealedB.orgId);
+    expect(session.jobFaults).toEqual([]);
+
+    const archive = archiveOf(sealedB, requestId);
+    expect(JSON.parse(archive['sealed/Student.json'] ?? '{}')).toEqual({
+      [studentB]: { dateOfBirth: '2000-01-01', passportNumber: PASSPORT_B },
+    });
+    const everything = Object.values(archive).join('\n');
+    expect(everything).not.toContain(PASSPORT_A);
+    expect(everything).not.toContain(sealedA.orgId);
+    expect(archive['records/Student.json']).not.toContain(PASSPORT_B);
+    expect(await auditActions(sealedB, requestId)).toEqual([
+      'organisation.export_sealed_values',
+      'organisation.export_request',
+      'organisation.export_ready',
+    ]);
+    const list = await session.request('GET', '/organisation-data-requests');
+    expect(list.json()).toMatchObject({
+      items: [{ id: requestId, includesSealedValues: true }],
+    });
+  });
+
+  it('has no sealed folder by default', async () => {
+    const plain = await createTestOrganisation(db, `org-data-plain-${Date.now().toString()}`);
+    await studentWithPassport(plain, PASSPORT_A);
+    const requestId = await requestExport(plain);
+    await session.runJobs(plain.orgId);
+    const archive = archiveOf(plain, requestId);
+    expect(Object.keys(archive).some((name) => name.startsWith('sealed/'))).toBe(false);
+    expect(Object.values(archive).join('\n')).not.toContain(PASSPORT_A);
+  });
+
+  it('refuses sealed values without the organisation’s name', async () => {
+    const refused = await createTestOrganisation(db, `org-data-refused-${Date.now().toString()}`);
+    session.signInAs(refused.owner);
+    const response = await session.request('POST', '/organisation-data-requests/export', {
+      includeSealedValues: true,
+      confirmOrganisationName: 'Synthetic Wrong Name',
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+  });
+});

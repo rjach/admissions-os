@@ -164,7 +164,10 @@ export async function buildSessionApp(
       ...(options.ai ? { ai: options.ai } : {}),
     }),
     ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
-    ...organisationDataJobs({ storage: storage.storage }),
+    ...organisationDataJobs({
+      storage: storage.storage,
+      fieldKey: deriveFieldKey(encryptionKey),
+    }),
     ...messagingJobs({
       setup: options.whatsApp ?? { mode: 'off' },
       fieldKey: deriveFieldKey(encryptionKey),
