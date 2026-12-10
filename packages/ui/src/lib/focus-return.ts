@@ -1,8 +1,9 @@
 /*
-  Where focus goes after a confirmed action removes the button that opened
-  the dialog: Suspend becomes Restore, Approve becomes End access, a
-  withdrawn request loses its Withdraw button. The browser drops focus to
-  the top of the page when the focused element leaves the document, and a
+  Where focus goes after a confirmed action removes or disables the button
+  that opened the dialog: Suspend becomes Restore, Approve becomes End access,
+  a withdrawn request loses its Withdraw button, Request an export is
+  disabled while the export is prepared. The browser drops focus to the top
+  of the page when the focused element leaves the document or is disabled, and a
   keyboard or screen reader user loses their place. Lists often change only
   after their query is read again, after the dialog has closed, so the
   opener is watched for a short while rather than checked once.
@@ -41,6 +42,11 @@ function replacementFor(ancestors: readonly HTMLElement[]): HTMLElement | null {
   return null;
 }
 
+/** Whether the opener can still take focus: on the page and not disabled. */
+function canTakeFocus(opener: HTMLElement): boolean {
+  return opener.isConnected && !opener.matches(':disabled');
+}
+
 /** Whether the person has moved focus somewhere of their own choosing since. */
 function focusMovedOn(opener: HTMLElement): boolean {
   const active = document.activeElement;
@@ -67,20 +73,20 @@ export function focusOriginNow(): FocusOrigin | null {
 
 /**
  * Keeps focus near the opener of a dialog that has just closed. If the opener
- * is gone now, or leaves the page within the next few seconds while nothing
- * else has focus, focus moves to the nearest control in its area, or to the
- * area's heading.
+ * is gone or disabled now, or leaves the page or is disabled within the next
+ * few seconds while nothing else has focus, focus moves to the nearest control
+ * in its area, or to the area's heading.
  *
  * @param origin - Where focus was when the dialog opened
  */
 export function returnFocusNear({ opener, ancestors }: FocusOrigin): void {
-  if (!opener.isConnected) {
+  if (!canTakeFocus(opener)) {
     replacementFor(ancestors)?.focus();
     return;
   }
   opener.focus();
   const observer = new MutationObserver(() => {
-    if (opener.isConnected) return;
+    if (canTakeFocus(opener)) return;
     stop();
     if (!focusMovedOn(opener)) replacementFor(ancestors)?.focus();
   });
@@ -89,5 +95,10 @@ export function returnFocusNear({ opener, ancestors }: FocusOrigin): void {
     observer.disconnect();
     clearTimeout(timer);
   }
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['disabled'],
+  });
 }

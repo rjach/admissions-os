@@ -112,6 +112,34 @@ function WithdrawnRow() {
   );
 }
 
+/** A section whose only button is disabled once its action is asked for, as an export is. */
+function DisablingSection({ later = false }: { later?: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const [requested, setRequested] = useState(false);
+  return (
+    <section aria-labelledby="export-heading">
+      <h2 id="export-heading">Export everything</h2>
+      <button type="button" disabled={requested} onClick={() => setAsking(true)}>
+        Request an export
+      </button>
+      {asking ? (
+        <ConfirmDialog
+          open
+          onOpenChange={setAsking}
+          title="Request?"
+          description="Synthetic."
+          confirmLabel="Request now"
+          onConfirm={() => {
+            setAsking(false);
+            if (later) setTimeout(() => setRequested(true), 20);
+            else setRequested(true);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
 /** A keyboard press focuses the button first; `fireEvent.click` alone would not. */
 function pressWithKeyboardFocus(button: HTMLElement) {
   button.focus();
@@ -148,5 +176,17 @@ describe('ConfirmDialog focus after the action', () => {
     pressWithKeyboardFocus(screen.getByRole('button', { name: 'Withdraw' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw now' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Requests' })).toHaveFocus());
+  });
+
+  it.each([
+    ['as the dialog closes', false],
+    ['after the dialog has closed', true],
+  ])('moves focus to the section heading when the opener is disabled %s', async (_case, later) => {
+    render(<DisablingSection later={later} />);
+    pressWithKeyboardFocus(screen.getByRole('button', { name: 'Request an export' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request now' }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Export everything' })).toHaveFocus(),
+    );
   });
 });
