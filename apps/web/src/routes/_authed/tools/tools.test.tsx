@@ -1,9 +1,7 @@
-
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
-
 
 const PACK = {
   name: 'Synthetic country',
@@ -148,4 +146,4 @@ describe('tools', () => {
     renderApp('/tools/noc');
     expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
-
+});
