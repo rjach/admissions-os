@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-11: The website does not use build-stage words
+- **We believed:** the public website should say where the product stands in our own terms: "Admissions OS is in development", "First release, in development", "Planned for a later release", "Current draft" prices "not yet tested with customers", "Nepal rules: draft pack, version 0.x", "before launch", and a changelog of "what has shipped" including "the foundation".
+- **We learned:** the founder said these are "tech things" that a visitor will not understand: "don't mention that it is in release, in development, or something like that… No one will come if we show it that way." What is not ready still has to be said, in plain words.
+- **Source of correction:** founder
+- **Changed:** `apps/website/src/content/` (site, products, pricing, articles, changelog, pages, legal), `components/pack-facts.tsx`, `components/home/role-tabs.tsx`, and the home, product, pricing, status, changelog, security, compliance and "for" pages.
+- **Rule going forward:** website copy never names a release, a phase, a draft, a pack or a version, or says "in development", "shipped" or "launch". A module or feature that is not ready is marked "Coming soon", and is never described as if it works today. Pricing says the price may change and that a signed price is kept for its term. The same day the founder asked why the site shows "Medium confidence" and similar labels: confidence tags (`[H]`, `[M]`, `[L]`), source IDs and "primary" or "secondary" stay in the research and the packs, and the website shows only the checked-on date, the sources by title and link, and "Check the official site before relying on this" where no primary source exists. Country figures say where they come from and when they are next checked, and still say plainly when no practising consultant has checked them. The legal pages keep their "draft pending counsel review" notice, because those documents are not in force.
+
 ### 2026-12-11: The website does not label its drawings as synthetic or as illustrations
 - **We believed:** every drawing on the public website should say it is synthetic ("A synthetic file, drawn for this page", "Illustration · synthetic data", "specimen") and carry asides such as "Built in Kathmandu" and a link to sources under the home page figures.
 - **We learned:** the founder wants the drawings to read as real examples: "never mention these things", "assume that is real data and not mention", "dont mention illustration as well". The same message asked to remove "Built in Kathmandu. Works with the WhatsApp your team already uses." and the home page line pointing to sources and checked-on dates.
