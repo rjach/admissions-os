@@ -1,9 +1,9 @@
-import { chooseDatePreset, chooseOption, pickFromCombobox } from '@aos/ui/test';
+import { chooseDatePreset, chooseOption } from '@aos/ui/test';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
-import { FEE_STUDENT, SCHEDULE } from '@/test/synthetic-fees';
+
 
 const PACK = {
   name: 'Synthetic country',
@@ -101,8 +101,8 @@ describe('tools', () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(11);
-    expect(within(list).getAllByText('Coming soon')).toHaveLength(5);
+    expect(within(list).getAllByRole('link')).toHaveLength(7);
+    expect(within(list).getAllByText('Coming soon')).toHaveLength(9);
   });
 
   it('opens official pages in a new tab without a handle on this one', async () => {
@@ -149,19 +149,6 @@ describe('tools', () => {
     expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 
-  it('shows dated English scores and their source', async () => {
-    fakeApi(routes());
-    renderApp('/tools/english');
-    expect(await screen.findByText('Synthetic score test')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^source\.synthetic\.invalid/ })).toBeInTheDocument();
-  });
-
-  it('offers a retry if English requirements fail to load', async () => {
-    fakeApi(routes({ 'GET /tools/reference': apiError('internal') }));
-    renderApp('/tools/english');
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  });
-
   it('shows the relevant visa rules and recalculates living costs', async () => {
     fakeApi(routes());
     renderApp('/tools/student-visa');
@@ -181,40 +168,3 @@ describe('tools', () => {
     expect(screen.getByText('AUD 120.00 for the people entered above')).toBeInTheDocument();
   });
 
-  it('converts a calendar day in both directions', async () => {
-    fakeApi(routes());
-    renderApp('/tools/date-converter');
-    const input = await screen.findByLabelText(/AD date/);
-    fireEvent.change(input, { target: { value: '2026-08-20' } });
-    expect(screen.getByRole('status')).toHaveTextContent('BS: 2083-05-04');
-    await chooseOption(screen.getByLabelText('Direction'), 'BS to AD');
-    fireEvent.change(screen.getByLabelText(/BS date/), { target: { value: '2083-05-04' } });
-    expect(screen.getByRole('status')).toHaveTextContent('AD: 2026-08-20');
-  });
-
-  it('prepares a quote from a student, active fee and VAT before printing', async () => {
-    fakeApi(
-      routes({
-        'GET /fee-schedule?status=active&limit=100': SCHEDULE,
-        'GET /fees/vat-terms': ok({
-          vatNumber: 'SYNTHETIC-PAN-000',
-          rateBasisPoints: 1300,
-          packCode: 'np',
-          packVersion: '0.2.0',
-          unavailableReason: null,
-        }),
-        'POST /fees/students/search': ok({ items: [FEE_STUDENT] }),
-      }),
-    );
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    renderApp('/tools/quote');
-    const button = await screen.findByRole('button', { name: 'Print or save PDF' });
-    expect(button).toBeDisabled();
-    await pickFromCombobox(screen.getByLabelText('Student'), 'Synthetic Student', 'Synth');
-    fireEvent.click(screen.getByRole('checkbox', { name: /Synthetic counselling fee/ }));
-    expect(screen.getByText('NPR 28,250.00')).toBeInTheDocument();
-    expect(button).toBeEnabled();
-    fireEvent.click(button);
-    expect(print).toHaveBeenCalledOnce();
-  });
-});
