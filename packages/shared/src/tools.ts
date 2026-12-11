@@ -20,6 +20,7 @@ const ToolSourceSchema = z.object({
   title: z.string(),
   type: z.enum(['primary', 'secondary', 'practice']),
   urls: z.array(z.string()),
+  retrievedOn: z.string(),
 });
 
 /** A money figure. Null where the pack has no value that is safe to show. */
@@ -49,8 +50,50 @@ export const ToolReferenceSchema = z.object({
   visaCharge: z.object({
     pack: ToolPackSchema,
     fee: ToolFeeSchema,
+    adultFee: z.optional(ToolFeeSchema),
+    childFee: z.optional(ToolFeeSchema),
+    onshoreFee: z.optional(ToolFeeSchema),
     sources: z.array(ToolSourceSchema),
   }),
+  visaRules: z.optional(
+    z.object({
+      pack: ToolPackSchema,
+      rules: z.array(
+        z.object({
+          code: z.string(),
+          text: z.string(),
+          effectiveFrom: z.nullable(z.string()),
+          sources: z.array(ToolSourceSchema),
+        }),
+      ),
+      funds: z.optional(
+        z.object({
+          student: ToolFeeSchema,
+          partner: ToolFeeSchema,
+          child: ToolFeeSchema,
+          sources: z.array(ToolSourceSchema),
+        }),
+      ),
+    }),
+  ),
+  englishScores: z.optional(
+    z.object({
+      pack: ToolPackSchema,
+      guidance: z.optional(z.array(z.string())),
+      scores: z.array(
+        z.object({
+          code: z.string(),
+          name: z.string(),
+          testFrom: z.nullable(z.string()),
+          testThrough: z.nullable(z.string()),
+          standard: z.string(),
+          elicos10OrPathway: z.nullable(z.string()),
+          elicos20: z.nullable(z.string()),
+        }),
+      ),
+      sources: z.array(ToolSourceSchema),
+    }),
+  ),
 });
 
 export type ToolReference = z.infer<typeof ToolReferenceSchema>;

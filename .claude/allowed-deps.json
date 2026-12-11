@@ -1,6 +1,7 @@
 {
   "_comment": "The only packages this repository may depend on. Read by .claude/hooks/guard-bash.py (blocks installs) and scripts/check-deps.mjs (fails `pnpm check`). To add one: get the founder's approval, add it here with the reason, then install. See .claude/rules/dependencies.md.",
   "runtime": {
+    "@inicrea/bikram-sambat-core": "BS and AD conversion for document dates; zero runtime dependencies, MIT, fixed calendar table",
     "react": "UI runtime",
     "react-dom": "UI runtime",
     "@tanstack/react-router": "Routing with typed routes and per-route code splitting",

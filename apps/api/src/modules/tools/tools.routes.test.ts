@@ -45,6 +45,24 @@ describe('GET /tools/reference', () => {
     expect(visaCharge.fee).toMatchObject({ currency: 'AUD' });
     expect(noc.sources.length).toBeGreaterThan(0);
     expect(visaCharge.sources.length).toBeGreaterThan(0);
+    expect(visaCharge.adultFee?.amountMinor).toBe(153000);
+    expect(visaCharge.childFee?.amountMinor).toBe(50000);
+    expect(visaCharge.onshoreFee?.amountMinor).toBe(150000);
+    expect(visaCharge.sources.some((source) => source.id === 'A30')).toBe(true);
+  });
+
+  it('reads both dated English score tables from the pack with an official source', async () => {
+    const { englishScores } = await read();
+    expect(englishScores?.scores).toHaveLength(14);
+    expect(
+      englishScores?.scores.find((score) => score.code === 'au.english.2025.pte'),
+    ).toMatchObject({ standard: '47', elicos10OrPathway: '39', elicos20: '31' });
+    expect(
+      englishScores?.scores.find((score) => score.code === 'au.english.pre2025.pte'),
+    ).toMatchObject({ standard: '50', testThrough: '2025-08-06' });
+    expect(englishScores?.sources).toContainEqual(
+      expect.objectContaining({ id: 'A31', type: 'primary' }),
+    );
   });
 
   it('keeps maintainers’ notes, with their unconfirmed amounts, off the screen', async () => {

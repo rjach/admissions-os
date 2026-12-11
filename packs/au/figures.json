@@ -8,10 +8,40 @@
       "currency": "AUD"
     },
     "effective_from": "2026-07-01",
-    "source_ids": ["A1", "A2", "A3"],
-    "retrieved_on": "2026-12-05",
-    "confidence": "M",
-    "note_en": "Was AUD 2,000 before 1 July 2026. A lower AUD 2,050 tier reportedly applies to ELICOS and some Pacific and ASEAN applicants [L] (A1 to A3). One source claims an extra onshore charge from 28 November 2026; unverified [L] (A1 to A3). One source's sidebar mentions a separate AUD 1,500 onshore application charge from 28 November 2026 [L]; the research does not name the source. None of these is checked against immi.homeaffairs.gov.au, which blocked automated reading. Check the official site."
+    "source_ids": ["A30"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H",
+    "note_en": "Standard charge from 1 July 2026. Special cohorts and onshore charges may differ; confirm in the official pricing estimator."
+  },
+  {
+    "code": "au.vac.additional.adult",
+    "label_en": "Student visa additional applicant aged 18 or over",
+    "value": { "kind": "money", "amount_minor": 153000, "currency": "AUD" },
+    "effective_from": "2026-07-01",
+    "source_ids": ["A30"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H",
+    "note_en": "Standard charge. Special cohorts and onshore charges may differ."
+  },
+  {
+    "code": "au.vac.additional.child",
+    "label_en": "Student visa additional applicant under 18",
+    "value": { "kind": "money", "amount_minor": 50000, "currency": "AUD" },
+    "effective_from": "2026-07-01",
+    "source_ids": ["A30"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H",
+    "note_en": "Standard charge. Special cohorts and onshore charges may differ."
+  },
+  {
+    "code": "au.vac.onshore",
+    "label_en": "Additional onshore application charge per applicable applicant",
+    "value": { "kind": "money", "amount_minor": 150000, "currency": "AUD" },
+    "effective_from": "2026-11-28",
+    "source_ids": ["A32"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H",
+    "note_en": "Applies to certain onshore applicants, with exemptions. A person must check eligibility and exemptions in the official estimator."
   },
   {
     "code": "au.living.student",

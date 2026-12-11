@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { deriveFieldKey, openField, sealField } from '../../platform/field-encryption';
@@ -21,7 +22,7 @@ import { visaRoutes } from './visa.routes';
  */
 
 const NOW = new Date('2026-12-06T10:00:00.000Z');
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const fieldKey = deriveFieldKey(randomBytes(32));
 const routes = visaRoutes({ clock: () => NOW, packs, fieldKey });

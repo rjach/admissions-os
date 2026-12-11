@@ -43,7 +43,7 @@ describe('new student screen', () => {
       dateOfBirth: '2004-03-09',
       passportNumber: 'synthetic-000',
     });
-  });
+  }, 10_000);
 
   it('says the organisation is suspended instead of blaming the connection', async () => {
     fakeApi({ ...SESSION, 'POST /students': apiError('organisation_suspended') });

@@ -39,7 +39,7 @@ describe('loadPackLibrary on the repository packs', () => {
       },
       {
         code: 'au',
-        version: '0.1.0',
+        version: '0.2.0',
         status: 'draft',
         nextReview: '2027-01-04',
         isPastReview: false,
@@ -69,7 +69,7 @@ describe('np-au checklists for synthetic students', () => {
     const checklist = buildChecklist(await npAuCorridor(), StudentFactsSchema.parse(student.facts));
     expect(checklist.packVersions).toEqual([
       { code: 'np', version: '0.2.0', status: 'draft' },
-      { code: 'au', version: '0.1.0', status: 'draft' },
+      { code: 'au', version: '0.2.0', status: 'draft' },
       { code: 'np-au', version: '0.1.0', status: 'draft' },
     ]);
     expect(
@@ -123,7 +123,7 @@ describe('loadPackLibrary on a broken copy', () => {
     const packsRoot = await copyOfPacks();
     const figuresPath = join(packsRoot, 'au', 'figures.json');
     const figures = (await readFile(figuresPath, 'utf8')).replace(
-      '"confidence": "M"',
+      '"confidence": "H"',
       '"confidence": "high"',
     );
     await writeFile(figuresPath, figures);

@@ -87,7 +87,7 @@ Route names are proposals. `R1`, `R2`, `R3` mark the release each page belongs t
 | Page | Purpose | Release |
 |---|---|---|
 | `/tools` | Grid of small tools with Available and Coming soon cards. Full list and triage in `13-tools-hub.md` | R1 |
-| `/tools/quick-links`, `/tools/student-visa-checker`, `/tools/visa-charge`, `/tools/english`, `/tools/quote`, `/tools/date-converter`, `/tools/noc` | The first set: pack lookups and calculators | R1 |
+| `/tools/quick-links`, `/tools/student-visa`, `/tools/visa-charge`, `/tools/english`, `/tools/quote`, `/tools/date-converter`, `/tools/noc`, `/tools/renewals` | The first set: pack lookups, calculators, and renewal countdown | R1 |
 
 ### Admin and settings
 | Page | Purpose | Release |

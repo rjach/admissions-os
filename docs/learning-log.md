@@ -311,3 +311,16 @@ Entries where the founder's own research overrode ours go here as well as above,
 ### 2026-12-05: Founder decisions recorded
 - NPR pricing for Nepal accepted (ADR-0005, F1).
 - No AI writer for GS statements confirmed (ADR-0012, F4).
+
+### 2026-12-11: Primary student visa figures became available
+- **We believed:** the standard visa charge and English test scores had to remain secondary-source or blocked lookups because Home Affairs pages could not be read.
+- **We learned:** the 2026 charge amendment (A30), the November onshore charge amendment (A32), and the Home Affairs subclass 500 score table (A31) are readable through their public pages. The October application-rule pages (A33) are also available, though exception details still need review.
+- **Changed:** Australia pack version 0.2.0, sourced fee and English tables, and the Area 10 reference tools.
+- **Rule going forward:** keep standard charges separate from concessions and per-person onshore charges; use test date to choose the English score table.
+
+### 2026-12-11: Family rule needed narrower wording
+
+- **We believed:** the October rule could be summarised as family having to apply together with no later joining.
+- **We learned:** the Home Affairs family page (A33) also describes limited inclusion for family already on a current Student visa. Its ban is specifically on adding subsequent entrants to a granted visa.
+- **Changed:** the Australia pack and its research summary distinguish inclusion in a new application from adding a person to an existing granted visa.
+- **Rule going forward:** quote the precise operation the rule restricts, and list exceptions as examples rather than an exhaustive eligibility decision.

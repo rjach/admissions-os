@@ -156,6 +156,18 @@ export const BehaviourRuleSchema = z.strictObject({
   ...evidence,
 });
 
+/** Published subclass 500 score bands. A null band means that test is excluded. */
+export const EnglishScoreSchema = z.strictObject({
+  code: TextSchema,
+  name_en: TextSchema,
+  test_from: z.nullable(IsoDateSchema),
+  test_through: z.optional(IsoDateSchema),
+  standard: TextSchema,
+  elicos_10_or_pathway: z.nullable(TextSchema),
+  elicos_20: z.nullable(TextSchema),
+  ...evidence,
+});
+
 export type CountryManifest = z.infer<typeof CountryManifestSchema>;
 export type CorridorManifest = z.infer<typeof CorridorManifestSchema>;
 export type PackManifest = CountryManifest | CorridorManifest;
@@ -166,3 +178,4 @@ export type RawChecklistRule = z.infer<typeof RawChecklistRuleSchema>;
 export type FigureValue = z.infer<typeof FigureValueSchema>;
 export type Figure = z.infer<typeof FigureSchema>;
 export type BehaviourRule = z.infer<typeof BehaviourRuleSchema>;
+export type EnglishScore = z.infer<typeof EnglishScoreSchema>;

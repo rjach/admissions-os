@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "NEXT_TELEMETRY_DISABLED=1 next dev --port 3000",
-    "build": "NEXT_TELEMETRY_DISABLED=1 next build",
+    "build": "next build",
     "start": "cp -R dist/static dist/standalone/apps/website/dist/ && cp -R public dist/standalone/apps/website/ && NEXT_TELEMETRY_DISABLED=1 PORT=${PORT:-3000} node dist/standalone/apps/website/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

@@ -64,6 +64,9 @@ Collected 5 December 2026. `[P]` marks a primary source (regulator, legislature,
 - A27. Hannan Tew Lawyers, Student visa changes October 2026 (updated 20 Oct 2026): https://www.hannantew.com.au/student/student-subclass-500-visa-changes-october-2026/
 - A28. Immilex, Student visa changes October 2026: https://www.immilex.com.au/insights/student-visa-changes-october-2026
 - A29. Financial capacity figures, secondary: https://oneplanetmigrationlaw.com.au/immigration-blog/student-visa-500-financial-capacity-requirement-2026/ , https://kandelconsultancy.com.au/blog/student-visa-financial-requirements-2026/
+- A30. Federal Register of Legislation, 2026 student visa charge amendment and explanatory statement, read 11 Dec 2026 `[P]`: https://www.legislation.gov.au/F2026L00874
+- A31. Home Affairs, subclass 500 English test score tables, read 11 Dec 2026 `[P]`: https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500
+- A32. Federal Register of Legislation, 2026 onshore application charge amendment, read 11 Dec 2026 `[P]`: https://www.legislation.gov.au/F2026L01607
 
 ## Templates
 
