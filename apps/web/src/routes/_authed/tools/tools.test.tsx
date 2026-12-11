@@ -101,8 +101,8 @@ describe('tools', () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(11);
-    expect(within(list).getAllByText('Coming soon')).toHaveLength(5);
+    expect(within(list).getAllByRole('link')).toHaveLength(9);
+    expect(within(list).getAllByText('Coming soon')).toHaveLength(7);
   });
 
   it('opens official pages in a new tab without a handle on this one', async () => {
@@ -179,17 +179,6 @@ describe('tools', () => {
     expect(screen.getByText('Synthetic family exception')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Partners'), { target: { value: '1' } });
     expect(screen.getByText('AUD 120.00 for the people entered above')).toBeInTheDocument();
-  });
-
-  it('converts a calendar day in both directions', async () => {
-    fakeApi(routes());
-    renderApp('/tools/date-converter');
-    const input = await screen.findByLabelText(/AD date/);
-    fireEvent.change(input, { target: { value: '2026-08-20' } });
-    expect(screen.getByRole('status')).toHaveTextContent('BS: 2083-05-04');
-    await chooseOption(screen.getByLabelText('Direction'), 'BS to AD');
-    fireEvent.change(screen.getByLabelText(/BS date/), { target: { value: '2083-05-04' } });
-    expect(screen.getByRole('status')).toHaveTextContent('AD: 2026-08-20');
   });
 
   it('prepares a quote from a student, active fee and VAT before printing', async () => {
