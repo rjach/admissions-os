@@ -28,11 +28,12 @@ interface Tool {
     | '/tools/student-visa'
     | '/tools/english'
     | '/tools/date-converter'
-    | '/tools/quote'
     | '/tools/renewals'
     | '/compliance/reports'
     | '/students'
-    | '/visa';
+    | '/visa'
+    | '/tools/quote';
+  action?: 'fee.read';
 }
 
 const TOOLS: readonly Tool[] = [
@@ -83,6 +84,7 @@ const TOOLS: readonly Tool[] = [
     description: 'Prepare a student fee quote with third-party costs and VAT.',
     icon: FileText,
     to: '/tools/quote',
+    action: 'fee.read',
   },
   {
     title: 'BS and AD dates',
@@ -129,7 +131,7 @@ const TOOLS: readonly Tool[] = [
   },
 ];
 
-/** `/tools`: small lookups that need no student record. */
+/** `/tools`: small lookups and calculators that need no student record. */
 export const Route = createFileRoute('/_authed/tools/')({
   component: ToolsScreen,
 });
@@ -178,7 +180,7 @@ function ToolsScreen() {
         description="Reference tools and shortcuts to student, visa and office records. Student-specific work stays with its record."
       />
       <ul aria-label="Tools" className="grid gap-3 sm:grid-cols-2">
-        {TOOLS.map((tool) => (
+        {TOOLS.filter((tool) => !tool.action || can(role, tool.action)).map((tool) => (
           <ToolCard key={tool.title} tool={tool} />
         ))}
       </ul>
