@@ -25,6 +25,10 @@ interface Tool {
     | '/tools/quick-links'
     | '/tools/noc'
     | '/tools/visa-charge'
+    | '/tools/student-visa'
+    | '/tools/english'
+    | '/tools/date-converter'
+    | '/tools/renewals'
     | '/compliance/reports'
     | '/students'
     | '/visa'
@@ -61,6 +65,7 @@ const TOOLS: readonly Tool[] = [
     title: 'Student visa checker',
     description: 'Read the sourced subclass 500 application and family rules.',
     icon: ShieldCheck,
+    to: '/tools/student-visa',
   },
   {
     title: 'Funds worksheet',
@@ -72,6 +77,7 @@ const TOOLS: readonly Tool[] = [
     title: 'Licence renewals',
     description: 'Count down to each office’s licence and deposit dates.',
     icon: CalendarDays,
+    to: '/tools/renewals',
   },
   {
     title: 'Quote builder',
@@ -84,11 +90,13 @@ const TOOLS: readonly Tool[] = [
     title: 'BS and AD dates',
     description: 'Convert document dates between the two calendars.',
     icon: CalendarDays,
+    to: '/tools/date-converter',
   },
   {
     title: 'English requirement',
     description: 'Test scores accepted for the student visa.',
     icon: Languages,
+    to: '/tools/english',
   },
   {
     title: 'Quarterly report worksheet',

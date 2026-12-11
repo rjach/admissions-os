@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { chooseDatePreset, chooseOption } from '@aos/ui/test';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
+import { SCHEDULE } from '@/test/synthetic-fees';
 
 const PACK = {
   name: 'Synthetic country',
@@ -99,8 +101,8 @@ describe('tools', () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(7);
-    expect(within(list).getAllByText('Coming soon')).toHaveLength(9);
+    expect(within(list).getAllByRole('link')).toHaveLength(11);
+    expect(within(list).getAllByText('Coming soon')).toHaveLength(5);
   });
 
   it('opens official pages in a new tab without a handle on this one', async () => {
@@ -137,7 +139,7 @@ describe('tools', () => {
   it('shows no figure when there is none, and says the review date has passed', async () => {
     fakeApi(routes());
     renderApp('/tools/visa-charge');
-    expect(await screen.findAllByText(/We do not have a fee we can show/)).toHaveLength(1);
+    expect(await screen.findAllByText(/We do not have a fee we can show/)).toHaveLength(4);
     expect(screen.getByRole('note')).toHaveTextContent('Do not treat it as current');
   });
 
@@ -145,5 +147,77 @@ describe('tools', () => {
     fakeApi(routes({ 'GET /tools/reference': apiError('internal') }));
     renderApp('/tools/noc');
     expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument();
+  });
+
+  it('shows dated English scores and their source', async () => {
+    fakeApi(routes());
+    renderApp('/tools/english');
+    expect(await screen.findByText('Synthetic score test')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^source\.synthetic\.invalid/ })).toBeInTheDocument();
+  });
+
+  it('offers a retry if English requirements fail to load', async () => {
+    fakeApi(routes({ 'GET /tools/reference': apiError('internal') }));
+    renderApp('/tools/english');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('shows the relevant visa rules and recalculates living costs', async () => {
+    fakeApi(routes());
+    renderApp('/tools/student-visa');
+    expect(await screen.findByText('Synthetic location rule')).toBeInTheDocument();
+    expect(screen.queryByText('Synthetic onshore exceptions')).not.toBeInTheDocument();
+    await chooseOption(screen.getByLabelText(/Where would the application/), 'Inside Australia');
+    expect(screen.getByText('Synthetic onshore exceptions')).toBeInTheDocument();
+    await chooseDatePreset(screen.getByLabelText('Expected application date'), 'Today');
+    await chooseOption(
+      screen.getByLabelText('Current visa'),
+      'Current Student visa (subclass 500)',
+    );
+    expect(screen.getAllByText('Synthetic location rule')).toHaveLength(2);
+    await chooseOption(screen.getByLabelText(/Family applying/), 'Yes, check the exceptions');
+    expect(screen.getByText('Synthetic family exception')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Partners'), { target: { value: '1' } });
+    expect(screen.getByText('AUD 120.00 for the people entered above')).toBeInTheDocument();
+  });
+
+  it('converts a calendar day in both directions', async () => {
+    fakeApi(routes());
+    renderApp('/tools/date-converter');
+    const input = await screen.findByLabelText(/AD date/);
+    fireEvent.change(input, { target: { value: '2026-08-20' } });
+    expect(screen.getByRole('status')).toHaveTextContent('BS: 2083-05-04');
+    await chooseOption(screen.getByLabelText('Direction'), 'BS to AD');
+    fireEvent.change(screen.getByLabelText(/BS date/), { target: { value: '2083-05-04' } });
+    expect(screen.getByRole('status')).toHaveTextContent('AD: 2026-08-20');
+  });
+
+  it('prepares a quote from an active fee and VAT before printing', async () => {
+    fakeApi(
+      routes({
+        'GET /fee-schedule?status=active&limit=100': SCHEDULE,
+        'GET /fees/vat-terms': ok({
+          vatNumber: 'SYNTHETIC-PAN-000',
+          rateBasisPoints: 1300,
+          packCode: 'np',
+          packVersion: '0.2.0',
+          unavailableReason: null,
+        }),
+      }),
+    );
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    renderApp('/tools/quote');
+    expect(await screen.findByText('Nothing in the quote yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Synthetic counselling fee/ }));
+    expect(
+      within(screen.getByRole('article', { name: 'Quote' })).getByRole('list', {
+        name: 'Total for what is listed',
+      }),
+    ).toHaveTextContent('NPR 28,250.00');
+    const button = screen.getByRole('button', { name: 'Print' });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(print).toHaveBeenCalledOnce();
   });
 });

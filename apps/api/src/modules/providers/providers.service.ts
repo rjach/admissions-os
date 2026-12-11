@@ -95,6 +95,9 @@ const PROVIDER_LIST_FIELDS = {
   ...PROVIDER_GATE_FIELDS,
   channel: true,
   aggregatorName: true,
+  englishMinimum: true,
+  englishMinimumSourceUrl: true,
+  englishMinimumCheckedOn: true,
   registrationCheckId: true,
   registrationCode: true,
   updatedAt: true,
@@ -103,6 +106,9 @@ const PROVIDER_LIST_FIELDS = {
 interface ProviderListRow extends ProviderGateRow {
   channel: ProviderListItem['channel'];
   aggregatorName: string | null;
+  englishMinimum: string | null;
+  englishMinimumSourceUrl: string | null;
+  englishMinimumCheckedOn: string | null;
   registrationCheckId: string | null;
   registrationCode: string | null;
   updatedAt: Date;
@@ -116,6 +122,9 @@ function toListItem(row: ProviderListRow, today: string): ProviderListItem {
     destinationCountry: asDestination(row.destinationCountry),
     channel: row.channel,
     aggregatorName: row.aggregatorName,
+    englishMinimum: row.englishMinimum,
+    englishMinimumSourceUrl: row.englishMinimumSourceUrl,
+    englishMinimumCheckedOn: row.englishMinimumCheckedOn,
     registration:
       registrationCheckId && registrationStatus && registrationCheckedOn
         ? {
@@ -277,6 +286,24 @@ function invalid(path: string, message: string): AppError {
   });
 }
 
+function assertEnglishMinimum(
+  minimum: string | null | undefined,
+  sourceUrl: string | null | undefined,
+  checkedOn: string | null | undefined,
+  today: string,
+): void {
+  const count = [minimum, sourceUrl, checkedOn].filter(Boolean).length;
+  if (count !== 0 && count !== 3) {
+    throw invalid(
+      'body.englishMinimum',
+      'Record the requirement, source URL and checked date together',
+    );
+  }
+  if (checkedOn && checkedOn > today) {
+    throw invalid('body.englishMinimumCheckedOn', 'The checked date cannot be in the future');
+  }
+}
+
 /**
  * Creates a provider. It opens the gate only once a registration check is recorded.
  *
@@ -286,6 +313,12 @@ export async function createProvider(
   work: ProviderWork,
   body: CreateProviderBody,
 ): Promise<{ providerId: string }> {
+  assertEnglishMinimum(
+    body.englishMinimum,
+    body.englishMinimumSourceUrl,
+    body.englishMinimumCheckedOn,
+    isoDay(work.now),
+  );
   const created = await work.db.provider.create({
     data: {
       orgId: work.actor.orgId,
@@ -295,6 +328,9 @@ export async function createProvider(
       aggregatorName: body.channel === 'aggregator' ? (body.aggregatorName ?? null) : null,
       portalUrl: body.portalUrl ?? null,
       allocationNote: body.allocationNote ?? null,
+      englishMinimum: body.englishMinimum ?? null,
+      englishMinimumSourceUrl: body.englishMinimumSourceUrl ?? null,
+      englishMinimumCheckedOn: body.englishMinimumCheckedOn ?? null,
       agreementStartsOn: body.agreementStartsOn ?? null,
       agreementEndsOn: body.agreementEndsOn ?? null,
       createdByMemberId: work.memberId,
@@ -346,6 +382,9 @@ export async function updateProvider(
       aggregatorName: true,
       agreementStartsOn: true,
       agreementEndsOn: true,
+      englishMinimum: true,
+      englishMinimumSourceUrl: true,
+      englishMinimumCheckedOn: true,
     },
   });
   if (!current) throw notFound('Provider', { providerId: request.providerId });
@@ -364,6 +403,22 @@ export async function updateProvider(
       body.agreementEndsOn === undefined ? current.agreementEndsOn : body.agreementEndsOn,
   };
   assertConsistentProvider(merged);
+  const englishMinimum =
+    body.englishMinimum === undefined ? current.englishMinimum : body.englishMinimum;
+  const englishMinimumSourceUrl =
+    body.englishMinimumSourceUrl === undefined
+      ? current.englishMinimumSourceUrl
+      : body.englishMinimumSourceUrl;
+  const englishMinimumCheckedOn =
+    body.englishMinimumCheckedOn === undefined
+      ? current.englishMinimumCheckedOn
+      : body.englishMinimumCheckedOn;
+  assertEnglishMinimum(
+    englishMinimum,
+    englishMinimumSourceUrl,
+    englishMinimumCheckedOn,
+    isoDay(work.now),
+  );
   await db.provider.update({
     where: { id: current.id },
     data: {
@@ -371,6 +426,9 @@ export async function updateProvider(
       ...merged,
       portalUrl: body.portalUrl,
       allocationNote: body.allocationNote,
+      englishMinimum,
+      englishMinimumSourceUrl,
+      englishMinimumCheckedOn,
       ...(body.archived === undefined ? {} : { archivedAt: body.archived ? work.now : null }),
     },
     select: { id: true },
