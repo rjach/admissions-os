@@ -10,9 +10,9 @@ export default function ChangelogPage() {
   return (
     <>
       <PageHead
-        eyebrow="Changelog"
-        title="What has shipped."
-        lede="Newest first. Only work that exists, never plans."
+        eyebrow="What is new"
+        title="What is new."
+        lede="Newest first. Only what you can use today."
         art={<SpikeArt />}
       />
       <section className="section">

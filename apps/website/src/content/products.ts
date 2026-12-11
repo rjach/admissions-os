@@ -1,7 +1,8 @@
 /**
  * One entry per module page (docs/02-product-map.md section D). Copy follows
  * marketing/01-positioning-and-messaging.md and .claude/rules/claims-and-wording.md.
- * Release tags come from docs/02-product-map.md and docs/10-roadmap.md.
+ * Release tags come from docs/02-product-map.md and docs/10-roadmap.md. The website never names a
+ * release: a module that is not in the first release is shown as coming soon.
  */
 
 export type ProductRelease = 'first' | 'later';
@@ -22,10 +23,8 @@ export interface ProductModule {
   forWhom: string;
 }
 
-export const RELEASE_LABEL: Record<ProductRelease, string> = {
-  first: 'First release, in development',
-  later: 'Planned for a later release',
-};
+/** The only stage the website shows, on modules that are not in the first release. */
+export const COMING_SOON = 'Coming soon';
 
 export const PRODUCT_MODULES: ProductModule[] = [
   {

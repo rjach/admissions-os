@@ -4,7 +4,7 @@ import { BinderArt } from '@/components/page-art';
 import { ButtonLink, Eyebrow, Notice, PageHead } from '@/components/ui';
 import { formatNprSpoken } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
-import { packFigure, packManifest, packMoney, packRules } from '@/lib/packs';
+import { packFigure, packMoney, packRules } from '@/lib/packs';
 
 export const metadata = pageMetadata('/compliance/nepal-2083');
 
@@ -41,7 +41,6 @@ const SHOWN_FIGURES = [
 
 export default function Nepal2083Page() {
   const deposit = packMoney('np', 'np.deposit.amount');
-  const manifest = packManifest('np');
   const rules = packRules('np');
 
   return (
@@ -91,10 +90,7 @@ export default function Nepal2083Page() {
             <div className="stack" id="figures">
               <Eyebrow>Figures</Eyebrow>
               <h2 className="heading">Amounts and periods, as reported</h2>
-              <p className="muted">
-                Where sources disagree, both values are shown. Low-confidence figures rest on a
-                single secondary source.
-              </p>
+              <p className="muted">Where sources disagree, both values are shown.</p>
             </div>
             <div>
               {SHOWN_FIGURES.map((code) => (
@@ -114,7 +110,6 @@ export default function Nepal2083Page() {
                   <a href="#figures">Figures</a>
                 </li>
               </ul>
-              <p className="fine">Nepal pack version {manifest.version}.</p>
             </div>
           </aside>
         </div>

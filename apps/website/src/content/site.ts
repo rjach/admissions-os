@@ -6,10 +6,6 @@ export const TAGLINE = 'Every file checked. Every rule met. Every commission cla
 export const BOILERPLATE =
   'Admissions OS is the office system for study-abroad consultancies. It collects and checks student documents, keeps licence and reporting records in order, and tracks the commission each institution owes. Built in Kathmandu for the Nepal to Australia corridor first.';
 
-/** Said wherever the product is described, until it is in customers' hands. */
-export const BUILD_STATUS =
-  'Admissions OS is in development. We are looking for a small group of founding partners in Kathmandu to shape the first release.';
-
 export interface NavLink {
   href: string;
   label: string;
@@ -51,7 +47,7 @@ export const FOOTER_NAV: { heading: string; links: NavLink[] }[] = [
       { href: '/tools', label: 'Free tools' },
       { href: '/guides', label: 'Guides' },
       { href: '/blog', label: 'Blog' },
-      { href: '/changelog', label: 'Changelog' },
+      { href: '/changelog', label: 'What is new' },
       { href: '/status', label: 'Status' },
     ],
   },

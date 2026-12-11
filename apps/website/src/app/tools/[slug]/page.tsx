@@ -31,8 +31,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return AVAILABLE.some((tool) => tool.slug === slug) ? pageMetadata(`/tools/${slug}`) : {};
 }
 
-const CONFIDENCE_WORDS = { H: 'High confidence', M: 'Medium confidence', L: 'Low confidence' };
-
 function selfCheckRules(): Record<string, RuleSummary> {
   return Object.fromEntries(
     packRules('np').map((rule) => [
@@ -40,7 +38,7 @@ function selfCheckRules(): Record<string, RuleSummary> {
       {
         code: rule.code,
         text: rule.rule_en,
-        confidenceLabel: `${CONFIDENCE_WORDS[rule.confidence]}, checked on ${formatDate(rule.retrieved_on)}.`,
+        checkedLabel: `Checked on ${formatDate(rule.retrieved_on)}.`,
       },
     ]),
   );

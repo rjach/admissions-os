@@ -119,7 +119,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
         heading: 'Your rights',
         paragraphs: [
           'You can ask to see, correct, export or delete your data. Students can do this from their portal page, or through their consultancy.',
-          'The privacy contact address will be published here before launch.',
+          'The privacy contact address will be published here soon.',
         ],
       },
       {

@@ -106,8 +106,8 @@ export default function SecurityPage() {
             <div className="aside-box" id="report">
               <h2 className="subheading">Report a vulnerability</h2>
               <p className="small muted">
-                A reporting address will be published here before launch. We will acknowledge each
-                report within 3 working days, and give our plan within 10.
+                A reporting address will be published here soon. We will acknowledge each report
+                within 3 working days, and give our plan within 10.
               </p>
               <p className="small muted">
                 Use synthetic data only. Never send us a real person’s documents or details.

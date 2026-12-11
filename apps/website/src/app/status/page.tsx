@@ -10,19 +10,19 @@ export default function StatusPage() {
       <PageHead
         eyebrow="Status"
         title="Service status"
-        lede="Admissions OS is not yet running for customers, so there is no uptime to report."
+        lede="Live service status for Admissions OS will be shown here."
         art={<BellArt />}
       />
       <section className="section">
         <div className="wrap">
           <div className="empty">
-            <h2 className="subheading">No status page yet</h2>
+            <h2 className="subheading">Nothing to report yet</h2>
             <p className="small muted">
-              Before the first customer goes live, we will publish live service status on a separate
-              status page and link it here. We will not show figures we have not measured.
+              When our first customers start using Admissions OS, we will link a live status page
+              here. We only show figures we have measured.
             </p>
             <ButtonLink href="/changelog" variant="secondary">
-              See what has shipped
+              See what is new
             </ButtonLink>
           </div>
         </div>

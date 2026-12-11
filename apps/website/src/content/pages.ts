@@ -49,7 +49,7 @@ const STATIC_PAGES: SitePage[] = [
     path: '/pricing',
     title: 'Pricing',
     description:
-      'Per office, in rupees or US dollars. Never per visa or per outcome. Draft prices for Office, Growth and Network.',
+      'Per office, in rupees or US dollars. Never per visa or per outcome. Office, Growth and Network plans.',
     section: 'Pricing',
   },
   {
@@ -63,7 +63,7 @@ const STATIC_PAGES: SitePage[] = [
     path: '/compliance/nepal-2083',
     title: 'Nepal’s 2083 consultancy regulations',
     description:
-      'What the 2083 regulations ask a licensed consultancy to have ready, rule by rule, with sources, confidence and how Admissions OS handles each.',
+      'What the 2083 regulations ask a licensed consultancy to have ready, rule by rule, with sources and how Admissions OS handles each.',
     section: 'Compliance',
   },
   {
@@ -122,8 +122,8 @@ const STATIC_PAGES: SitePage[] = [
   },
   {
     path: '/changelog',
-    title: 'Changelog',
-    description: 'What has shipped in Admissions OS, newest first.',
+    title: 'What is new',
+    description: 'What is new in Admissions OS, newest first.',
     section: 'Changelog',
   },
 ];

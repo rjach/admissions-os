@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PRODUCT_ART } from '@/components/page-art';
 import { ButtonLink, Chip, Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
-import { PRODUCT_MODULES, productBySlug, RELEASE_LABEL } from '@/content/products';
+import { PRODUCT_MODULES, productBySlug, COMING_SOON } from '@/content/products';
 import { pageMetadata } from '@/lib/metadata';
 
 interface Props {
@@ -41,9 +41,7 @@ export default async function ProductModulePage({ params }: Props) {
         art={Art ? <Art /> : undefined}
       >
         <div className="actions">
-          <Chip tone={productModule.release === 'first' ? 'ok' : undefined}>
-            {RELEASE_LABEL[productModule.release]}
-          </Chip>
+          {productModule.release === 'later' ? <Chip>{COMING_SOON}</Chip> : null}
           <Chip>From the {productModule.plan} plan</Chip>
         </div>
       </PageHead>
@@ -100,11 +98,8 @@ export default async function ProductModulePage({ params }: Props) {
       <section className="section">
         <div className="wrap stack-lg">
           {productModule.release === 'later' ? (
-            <Notice title="Planned for a later release">
-              <p>
-                This module is designed but not yet built. Founding partners help decide what it
-                does first.
-              </p>
+            <Notice title={COMING_SOON}>
+              <p>Founding partners help decide what it does first.</p>
             </Notice>
           ) : null}
           <div className="actions">

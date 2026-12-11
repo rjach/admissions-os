@@ -115,7 +115,7 @@ const ROLES: Role[] = [
       {
         title: 'Commission claims',
         detail: 'One line for each enrolled student',
-        tag: 'Later release',
+        tag: 'Coming soon',
         tone: 'plain',
       },
     ],

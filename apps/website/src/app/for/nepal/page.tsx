@@ -80,7 +80,7 @@ export default function ForNepalPage() {
             items={[
               'Clean files: every document read, every mismatch listed, before the file leaves your office.',
               'A compliant office: licence, agreements, receipts and the quarterly report on one screen.',
-              'Every commission claimed: who enrolled, what is owed and what has not arrived (in a later release).',
+              'Every commission claimed: who enrolled, what is owed and what has not arrived (coming soon).',
               'The office keeps the relationship: WhatsApp on the office number, with history that stays when a counsellor leaves.',
             ]}
           />

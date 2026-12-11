@@ -95,7 +95,7 @@ export const ARTICLES: Article[] = [
       },
       {
         type: 'p',
-        text: 'In Admissions OS, a commission line for a student who transferred onshore after the cut-off is marked as not payable, with the rule shown, so the claim is never sent by mistake. Commission tracking is planned for a later release.',
+        text: 'Commission tracking is coming soon to Admissions OS. It will mark a commission line for a student who transferred onshore after the cut-off as not payable, with the rule shown, so the claim is never sent by mistake.',
       },
     ],
   },
