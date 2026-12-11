@@ -55,6 +55,7 @@ import { Route as AuthedToolsEnglishRouteImport } from './routes/_authed/tools/e
 import { Route as AuthedToolsNocRouteImport } from './routes/_authed/tools/noc'
 import { Route as AuthedToolsQuickLinksRouteImport } from './routes/_authed/tools/quick-links'
 import { Route as AuthedToolsQuoteRouteImport } from './routes/_authed/tools/quote'
+import { Route as AuthedToolsRenewalsRouteImport } from './routes/_authed/tools/renewals'
 import { Route as AuthedToolsStudentVisaRouteImport } from './routes/_authed/tools/student-visa'
 import { Route as AuthedToolsVisaChargeRouteImport } from './routes/_authed/tools/visa-charge'
 import { Route as AuthedVisaIndexRouteImport } from './routes/_authed/visa/index'
@@ -317,6 +318,11 @@ const AuthedToolsQuoteRoute = AuthedToolsQuoteRouteImport.update({
   path: '/tools/quote',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedToolsRenewalsRoute = AuthedToolsRenewalsRouteImport.update({
+  id: '/tools/renewals',
+  path: '/tools/renewals',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedToolsStudentVisaRoute = AuthedToolsStudentVisaRouteImport.update({
   id: '/tools/student-visa',
   path: '/tools/student-visa',
@@ -494,6 +500,7 @@ export interface FileRoutesByFullPath {
   '/tools/noc': typeof AuthedToolsNocRoute
   '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
   '/tools/quote': typeof AuthedToolsQuoteRoute
+  '/tools/renewals': typeof AuthedToolsRenewalsRoute
   '/tools/student-visa': typeof AuthedToolsStudentVisaRoute
   '/tools/visa-charge': typeof AuthedToolsVisaChargeRoute
   '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
@@ -563,6 +570,7 @@ export interface FileRoutesByTo {
   '/tools/noc': typeof AuthedToolsNocRoute
   '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
   '/tools/quote': typeof AuthedToolsQuoteRoute
+  '/tools/renewals': typeof AuthedToolsRenewalsRoute
   '/tools/student-visa': typeof AuthedToolsStudentVisaRoute
   '/tools/visa-charge': typeof AuthedToolsVisaChargeRoute
   '/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
@@ -636,6 +644,7 @@ export interface FileRoutesById {
   '/_authed/tools/noc': typeof AuthedToolsNocRoute
   '/_authed/tools/quick-links': typeof AuthedToolsQuickLinksRoute
   '/_authed/tools/quote': typeof AuthedToolsQuoteRoute
+  '/_authed/tools/renewals': typeof AuthedToolsRenewalsRoute
   '/_authed/tools/student-visa': typeof AuthedToolsStudentVisaRoute
   '/_authed/tools/visa-charge': typeof AuthedToolsVisaChargeRoute
   '/_authed/visa/$visaCaseId': typeof AuthedVisaVisaCaseIdRoute
@@ -709,6 +718,7 @@ export interface FileRouteTypes {
     | '/tools/noc'
     | '/tools/quick-links'
     | '/tools/quote'
+    | '/tools/renewals'
     | '/tools/student-visa'
     | '/tools/visa-charge'
     | '/visa/$visaCaseId'
@@ -778,6 +788,7 @@ export interface FileRouteTypes {
     | '/tools/noc'
     | '/tools/quick-links'
     | '/tools/quote'
+    | '/tools/renewals'
     | '/tools/student-visa'
     | '/tools/visa-charge'
     | '/visa/$visaCaseId'
@@ -850,6 +861,7 @@ export interface FileRouteTypes {
     | '/_authed/tools/noc'
     | '/_authed/tools/quick-links'
     | '/_authed/tools/quote'
+    | '/_authed/tools/renewals'
     | '/_authed/tools/student-visa'
     | '/_authed/tools/visa-charge'
     | '/_authed/visa/$visaCaseId'
@@ -1219,6 +1231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedToolsQuoteRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/tools/renewals': {
+      id: '/_authed/tools/renewals'
+      path: '/tools/renewals'
+      fullPath: '/tools/renewals'
+      preLoaderRoute: typeof AuthedToolsRenewalsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/tools/student-visa': {
       id: '/_authed/tools/student-visa'
       path: '/tools/student-visa'
@@ -1466,6 +1485,7 @@ interface AuthedRouteChildren {
   AuthedToolsNocRoute: typeof AuthedToolsNocRoute
   AuthedToolsQuickLinksRoute: typeof AuthedToolsQuickLinksRoute
   AuthedToolsQuoteRoute: typeof AuthedToolsQuoteRoute
+  AuthedToolsRenewalsRoute: typeof AuthedToolsRenewalsRoute
   AuthedToolsStudentVisaRoute: typeof AuthedToolsStudentVisaRoute
   AuthedToolsVisaChargeRoute: typeof AuthedToolsVisaChargeRoute
   AuthedVisaVisaCaseIdRoute: typeof AuthedVisaVisaCaseIdRoute
@@ -1522,6 +1542,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedToolsNocRoute: AuthedToolsNocRoute,
   AuthedToolsQuickLinksRoute: AuthedToolsQuickLinksRoute,
   AuthedToolsQuoteRoute: AuthedToolsQuoteRoute,
+  AuthedToolsRenewalsRoute: AuthedToolsRenewalsRoute,
   AuthedToolsStudentVisaRoute: AuthedToolsStudentVisaRoute,
   AuthedToolsVisaChargeRoute: AuthedToolsVisaChargeRoute,
   AuthedVisaVisaCaseIdRoute: AuthedVisaVisaCaseIdRoute,
