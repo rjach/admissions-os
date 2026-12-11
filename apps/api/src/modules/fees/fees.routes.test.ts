@@ -79,7 +79,7 @@ describeRouteContracts(routes, [
     name: 'GET /fees/vat-terms',
     method: 'GET',
     url: '/fees/vat-terms',
-    action: 'invoice.issue',
+    action: 'fee.read',
   },
   {
     name: 'GET /fee-schedule',
