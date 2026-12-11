@@ -29,6 +29,7 @@ interface Tool {
     | '/tools/english'
     | '/tools/date-converter'
     | '/tools/quote'
+    | '/tools/renewals'
     | '/compliance/reports'
     | '/students'
     | '/visa';
@@ -75,6 +76,7 @@ const TOOLS: readonly Tool[] = [
     title: 'Licence renewals',
     description: 'Count down to each office’s licence and deposit dates.',
     icon: CalendarDays,
+    to: '/tools/renewals',
   },
   {
     title: 'Quote builder',
