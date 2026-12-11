@@ -99,8 +99,8 @@ describe('tools', () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(6);
-    expect(within(list).getAllByText('Coming soon')).toHaveLength(10);
+    expect(within(list).getAllByRole('link')).toHaveLength(7);
+    expect(within(list).getAllByText('Coming soon')).toHaveLength(9);
   });
 
   it('opens official pages in a new tab without a handle on this one', async () => {
