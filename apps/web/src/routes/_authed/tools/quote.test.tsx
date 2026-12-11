@@ -29,6 +29,7 @@ const SOURCE = {
   title: 'Synthetic source',
   type: 'primary',
   urls: ['https://source.synthetic.invalid/'],
+  retrievedOn: '2026-12-05',
 };
 const REFERENCE = {
   noc: { pack: PACK, documents: [], fee: fee(12_300, 'NPR'), sources: [SOURCE] },
