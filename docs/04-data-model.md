@@ -295,7 +295,7 @@ Routes (each through `tenantRoute`):
 | `POST /fees/students/search` | `fee.read` | `fee.student_search` (no text stored) |
 | `GET /students/:studentId/fees` | `fee.read` | none |
 | `GET /fees/owed-after-refusal` | `fee.read` | none |
-| `GET /fees/vat-terms` (VAT number, pack rate, pack code and version, `unavailableReason`: `no_vat_number`, `rate_unavailable` or null; same resolution as issuing) | `invoice.issue` | none |
+| `GET /fees/vat-terms` (VAT number, pack rate, pack code and version, `unavailableReason`: `no_vat_number`, `rate_unavailable` or null; same resolution as issuing; also used by the quote builder) | `fee.read` | none |
 | `GET /invoices` (`status` filter) | `fee.read` | none |
 | `GET /invoices/:invoiceId` | `fee.read` | none |
 | `POST /invoices` | `invoice.issue` (+ `fee.override` for a changed amount) | `invoice.issue`, `invoice.fee_override` |
