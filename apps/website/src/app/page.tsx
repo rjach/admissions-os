@@ -13,13 +13,13 @@ import {
   type JourneySketchName,
 } from '@/components/home/sketches';
 import { Circled, HandArrow, HandCross, Underlined } from '@/components/ink';
-import { ConfidenceChip, SourceList } from '@/components/pack-facts';
+import { SourceList } from '@/components/pack-facts';
 import { ButtonLink, CardLink, Chip, Eyebrow, Ticks } from '@/components/ui';
 import { PLANS, PRICING_STATUS } from '@/content/pricing';
-import { BUILD_STATUS } from '@/content/site';
+import { COMING_SOON } from '@/content/products';
 import { formatMoney, formatNprSpoken } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
-import { packFigure, packMoney, packRule, packSources } from '@/lib/packs';
+import { packMoney, packRule, packSources } from '@/lib/packs';
 
 export const metadata = pageMetadata('/');
 
@@ -168,7 +168,7 @@ const QUESTIONS = [
   },
   {
     q: 'Where is our data kept and who can see it?',
-    a: 'Only your staff, by role. Our own staff need your approval for each support session, and it appears in your audit log. Where each service runs is listed on the subprocessors page; some regions are still being confirmed before launch.',
+    a: 'Only your staff, by role. Our own staff need your approval for each support session, and it appears in your audit log. Where each service runs is listed on the subprocessors page; some regions are still being confirmed.',
   },
   {
     q: 'We send students to other countries too.',
@@ -182,7 +182,6 @@ const QUESTIONS = [
 ];
 
 export default function HomePage() {
-  const deposit = packFigure('np', 'np.deposit.amount');
   const depositMoney = packMoney('np', 'np.deposit.amount');
   const reports = packRule('np', 'np.quarterly-report');
   const office = PLANS[0];
@@ -241,9 +240,6 @@ export default function HomePage() {
                 For each office. Held for the main office and for each branch, and rules that can
                 forfeit it.
               </p>
-              <div className="index-foot">
-                <ConfidenceChip confidence={deposit.confidence} />
-              </div>
             </article>
             <article className="index-card">
               <p className="index-label">the refusals</p>
@@ -253,7 +249,6 @@ export default function HomePage() {
                 are watching every agent’s files.
               </p>
               <div className="index-foot">
-                <ConfidenceChip confidence="M" />
                 <details>
                   <summary className="fine">Sources</summary>
                   <div className="small">
@@ -268,9 +263,6 @@ export default function HomePage() {
               <p className="muted small">
                 Agreements, receipts and quarterly figures. {reports.rule_en}
               </p>
-              <div className="index-foot">
-                <ConfidenceChip confidence={reports.confidence} />
-              </div>
             </article>
           </div>
         </div>
@@ -291,7 +283,7 @@ export default function HomePage() {
                   <p className="chapter-kicker">
                     <span className="chapter-number">{index + 1}</span>
                     {pillar.title}
-                    {pillar.planned ? <Chip>Planned for a later release</Chip> : null}
+                    {pillar.planned ? <Chip>{COMING_SOON}</Chip> : null}
                   </p>
                   <h3 className="heading">{pillar.headline}</h3>
                   <p className="muted">{pillar.text}</p>
@@ -448,12 +440,11 @@ export default function HomePage() {
                 We are looking for a small group of consultancies in Kathmandu.
               </h2>
               <p className="muted">
-                Help shape the first release. Half price for a year, and a weekly session with the
+                Help shape what we build. Half price for a year, and a weekly session with the
                 people building it.
               </p>
               <p className="fine">
-                {BUILD_STATUS} We will publish case studies only with a customer’s permission and
-                measured results. Until then, there are none here.
+                We will publish case studies only with a customer’s permission and measured results.
               </p>
               <div className="actions">
                 <ButtonLink href="/customers" variant="secondary" arrow>
@@ -475,7 +466,7 @@ export default function HomePage() {
                 Billed in rupees with a VAT invoice. A 30-day paid pilot, refunded if it does not
                 help.
               </p>
-              <p className="fine">{PRICING_STATUS.label}: not yet tested with customers.</p>
+              <p className="fine">{PRICING_STATUS.short}</p>
               <div className="actions">
                 <ButtonLink href="/pricing" variant="secondary" arrow>
                   See pricing

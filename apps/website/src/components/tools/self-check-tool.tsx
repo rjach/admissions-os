@@ -18,7 +18,7 @@ const ANSWERS = [
 export interface RuleSummary {
   code: string;
   text: string;
-  confidenceLabel: string;
+  checkedLabel: string;
 }
 
 function groupsInOrder(): string[] {
@@ -87,7 +87,7 @@ export function SelfCheckTool({ rules }: { rules: Record<string, RuleSummary> })
                   <p>
                     <strong>What the rule asks:</strong> {rule?.text}
                   </p>
-                  <p className="fine">{rule?.confidenceLabel}</p>
+                  <p className="fine">{rule?.checkedLabel}</p>
                   <ul className="ticks no">
                     {gap.questions.map(({ question, answer }) => (
                       <li key={question.id}>

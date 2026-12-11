@@ -4,8 +4,9 @@
  */
 
 export const PRICING_STATUS = {
-  label: 'Current draft',
-  text: 'These are our draft prices. The rupee prices were set on 5 December 2026 and have not yet been tested with customers. The dollar prices are a proposal. Founding partners and existing customers keep the price they signed for the term they signed.',
+  label: 'Your price stays fixed',
+  text: 'Our prices may change as we learn from our first customers. Whatever you sign, you keep that price for the full term you signed.',
+  short: 'You keep the price you sign for its full term.',
 };
 
 export interface Plan {

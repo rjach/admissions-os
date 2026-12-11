@@ -3,7 +3,7 @@ import { DeskMat } from '@/components/desk-mat';
 import { FigureFact } from '@/components/pack-facts';
 import { SharedFoldersArt } from '@/components/page-art';
 import { ButtonLink, Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
-import { PLANS } from '@/content/pricing';
+import { PLANS, PRICING_STATUS } from '@/content/pricing';
 import { formatMoney } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
 import { packFigure } from '@/lib/packs';
@@ -66,8 +66,8 @@ export default function ForNetworksPage() {
           <Ticks
             items={[
               'Per-sub-agent records and exports.',
-              'Commission splits, statements and payouts (in a later release).',
-              'A conflict-of-interest register you can show a provider (in a later release).',
+              'Commission splits, statements and payouts (coming soon).',
+              'A conflict-of-interest register you can show a provider (coming soon).',
             ]}
           />
         </div>
@@ -117,7 +117,7 @@ export default function ForNetworksPage() {
                 {network?.usdNote
                   ? `${network.usdNote.charAt(0).toUpperCase()}${network.usdNote.slice(1)}. `
                   : ''}
-                Draft prices, not yet tested with customers.
+                {PRICING_STATUS.short}
               </>
             }
           >
