@@ -26,6 +26,7 @@ interface Tool {
     | '/tools/noc'
     | '/tools/visa-charge'
     | '/tools/student-visa'
+    | '/tools/english'
     | '/compliance/reports'
     | '/students'
     | '/visa'
@@ -91,6 +92,7 @@ const TOOLS: readonly Tool[] = [
     title: 'English requirement',
     description: 'Test scores accepted for the student visa.',
     icon: Languages,
+    to: '/tools/english',
   },
   {
     title: 'Quarterly report worksheet',

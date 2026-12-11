@@ -254,6 +254,32 @@ function detailsOf(provider: Provider) {
       ),
     },
     { label: 'Allocation note', value: provider.allocationNote ?? NOT_RECORDED },
+    { label: 'English minimum', value: provider.englishMinimum ?? NOT_RECORDED },
+    ...(provider.englishMinimumSourceUrl
+      ? [
+          {
+            label: 'English minimum source',
+            value: (
+              <a
+                href={provider.englishMinimumSourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={LINK_CLASS}
+              >
+                {provider.englishMinimumSourceUrl}
+              </a>
+            ),
+          },
+        ]
+      : []),
+    ...(provider.englishMinimumCheckedOn
+      ? [
+          {
+            label: 'English minimum checked',
+            value: formatIsoDate(provider.englishMinimumCheckedOn),
+          },
+        ]
+      : []),
   ];
 }
 

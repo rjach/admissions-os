@@ -100,8 +100,8 @@ describe('tools', () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(7);
-    expect(within(list).getAllByText('Coming soon')).toHaveLength(9);
+    expect(within(list).getAllByRole('link')).toHaveLength(8);
+    expect(within(list).getAllByText('Coming soon')).toHaveLength(8);
   });
 
   it('opens official pages in a new tab without a handle on this one', async () => {
@@ -146,6 +146,19 @@ describe('tools', () => {
     fakeApi(routes({ 'GET /tools/reference': apiError('internal') }));
     renderApp('/tools/noc');
     expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument();
+  });
+
+  it('shows dated English scores and their source', async () => {
+    fakeApi(routes());
+    renderApp('/tools/english');
+    expect(await screen.findByText('Synthetic score test')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^source\.synthetic\.invalid/ })).toBeInTheDocument();
+  });
+
+  it('offers a retry if English requirements fail to load', async () => {
+    fakeApi(routes({ 'GET /tools/reference': apiError('internal') }));
+    renderApp('/tools/english');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('shows the relevant visa rules and recalculates living costs', async () => {
