@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 
-
 const PACK = {
   name: 'Synthetic country',
   version: '0.1.0',
@@ -167,4 +166,4 @@ describe('tools', () => {
     fireEvent.change(screen.getByLabelText('Partners'), { target: { value: '1' } });
     expect(screen.getByText('AUD 120.00 for the people entered above')).toBeInTheDocument();
   });
-
+});
