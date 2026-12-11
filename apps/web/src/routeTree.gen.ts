@@ -50,6 +50,7 @@ import { Route as AuthedStudentsNewRouteImport } from './routes/_authed/students
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedTemplatesTemplateIdRouteImport } from './routes/_authed/templates/$templateId'
 import { Route as AuthedToolsIndexRouteImport } from './routes/_authed/tools/index'
+import { Route as AuthedToolsDateConverterRouteImport } from './routes/_authed/tools/date-converter'
 import { Route as AuthedToolsEnglishRouteImport } from './routes/_authed/tools/english'
 import { Route as AuthedToolsNocRouteImport } from './routes/_authed/tools/noc'
 import { Route as AuthedToolsQuickLinksRouteImport } from './routes/_authed/tools/quick-links'
@@ -290,6 +291,12 @@ const AuthedToolsIndexRoute = AuthedToolsIndexRouteImport.update({
   path: '/tools/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedToolsDateConverterRoute =
+  AuthedToolsDateConverterRouteImport.update({
+    id: '/tools/date-converter',
+    path: '/tools/date-converter',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedToolsEnglishRoute = AuthedToolsEnglishRouteImport.update({
   id: '/tools/english',
   path: '/tools/english',
@@ -482,6 +489,7 @@ export interface FileRoutesByFullPath {
   '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/tools/date-converter': typeof AuthedToolsDateConverterRoute
   '/tools/english': typeof AuthedToolsEnglishRoute
   '/tools/noc': typeof AuthedToolsNocRoute
   '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
@@ -550,6 +558,7 @@ export interface FileRoutesByTo {
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/tools/date-converter': typeof AuthedToolsDateConverterRoute
   '/tools/english': typeof AuthedToolsEnglishRoute
   '/tools/noc': typeof AuthedToolsNocRoute
   '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
@@ -622,6 +631,7 @@ export interface FileRoutesById {
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/_authed/students/new': typeof AuthedStudentsNewRoute
   '/_authed/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/_authed/tools/date-converter': typeof AuthedToolsDateConverterRoute
   '/_authed/tools/english': typeof AuthedToolsEnglishRoute
   '/_authed/tools/noc': typeof AuthedToolsNocRoute
   '/_authed/tools/quick-links': typeof AuthedToolsQuickLinksRoute
@@ -694,6 +704,7 @@ export interface FileRouteTypes {
     | '/students/$studentId'
     | '/students/new'
     | '/templates/$templateId'
+    | '/tools/date-converter'
     | '/tools/english'
     | '/tools/noc'
     | '/tools/quick-links'
@@ -762,6 +773,7 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/students/new'
     | '/templates/$templateId'
+    | '/tools/date-converter'
     | '/tools/english'
     | '/tools/noc'
     | '/tools/quick-links'
@@ -833,6 +845,7 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId'
     | '/_authed/students/new'
     | '/_authed/templates/$templateId'
+    | '/_authed/tools/date-converter'
     | '/_authed/tools/english'
     | '/_authed/tools/noc'
     | '/_authed/tools/quick-links'
@@ -1171,6 +1184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedToolsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/tools/date-converter': {
+      id: '/_authed/tools/date-converter'
+      path: '/tools/date-converter'
+      fullPath: '/tools/date-converter'
+      preLoaderRoute: typeof AuthedToolsDateConverterRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/tools/english': {
       id: '/_authed/tools/english'
       path: '/tools/english'
@@ -1441,6 +1461,7 @@ interface AuthedRouteChildren {
   AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
   AuthedStudentsNewRoute: typeof AuthedStudentsNewRoute
   AuthedTemplatesTemplateIdRoute: typeof AuthedTemplatesTemplateIdRoute
+  AuthedToolsDateConverterRoute: typeof AuthedToolsDateConverterRoute
   AuthedToolsEnglishRoute: typeof AuthedToolsEnglishRoute
   AuthedToolsNocRoute: typeof AuthedToolsNocRoute
   AuthedToolsQuickLinksRoute: typeof AuthedToolsQuickLinksRoute
@@ -1496,6 +1517,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
   AuthedStudentsNewRoute: AuthedStudentsNewRoute,
   AuthedTemplatesTemplateIdRoute: AuthedTemplatesTemplateIdRoute,
+  AuthedToolsDateConverterRoute: AuthedToolsDateConverterRoute,
   AuthedToolsEnglishRoute: AuthedToolsEnglishRoute,
   AuthedToolsNocRoute: AuthedToolsNocRoute,
   AuthedToolsQuickLinksRoute: AuthedToolsQuickLinksRoute,
