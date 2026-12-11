@@ -27,9 +27,6 @@ interface Tool {
     | '/tools/visa-charge'
     | '/tools/student-visa'
     | '/tools/english'
-    | '/tools/date-converter'
-    | '/tools/quote'
-    | '/tools/renewals'
     | '/compliance/reports'
     | '/students'
     | '/visa';
@@ -76,19 +73,16 @@ const TOOLS: readonly Tool[] = [
     title: 'Licence renewals',
     description: 'Count down to each office’s licence and deposit dates.',
     icon: CalendarDays,
-    to: '/tools/renewals',
   },
   {
     title: 'Quote builder',
     description: 'Prepare a student fee quote with third-party costs and VAT.',
     icon: FileText,
-    to: '/tools/quote',
   },
   {
     title: 'BS and AD dates',
     description: 'Convert document dates between the two calendars.',
     icon: CalendarDays,
-    to: '/tools/date-converter',
   },
   {
     title: 'English requirement',
