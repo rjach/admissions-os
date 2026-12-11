@@ -10,3 +10,5 @@ Attempted 11 December 2026 with `docker compose --profile full up -d --build`.
 - Prior-run totals (6276 unit/UI and 534 integration, lint/types/build/size) are reported history, not newly reproduced results.
 
 To finish: wait for compose to complete, check container health, then walk the tools as synthetic staff and confirm browser printing, provider scores and record links. Do not treat container build success alone as browser verification.
+
+Update: the image build completed. Initial startup failed because port 27017 was occupied. Retrying with MONGO_HOST_PORT=27018 completed successfully: MongoDB and API reported healthy; web, admin and portal started. Authenticated browser coverage remains outstanding.
