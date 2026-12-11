@@ -50,6 +50,7 @@ import { Route as AuthedStudentsNewRouteImport } from './routes/_authed/students
 import { Route as AuthedTemplatesIndexRouteImport } from './routes/_authed/templates/index'
 import { Route as AuthedTemplatesTemplateIdRouteImport } from './routes/_authed/templates/$templateId'
 import { Route as AuthedToolsIndexRouteImport } from './routes/_authed/tools/index'
+import { Route as AuthedToolsEnglishRouteImport } from './routes/_authed/tools/english'
 import { Route as AuthedToolsNocRouteImport } from './routes/_authed/tools/noc'
 import { Route as AuthedToolsQuickLinksRouteImport } from './routes/_authed/tools/quick-links'
 import { Route as AuthedToolsStudentVisaRouteImport } from './routes/_authed/tools/student-visa'
@@ -288,6 +289,11 @@ const AuthedToolsIndexRoute = AuthedToolsIndexRouteImport.update({
   path: '/tools/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedToolsEnglishRoute = AuthedToolsEnglishRouteImport.update({
+  id: '/tools/english',
+  path: '/tools/english',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedToolsNocRoute = AuthedToolsNocRouteImport.update({
   id: '/tools/noc',
   path: '/tools/noc',
@@ -470,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/tools/english': typeof AuthedToolsEnglishRoute
   '/tools/noc': typeof AuthedToolsNocRoute
   '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
   '/tools/student-visa': typeof AuthedToolsStudentVisaRoute
@@ -536,6 +543,7 @@ export interface FileRoutesByTo {
   '/settings/team': typeof AuthedSettingsTeamRoute
   '/students/new': typeof AuthedStudentsNewRoute
   '/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/tools/english': typeof AuthedToolsEnglishRoute
   '/tools/noc': typeof AuthedToolsNocRoute
   '/tools/quick-links': typeof AuthedToolsQuickLinksRoute
   '/tools/student-visa': typeof AuthedToolsStudentVisaRoute
@@ -606,6 +614,7 @@ export interface FileRoutesById {
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRouteWithChildren
   '/_authed/students/new': typeof AuthedStudentsNewRoute
   '/_authed/templates/$templateId': typeof AuthedTemplatesTemplateIdRoute
+  '/_authed/tools/english': typeof AuthedToolsEnglishRoute
   '/_authed/tools/noc': typeof AuthedToolsNocRoute
   '/_authed/tools/quick-links': typeof AuthedToolsQuickLinksRoute
   '/_authed/tools/student-visa': typeof AuthedToolsStudentVisaRoute
@@ -676,6 +685,7 @@ export interface FileRouteTypes {
     | '/students/$studentId'
     | '/students/new'
     | '/templates/$templateId'
+    | '/tools/english'
     | '/tools/noc'
     | '/tools/quick-links'
     | '/tools/student-visa'
@@ -742,6 +752,7 @@ export interface FileRouteTypes {
     | '/settings/team'
     | '/students/new'
     | '/templates/$templateId'
+    | '/tools/english'
     | '/tools/noc'
     | '/tools/quick-links'
     | '/tools/student-visa'
@@ -811,6 +822,7 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId'
     | '/_authed/students/new'
     | '/_authed/templates/$templateId'
+    | '/_authed/tools/english'
     | '/_authed/tools/noc'
     | '/_authed/tools/quick-links'
     | '/_authed/tools/student-visa'
@@ -1147,6 +1159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedToolsIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/tools/english': {
+      id: '/_authed/tools/english'
+      path: '/tools/english'
+      fullPath: '/tools/english'
+      preLoaderRoute: typeof AuthedToolsEnglishRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/tools/noc': {
       id: '/_authed/tools/noc'
       path: '/tools/noc'
@@ -1403,6 +1422,7 @@ interface AuthedRouteChildren {
   AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRouteWithChildren
   AuthedStudentsNewRoute: typeof AuthedStudentsNewRoute
   AuthedTemplatesTemplateIdRoute: typeof AuthedTemplatesTemplateIdRoute
+  AuthedToolsEnglishRoute: typeof AuthedToolsEnglishRoute
   AuthedToolsNocRoute: typeof AuthedToolsNocRoute
   AuthedToolsQuickLinksRoute: typeof AuthedToolsQuickLinksRoute
   AuthedToolsStudentVisaRoute: typeof AuthedToolsStudentVisaRoute
@@ -1456,6 +1476,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRouteWithChildren,
   AuthedStudentsNewRoute: AuthedStudentsNewRoute,
   AuthedTemplatesTemplateIdRoute: AuthedTemplatesTemplateIdRoute,
+  AuthedToolsEnglishRoute: AuthedToolsEnglishRoute,
   AuthedToolsNocRoute: AuthedToolsNocRoute,
   AuthedToolsQuickLinksRoute: AuthedToolsQuickLinksRoute,
   AuthedToolsStudentVisaRoute: AuthedToolsStudentVisaRoute,
