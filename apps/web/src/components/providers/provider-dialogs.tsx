@@ -50,6 +50,10 @@ const TEXT_ERRORS = {
   aggregatorName: 'Name the aggregator.',
   portalUrl: 'Use the full address, starting with https://',
   allocationNote: 'Keep the note to one short line.',
+  englishMinimum:
+    'Enter a short minimum score, such as IELTS 6.5, with its source and checked date.',
+  englishMinimumSourceUrl: 'Use the provider’s https:// page for this requirement.',
+  englishMinimumCheckedOn: 'Choose the day you checked the provider’s requirement.',
   agreementStartsOn: 'Record when the agreement starts.',
   agreementEndsOn: 'The agreement must end on or after its start.',
   registrationCode: 'Write the code as the register shows it: letters, digits, spaces and hyphens.',
@@ -93,6 +97,9 @@ interface ProviderDraft {
   aggregatorName: string;
   portalUrl: string;
   allocationNote: string;
+  englishMinimum: string;
+  englishMinimumSourceUrl: string;
+  englishMinimumCheckedOn: string;
   agreementStartsOn: string;
   agreementEndsOn: string;
 }
@@ -104,6 +111,9 @@ function draftOf(provider: Provider | undefined): ProviderDraft {
     aggregatorName: provider?.aggregatorName ?? '',
     portalUrl: provider?.portalUrl ?? '',
     allocationNote: provider?.allocationNote ?? '',
+    englishMinimum: provider?.englishMinimum ?? '',
+    englishMinimumSourceUrl: provider?.englishMinimumSourceUrl ?? '',
+    englishMinimumCheckedOn: provider?.englishMinimumCheckedOn ?? '',
     agreementStartsOn: provider?.agreementStartsOn ?? '',
     agreementEndsOn: provider?.agreementEndsOn ?? '',
   };
@@ -124,6 +134,18 @@ function draftErrors(draft: ProviderDraft): Errors {
   ) {
     errors.allocationNote = TEXT_ERRORS.allocationNote;
   }
+  if (
+    draft.englishMinimum.trim() &&
+    !ShortTextSchema.safeParse(draft.englishMinimum.trim()).success
+  )
+    errors.englishMinimum = TEXT_ERRORS.englishMinimum;
+  if (
+    draft.englishMinimum.trim() &&
+    !HttpsUrlSchema.safeParse(draft.englishMinimumSourceUrl.trim()).success
+  )
+    errors.englishMinimumSourceUrl = TEXT_ERRORS.englishMinimumSourceUrl;
+  if (draft.englishMinimum.trim() && !draft.englishMinimumCheckedOn)
+    errors.englishMinimumCheckedOn = TEXT_ERRORS.englishMinimumCheckedOn;
   if (draft.agreementEndsOn && !draft.agreementStartsOn) {
     errors.agreementStartsOn = TEXT_ERRORS.agreementStartsOn;
   }
@@ -152,6 +174,9 @@ function createBodyOf(draft: ProviderDraft): CreateProviderBody | null {
     aggregatorName: draft.channel === 'aggregator' ? optional(draft.aggregatorName) : undefined,
     portalUrl: optional(draft.portalUrl),
     allocationNote: optional(draft.allocationNote),
+    englishMinimum: optional(draft.englishMinimum),
+    englishMinimumSourceUrl: optional(draft.englishMinimumSourceUrl),
+    englishMinimumCheckedOn: optional(draft.englishMinimumCheckedOn),
     agreementStartsOn: optional(draft.agreementStartsOn),
     agreementEndsOn: optional(draft.agreementEndsOn),
   };
@@ -175,6 +200,13 @@ function updateBodyOf(
     aggregatorName: draft.channel === 'aggregator' ? cleared(draft.aggregatorName) : null,
     portalUrl: cleared(draft.portalUrl),
     allocationNote: cleared(draft.allocationNote),
+    englishMinimum: cleared(draft.englishMinimum),
+    englishMinimumSourceUrl: draft.englishMinimum.trim()
+      ? cleared(draft.englishMinimumSourceUrl)
+      : null,
+    englishMinimumCheckedOn: draft.englishMinimum.trim()
+      ? cleared(draft.englishMinimumCheckedOn)
+      : null,
     agreementStartsOn: cleared(draft.agreementStartsOn),
     agreementEndsOn: cleared(draft.agreementEndsOn),
   };
@@ -184,6 +216,9 @@ function updateBodyOf(
     aggregatorName: provider.aggregatorName,
     portalUrl: provider.portalUrl,
     allocationNote: provider.allocationNote,
+    englishMinimum: provider.englishMinimum ?? null,
+    englishMinimumSourceUrl: provider.englishMinimumSourceUrl ?? null,
+    englishMinimumCheckedOn: provider.englishMinimumCheckedOn ?? null,
     agreementStartsOn: provider.agreementStartsOn,
     agreementEndsOn: provider.agreementEndsOn,
   };
@@ -292,6 +327,36 @@ function ProviderFields({
           onChange={(event) => onChange({ allocationNote: event.target.value })}
         />
       </Field>
+      <Field
+        label="English minimum"
+        hint="Optional. Enter the provider’s own minimum, such as IELTS 6.5 or PTE 58. This is separate from the visa minimum."
+        error={errors.englishMinimum}
+      >
+        <Input
+          value={draft.englishMinimum}
+          onChange={(event) => onChange({ englishMinimum: event.target.value })}
+        />
+      </Field>
+      {draft.englishMinimum.trim() && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="English minimum source" error={errors.englishMinimumSourceUrl}>
+            <Input
+              type="url"
+              value={draft.englishMinimumSourceUrl}
+              onChange={(event) => onChange({ englishMinimumSourceUrl: event.target.value })}
+              placeholder="https://"
+            />
+          </Field>
+          <Field label="Checked on" error={errors.englishMinimumCheckedOn}>
+            <DatePicker
+              value={draft.englishMinimumCheckedOn}
+              onChange={(englishMinimumCheckedOn) => onChange({ englishMinimumCheckedOn })}
+              presets={CHECK_PRESETS}
+              max={todayIso()}
+            />
+          </Field>
+        </div>
+      )}
     </div>
   );
 }

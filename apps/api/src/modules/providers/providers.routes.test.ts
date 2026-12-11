@@ -89,6 +89,9 @@ const providerRow = {
   agreementEndsOn: null,
   portalUrl: null,
   allocationNote: null,
+  englishMinimum: null,
+  englishMinimumSourceUrl: null,
+  englishMinimumCheckedOn: null,
   createdByMemberId: ME,
   createdAt: NOW,
   updatedAt: NOW,
@@ -126,6 +129,17 @@ describe('POST /providers', () => {
     expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
     expect(fake.tenant.provider?.create).not.toHaveBeenCalled();
   });
+
+  it('requires a source and checked date for a provider English minimum', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, actorAs('owner'), {
+      method: 'POST',
+      url: '/providers',
+      body: { ...createBody, englishMinimum: 'IELTS 6.5' },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
+    expect(fake.tenant.provider?.create).not.toHaveBeenCalled();
+  });
 });
 
 describe('PATCH /providers/:providerId', () => {
@@ -146,6 +160,20 @@ describe('PATCH /providers/:providerId', () => {
     expect((await response).json()).toEqual({ providerId: RECORD });
     expect(fake.tenant.provider?.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ archivedAt: NOW }) as unknown }),
+    );
+    expect(auditActionsOf(fake.tenant)).toEqual(['provider.update']);
+  });
+
+  it('stores a sourced provider English minimum through the tenant route', async () => {
+    const body = {
+      englishMinimum: 'IELTS 6.5',
+      englishMinimumSourceUrl: SOURCE,
+      englishMinimumCheckedOn: '2026-12-01',
+    };
+    const { fake, response } = patch(body);
+    expect((await response).json()).toEqual({ providerId: RECORD });
+    expect(fake.tenant.provider?.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining(body) as unknown }),
     );
     expect(auditActionsOf(fake.tenant)).toEqual(['provider.update']);
   });
