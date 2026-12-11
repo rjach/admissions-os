@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MAX_DOWNLOAD_LINK_SECONDS } from '../../platform/storage/storage';
 import { loadPackLibrary } from '../../platform/packs/load-packs';
@@ -20,7 +21,7 @@ import { complianceRoutes } from './compliance.routes';
 const NOW = new Date('2026-12-07T10:00:00.000Z');
 const TODAY = '2026-12-07';
 const TOMORROW = '2026-12-08';
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const store = createFakeStorage();
 const routes = complianceRoutes({ storage: store.storage, packs, clock: () => NOW });

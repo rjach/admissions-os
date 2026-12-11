@@ -137,6 +137,9 @@ export const CreateProviderBodySchema = z
     portalUrl: z.optional(HttpsUrlSchema),
     /** Free text, for example the provider's note on its visa allocation. Can name people. */
     allocationNote: z.optional(ShortTextSchema),
+    englishMinimum: z.optional(ShortTextSchema),
+    englishMinimumSourceUrl: z.optional(HttpsUrlSchema),
+    englishMinimumCheckedOn: z.optional(DateOnlySchema),
     /** The agreement under which the consultancy recruits for this provider. */
     agreementStartsOn: z.optional(DateOnlySchema),
     /** Omitted: open-ended. */
@@ -165,6 +168,9 @@ export const UpdateProviderBodySchema = z
     aggregatorName: z.optional(z.nullable(ShortTextSchema)),
     portalUrl: z.optional(z.nullable(HttpsUrlSchema)),
     allocationNote: z.optional(z.nullable(ShortTextSchema)),
+    englishMinimum: z.optional(z.nullable(ShortTextSchema)),
+    englishMinimumSourceUrl: z.optional(z.nullable(HttpsUrlSchema)),
+    englishMinimumCheckedOn: z.optional(z.nullable(DateOnlySchema)),
     agreementStartsOn: z.optional(z.nullable(DateOnlySchema)),
     agreementEndsOn: z.optional(z.nullable(DateOnlySchema)),
     archived: z.optional(z.boolean()),
@@ -222,6 +228,9 @@ export const ProviderListItemSchema = z.object({
   destinationCountry: z.enum(DESTINATION_COUNTRIES),
   channel: z.enum(PROVIDER_CHANNELS),
   aggregatorName: z.nullable(z.string()),
+  englishMinimum: z.optional(z.nullable(z.string())),
+  englishMinimumSourceUrl: z.optional(z.nullable(z.string())),
+  englishMinimumCheckedOn: z.optional(z.nullable(z.string())),
   registration: z.nullable(RegistrationSummarySchema),
   agreementStartsOn: z.nullable(z.string()),
   agreementEndsOn: z.nullable(z.string()),

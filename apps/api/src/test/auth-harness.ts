@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { Logger } from 'pino';
 import type { AiGatewayDeps } from '../modules/ai';
@@ -42,7 +43,7 @@ export function uniqueSuffix(): string {
 }
 
 /** The repository's country packs, as the server loads them. */
-const PACKS_DIRECTORY = new URL('../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../packs', import.meta.url));
 
 /**
  * What the document routes need in a test: a fake store (or the test's own),

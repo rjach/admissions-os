@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { VAT_RATE_FIGURE_CODE, type PlatformRole } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 import { describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,7 @@ const STAFF = 'dddddddddddddddddddddddd';
 const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const INVOICE = '111111111111111111111111';
 const NOW = new Date('2027-01-10T08:00:00.000Z');
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const SELLER = { name: 'Synthetic Seller', panNumber: '000000000', address: 'Synthetic address' };
 const BANK = {

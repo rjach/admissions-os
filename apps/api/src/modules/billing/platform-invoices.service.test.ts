@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { Figure, PackLibrary } from '@aos/shared/packs';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminTransaction } from '../../platform/db/admin-client';
@@ -16,7 +17,7 @@ const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const INVOICE = '111111111111111111111111';
 const STAFF = 'dddddddddddddddddddddddd';
 const NOW = new Date('2027-01-10T08:00:00.000Z');
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const VAT_FIGURE_CODE = 'np.vat.standard_rate';
 /** A made-up rate for tests only. */

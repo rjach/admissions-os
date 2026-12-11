@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import type { PackLibrary } from '@aos/shared/packs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -23,7 +24,7 @@ const DOCUMENT = '333333333333333333333333';
 const AGREEMENT = '444444444444444444444444';
 const NEW_ID = '555555555555555555555555';
 const FIELD_KEY = deriveFieldKey(randomBytes(32));
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const SYNTHETIC_REFUSAL = 'SYNTHETIC-REFUSAL-NOTE-000';
 
 const STUDENT: StudentActor = {

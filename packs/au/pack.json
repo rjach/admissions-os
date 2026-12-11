@@ -2,12 +2,12 @@
   "code": "au",
   "kind": "destination",
   "name_en": "Australia",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "draft",
   "effective_from": null,
   "reviewed_by": null,
   "reviewed_on": null,
   "next_review": "2027-01-04",
   "currency": "AUD",
-  "notes_en": "Draft from docs/country-packs/au-australia.md and research/australia-regulation.md (5 December 2026). Unreviewed. immi.homeaffairs.gov.au blocked automated reading, so no visa figure has been checked against it; the Home Affairs factsheet on the 2 October 2026 changes (A26) could not be read either. Check every figure against the live site before release."
+  "notes_en": "Draft from docs/country-packs/au-australia.md and research/australia-regulation.md. The standard visa charge and English scores were checked against primary sources on 11 December 2026. Other visa rules and financial figures still require review before release."
 }

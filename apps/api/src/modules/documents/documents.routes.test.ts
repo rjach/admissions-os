@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import type { PackLibrary } from '@aos/shared/packs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -21,7 +22,7 @@ import {
 } from '../../test/route-contract';
 import { documentRoutes } from './documents.routes';
 
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const ITEM = '111111111111111111111111';
 const DOCUMENT = '222222222222222222222222';
 const NOW = new Date('2026-12-06T10:00:00.000Z');

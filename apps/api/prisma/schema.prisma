@@ -1887,6 +1887,12 @@ model Provider {
   portalUrl             String?
   /// classification: personal. Free text; can name the provider's staff.
   allocationNote        String?
+  /// classification: internal. Staff-entered course/provider English minimum, not a visa rule.
+  englishMinimum        String?
+  /// classification: internal. The provider page staff checked.
+  englishMinimumSourceUrl String?
+  /// classification: internal. YYYY-MM-DD.
+  englishMinimumCheckedOn String?
   /// classification: internal. `YYYY-MM-DD`. The recruitment agreement in force.
   agreementStartsOn     String?
   /// classification: internal. `YYYY-MM-DD`; unset when open-ended.

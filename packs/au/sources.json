@@ -139,5 +139,36 @@
     "type": "secondary",
     "urls": ["https://www.immilex.com.au/insights/student-visa-changes-october-2026"],
     "retrieved_on": "2026-12-05"
+  },
+  {
+    "id": "A30",
+    "title_en": "Federal Register of Legislation, 2026 student visa charge amendment and explanatory statement",
+    "type": "primary",
+    "urls": ["https://www.legislation.gov.au/F2026L00874"],
+    "retrieved_on": "2026-12-11"
+  },
+  {
+    "id": "A31",
+    "title_en": "Home Affairs, subclass 500 English language test score tables",
+    "type": "primary",
+    "urls": ["https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500"],
+    "retrieved_on": "2026-12-11"
+  },
+  {
+    "id": "A32",
+    "title_en": "Federal Register of Legislation, 2026 onshore application charge amendment",
+    "type": "primary",
+    "urls": ["https://www.legislation.gov.au/F2026L01607"],
+    "retrieved_on": "2026-12-11"
+  },
+  {
+    "id": "A33",
+    "title_en": "Home Affairs, October 2026 student visa application and family rule pages",
+    "type": "primary",
+    "urls": [
+      "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/changes-to-student-visa-application-rules-500-590/applying-in-australia",
+      "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/changes-to-student-visa-application-rules-500-590/family-members"
+    ],
+    "retrieved_on": "2026-12-11"
   }
 ]

@@ -1,6 +1,6 @@
 # Destination pack: Australia (`au`)
 
-Draft content for the pack files. Status: **unreviewed**. Every figure must be checked against immi.homeaffairs.gov.au before release, because the official site could not be read during research. Confidence follows `research/australia-regulation.md`.
+Draft content for the pack files. Status: **unreviewed as a whole**. Standard visa charges and English scores were checked against primary sources on 11 December 2026; living costs and other rules still need review. Confidence follows `research/australia-regulation.md`.
 
 ## Basics
 
@@ -15,7 +15,10 @@ Draft content for the pack files. Status: **unreviewed**. Every figure must be c
 
 | Code | Value | Effective | Confidence |
 |---|---|---|---|
-| `au.vac.primary` | AUD 2,500 | 1 July 2026 | `[M]` |
+| `au.vac.primary` | AUD 2,500 | 1 July 2026 | `[H]` (A30) |
+| `au.vac.additional.adult` | AUD 1,530 | 1 July 2026 | `[H]` (A30) |
+| `au.vac.additional.child` | AUD 500 | 1 July 2026 | `[H]` (A30) |
+| `au.vac.onshore` | AUD 1,500 per applicable applicant, with exemptions | 28 November 2026 | `[H]` (A32) |
 | `au.living.student` | AUD 29,710 per year | | `[M]` |
 | `au.living.partner` | AUD 10,394 per year | | `[M]` |
 | `au.living.child` | AUD 4,449 per year | | `[M]` |
@@ -28,14 +31,18 @@ Draft content for the pack files. Status: **unreviewed**. Every figure must be c
 
 ## Application rules from 2 October 2026 (`application-rules.json`)
 
-Added 5 December 2026. Confidence `[M]`: two law-firm sources agree (A27, A28); the Home Affairs factsheet (A26) could not be read. Detail and the full lists are in `research/australia-regulation.md`.
+Added 5 December 2026. The Home Affairs application and family pages were checked on 11 December (A33). The family rule summary is `[H]`; the detailed onshore exception list remains `[M]` pending a second review. Detail is in `research/australia-regulation.md`.
+
+## English scores (`english-scores.json`)
+
+Home Affairs' subclass 500 table (A31) supplies minimum overall scores for tests taken before and after 7 August 2025, with separate columns for eligible accompanying programs. The pack keeps these dated rows apart. A provider's own minimum is entered by staff on its provider record with a source URL and checked date.
 
 | Key | Rule | Product behaviour |
 |---|---|---|
 | `au.apply.location` | Current subclass 500 holders, and holders of a listed set of other visas, must apply from outside Australia unless an exemption applies | Student visa checker states the rule and lists the exemptions; it never decides whether one applies to a student. Visa board shows "offshore only" |
 | `au.apply.onshore_exemptions` | Defence or Foreign Affairs; school; doctoral; provider default; completing current course; progression to one higher-level course | Checker lists every exemption as written. It never matches an exemption to a student; a person decides (open question L12) |
-| `au.family.include` | Family can be included only for listed exceptions. Nepali passport holders are not in a listed country group | Family members are off by default for Nepali students; turning them on requires choosing an exception |
-| `au.family.subsequent` | No joining later; family apply at the same time and place | Portal and templates never say a partner "can follow later" |
+| `au.family.include` | Limited exceptions include PhD, sponsorship, scholarship, eligible Pacific or ASEAN applicants, and some family already on a current Student visa; included applicants lodge from the same location | Family members are off by default; a person must check the applicable exception |
+| `au.family.subsequent` | A current Student visa holder cannot add family to that granted visa as subsequent entrants | Portal and templates never say a partner "can follow later" on the granted visa |
 | `au.apply.transition` | Applications made before 2 October 2026 follow the old rules | Rule set chosen by lodgement date |
 
 Add to the wording filter: claims that a spouse or child can accompany or join a student, unless an exception is recorded on the file.
@@ -105,8 +112,8 @@ Terms are per provider, never global. A `commission_term` holds: rate; base (tui
 1. All figures against Home Affairs.
 2. GS question text from the live form.
 3. Exceptions in Standard 4.8 to the onshore transfer ban.
-4. The 2 October 2026 application rules against the Home Affairs factsheet (A26): the full list of visas barred from onshore application, the listed countries for family inclusion, and whether a separate onshore charge applies from 28 November 2026.
-5. English test minimums and accepted tests.
+4. The full October 2026 onshore and family exception lists against the Home Affairs pages (A33). The onshore charge amount itself is confirmed (A32), but exemptions must be checked for each applicant.
+5. English exemptions and eligible pathway programs against the legislation (A31).
 6. Health examination and biometrics steps for applicants in Nepal.
 7. Three real agent agreements for commission term variety.
 8. The deferred figures: `au.income.alternative` (needs a source ID), `au.schooling.child` and `au.travel.allowance` (need values).

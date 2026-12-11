@@ -26,10 +26,16 @@ function assertIsTestDatabase(databaseUrl: string): void {
 
 function pushSchema(databaseUrl: string): void {
   try {
-    execFileSync('pnpm', ['exec', 'prisma', 'db', 'push', '--skip-generate'], {
-      env: { ...process.env, DATABASE_URL: databaseUrl },
-      stdio: 'pipe',
-    });
+    execFileSync(
+      process.platform === 'win32' ? 'cmd.exe' : 'pnpm',
+      process.platform === 'win32'
+        ? ['/d', '/c', 'pnpm.cmd', 'exec', 'prisma', 'db', 'push', '--skip-generate']
+        : ['exec', 'prisma', 'db', 'push', '--skip-generate'],
+      {
+        env: { ...process.env, DATABASE_URL: databaseUrl },
+        stdio: 'pipe',
+      },
+    );
   } catch (error) {
     const stderr = (error as { stderr?: Buffer }).stderr?.toString('utf8') ?? '';
     throw new Error(

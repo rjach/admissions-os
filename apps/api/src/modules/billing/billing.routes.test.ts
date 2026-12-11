@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { VAT_RATE_FIGURE_CODE } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ import type { PlanFacts } from './billing.service';
 
 const NOW = new Date('2027-01-10T08:00:00.000Z');
 const SUBSCRIPTION = '777777777777777777777777';
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const np = packs.countries.get('np');
 const npVat = np?.figures.find((candidate) => candidate.code === VAT_RATE_FIGURE_CODE);

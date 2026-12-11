@@ -3,7 +3,7 @@
  * we never sign in, send or read anything on these sites. Each address
  * answered on LINKS_CHECKED_ON; check again when you change one.
  */
-export const LINKS_CHECKED_ON = '2026-12-07';
+export const LINKS_CHECKED_ON = '2026-12-11';
 
 export interface OfficialLink {
   name: string;
@@ -73,6 +73,16 @@ export const LINK_GROUPS: readonly { country: string; links: readonly OfficialLi
         name: 'Ministry of Education',
         description: 'The ministry’s website.',
         url: 'https://moest.gov.np/',
+      },
+      {
+        name: 'Renewed education consultancies list',
+        description: 'The ministry’s published 2082/83 renewal notice; check newer notices too.',
+        url: 'https://moest.gov.np/content/13606/a-w-notice-regarding-publication-of-list-of-educational/',
+      },
+      {
+        name: 'Nepal Gazette',
+        description: 'Department of Printing index of published Gazette issues.',
+        url: 'https://www.dop.gov.np/pages/nepal-gazette-collection-main-table-of-contents-book/',
       },
       {
         name: 'Nepal Rastra Bank exchange rates',

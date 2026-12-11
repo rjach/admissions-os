@@ -3,6 +3,8 @@ import english from 'zod/v4/locales/en.js';
 import { type Condition, compileCondition } from './conditions';
 import {
   BehaviourRuleSchema,
+  EnglishScoreSchema,
+  type EnglishScore,
   type BehaviourRule,
   type Confidence,
   CorridorManifestSchema,
@@ -48,6 +50,7 @@ export interface CountryPack {
   figures: Figure[];
   agentRules: BehaviourRule[];
   applicationRules: BehaviourRule[];
+  englishScores: EnglishScore[];
 }
 
 export interface CorridorOverlay {
@@ -76,6 +79,7 @@ const FILE = {
   figures: 'figures.json',
   agentRules: 'agent-rules.json',
   applicationRules: 'application-rules.json',
+  englishScores: 'english-scores.json',
 } as const;
 
 const COUNTRY_REQUIRED_FILES: readonly string[] = [
@@ -87,7 +91,7 @@ const COUNTRY_REQUIRED_FILES: readonly string[] = [
   FILE.figures,
   FILE.agentRules,
 ];
-const COUNTRY_OPTIONAL_FILES: readonly string[] = [FILE.applicationRules];
+const COUNTRY_OPTIONAL_FILES: readonly string[] = [FILE.applicationRules, FILE.englishScores];
 const CORRIDOR_REQUIRED_FILES: readonly string[] = [FILE.manifest, FILE.checklistRules];
 const CORRIDOR_OPTIONAL_FILES: readonly string[] = [FILE.sources, FILE.figures];
 
@@ -299,6 +303,9 @@ function parseCountryPack(raw: RawPackDirectory, report: Report): CountryPack | 
   const applicationRules = raw.files.has(FILE.applicationRules)
     ? readFile(raw, FILE.applicationRules, z.array(BehaviourRuleSchema), report)
     : [];
+  const englishScores = raw.files.has(FILE.englishScores)
+    ? readFile(raw, FILE.englishScores, z.array(EnglishScoreSchema), report)
+    : [];
   if (
     !manifest ||
     !sources ||
@@ -307,7 +314,8 @@ function parseCountryPack(raw: RawPackDirectory, report: Report): CountryPack | 
     !rawRules ||
     !figures ||
     !agentRules ||
-    !applicationRules
+    !applicationRules ||
+    !englishScores
   ) {
     return undefined;
   }
@@ -328,6 +336,16 @@ function parseCountryPack(raw: RawPackDirectory, report: Report): CountryPack | 
   checkPrefix(file(FILE.figures), figures, 'code', (figure) => figure.code, `${code}.`, report);
   checkEvidence(file(FILE.figures), figures, sourceIndex, report);
   checkFigures(file(FILE.figures), figures, report);
+  checkUnique(file(FILE.englishScores), englishScores, (score) => score.code, report);
+  checkPrefix(
+    file(FILE.englishScores),
+    englishScores,
+    'code',
+    (score) => score.code,
+    `${code}.`,
+    report,
+  );
+  checkEvidence(file(FILE.englishScores), englishScores, sourceIndex, report);
   for (const [name, rules] of [
     [FILE.agentRules, agentRules],
     [FILE.applicationRules, applicationRules],
@@ -352,6 +370,7 @@ function parseCountryPack(raw: RawPackDirectory, report: Report): CountryPack | 
     figures,
     agentRules,
     applicationRules,
+    englishScores,
   };
 }
 

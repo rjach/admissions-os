@@ -1,0 +1,162 @@
+[
+  {
+    "code": "au.english.2025.c1",
+    "name_en": "C1 Advanced",
+    "test_from": "2025-08-07",
+    "standard": "161",
+    "elicos_10_or_pathway": null,
+    "elicos_20": null,
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.celpip",
+    "name_en": "CELPIP General",
+    "test_from": "2025-08-07",
+    "standard": "7",
+    "elicos_10_or_pathway": "6",
+    "elicos_20": "5",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.ielts-academic",
+    "name_en": "IELTS Academic",
+    "test_from": "2025-08-07",
+    "standard": "6.0",
+    "elicos_10_or_pathway": "5.5",
+    "elicos_20": "5.0",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.ielts-general",
+    "name_en": "IELTS General Training",
+    "test_from": "2025-08-07",
+    "standard": "6.0",
+    "elicos_10_or_pathway": "5.5",
+    "elicos_20": "5.0",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.languagecert",
+    "name_en": "LANGUAGECERT Academic",
+    "test_from": "2025-08-07",
+    "standard": "61",
+    "elicos_10_or_pathway": "54",
+    "elicos_20": "46",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.met",
+    "name_en": "MET",
+    "test_from": "2025-08-07",
+    "standard": "53",
+    "elicos_10_or_pathway": "49",
+    "elicos_20": "44",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.oet",
+    "name_en": "OET",
+    "test_from": "2025-08-07",
+    "standard": "1210",
+    "elicos_10_or_pathway": "1090",
+    "elicos_20": "1020",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.pte",
+    "name_en": "PTE Academic",
+    "test_from": "2025-08-07",
+    "standard": "47",
+    "elicos_10_or_pathway": "39",
+    "elicos_20": "31",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.2025.toefl",
+    "name_en": "TOEFL iBT",
+    "test_from": "2025-08-07",
+    "standard": "67",
+    "elicos_10_or_pathway": "51",
+    "elicos_20": "37",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H",
+    "note_en": "From 21 January 2026, select Taking TOEFL for Australia when registering."
+  },
+  {
+    "code": "au.english.pre2025.ielts",
+    "name_en": "IELTS",
+    "test_from": null,
+    "test_through": "2025-08-06",
+    "standard": "6.0",
+    "elicos_10_or_pathway": "5.5",
+    "elicos_20": "5.0",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.pre2025.toefl",
+    "name_en": "TOEFL iBT",
+    "test_from": null,
+    "test_through": "2025-08-06",
+    "standard": "64",
+    "elicos_10_or_pathway": "46",
+    "elicos_20": "35",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.pre2025.cae",
+    "name_en": "Cambridge English: Advanced",
+    "test_from": null,
+    "test_through": "2025-08-06",
+    "standard": "169",
+    "elicos_10_or_pathway": "162",
+    "elicos_20": "154",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.pre2025.pte",
+    "name_en": "PTE Academic",
+    "test_from": null,
+    "test_through": "2025-08-06",
+    "standard": "50",
+    "elicos_10_or_pathway": "42",
+    "elicos_20": "36",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  },
+  {
+    "code": "au.english.pre2025.oet",
+    "name_en": "OET",
+    "test_from": null,
+    "test_through": "2025-08-06",
+    "standard": "B for each component",
+    "elicos_10_or_pathway": "B for each component",
+    "elicos_20": "B for each component",
+    "source_ids": ["A31"],
+    "retrieved_on": "2026-12-11",
+    "confidence": "H"
+  }
+]

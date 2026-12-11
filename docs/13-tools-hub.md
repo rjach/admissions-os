@@ -1,8 +1,14 @@
 # Tools hub
 
-A page of small tools inside the staff app (`/tools`), requested by the founder on 5 December 2026 after seeing the tools grid in an Australian migration-agent product. Decision: build the easy ones first, show the rest as "Coming soon".
+A page of small tools inside the staff app (`/tools`), requested by the founder on 5 December 2026 after seeing the tools grid in an Australian migration-agent product. The R1 tools are available; the R2 tools appear as "Coming soon".
 
-Every tool reads its figures from a country pack, shows the source and the "checked on" date, and links to the official page. No tool predicts an outcome or recommends a strategy.
+Reference figures and rules come from country packs, with sources and review dates. Record-based tools read the consultancy's own data. No tool predicts an outcome or recommends a strategy.
+
+## Implementation status (11 December 2026)
+
+The hub links to all ten first-set tools and the existing quarterly report worksheet. Available cards carry the Office plan badge; Growth and Network include Office features. The document checklist and funds worksheet remain on their student and visa records, respectively. The other tools have their own routes. The student visa checker filters published rules by location and family topic and calculates living costs from the Australia pack; it does not determine whether an exemption applies. English scores, visa charges, and the NOC list are pack-backed. Provider-specific English minimums are optional and require a source URL and checked date. The quote builder prints a draft PDF through the browser and uses the active fee schedule, VAT terms, and selected third-party estimates. The five R2 items appear as Coming soon.
+
+Verification on 11 December: all workspace lint and typechecks passed; all 6,276 workspace unit and UI tests passed; all 534 MongoDB integration tests passed; production builds and all three app bundle-size gates passed. The authenticated staff browser walk covered the dedicated tool routes and narrow mobile layouts. The quote's live print flow needs a student and published fee schedule in a real organisation; its calculation, VAT, permissions and print guard were checked with UI tests. Country-pack reference data still needs its scheduled source review before each pack's next-review date.
 
 ## How the reference product differs from ours
 

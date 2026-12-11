@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { APPLICATION_STAGES } from '@aos/shared';
 import { describe, expect, it } from 'vitest';
 import { loadPackLibrary } from '../../platform/packs/load-packs';
@@ -17,7 +18,7 @@ import { SYNTHETIC } from '../../test/synthetic';
 import { applicationRoutes } from './applications.routes';
 
 const NOW = new Date('2026-12-06T10:00:00.000Z');
-const PACKS_DIRECTORY = new URL('../../../../../packs', import.meta.url).pathname;
+const PACKS_DIRECTORY = fileURLToPath(new URL('../../../../../packs', import.meta.url));
 const packs = await loadPackLibrary(PACKS_DIRECTORY);
 const routes = applicationRoutes({ clock: () => NOW, packs });
 

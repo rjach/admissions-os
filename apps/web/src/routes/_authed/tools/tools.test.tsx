@@ -15,6 +15,7 @@ const SOURCE = {
   title: 'Synthetic source',
   type: 'secondary',
   urls: ['https://www.source.synthetic.invalid/', 'https://wwwx.synthetic.invalid/'],
+  retrievedOn: '2026-12-05',
 };
 const REFERENCE = {
   noc: {
@@ -29,6 +30,60 @@ const REFERENCE = {
     sources: [SOURCE],
   },
   visaCharge: { pack: { ...PACK, reviewOverdue: true }, fee: null, sources: [SOURCE] },
+  visaRules: {
+    pack: PACK,
+    rules: [
+      {
+        code: 'au.apply.location',
+        text: 'Synthetic location rule',
+        effectiveFrom: null,
+        sources: [SOURCE],
+      },
+      {
+        code: 'au.apply.onshore_exemptions',
+        text: 'Synthetic onshore exceptions',
+        effectiveFrom: null,
+        sources: [SOURCE],
+      },
+      {
+        code: 'au.family.include',
+        text: 'Synthetic family exception',
+        effectiveFrom: null,
+        sources: [SOURCE],
+      },
+    ],
+    funds: {
+      student: {
+        amountMinor: 10000,
+        currency: 'AUD',
+        effectiveFrom: null,
+        retrievedOn: '2026-12-05',
+      },
+      partner: {
+        amountMinor: 2000,
+        currency: 'AUD',
+        effectiveFrom: null,
+        retrievedOn: '2026-12-05',
+      },
+      child: { amountMinor: 1000, currency: 'AUD', effectiveFrom: null, retrievedOn: '2026-12-05' },
+      sources: [SOURCE],
+    },
+  },
+  englishScores: {
+    pack: PACK,
+    scores: [
+      {
+        code: 'xx.pte',
+        name: 'Synthetic score test',
+        testFrom: '2025-08-07',
+        testThrough: null,
+        standard: '47',
+        elicos10OrPathway: '39',
+        elicos20: '31',
+      },
+    ],
+    sources: [SOURCE],
+  },
 };
 
 function routes(overrides: Record<string, unknown> = {}) {
@@ -40,12 +95,12 @@ function routes(overrides: Record<string, unknown> = {}) {
 }
 
 describe('tools', () => {
-  it('links the built tools and marks the English requirement as coming soon', async () => {
+  it('links the Area 10 tools', async () => {
     fakeApi(routes());
     renderApp('/tools');
     const list = await screen.findByRole('list', { name: 'Tools' });
-    expect(within(list).getAllByRole('link')).toHaveLength(4);
-    expect(within(list).getByText('Coming soon')).toBeInTheDocument();
+    expect(within(list).getAllByRole('link')).toHaveLength(7);
+    expect(within(list).getAllByText('Coming soon')).toHaveLength(9);
   });
 
   it('opens official pages in a new tab without a handle on this one', async () => {
@@ -55,6 +110,16 @@ describe('tools', () => {
     expect(link).toHaveAttribute('href', 'https://noc.moest.gov.np/');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(
+      screen.getByRole('link', { name: /Renewed education consultancies list/ }),
+    ).toHaveAttribute(
+      'href',
+      'https://moest.gov.np/content/13606/a-w-notice-regarding-publication-of-list-of-educational/',
+    );
+    expect(screen.getByRole('link', { name: /Nepal Gazette/ })).toHaveAttribute(
+      'href',
+      'https://www.dop.gov.np/pages/nepal-gazette-collection-main-table-of-contents-book/',
+    );
   });
 
   it('shows the NOC documents, the fee and that the information is a draft', async () => {
@@ -72,7 +137,7 @@ describe('tools', () => {
   it('shows no figure when there is none, and says the review date has passed', async () => {
     fakeApi(routes());
     renderApp('/tools/visa-charge');
-    expect(await screen.findByText(/We do not have a fee we can show/)).toBeInTheDocument();
+    expect(await screen.findAllByText(/We do not have a fee we can show/)).toHaveLength(1);
     expect(screen.getByRole('note')).toHaveTextContent('Do not treat it as current');
   });
 

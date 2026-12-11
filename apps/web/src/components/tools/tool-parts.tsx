@@ -77,6 +77,9 @@ export function SourcesSection({ sources }: { sources: ToolSource[] }) {
                 <span className="text-muted-foreground"> (not an official source)</span>
               )}
             </p>
+            <p className="text-muted-foreground text-[12px]">
+              Read on {formatIsoDate(source.retrievedOn)}.
+            </p>
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {source.urls.map((url) => (
                 <li key={url}>

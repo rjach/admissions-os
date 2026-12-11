@@ -1,19 +1,19 @@
 # Australia: regulation and practice
 
-As of 5 December 2026. Confidence tags are explained in `README.md`. Source numbers refer to `sources.md`.
+Research started 5 December 2026; the charges and English scores below were updated 11 December 2026. Confidence tags are explained in `README.md`. Source numbers refer to `sources.md`.
 
-The Home Affairs website blocked automated reading, so every visa figure below is `[M]` at best. Check each against immi.homeaffairs.gov.au before it appears in the product.
+Some Home Affairs pages blocked the first research pass. The standard charge is now corroborated by legislation (A30), the onshore charge by legislation (A32), and English scores by the Home Affairs table (A31). Other figures keep their existing confidence tags.
 
 ## 1. Student visa (subclass 500)
 
 | Item | Current position | Confidence |
 |---|---|---|
-| Application charge | AUD 2,500 from 1 July 2026 (was AUD 2,000). A lower AUD 2,050 tier reportedly applies to ELICOS and some Pacific and ASEAN applicants. One source claims an extra onshore charge from 28 November 2026; unverified | `[M]` / `[L]` (A1–A3) |
+| Application charge | Standard from 1 July 2026: AUD 2,500 main, AUD 1,530 additional adult, AUD 500 additional child. Concessional cohorts differ. From 28 November, an additional AUD 1,500 per applicable onshore applicant applies, with exemptions. | `[H]` (A30, A32) |
 | Living costs, 12 months | Student AUD 29,710; partner AUD 10,394; each child AUD 4,449 | `[M]` (A4) |
 | Other funds | First 12 months of course fees, travel, school fees for school-age children | `[M]` |
 | Income alternative | Parent or partner annual income of at least AUD 87,856 | `[M]` |
 | Genuine Student (GS) | Replaced GTE for applications from 23 March 2024. Answered inside the visa form, each answer up to 150 words: current circumstances (family, community, employment, finances), why this course and provider in Australia, how the course benefits the applicant, other relevant information. Extra questions for applicants with Australian study history | `[M]` (A5, A6) |
-| English | Minimum test scores apply; agencies cite IELTS 6.0 or equivalent for most applicants | `[L]` |
+| English | Home Affairs publishes separate score tables for tests taken on or before 6 August 2025 and from 7 August 2025, with lower columns for eligible accompanying programs. The current table is in the pack. | `[H]` (A31) |
 | OSHC | Required for the visa period unless exempt | `[H]` (A7) |
 | Family | From 2 October 2026 family members can be included only if an exemption applies and cannot be added after grant | `[H]` (A7) |
 | Evidence tool | Home Affairs Document Checklist Tool sets evidence by passport country and provider | `[H]` (A7) |
@@ -24,8 +24,8 @@ Found on 5 December 2026. The official factsheet (A26) could not be read; two la
 
 - **Where to apply.** A person holding a subclass 500 visa who applies for another one must generally apply from outside Australia, and be outside when it is granted. Holders of a list of other visas (17 or more; the two sources list them slightly differently) also cannot apply onshore.
 - **Onshore exemptions for a current student:** Defence and Foreign Affairs students; school students; doctoral students; provider default (within 12 months); completing the current course (within 12 months of the CoE end date); progression to no more than one further course at a higher AQF level.
-- **Family members.** Most applicants can no longer include a partner or children. Exceptions: doctoral students; study fully funded by a foreign government; Defence and Foreign Affairs students; passport holders of listed Pacific and ASEAN countries. **Nepal is not on either list.** Family already in Australia as dependants on 2 October 2026 have transitional protection.
-- **No later joining.** Family must apply at the same time and place as the student; subsequent entrants are not permitted.
+- **Family members.** Most applicants can no longer include a partner or children. Home Affairs (A33, checked 11 December 2026) lists PhD, Defence or Foreign Affairs sponsorship, foreign government scholarships, and eligible Pacific or ASEAN students as examples. It also describes limited provisions for family already on a current Student visa, including some further applications, course completion, and provider default. Included applicants lodge from the same location.
+- **No subsequent entrants to a granted Student visa.** Home Affairs (A33) says current holders cannot add family members after grant, with no exemption. This does not imply that all future new applications with family are barred; the inclusion exceptions require individual review.
 - **Transition.** Applications made before 2 October 2026 are decided under the old rules.
 - **Unchanged:** the Genuine Student and financial capacity requirements (A28).
 - **Unverified:** one source's sidebar mentions a separate AUD 1,500 onshore application charge from 28 November 2026 `[L]`.
