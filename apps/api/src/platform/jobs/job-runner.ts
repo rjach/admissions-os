@@ -1,21 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { runWithContext, TenantContextMissingError, type Actor } from '../context';
+import { runWithContext, type Actor } from '../context';
 import type { Database } from '../db/database';
-import { TenantScopeError } from '../db/tenant-scope';
-import { AppError } from '../errors';
 import {
-  JobError,
   LeaseLostError,
   parseJobPayload,
   RUNNER_ERROR_CODES,
   type JobLogger,
   type RegisteredJob,
 } from './job-definition';
+import { jobOutcomeOf } from './job-outcome';
 import { ensureJobQueued, type RecurringJob } from './job-queue';
 import {
   createJobStore,
   isScheduleRace,
-  isWriteConflict,
+  type AlsoOnFailure,
   type DueJob,
   type JobStore,
 } from './job-store';
@@ -29,12 +27,19 @@ import { systemActor } from './system-actor';
  * request.
  *
  * Finding work: the tenant client cannot read across organisations, and no
- * reviewed client may. So the runner lists active organisations through the
- * directory client (IDs only) and asks each one's queue in turn, starting
- * after the organisation it served last, which also keeps one busy
+ * reviewed client may. So the runner lists organisations through the
+ * directory client (ID and status only) and asks each one's queue in turn,
+ * starting after the organisation it served last, which also keeps one busy
  * organisation from starving the rest. That is one query per organisation
  * per idle poll: fine for Release 1, and the reason to replace it with a
  * reviewed cross-tenant claim in platform/db once there are many tenants.
+ *
+ * Suspended organisations: their queue is asked only for kinds marked
+ * `runsWhileSuspended` (the export and paying), on the same `orgId, status,
+ * runAfter` index; every other kind stays queued until a restore. Fail
+ * closed: an unmarked or unregistered kind is never claimed while suspended.
+ * No recurring job is scheduled for a suspended organisation. When no kind is
+ * marked, suspended organisations cost no query beyond the listing.
  */
 
 export interface JobRunnerOptions {
@@ -76,9 +81,9 @@ export interface JobRunnerDependencies {
   reportError: (error: unknown, kind: string) => Promise<void>;
   clock: () => Date;
   /**
-   * The organisations to poll. Default: every active organisation, read through
-   * the directory client. Tests pass their own, because the test database is
-   * shared and never reset.
+   * Limits polling to these organisations; their status is still read through
+   * the directory client. Default: every organisation. Tests pass their own,
+   * because the test database is shared and never reset.
    */
   organisationIds?: () => Promise<readonly string[]>;
   /**
@@ -105,6 +110,13 @@ export interface JobRunner {
 }
 
 const ORGANISATION_PAGE = 100;
+/** Every organisation status the runner polls; suspended ones for marked kinds only. */
+const POLLED_STATUSES = ['active', 'suspended'] as const;
+
+interface PolledOrganisation {
+  id: string;
+  suspended: boolean;
+}
 const POLL_REQUEST_ID = 'jobs:poll';
 const SCHEDULE_REQUEST_ID = 'jobs:schedule';
 /** Claim tries per organisation per poll, when another worker keeps winning. */
@@ -114,41 +126,6 @@ interface Claimed {
   job: DueJob;
   orgId: string;
   owner: string;
-}
-
-interface Outcome {
-  code: string;
-  retry: boolean;
-  /** A bug or an outage: reported, not only logged. */
-  unexpected: boolean;
-}
-
-/** Retried AppError codes: a record that changed meanwhile, or a fault that may pass. */
-const RETRIED_APP_ERRORS = new Set(['conflict', 'internal']);
-
-/**
- * Decides what a handler's error means for the job. Tenant guard errors end
- * the job at once and are reported: they are bugs, and retrying a bug that
- * crossed a tenant boundary is never right.
- */
-function outcomeOf(error: unknown): Outcome {
-  if (error instanceof JobError) {
-    return { code: error.code, retry: error.retry, unexpected: error.report };
-  }
-  if (error instanceof TenantScopeError || error instanceof TenantContextMissingError) {
-    return { code: RUNNER_ERROR_CODES.tenantScope, retry: false, unexpected: true };
-  }
-  if (error instanceof AppError) {
-    return {
-      code: error.code,
-      retry: RETRIED_APP_ERRORS.has(error.code),
-      unexpected: error.code === 'internal',
-    };
-  }
-  if (isWriteConflict(error)) {
-    return { code: RUNNER_ERROR_CODES.writeConflict, retry: true, unexpected: false };
-  }
-  return { code: RUNNER_ERROR_CODES.unexpected, retry: true, unexpected: true };
 }
 
 /**
@@ -169,36 +146,102 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
   const asSystem = <TResult>(orgId: string, requestId: string, work: () => Promise<TResult>) =>
     runWithContext({ requestId, actor: systemActor(orgId) }, work);
 
-  async function activeOrganisations(): Promise<readonly string[]> {
-    const ids: string[] = [];
+  /** Organisations to poll with their status, in ID order, optionally limited to `scope`. */
+  async function pollableOrganisations(
+    scope: readonly string[] | undefined,
+  ): Promise<readonly PolledOrganisation[]> {
+    const organisations: PolledOrganisation[] = [];
     let cursor: string | undefined;
     for (;;) {
+      const id = { ...(scope ? { in: [...scope] } : {}), ...(cursor ? { gt: cursor } : {}) };
       const page = await db.directory.organisation.findMany({
-        where: { status: 'active', ...(cursor ? { id: { gt: cursor } } : {}) },
+        where: {
+          status: { in: [...POLLED_STATUSES] },
+          ...(scope || cursor ? { id } : {}),
+        },
         orderBy: { id: 'asc' },
         take: ORGANISATION_PAGE,
-        select: { id: true },
+        select: { id: true, status: true },
       });
-      ids.push(...page.map((organisation) => organisation.id));
-      if (page.length < ORGANISATION_PAGE) return ids;
+      organisations.push(
+        ...page.map((organisation) => ({
+          id: organisation.id,
+          suspended: organisation.status === 'suspended',
+        })),
+      );
+      if (page.length < ORGANISATION_PAGE) return organisations;
       cursor = page.at(-1)?.id;
     }
   }
 
   /** Organisations in order, starting after the one served last. */
-  function rotated(ids: readonly string[]): string[] {
-    const start = ids.findIndex((id) => id > lastServedOrgId);
-    return start <= 0 ? [...ids] : [...ids.slice(start), ...ids.slice(0, start)];
+  function rotated(organisations: readonly PolledOrganisation[]): PolledOrganisation[] {
+    const start = organisations.findIndex((organisation) => organisation.id > lastServedOrgId);
+    return start <= 0
+      ? [...organisations]
+      : [...organisations.slice(start), ...organisations.slice(0, start)];
   }
 
-  async function claimIn(orgId: string, store: JobStore): Promise<Claimed | undefined> {
+  /**
+   * The kind's `onFailed` hook for one job, bound to its payload, or nothing
+   * when the kind has none or the payload does not parse.
+   */
+  function failureHookFor(
+    job: Pick<DueJob, 'id' | 'kind' | 'payload' | 'enqueuedByUserId'>,
+    orgId: string,
+    code: string,
+  ): AlsoOnFailure | undefined {
+    const registered = jobs.get(job.kind);
+    if (!registered?.onFailed) return undefined;
+    const payload = parseJobPayload(registered.definition, job.payload);
+    if (!payload) return undefined;
+    const context = {
+      job: { id: job.id, kind: job.kind, orgId },
+      payload,
+      enqueuedByUserId: job.enqueuedByUserId,
+      actor: systemActor(orgId),
+      requestId: `job:${job.id}`,
+      code,
+    };
+    return (transaction) => registered.onFailed?.(context, transaction) ?? Promise.resolve();
+  }
+
+  /**
+   * Fails a job together with its kind's record of the failure. If that record
+   * cannot be written, the job still ends, and the error is reported so a
+   * person can put the record right.
+   */
+  async function failWithHook(
+    kind: string,
+    hook: AlsoOnFailure | undefined,
+    fail: (alsoIn?: AlsoOnFailure) => Promise<boolean>,
+  ): Promise<boolean> {
+    if (!hook) return fail();
+    try {
+      return await fail(hook);
+    } catch (error) {
+      await deps.reportError(error, kind);
+      return fail();
+    }
+  }
+
+  async function claimIn(
+    orgId: string,
+    store: JobStore,
+    kinds: readonly string[] | undefined,
+  ): Promise<Claimed | undefined> {
     for (let attempt = 0; attempt < CLAIM_TRIES; attempt += 1) {
       const now = clock();
-      const due = await store.findDue(now);
+      const due = await store.findDue(now, kinds);
       if (!due) return undefined;
       if (due.status === 'running' && due.attempts >= due.maxAttempts) {
         // Its worker died on the last attempt. Ending it is the claim's whole job.
-        if (await store.failAbandoned(due, now, RUNNER_ERROR_CODES.leaseExpired)) {
+        const code = RUNNER_ERROR_CODES.leaseExpired;
+        const hook = failureHookFor(due, orgId, code);
+        const ended = await failWithHook(due.kind, hook, (alsoIn) =>
+          store.failAbandoned(due, now, code, alsoIn),
+        );
+        if (ended) {
           logger.warn(
             { jobId: due.id, kind: due.kind, orgId, code: RUNNER_ERROR_CODES.leaseExpired },
             'job failed',
@@ -214,7 +257,12 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
     return undefined;
   }
 
-  const listOrganisations = deps.organisationIds ?? activeOrganisations;
+  const listOrganisations = async () =>
+    pollableOrganisations(deps.organisationIds ? await deps.organisationIds() : undefined);
+  /** The kinds a suspended organisation's queue is asked for. Fixed for the runner's life. */
+  const kindsWhileSuspended = [...jobs.values()]
+    .filter((job) => job.definition.runsWhileSuspended === true)
+    .map((job) => job.definition.kind);
   const recurring = deps.recurring ?? [];
   /** When each organisation's recurring jobs were last checked, by this process. */
   const scheduledAt = new Map<string, number>();
@@ -254,11 +302,13 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
   }
 
   async function claimNext(): Promise<Claimed | undefined> {
-    for (const orgId of rotated(await listOrganisations())) {
+    for (const { id: orgId, suspended } of rotated(await listOrganisations())) {
       if (stopping) return undefined;
-      await scheduleRecurring(orgId);
+      if (suspended && kindsWhileSuspended.length === 0) continue;
+      if (!suspended) await scheduleRecurring(orgId);
+      const kinds = suspended ? kindsWhileSuspended : undefined;
       const claimed = await asSystem(orgId, POLL_REQUEST_ID, () =>
-        claimIn(orgId, createJobStore(db.tenant)),
+        claimIn(orgId, createJobStore(db.tenant), kinds),
       );
       if (claimed) {
         lastServedOrgId = orgId;
@@ -276,7 +326,7 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
       logger.warn({ ...fields, code: 'lease_lost' }, 'job lease lost');
       return;
     }
-    const outcome = outcomeOf(error);
+    const outcome = jobOutcomeOf(error);
     if (outcome.unexpected) await deps.reportError(error, job.kind);
     const now = clock();
     const retry = outcome.retry && job.attempts < job.maxAttempts;
@@ -287,7 +337,9 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
           new Date(now.getTime() + retryDelayMs(job.attempts)),
           outcome.code,
         )
-      : await store.fail(job.id, owner, now, outcome.code);
+      : await failWithHook(job.kind, failureHookFor(job, orgId, outcome.code), (alsoIn) =>
+          store.fail(job.id, owner, now, outcome.code, alsoIn),
+        );
     const level = !retry && outcome.unexpected ? 'error' : 'warn';
     logger[level](
       { ...fields, code: outcome.code, retry, recorded },

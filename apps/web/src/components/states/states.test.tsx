@@ -1,3 +1,4 @@
+import { ORGANISATION_SUSPENDED_MESSAGE, SUPPORT_READ_ONLY_MESSAGE } from '@aos/shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
@@ -68,6 +69,16 @@ describe('ErrorState', () => {
     const error = new ApiError({ code: 'forbidden', message: 'x', status: 403 });
     render(<ErrorState error={error} />);
     expect(screen.getByRole('heading', { name: /do not have access/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['organisation_suspended', ORGANISATION_SUSPENDED_MESSAGE],
+    ['support_read_only', SUPPORT_READ_ONLY_MESSAGE],
+  ] as const)('says the safe sentence for %s, never the server’s words', (code, sentence) => {
+    render(<ErrorState error={new ApiError({ code, message: 'server words', status: 403 })} />);
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.getByTestId('illustration')).toBeInTheDocument();
+    expect(screen.queryByText('server words')).not.toBeInTheDocument();
   });
 });
 

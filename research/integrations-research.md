@@ -40,7 +40,11 @@ Product position:
 - No WhatsApp message content is used to train models. Stated in the DPA.
 - **Students should not send passports and bank statements over WhatsApp.** The bot replies with a secure upload link to the student portal. Documents that do arrive on WhatsApp are moved into the vault and the counsellor is prompted to steer the student to the portal.
 
+**Correction, 9 December 2026.** The bullet above describes an earlier plan, not what was built. No bot replies: a named staff member presses the button that sends the upload link, and the send is audited. Files sent in chat are not downloaded or moved into the vault: only the message's type, size and media type are stored, the conversation is flagged, and staff send the upload link or mark the file handled. The original text is kept for the record. See `docs/04-data-model.md` (WhatsApp) and `docs/07-ai-system.md` section 4.
+
 ## 2. Dodo Payments
+
+> **Dropped, 10 December 2026.** The founder decided not to approach Dodo: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Consultancies are billed by hand, by NPR invoice and bank transfer, from the admin portal. The research below is kept as it was found; it no longer describes the product.
 
 ### Facts `[H]` (I3)
 

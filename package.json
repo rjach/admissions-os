@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @aos/api --filter @aos/web --filter @aos/admin dev",
+    "dev": "pnpm --parallel --filter @aos/api --filter @aos/web --filter @aos/admin --filter @aos/portal dev",
     "dev:website": "pnpm --filter @aos/website dev",
     "build": "pnpm -r build",
     "lint": "eslint .",
@@ -21,7 +21,7 @@
     "db:generate": "pnpm --filter @aos/api db:generate",
     "db:push": "pnpm --filter @aos/api db:push",
     "db:up": "docker compose up -d mongo",
-    "size": "pnpm --filter @aos/web size && pnpm --filter @aos/admin size",
+    "size": "pnpm --filter @aos/web size && pnpm --filter @aos/admin size && pnpm --filter @aos/portal size",
     "test:integration": "pnpm --filter @aos/api test:integration"
   },
   "devDependencies": {

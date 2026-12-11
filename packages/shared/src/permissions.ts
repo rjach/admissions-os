@@ -22,6 +22,8 @@ const STUDENT_STAFF = ['owner', 'branch_manager', 'counsellor', 'documentation_o
 /** Roles that take enquiries. Front desk records walk-ins and calls. */
 const LEAD_STAFF = ['owner', 'branch_manager', 'counsellor', 'front_desk'] as const;
 const MANAGERS = ['owner', 'branch_manager'] as const;
+/** Roles that read and answer WhatsApp conversations. Record scope in the service. */
+const INBOX_STAFF = [...LEAD_STAFF, 'documentation_officer'] as const;
 /** Roles that decide on documents and files: the documentation officer and the managers. */
 const FILE_REVIEWERS = ['owner', 'branch_manager', 'documentation_officer'] as const;
 /** Roles that agree terms with a student. */
@@ -42,6 +44,8 @@ export const PERMISSIONS = {
   'member.directory': ROLES,
   'audit.read': ['owner'],
   'lead.read': LEAD_STAFF,
+  // Search text is personal data: each search is audited. Record scope as for lead.read.
+  'lead.search': LEAD_STAFF,
   'lead.create': LEAD_STAFF,
   'lead.update': LEAD_STAFF,
   'lead.assign': MANAGERS,
@@ -154,6 +158,63 @@ export const PERMISSIONS = {
   'audit.export': ['owner'],
   // Aggregates only: counts by stage and branch. No student appears by name.
   'dashboard.read': MANAGERS,
+  // Student portal (Release 1, area 8). Invite a student, send the invite again, or disable
+  // the account. Record scope (own students, own branches) is applied in the service.
+  'portal.invite': COUNSELLING_STAFF,
+  // Record a consent the student or guardian gave on paper. Record scope in the service.
+  'consent.record': COUNSELLING_STAFF,
+  // Read and reply to a student's portal messages on the student record. Record scope in the
+  // service: counsellors their own students, documentation officers their assigned files.
+  'portal.message': STUDENT_STAFF,
+  // Correction and deletion requests from the portal: list them and record the decision.
+  // Deciding deletes nothing; the retention service does that once it exists.
+  'data_request.manage': ['owner'],
+  // WhatsApp (Release 1, area 9). Connect and disconnect the office's number: it carries every
+  // enquiry, so only the owner.
+  'whatsapp.manage': ['owner'],
+  // See whether a number is connected, which, and the last connect attempt (never a token): the
+  // roles that take enquiries and will work the inbox.
+  'whatsapp.read': LEAD_STAFF,
+  // The WhatsApp inbox (`/inbox`, area 9). Record scope is applied in the service: the owner
+  // sees every conversation; branch managers and front desk those on their offices' numbers
+  // and those assigned to them; counsellors those assigned to them, unassigned ones on their
+  // offices' numbers, and ones linked to their students or leads; documentation officers those
+  // linked to students in their offices. Mark read is part of reading.
+  // Documentation officers see the conversations linked to students in their offices (9 December
+  // 2026 review), so they can answer document questions where the student asks them.
+  'inbox.read': INBOX_STAFF,
+  // Send a reply, a template or the portal upload link. A named person presses send; audited.
+  // Also clears the "a document arrived" banner: whoever may send the link may say it is handled.
+  'inbox.reply': INBOX_STAFF,
+  // Add an internal note to a conversation.
+  'inbox.note': INBOX_STAFF,
+  // Linking to a lead or student, recording opt-in, closing and reopening. Not documentation
+  // officers: they work on files, not enquiries.
+  'inbox.update': LEAD_STAFF,
+  // Managers assign to anyone who works the inbox; a counsellor may only take an unassigned
+  // conversation for themselves. The service applies that rule.
+  'inbox.assign': COUNSELLING_STAFF,
+  // Ask AI for a suggested reply or a summary. Costs money; audited. Never sent by itself.
+  'inbox.suggest': LEAD_STAFF,
+  // Support sessions (Release 1, area 11): see Admissions OS support's requests for access, and
+  // approve, deny or end them. Only the owner: it opens every record, read only, for a while.
+  'support_access.read': ['owner'],
+  'support_access.decide': ['owner'],
+  // Our billing of the organisation (Release 1, area 11): its plan, usage against the plan,
+  // plan changes, our invoices, payments and credit notes. Money people only.
+  'billing.read': ['owner', 'finance'],
+  // Security settings (Release 1, area 11): two-factor (always on), the staff idle timeout and
+  // the allowed email domains for invites. They decide who can join and how long sessions last.
+  'security_settings.read': ['owner'],
+  'security_settings.update': ['owner'],
+  // The organisation's own export and deletion requests (`/settings/security`, `/settings/data`).
+  'organisation_data_request.read': ['owner'],
+  // Ask for the full export and download it: every record and document. Audited and alerted.
+  'organisation.export': ['owner'],
+  // Ask for the organisation's deletion, or withdraw that request. Deletes nothing by itself.
+  'organisation.deletion_request': ['owner'],
+  // The retention schedule, read only. Compliance work, so the managers.
+  'retention.read': MANAGERS,
   // Every signed-in person can see and switch their own session.
   'session.read': ROLES,
   'session.switch': ROLES,

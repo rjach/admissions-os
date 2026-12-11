@@ -2,15 +2,24 @@ import {
   CreateTenantBodySchema,
   CreateTenantResultSchema,
   OrganisationParamsSchema,
+  OrganisationStatusChangeResultSchema,
+  ReasonOnlyBodySchema,
   TenantDetailSchema,
   TenantListQuerySchema,
   TenantPageSchema,
+  TENANT_SUSPEND_AUDIT_ACTION,
 } from '@aos/shared';
 import type { Clock } from '../../platform/auth/session';
 import { adminRoute } from '../../platform/http/admin-route';
 import type { RegisteredRoute } from '../../platform/http/route';
 import type { ProvisionNewTenant } from '../../platform/provisioning/new-tenant';
-import { createTenant, describeTenant, listTenants } from './admin-tenants.service';
+import {
+  createTenant,
+  describeTenant,
+  listTenants,
+  restoreTenant,
+  suspendTenant,
+} from './admin-tenants.service';
 
 export interface AdminTenantDependencies {
   clock: Clock;
@@ -18,8 +27,24 @@ export interface AdminTenantDependencies {
   provisionNewTenant: ProvisionNewTenant;
 }
 
+interface StatusChange {
+  organisationId: string;
+}
+
+const organisationTarget = (result: StatusChange) => ({
+  type: 'organisation',
+  id: result.organisationId,
+});
+
+// The tenant sees a suspension and a restore in its own audit log, as Admissions OS support.
+const organisationCopy = (result: StatusChange) => ({
+  orgId: result.organisationId,
+  resourceType: 'organisation',
+  resourceId: result.organisationId,
+});
+
 /**
- * The tenants list, tenant detail and create tenant.
+ * The tenants list, tenant detail, create tenant, and suspend and restore.
  *
  * @param dependencies - Clock, and the platform function that sets up the tenant side of create
  * @returns The routes, for routes.ts
@@ -69,5 +94,29 @@ export function adminTenantRoutes(dependencies: AdminTenantDependencies): Regist
       }),
   });
 
-  return [listRoute, detailRoute, createRoute];
+  const suspendRoute = adminRoute({
+    method: 'POST',
+    url: '/admin/tenants/:organisationId/suspend',
+    action: 'tenant.suspend',
+    input: { params: OrganisationParamsSchema, body: ReasonOnlyBodySchema },
+    output: OrganisationStatusChangeResultSchema,
+    audit: {
+      action: TENANT_SUSPEND_AUDIT_ACTION,
+      target: organisationTarget,
+      tenantCopy: organisationCopy,
+    },
+    handler: ({ db, params }) => suspendTenant(db, params.organisationId),
+  });
+
+  const restoreRoute = adminRoute({
+    method: 'POST',
+    url: '/admin/tenants/:organisationId/restore',
+    action: 'tenant.suspend',
+    input: { params: OrganisationParamsSchema, body: ReasonOnlyBodySchema },
+    output: OrganisationStatusChangeResultSchema,
+    audit: { action: 'tenant.restore', target: organisationTarget, tenantCopy: organisationCopy },
+    handler: ({ db, params }) => restoreTenant(db, params.organisationId),
+  });
+
+  return [listRoute, detailRoute, createRoute, suspendRoute, restoreRoute];
 }

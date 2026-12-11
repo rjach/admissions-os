@@ -1,4 +1,5 @@
 import {
+  can,
   CLOSED_STUDENT_STAGES,
   CONVERTIBLE_LEAD_STAGES,
   ObjectIdSchema,
@@ -93,6 +94,7 @@ interface WorkToMove {
   documentedStudentIds: string[];
   leadIds: string[];
   taskIds: string[];
+  conversationIds: string[];
 }
 
 async function findWorkOf(db: TenantTransaction, memberId: string): Promise<WorkToMove> {
@@ -114,21 +116,30 @@ async function findWorkOf(db: TenantTransaction, memberId: string): Promise<Work
     where: { assigneeMemberId: memberId, state: 'open' },
     select: { id: true },
   });
+  // Open and closed: a closed conversation reopens when the contact writes again.
+  const conversations = await db.conversation.findMany({
+    where: { assignedMemberId: memberId },
+    select: { id: true },
+  });
   const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
   return {
     counselledStudentIds: ids(counselled),
     documentedStudentIds: ids(documented),
     leadIds: ids(leads),
     taskIds: ids(tasks),
+    conversationIds: ids(conversations),
   };
 }
 
 function assertTargetCanTake(work: WorkToMove, targetRole: Role, targetId: string): void {
   const needsCounsellor = work.counselledStudentIds.length > 0 || work.leadIds.length > 0;
   const needsOfficer = work.documentedStudentIds.length > 0;
+  const needsInbox = work.conversationIds.length > 0;
   const fits =
     (!needsCounsellor || COUNSELLOR_ROLES.includes(targetRole)) &&
-    (!needsOfficer || DOCUMENTATION_OFFICER_ROLES.includes(targetRole));
+    (!needsOfficer || DOCUMENTATION_OFFICER_ROLES.includes(targetRole)) &&
+    // The same rule as assigning a conversation by hand.
+    (!needsInbox || can(targetRole, 'inbox.update'));
   if (!fits) {
     throw new AppError('conflict', 'This person’s role cannot take all of this work', {
       logContext: { memberId: targetId },
@@ -144,17 +155,19 @@ function auditChangesFor(work: WorkToMove): AuditedChange[] {
     ...events('student.assign', 'student', studentIds),
     ...events('lead.assign', 'lead', work.leadIds),
     ...events('task.update', 'task', work.taskIds),
+    ...events('conversation.assign', 'conversation', work.conversationIds),
   ];
 }
 
 /**
- * Moves a member's active students, open leads and open tasks to another
- * active member, in bulk (docs/03-workflows.md, step 13). Usually done when
+ * Moves a member's active students, open leads, open tasks and assigned
+ * WhatsApp conversations to another active member, in bulk
+ * (docs/03-workflows.md, step 13). Usually done when
  * someone leaves, before or after deactivating them. Writes one audit event
  * per record moved, in the same transaction, so each student's timeline shows it.
  *
  * @param change - From whom, to whom
- * @returns How many students, leads and tasks moved
+ * @returns How many students, leads, tasks and conversations moved
  * @throws AppError not_found for a member outside the organisation or an inactive target;
  *   conflict when both are the same person or the target's role cannot take the work
  */
@@ -163,7 +176,13 @@ export async function reassignMemberWork(
   actor: Actor,
   requestId: string,
   change: { fromMemberId: string; toMemberId: string },
-): Promise<{ memberId: string; students: number; leads: number; tasks: number }> {
+): Promise<{
+  memberId: string;
+  students: number;
+  leads: number;
+  tasks: number;
+  conversations: number;
+}> {
   if (change.fromMemberId === change.toMemberId) {
     throw new AppError('conflict', 'Choose a different person to take this work');
   }
@@ -217,6 +236,10 @@ export async function reassignMemberWork(
     where: { id: { in: work.taskIds } },
     data: { assigneeMemberId: target.id },
   });
+  await db.conversation.updateMany({
+    where: { id: { in: work.conversationIds } },
+    data: { assignedMemberId: target.id },
+  });
   await recordAuditEvents(db, actor, requestId, auditChangesFor(work));
 
   const studentCount = new Set([...work.counselledStudentIds, ...work.documentedStudentIds]).size;
@@ -225,5 +248,6 @@ export async function reassignMemberWork(
     students: studentCount,
     leads: work.leadIds.length,
     tasks: work.taskIds.length,
+    conversations: work.conversationIds.length,
   };
 }

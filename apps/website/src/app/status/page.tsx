@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react';
+import { BellArt } from '@/components/page-art';
 import { ButtonLink, PageHead } from '@/components/ui';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -11,11 +11,11 @@ export default function StatusPage() {
         eyebrow="Status"
         title="Service status"
         lede="Admissions OS is not yet running for customers, so there is no uptime to report."
+        art={<BellArt />}
       />
       <section className="section">
         <div className="wrap">
           <div className="empty">
-            <Activity aria-hidden="true" />
             <h2 className="subheading">No status page yet</h2>
             <p className="small muted">
               Before the first customer goes live, we will publish live service status on a separate

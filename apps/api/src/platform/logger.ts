@@ -16,6 +16,8 @@ const SENSITIVE_FIELDS = [
   'passwordHash',
   'token',
   'tokenHash',
+  // Support sessions (Release 1, area 11).
+  'handoffCodeHash',
   'inviteTokenHash',
   'inviteUrl',
   'totpSecretEncrypted',
@@ -137,6 +139,55 @@ const SENSITIVE_FIELDS = [
   'remittances',
   'outstandingMinor',
   'csv',
+  // Student portal (Release 1, area 8): one-time code and session hashes, the masked
+  // address a code went to, and the name of a guardian who gave consent.
+  'codeHash',
+  'secretHash',
+  'maskedEmail',
+  'guardianName',
+  // Student portal, part 2: the profile lists the student writes (sponsors, education, work,
+  // tests, travel and the sealed visa history with refusal notes), portal messages, the name
+  // typed to accept an agreement, data requests and their decisions, and the privacy export.
+  'sponsors',
+  'education',
+  'work',
+  'tests',
+  'travel',
+  'visaHistory',
+  'visaHistorySealed',
+  'refusalNote',
+  'relationship',
+  'employer',
+  'score',
+  'body',
+  'typedName',
+  'signedTypedName',
+  'signedName',
+  'details',
+  'profile',
+  'contact',
+  'messages',
+  // WhatsApp (Release 1, area 9): the contact's WhatsApp ID, number and profile name, the
+  // sealed webhook batch, the business's access token sealed and in clear, Meta's OAuth code
+  // sealed, and the connect state's hashes.
+  'waId',
+  'contactWaId',
+  'contactPhone',
+  'profileName',
+  'batch',
+  'batchSealed',
+  'accessToken',
+  'tokenSealed',
+  'codeSealed',
+  'stateHash',
+  'sessionBinding',
+  // WhatsApp inbox, part B: a template's variables as typed and as stored, and the AI inputs
+  // (the conversation as the model reads it, the fee schedule and the pack requirements).
+  'parameters',
+  'templateParameters',
+  'transcript',
+  'feeSchedule',
+  'requirements',
 ];
 
 const REDACT_PATHS = [

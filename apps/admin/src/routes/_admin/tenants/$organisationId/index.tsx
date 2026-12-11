@@ -18,6 +18,7 @@ function TenantDetail() {
     <TenantDetailScreen
       organisationId={organisationId}
       canChangePlan={canAdmin(session.staff.roles, 'plan.change')}
+      canSuspend={canAdmin(session.staff.roles, 'tenant.suspend')}
     />
   );
 }

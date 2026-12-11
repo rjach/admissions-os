@@ -95,6 +95,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
         heading: 'This website',
         items: [
           'It sets no cookies and loads no analytics, advertising or third-party scripts.',
+          'If you switch between the light and dark theme, your browser remembers the choice. It is not sent to us.',
           'Fonts and images are served from this site.',
           'Tools on this site run in your browser. What you type into a tool is not sent to us.',
           'If you ask for a demo, we receive the details you enter by email. The website does not store them in a database.',
@@ -228,7 +229,7 @@ export interface Subprocessor {
   status: string;
 }
 
-/** From docs/vendors.md, last updated 6 December 2026. */
+/** From docs/vendors.md, last updated 9 December 2026. */
 export const SUBPROCESSORS: Subprocessor[] = [
   {
     name: 'Cloudinary',
@@ -254,9 +255,16 @@ export const SUBPROCESSORS: Subprocessor[] = [
   {
     name: 'Anthropic',
     purpose: 'AI features: reading documents and drafting suggestions',
-    data: 'Only the fields a registered AI feature needs',
+    data: 'Only the fields a registered AI feature needs. For WhatsApp reply drafts and summaries, the latest messages of one conversation, with long numbers removed',
     region: 'To be confirmed',
     status: 'Chosen; not used with customer data until approved',
+  },
+  {
+    name: 'Meta (WhatsApp Business Platform)',
+    purpose: 'Sending and receiving WhatsApp messages on a consultancy’s own number',
+    data: 'Contact phone numbers, WhatsApp profile names, message text and delivery states',
+    region: 'Not yet confirmed',
+    status: 'Built and tested against a stand-in only; data processing terms and approval pending',
   },
   {
     name: 'Database host',

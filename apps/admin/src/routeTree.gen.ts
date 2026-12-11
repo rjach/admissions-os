@@ -16,12 +16,19 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as TwoFactorRouteImport } from './routes/two-factor'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminAuditRouteImport } from './routes/_admin/audit'
+import { Route as AdminDataRequestsRouteImport } from './routes/_admin/data-requests'
 import { Route as AdminFlagsRouteImport } from './routes/_admin/flags'
 import { Route as AdminStaffRouteImport } from './routes/_admin/staff'
+import { Route as AdminBillingFiscalYearsRouteImport } from './routes/_admin/billing/fiscal-years'
+import { Route as AdminInvoicesIndexRouteImport } from './routes/_admin/invoices/index'
+import { Route as AdminInvoicesInvoiceIdRouteImport } from './routes/_admin/invoices/$invoiceId'
 import { Route as AdminTenantsIndexRouteImport } from './routes/_admin/tenants/index'
 import { Route as AdminTenantsNewRouteImport } from './routes/_admin/tenants/new'
 import { Route as AdminTenantsOrganisationIdIndexRouteImport } from './routes/_admin/tenants/$organisationId/index'
+import { Route as AdminTenantsOrganisationIdBillingRouteImport } from './routes/_admin/tenants/$organisationId/billing'
 import { Route as AdminTenantsOrganisationIdPlanRouteImport } from './routes/_admin/tenants/$organisationId/plan'
+import { Route as AdminTenantsOrganisationIdSupportRouteImport } from './routes/_admin/tenants/$organisationId/support'
+import { Route as AdminTenantsOrganisationIdInvoicesNewRouteImport } from './routes/_admin/tenants/$organisationId/invoices/new'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
@@ -57,6 +64,11 @@ const AdminAuditRoute = AdminAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminDataRequestsRoute = AdminDataRequestsRouteImport.update({
+  id: '/data-requests',
+  path: '/data-requests',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminFlagsRoute = AdminFlagsRouteImport.update({
   id: '/flags',
   path: '/flags',
@@ -65,6 +77,21 @@ const AdminFlagsRoute = AdminFlagsRouteImport.update({
 const AdminStaffRoute = AdminStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBillingFiscalYearsRoute = AdminBillingFiscalYearsRouteImport.update({
+  id: '/billing/fiscal-years',
+  path: '/billing/fiscal-years',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInvoicesIndexRoute = AdminInvoicesIndexRouteImport.update({
+  id: '/invoices/',
+  path: '/invoices/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInvoicesInvoiceIdRoute = AdminInvoicesInvoiceIdRouteImport.update({
+  id: '/invoices/$invoiceId',
+  path: '/invoices/$invoiceId',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminTenantsIndexRoute = AdminTenantsIndexRouteImport.update({
@@ -83,10 +110,28 @@ const AdminTenantsOrganisationIdIndexRoute =
     path: '/tenants/$organisationId/',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminTenantsOrganisationIdBillingRoute =
+  AdminTenantsOrganisationIdBillingRouteImport.update({
+    id: '/tenants/$organisationId/billing',
+    path: '/tenants/$organisationId/billing',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminTenantsOrganisationIdPlanRoute =
   AdminTenantsOrganisationIdPlanRouteImport.update({
     id: '/tenants/$organisationId/plan',
     path: '/tenants/$organisationId/plan',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminTenantsOrganisationIdSupportRoute =
+  AdminTenantsOrganisationIdSupportRouteImport.update({
+    id: '/tenants/$organisationId/support',
+    path: '/tenants/$organisationId/support',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminTenantsOrganisationIdInvoicesNewRoute =
+  AdminTenantsOrganisationIdInvoicesNewRouteImport.update({
+    id: '/tenants/$organisationId/invoices/new',
+    path: '/tenants/$organisationId/invoices/new',
     getParentRoute: () => AdminRoute,
   } as any)
 
@@ -97,12 +142,19 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/audit': typeof AdminAuditRoute
+  '/data-requests': typeof AdminDataRequestsRoute
   '/flags': typeof AdminFlagsRoute
   '/staff': typeof AdminStaffRoute
+  '/billing/fiscal-years': typeof AdminBillingFiscalYearsRoute
+  '/invoices/$invoiceId': typeof AdminInvoicesInvoiceIdRoute
   '/tenants/new': typeof AdminTenantsNewRoute
+  '/invoices/': typeof AdminInvoicesIndexRoute
   '/tenants/': typeof AdminTenantsIndexRoute
+  '/tenants/$organisationId/billing': typeof AdminTenantsOrganisationIdBillingRoute
   '/tenants/$organisationId/plan': typeof AdminTenantsOrganisationIdPlanRoute
+  '/tenants/$organisationId/support': typeof AdminTenantsOrganisationIdSupportRoute
   '/tenants/$organisationId/': typeof AdminTenantsOrganisationIdIndexRoute
+  '/tenants/$organisationId/invoices/new': typeof AdminTenantsOrganisationIdInvoicesNewRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -110,13 +162,20 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/audit': typeof AdminAuditRoute
+  '/data-requests': typeof AdminDataRequestsRoute
   '/flags': typeof AdminFlagsRoute
   '/staff': typeof AdminStaffRoute
   '/': typeof AdminIndexRoute
+  '/billing/fiscal-years': typeof AdminBillingFiscalYearsRoute
+  '/invoices/$invoiceId': typeof AdminInvoicesInvoiceIdRoute
   '/tenants/new': typeof AdminTenantsNewRoute
+  '/invoices': typeof AdminInvoicesIndexRoute
   '/tenants': typeof AdminTenantsIndexRoute
+  '/tenants/$organisationId/billing': typeof AdminTenantsOrganisationIdBillingRoute
   '/tenants/$organisationId/plan': typeof AdminTenantsOrganisationIdPlanRoute
+  '/tenants/$organisationId/support': typeof AdminTenantsOrganisationIdSupportRoute
   '/tenants/$organisationId': typeof AdminTenantsOrganisationIdIndexRoute
+  '/tenants/$organisationId/invoices/new': typeof AdminTenantsOrganisationIdInvoicesNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -126,13 +185,20 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/two-factor': typeof TwoFactorRoute
   '/_admin/audit': typeof AdminAuditRoute
+  '/_admin/data-requests': typeof AdminDataRequestsRoute
   '/_admin/flags': typeof AdminFlagsRoute
   '/_admin/staff': typeof AdminStaffRoute
   '/_admin/': typeof AdminIndexRoute
+  '/_admin/billing/fiscal-years': typeof AdminBillingFiscalYearsRoute
+  '/_admin/invoices/$invoiceId': typeof AdminInvoicesInvoiceIdRoute
   '/_admin/tenants/new': typeof AdminTenantsNewRoute
+  '/_admin/invoices/': typeof AdminInvoicesIndexRoute
   '/_admin/tenants/': typeof AdminTenantsIndexRoute
+  '/_admin/tenants/$organisationId/billing': typeof AdminTenantsOrganisationIdBillingRoute
   '/_admin/tenants/$organisationId/plan': typeof AdminTenantsOrganisationIdPlanRoute
+  '/_admin/tenants/$organisationId/support': typeof AdminTenantsOrganisationIdSupportRoute
   '/_admin/tenants/$organisationId/': typeof AdminTenantsOrganisationIdIndexRoute
+  '/_admin/tenants/$organisationId/invoices/new': typeof AdminTenantsOrganisationIdInvoicesNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -143,12 +209,19 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/audit'
+    | '/data-requests'
     | '/flags'
     | '/staff'
+    | '/billing/fiscal-years'
+    | '/invoices/$invoiceId'
     | '/tenants/new'
+    | '/invoices/'
     | '/tenants/'
+    | '/tenants/$organisationId/billing'
     | '/tenants/$organisationId/plan'
+    | '/tenants/$organisationId/support'
     | '/tenants/$organisationId/'
+    | '/tenants/$organisationId/invoices/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -156,13 +229,20 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/audit'
+    | '/data-requests'
     | '/flags'
     | '/staff'
     | '/'
+    | '/billing/fiscal-years'
+    | '/invoices/$invoiceId'
     | '/tenants/new'
+    | '/invoices'
     | '/tenants'
+    | '/tenants/$organisationId/billing'
     | '/tenants/$organisationId/plan'
+    | '/tenants/$organisationId/support'
     | '/tenants/$organisationId'
+    | '/tenants/$organisationId/invoices/new'
   id:
     | '__root__'
     | '/_admin'
@@ -171,13 +251,20 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/two-factor'
     | '/_admin/audit'
+    | '/_admin/data-requests'
     | '/_admin/flags'
     | '/_admin/staff'
     | '/_admin/'
+    | '/_admin/billing/fiscal-years'
+    | '/_admin/invoices/$invoiceId'
     | '/_admin/tenants/new'
+    | '/_admin/invoices/'
     | '/_admin/tenants/'
+    | '/_admin/tenants/$organisationId/billing'
     | '/_admin/tenants/$organisationId/plan'
+    | '/_admin/tenants/$organisationId/support'
     | '/_admin/tenants/$organisationId/'
+    | '/_admin/tenants/$organisationId/invoices/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -239,6 +326,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuditRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/data-requests': {
+      id: '/_admin/data-requests'
+      path: '/data-requests'
+      fullPath: '/data-requests'
+      preLoaderRoute: typeof AdminDataRequestsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/flags': {
       id: '/_admin/flags'
       path: '/flags'
@@ -251,6 +345,27 @@ declare module '@tanstack/react-router' {
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof AdminStaffRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/billing/fiscal-years': {
+      id: '/_admin/billing/fiscal-years'
+      path: '/billing/fiscal-years'
+      fullPath: '/billing/fiscal-years'
+      preLoaderRoute: typeof AdminBillingFiscalYearsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/invoices/': {
+      id: '/_admin/invoices/'
+      path: '/invoices'
+      fullPath: '/invoices/'
+      preLoaderRoute: typeof AdminInvoicesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/invoices/$invoiceId': {
+      id: '/_admin/invoices/$invoiceId'
+      path: '/invoices/$invoiceId'
+      fullPath: '/invoices/$invoiceId'
+      preLoaderRoute: typeof AdminInvoicesInvoiceIdRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/tenants/': {
@@ -274,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTenantsOrganisationIdIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/tenants/$organisationId/billing': {
+      id: '/_admin/tenants/$organisationId/billing'
+      path: '/tenants/$organisationId/billing'
+      fullPath: '/tenants/$organisationId/billing'
+      preLoaderRoute: typeof AdminTenantsOrganisationIdBillingRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/tenants/$organisationId/plan': {
       id: '/_admin/tenants/$organisationId/plan'
       path: '/tenants/$organisationId/plan'
@@ -281,29 +403,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTenantsOrganisationIdPlanRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/tenants/$organisationId/support': {
+      id: '/_admin/tenants/$organisationId/support'
+      path: '/tenants/$organisationId/support'
+      fullPath: '/tenants/$organisationId/support'
+      preLoaderRoute: typeof AdminTenantsOrganisationIdSupportRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/tenants/$organisationId/invoices/new': {
+      id: '/_admin/tenants/$organisationId/invoices/new'
+      path: '/tenants/$organisationId/invoices/new'
+      fullPath: '/tenants/$organisationId/invoices/new'
+      preLoaderRoute: typeof AdminTenantsOrganisationIdInvoicesNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
+  AdminDataRequestsRoute: typeof AdminDataRequestsRoute
   AdminFlagsRoute: typeof AdminFlagsRoute
   AdminStaffRoute: typeof AdminStaffRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminBillingFiscalYearsRoute: typeof AdminBillingFiscalYearsRoute
+  AdminInvoicesInvoiceIdRoute: typeof AdminInvoicesInvoiceIdRoute
   AdminTenantsNewRoute: typeof AdminTenantsNewRoute
+  AdminInvoicesIndexRoute: typeof AdminInvoicesIndexRoute
   AdminTenantsIndexRoute: typeof AdminTenantsIndexRoute
+  AdminTenantsOrganisationIdBillingRoute: typeof AdminTenantsOrganisationIdBillingRoute
   AdminTenantsOrganisationIdPlanRoute: typeof AdminTenantsOrganisationIdPlanRoute
+  AdminTenantsOrganisationIdSupportRoute: typeof AdminTenantsOrganisationIdSupportRoute
   AdminTenantsOrganisationIdIndexRoute: typeof AdminTenantsOrganisationIdIndexRoute
+  AdminTenantsOrganisationIdInvoicesNewRoute: typeof AdminTenantsOrganisationIdInvoicesNewRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
+  AdminDataRequestsRoute: AdminDataRequestsRoute,
   AdminFlagsRoute: AdminFlagsRoute,
   AdminStaffRoute: AdminStaffRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminBillingFiscalYearsRoute: AdminBillingFiscalYearsRoute,
+  AdminInvoicesInvoiceIdRoute: AdminInvoicesInvoiceIdRoute,
   AdminTenantsNewRoute: AdminTenantsNewRoute,
+  AdminInvoicesIndexRoute: AdminInvoicesIndexRoute,
   AdminTenantsIndexRoute: AdminTenantsIndexRoute,
+  AdminTenantsOrganisationIdBillingRoute:
+    AdminTenantsOrganisationIdBillingRoute,
   AdminTenantsOrganisationIdPlanRoute: AdminTenantsOrganisationIdPlanRoute,
+  AdminTenantsOrganisationIdSupportRoute:
+    AdminTenantsOrganisationIdSupportRoute,
   AdminTenantsOrganisationIdIndexRoute: AdminTenantsOrganisationIdIndexRoute,
+  AdminTenantsOrganisationIdInvoicesNewRoute:
+    AdminTenantsOrganisationIdInvoicesNewRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

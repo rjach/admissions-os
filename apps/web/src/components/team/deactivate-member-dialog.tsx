@@ -9,6 +9,7 @@ import { deactivateMember, reassignMemberWork } from '@/lib/members-actions';
 import { studentKeys } from '@/lib/students-api';
 import { taskKeys } from '@/lib/tasks-api';
 import { movedSummary, reassignFailure } from './reassign-work';
+import { failureSentence } from '@/lib/restricted-errors';
 
 type Step = 'reassign' | 'deactivate';
 
@@ -78,7 +79,7 @@ export function DeactivateMemberDialog({
       <Field
         label="Give their work to"
         aside="Optional"
-        hint="Their students, open leads and open tasks move to this person. You can also do this later from the team list."
+        hint="Their students, open leads, open tasks and assigned WhatsApp conversations move to this person. You can also do this later from the team list."
       >
         <MemberPicker
           value={toMemberId}
@@ -93,9 +94,12 @@ export function DeactivateMemberDialog({
       ) : null}
       {failure?.step === 'deactivate' ? (
         <FormMessage>
-          {toMemberId
-            ? 'Their work was moved, but they could not be deactivated. Try again.'
-            : 'Could not deactivate this member. Try again.'}
+          {failureSentence(
+            failure.reason,
+            toMemberId
+              ? 'Their work was moved, but they could not be deactivated. Try again.'
+              : 'Could not deactivate this member. Try again.',
+          )}
         </FormMessage>
       ) : null}
     </ConfirmDialog>

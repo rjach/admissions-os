@@ -32,6 +32,7 @@ import { LANGUAGE_LABELS, optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
 import { updateStudentProfile } from '@/lib/students-actions';
 import { DateOfBirthField } from './date-of-birth-field';
 import { useStudentRefresh } from './use-student-refresh';
+import { failureSentence } from '@/lib/restricted-errors';
 
 interface Profile {
   fullName: string;
@@ -85,7 +86,7 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'not_found') {
     return 'That branch is closed or not one you work in.';
   }
-  return 'Could not save the profile. Try again.';
+  return failureSentence(error, 'Could not save the profile. Try again.');
 }
 
 /**

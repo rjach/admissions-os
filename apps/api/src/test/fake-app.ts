@@ -1,10 +1,13 @@
+import type { OrganisationStatus } from '@aos/shared';
 import { vi, type Mock } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import type { StaffSessionActor } from '../platform/auth/session';
 import type { Actor } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
 import type { RegisteredRoute } from '../platform/http/route';
 import { createLogger } from '../platform/logger';
+import { sessionOf } from './session-actor';
 
 export const TEST_WEB_ORIGIN = 'http://localhost:5173';
 /** Changes are accepted only from the web app's origin. */
@@ -24,6 +27,10 @@ export function fakeDatabase() {
   const tenant = {
     membership: fakeModel('findFirst', 'findUnique', 'findMany', 'create', 'update', 'updateMany'),
     branch: fakeModel('count'),
+    // The owner's settings: allowed email domains for invites. No profile until a test adds one.
+    organisationProfile: fakeModel('findFirst'),
+    // Support requests waiting for the owner, counted on the owner's session read.
+    supportAccessRequest: fakeModel('count'),
     auditEvent: fakeModel('create'),
     $transaction: vi.fn(),
   };
@@ -57,17 +64,21 @@ export function auditedActions(tenant: { auditEvent: FakeModel }): unknown[] {
   });
 }
 
-/** The real app and pipeline, with a fixed actor (or nobody) and the given routes. */
+/**
+ * The real app and pipeline, with a fixed actor (or nobody) and the given
+ * routes. The actor's organisation is active unless the test says otherwise.
+ */
 export function appWith(
   routes: readonly RegisteredRoute[],
-  actor: Actor | null,
+  actor: Actor | StaffSessionActor | null,
   db: Database,
+  organisationStatus: OrganisationStatus = 'active',
 ): Promise<FastifyInstance> {
   return buildApp({
     env: { WEB_ORIGIN: TEST_WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: createLogger({ level: 'silent', pretty: false }),
     db,
-    resolveSession: () => Promise.resolve(actor),
+    resolveSession: () => Promise.resolve(sessionOf(actor, organisationStatus)),
     routes,
   });
 }

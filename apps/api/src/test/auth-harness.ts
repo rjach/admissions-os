@@ -3,6 +3,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { Logger } from 'pino';
 import type { AiGatewayDeps } from '../modules/ai';
 import { inviteMember } from '../modules/members';
+import type { WhatsAppSetup } from '../modules/messaging';
 import { createSessionResolver, type SessionResolver } from '../platform/auth/session';
 import { SESSION_COOKIE_NAME } from '../platform/auth/session-cookie';
 import { totpAt } from '../platform/auth/totp';
@@ -10,13 +11,15 @@ import { runWithContext } from '../platform/context';
 import type { Database } from '../platform/db/database';
 import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
-import { createRoutes } from '../routes';
+import { createRoutes, type StudentPortalSetup } from '../routes';
 import { createFakeStorage, fakeScanner } from './fake-storage';
 import { loadPackLibrary } from '../platform/packs/load-packs';
 import type { DocumentStorage } from '../platform/storage/storage';
 
 export const WEB_ORIGIN = 'http://localhost:5173';
 export const FROM_WEB_APP = { origin: WEB_ORIGIN };
+export const PORTAL_ORIGIN = 'http://localhost:5175';
+export const FROM_PORTAL = { origin: PORTAL_ORIGIN };
 export const SYNTHETIC_PASSWORD = 'synthetic-password-000';
 const TOTP_STEP_MS = 30_000;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -67,11 +70,15 @@ export async function buildAuthApp(
     encryptionKey?: Buffer;
     /** The AI gateway, for tests of AI reading with a fake provider. */
     ai?: AiGatewayDeps;
+    /** The student portal. Default: served at PORTAL_ORIGIN, plain cookies, no code sender. */
+    portal?: StudentPortalSetup;
+    /** WhatsApp. Default: off. */
+    whatsApp?: WhatsAppSetup;
   } = {},
 ): Promise<FastifyInstance> {
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });
   return buildApp({
-    env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
+    env: { WEB_ORIGIN, PORTAL_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger,
     db,
     resolveSession: options.resolveSession ?? createSessionResolver(db, clock.now, false),
@@ -83,6 +90,8 @@ export async function buildAuthApp(
       checkPasswordBreached: () => Promise.resolve(false),
       webOrigin: WEB_ORIGIN,
       ...(options.ai ? { ai: options.ai } : {}),
+      portal: options.portal ?? { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: null },
+      ...(options.whatsApp ? { whatsApp: options.whatsApp } : {}),
     }),
   });
 }
@@ -153,12 +162,14 @@ export function post(
   url: string,
   payload: Record<string, unknown> | undefined,
   cookie?: string,
+  remoteAddress?: string,
 ) {
   return app.inject({
     method: 'POST',
     url: `/api${url}`,
     headers: cookie ? { ...FROM_WEB_APP, cookie } : FROM_WEB_APP,
     ...(payload ? { payload } : {}),
+    ...(remoteAddress ? { remoteAddress } : {}),
   });
 }
 
@@ -183,21 +194,30 @@ export async function acceptAndEnrol(
   app: FastifyInstance,
   clock: TestClock,
   inviteUrl: string,
+  /** For a file that signs in many people: its own address keeps the per-address limit apart. */
+  remoteAddress?: string,
 ): Promise<SignedIn> {
-  const accepted = await post(app, '/auth/accept-invite', {
-    token: tokenFromInviteUrl(inviteUrl),
-    name: 'Synthetic Person',
-    password: SYNTHETIC_PASSWORD,
-  });
+  const accepted = await post(
+    app,
+    '/auth/accept-invite',
+    {
+      token: tokenFromInviteUrl(inviteUrl),
+      name: 'Synthetic Person',
+      password: SYNTHETIC_PASSWORD,
+    },
+    undefined,
+    remoteAddress,
+  );
   if (accepted.statusCode !== 200) throw new Error(`accept-invite: ${accepted.body}`);
   const pending = sessionCookieFrom(accepted);
-  const enrolment = await post(app, '/auth/two-factor/enrol', undefined, pending);
+  const enrolment = await post(app, '/auth/two-factor/enrol', undefined, pending, remoteAddress);
   const totpSecret = base32Decode(enrolment.json<{ secret: string }>().secret);
   const confirmed = await post(
     app,
     '/auth/two-factor/enrol/confirm',
     { code: totpAt(totpSecret, clock.now()) },
     pending,
+    remoteAddress,
   );
   return { cookie: sessionCookieFrom(confirmed), totpSecret };
 }

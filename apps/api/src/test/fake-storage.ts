@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import type { ScanVerdict, Scanner } from '../platform/storage/clamav';
 import {
   assertKeyBelongsToOrg,
@@ -27,6 +28,11 @@ export interface IssuedLink {
   ttlSeconds: number;
 }
 
+/** Makes the next stored export fail, as a store outage would. */
+export interface ExportFailure {
+  failNextStore: boolean;
+}
+
 export const SYNTHETIC_PDF = Buffer.from('%PDF-1.7\nsynthetic document body\n', 'latin1');
 /** Marks a synthetic file the fake scanner reports as infected. Never a real signature. */
 export const SYNTHETIC_MALWARE_MARKER = 'SYNTHETIC-MALWARE-MARKER';
@@ -34,6 +40,9 @@ export const SYNTHETIC_MALWARE_MARKER = 'SYNTHETIC-MALWARE-MARKER';
 export function createFakeStorage() {
   const files = new Map<string, FakeStoredFile>();
   const links: IssuedLink[] = [];
+  const exports = new Map<string, Buffer>();
+  const exportLinks: IssuedLink[] = [];
+  const exportFailure: ExportFailure = { failNextStore: false };
 
   function stored(storageKey: string): FakeStoredFile {
     const file = files.get(storageKey);
@@ -81,12 +90,37 @@ export function createFakeStorage() {
       files.delete(storageKey);
       return Promise.resolve();
     },
+    async storeExport({ orgId, storageKey, body }) {
+      assertKeyInFolder(storageKey, orgId, 'exports');
+      const bytes = await buffer(body);
+      if (exportFailure.failNextStore) {
+        exportFailure.failNextStore = false;
+        throw new Error('Synthetic store: storing the export failed');
+      }
+      exports.set(storageKey, bytes);
+      return { bytes: bytes.length };
+    },
+    createExportDownloadUrl({ orgId, storageKey, ttlSeconds }) {
+      assertKeyInFolder(storageKey, orgId, 'exports');
+      assertShortLived(ttlSeconds);
+      exportLinks.push({ storageKey, ttlSeconds });
+      return `https://storage.synthetic.invalid/export?expires_in=${String(ttlSeconds)}`;
+    },
+    removeExport({ orgId, storageKey }) {
+      assertKeyInFolder(storageKey, orgId, 'exports');
+      exports.delete(storageKey);
+      return Promise.resolve();
+    },
   };
 
   return {
     storage,
     files,
     links,
+    /** Stored export files by key, as zip bytes. */
+    exports,
+    exportLinks,
+    exportFailure,
     /** What the browser would do with a ticket: put a file at its key. */
     put(storageKey: string, file: Partial<FakeStoredFile> = {}): void {
       files.set(storageKey, {

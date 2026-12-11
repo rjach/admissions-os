@@ -33,6 +33,7 @@ import { directoryQueryOptions } from '@/lib/members-api';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { homeKeys } from '@/lib/home-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { failureSentence } from '@/lib/restricted-errors';
 
 const crumbs = (
   <>
@@ -117,7 +118,10 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'invalid_input') {
     return 'Some details are not in the expected form. Check them and try again.';
   }
-  return 'Could not record the enquiry. Check your connection and try again.';
+  return failureSentence(
+    error,
+    'Could not record the enquiry. Check your connection and try again.',
+  );
 }
 
 const SOURCE_OPTIONS = optionsOf(LEAD_SOURCES, LEAD_SOURCE_LABELS);

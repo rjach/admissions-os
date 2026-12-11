@@ -199,6 +199,25 @@ describe('arguments and fields outside the allow-list', () => {
     ).toThrow('the filter names inviteTokenHash');
   });
 
+  it.each([
+    ['createdAt', { createdAt: new Date(0) }],
+    ['id', { id: 'b' }],
+  ])('refuses an organisation update that writes %s', (field, data) => {
+    expect(() =>
+      assertAdminCall('Organisation', 'update', { where: { id: 'a' }, data, select: { id: true } }),
+    ).toThrow(`the data names ${field}`);
+  });
+
+  it('refuses an organisation update filtered on a field the model does not list', () => {
+    expect(() =>
+      assertAdminCall('Organisation', 'update', {
+        where: { slug: 'synthetic' },
+        data: { status: 'suspended' },
+        select: { id: true },
+      }),
+    ).toThrow('the filter names slug');
+  });
+
   it('refuses writing a field the model does not list, such as back-dating an audit event', () => {
     expect(() =>
       assertAdminCall('PlatformAuditEvent', 'create', {
@@ -249,8 +268,301 @@ describe('arguments and fields outside the allow-list', () => {
         select: { id: true, staffId: true, action: true, reason: true, occurredAt: true },
       },
     ],
+    [
+      'Organisation',
+      'update',
+      { where: { id: 'a' }, data: { status: 'suspended' }, select: { id: true } },
+    ],
   ])('allows %s.%s as the handlers call it', (model, operation, args) => {
     expect(() => assertAdminCall(model, operation, args)).not.toThrow();
+  });
+});
+
+describe('support access requests on the admin client', () => {
+  const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const now = new Date('2026-12-09T10:00:00Z');
+
+  it.each([
+    [
+      'create',
+      {
+        data: {
+          orgId: ORG,
+          reason: 'Synthetic reason for access',
+          durationMinutes: 60,
+          requestedByStaffId: 'b',
+          status: 'requested',
+        },
+        select: { id: true, requestedAt: true },
+      },
+    ],
+    [
+      'findMany',
+      {
+        where: { orgId: ORG },
+        orderBy: { id: 'desc' },
+        take: 21,
+        select: {
+          id: true,
+          orgId: true,
+          reason: true,
+          durationMinutes: true,
+          requestedByStaffId: true,
+          requestedAt: true,
+          status: true,
+          decidedAt: true,
+          accessEndsAt: true,
+          endedAt: true,
+          endedBy: true,
+        },
+      },
+    ],
+    [
+      'findFirst',
+      {
+        where: {
+          orgId: ORG,
+          OR: [{ status: 'requested' }, { status: 'approved', accessEndsAt: { gt: now } }],
+        },
+        select: { id: true },
+      },
+    ],
+    [
+      'updateMany',
+      {
+        where: { id: 'c', orgId: ORG, status: 'approved', accessEndsAt: { gt: now } },
+        data: { status: 'ended', endedAt: now, endedBy: 'support' },
+      },
+    ],
+  ])('allows %s as the admin support service calls it', (operation, args) => {
+    expect(() => assertAdminCall('SupportAccessRequest', operation, args)).not.toThrow();
+  });
+
+  it.each(['update', 'upsert', 'delete', 'deleteMany', 'aggregate'])(
+    'refuses SupportAccessRequest.%s',
+    (operation) => {
+      expect(() =>
+        assertAdminCall('SupportAccessRequest', operation, { select: { id: true } }),
+      ).toThrow(/not allowed on the admin client/);
+    },
+  );
+
+  it.each([
+    ['approve it, which is the owner’s alone', { status: 'approved', accessEndsAt: now }],
+    ['name the deciding member', { decidedByMemberId: 'd' }],
+    ['set the decision time', { decidedAt: now }],
+    ['back-date it', { requestedAt: new Date(0) }],
+  ])('refuses a write that would %s', (_case, data) => {
+    expect(() =>
+      assertAdminCall('SupportAccessRequest', 'updateMany', { where: { id: 'c' }, data }),
+    ).toThrow(/the data names/);
+  });
+
+  it('refuses reading which member decided', () => {
+    expect(() =>
+      assertAdminCall('SupportAccessRequest', 'findMany', {
+        where: { orgId: ORG },
+        select: { id: true, decidedByMemberId: true },
+      }),
+    ).toThrow('the select names decidedByMemberId');
+  });
+
+  it('refuses filtering on the reason text', () => {
+    expect(() =>
+      assertAdminCall('SupportAccessRequest', 'findMany', {
+        where: { reason: { contains: 'synthetic' } },
+        select: { id: true },
+      }),
+    ).toThrow('the filter names reason');
+  });
+});
+
+describe('organisation data requests on the admin client', () => {
+  const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const listCall = {
+    where: { orgId: ORG, kind: 'deletion', status: 'requested', id: { lt: 'c' } },
+    orderBy: { id: 'desc' },
+    take: 26,
+    select: { id: true, orgId: true, kind: true, status: true, requestedAt: true, dueAt: true },
+  };
+
+  it('allows the list as the admin data requests service calls it', () => {
+    expect(() => assertAdminCall('OrganisationDataRequest', 'findMany', listCall)).not.toThrow();
+  });
+
+  it.each(['findUnique', 'findFirst', 'create', 'update', 'updateMany', 'delete', 'deleteMany'])(
+    'refuses OrganisationDataRequest.%s: the admin portal only reads the list',
+    (operation) => {
+      expect(() =>
+        assertAdminCall('OrganisationDataRequest', operation, { select: { id: true } }),
+      ).toThrow(/not allowed on the admin client/);
+    },
+  );
+
+  it.each([
+    'exportStorageKey',
+    'exportBytes',
+    'exportExpiresAt',
+    'requestedByMemberId',
+    'withdrawnByMemberId',
+    'failureCode',
+  ])('refuses reading %s', (field) => {
+    expect(() =>
+      assertAdminCall('OrganisationDataRequest', 'findMany', {
+        where: { orgId: ORG },
+        select: { id: true, [field]: true },
+      }),
+    ).toThrow(`the select names ${field}`);
+  });
+
+  it('refuses filtering on the export file', () => {
+    expect(() =>
+      assertAdminCall('OrganisationDataRequest', 'findMany', {
+        where: { exportStorageKey: { startsWith: 'org/' } },
+        select: { id: true },
+      }),
+    ).toThrow('the filter names exportStorageKey');
+  });
+
+  it('refuses a student’s data request, which is student data', () => {
+    expect(() =>
+      assertAdminCall('DataRequest', 'findMany', { select: { id: true, status: true } }),
+    ).toThrow(/not reachable from the admin portal/);
+  });
+});
+
+describe('our billing on the admin client', () => {
+  const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+
+  it.each([
+    [
+      'PlatformInvoiceSeries',
+      'update',
+      { where: { id: 's' }, data: { nextNumber: { increment: 1 } }, select: { nextNumber: true } },
+    ],
+    [
+      'PlatformInvoiceSeries',
+      'updateMany',
+      { where: { kind: 'invoice', current: true }, data: { current: false } },
+    ],
+    [
+      'PlatformInvoice',
+      'findMany',
+      {
+        where: { status: 'issued', id: { lt: 'c' } },
+        orderBy: { id: 'desc' },
+        take: 26,
+        select: { id: true, orgId: true, number: true, totalMinor: true, paymentStatus: true },
+      },
+    ],
+    [
+      'PlatformInvoice',
+      'findMany',
+      {
+        // The admin invoice list filtered by payment state: issued invoices only.
+        where: { orgId: ORG, status: 'issued', paymentStatus: 'unpaid', id: { lt: 'c' } },
+        orderBy: { id: 'desc' },
+        take: 26,
+        select: { id: true, orgId: true, paymentStatus: true },
+      },
+    ],
+    [
+      'PlatformInvoice',
+      'update',
+      {
+        where: { id: 'i' },
+        data: { receivedMinor: 100, paymentStatus: 'part_paid' },
+        select: { id: true },
+      },
+    ],
+    [
+      // Issuing copies our bank details and the due date (10 December 2026).
+      'PlatformInvoice',
+      'update',
+      {
+        where: { id: 'i' },
+        data: {
+          status: 'issued',
+          sellerBank: {
+            bankName: 'Synthetic Bank',
+            accountName: 'Synthetic Seller',
+            accountNumber: 'SYNTH-ACCOUNT-000',
+            branch: 'Synthetic branch',
+          },
+          dueOn: new Date(0),
+        },
+        select: { id: true },
+      },
+    ],
+    [
+      'PlatformInvoice',
+      'findUnique',
+      { where: { id: 'i' }, select: { id: true, sellerBank: true, dueOn: true } },
+    ],
+    [
+      'PlatformPayment',
+      'create',
+      {
+        data: {
+          orgId: ORG,
+          invoiceId: 'i',
+          amountMinor: 100,
+          currency: 'NPR',
+          receivedOn: new Date(0),
+          bankReference: 'SYNTHETIC-REF-0',
+          bankName: 'Synthetic Bank',
+          recordedByStaffId: 's',
+        },
+        select: { id: true },
+      },
+    ],
+    [
+      'OrganisationProfile',
+      'findFirst',
+      { where: { orgId: ORG }, select: { legalName: true, vatNumber: true } },
+    ],
+    [
+      'Branch',
+      'count',
+      { where: { orgId: ORG, OR: [{ closedAt: { isSet: false } }, { closedAt: null }] } },
+    ],
+  ])('allows %s.%s as the billing services call it', (model, operation, args) => {
+    expect(() => assertAdminCall(model, operation, args)).not.toThrow();
+  });
+
+  it.each([
+    ['PlatformInvoice', 'delete'],
+    ['PlatformInvoice', 'deleteMany'],
+    ['PlatformInvoice', 'updateMany'],
+    ['PlatformPayment', 'update'],
+    ['PlatformPayment', 'delete'],
+    ['PlatformCreditNote', 'update'],
+    ['PlatformCreditNote', 'delete'],
+    ['PlatformInvoiceSeries', 'delete'],
+    ['OrganisationProfile', 'update'],
+  ])('refuses %s.%s', (model, operation) => {
+    expect(() => assertAdminCall(model, operation, { select: { id: true } })).toThrow(
+      TenantScopeError,
+    );
+  });
+
+  it('refuses back-dating an invoice draft', () => {
+    expect(() =>
+      assertAdminCall('PlatformInvoice', 'update', {
+        where: { id: 'i' },
+        data: { draftedAt: new Date(0) },
+        select: { id: true },
+      }),
+    ).toThrow('the data names draftedAt');
+  });
+
+  it('refuses reading the organisation profile beyond the buyer details', () => {
+    expect(() =>
+      assertAdminCall('OrganisationProfile', 'findFirst', {
+        where: { orgId: ORG },
+        select: { paymentInstructions: true },
+      }),
+    ).toThrow('the select names paymentInstructions');
   });
 });
 

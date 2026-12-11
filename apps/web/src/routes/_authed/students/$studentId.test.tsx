@@ -1,3 +1,4 @@
+import { SUPPORT_READ_ONLY_MESSAGE } from '@aos/shared';
 import { openMenu } from '@aos/ui/test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -38,6 +39,7 @@ describe('student record', () => {
       'Visa',
       'Money',
       'Messages',
+      'Portal',
       'Timeline',
     ]);
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
@@ -126,15 +128,62 @@ describe('student record', () => {
     });
   });
 
-  it.each([['messages', 'Messages are added in a later update']])(
-    'says what the %s tab will hold, with a picture',
-    async (tab, title) => {
-      fakeApi(studentRoutes());
-      renderApp(`${PATH}/${tab}`);
-      const heading = await screen.findByRole('heading', { name: title });
-      expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
-    },
-  );
+  it('tells a support session the note was refused because access is read only', async () => {
+    fakeApi(studentRoutes({ [`POST ${PATH}/notes`]: apiError('support_read_only') }));
+    renderApp(`${PATH}/timeline`);
+    fireEvent.change(await screen.findByLabelText('Note'), {
+      target: { value: 'Synthetic note.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect((await screen.findAllByText(SUPPORT_READ_ONLY_MESSAGE)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Could not save the note. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('names portal actions on the timeline', async () => {
+    fakeApi(
+      studentRoutes({
+        [`GET ${PATH}/timeline`]: page([
+          {
+            kind: 'event',
+            id: '00000000000000000000f004',
+            at: '2026-12-03T10:00:00.000Z',
+            actor: { kind: 'student', member: null },
+            action: 'consent.give',
+          },
+        ]),
+      }),
+    );
+    renderApp(`${PATH}/timeline`);
+    expect(await screen.findByText('Gave consent in the portal')).toBeInTheDocument();
+    expect(screen.getByText('Student portal')).toBeInTheDocument();
+  });
+
+  it('explains a move refused for missing consent, with the way to record it', async () => {
+    fakeApi(
+      studentRoutes({
+        [`GET ${PATH}`]: ok({
+          ...STUDENT,
+          stage: 'onboarding',
+          nextStages: ['documents', 'withdrawn'],
+        }),
+        [`POST ${PATH}/stage`]: apiError('conflict', [
+          { path: 'gate', message: 'current_consent' },
+        ]),
+      }),
+    );
+    renderApp(PATH);
+    openMenu(await screen.findByRole('button', { name: 'Move to' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Documents' }));
+    const dialog = await screen.findByRole('dialog', { name: 'This move needs a step first' });
+    expect(
+      within(dialog).getByText(/The student or their guardian must give consent first/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Open portal and consent' })).toHaveAttribute(
+      'href',
+      `${PATH}/portal`,
+    );
+  });
 
   it('explains a move refused for a missing signed agreement, with the way to it', async () => {
     fakeApi(

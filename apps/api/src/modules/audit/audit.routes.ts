@@ -24,6 +24,8 @@ export function auditRoutes(): RegisteredRoute[] {
       method: 'POST',
       url: '/audit-events/export',
       action: 'audit.export',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { body: AuditExportBodySchema },
       output: CsvExportSchema,
       audit: {

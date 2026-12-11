@@ -127,6 +127,47 @@ export async function createGrievance(
   return { grievanceId: grievance.id };
 }
 
+/**
+ * Records a complaint the student raised in the student portal: channel
+ * `portal`, the student as complainant, received today, at the student's
+ * office, open and unassigned. Managers of that office see it in the register.
+ *
+ * @param complainant - The student from the portal session, never from input
+ * @param summary - What the student wrote
+ * @throws AppError not_found when the student record has gone
+ */
+export async function recordPortalComplaint(
+  db: ComplianceWork['db'],
+  complainant: { orgId: string; studentId: string; portalAccountId: string },
+  summary: string,
+  now: Date,
+): Promise<{ grievanceId: string }> {
+  const student = await db.student.findUnique({
+    where: { id: complainant.studentId },
+    select: { id: true, branchId: true },
+  });
+  if (!student) throw notFound('Student', { studentId: complainant.studentId });
+  const grievance = await db.grievance.create({
+    data: {
+      orgId: complainant.orgId,
+      branchId: student.branchId,
+      receivedOn: utcDateOf(now),
+      channel: 'portal',
+      studentId: student.id,
+      complainantName: null,
+      complainantContact: null,
+      summary,
+      assignedMemberId: null,
+      status: 'open',
+      statusChangedAt: now,
+      recordedByMemberId: null,
+      recordedByPortalAccountId: complainant.portalAccountId,
+    },
+    select: { id: true },
+  });
+  return { grievanceId: grievance.id };
+}
+
 async function addStep(
   work: ComplianceWork,
   grievanceId: string,

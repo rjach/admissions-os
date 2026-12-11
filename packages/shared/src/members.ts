@@ -64,7 +64,7 @@ export const MemberDirectoryEntrySchema = z.object({
   hasQualificationRecord: z.optional(z.boolean()),
 });
 
-/** Moves a member's students, open leads and open tasks to another active member. */
+/** Moves a member's students, open leads, open tasks and WhatsApp conversations to another active member. */
 export const ReassignWorkBodySchema = z.strictObject({ toMemberId: ObjectIdSchema });
 
 export const ReassignWorkResultSchema = z.object({
@@ -72,6 +72,8 @@ export const ReassignWorkResultSchema = z.object({
   students: z.number(),
   leads: z.number(),
   tasks: z.number(),
+  /** WhatsApp conversations that were assigned to the leaver. */
+  conversations: z.number(),
 });
 
 export type MemberDirectoryEntry = z.infer<typeof MemberDirectoryEntrySchema>;

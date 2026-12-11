@@ -9,6 +9,7 @@ import {
   handleJob,
   JobError,
   type JobContext,
+  type JobFailureHook,
   type JobPayload,
 } from './job-definition';
 import { createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS, type JobRunnerOptions } from './job-runner';
@@ -38,7 +39,13 @@ class Clock {
   }
 }
 
-function setUp(run: Run, options: Partial<JobRunnerOptions> = {}) {
+type OnFailed = JobFailureHook<JobPayload<'documentId'>>;
+
+function setUp(
+  run: Run,
+  options: Partial<JobRunnerOptions> = {},
+  hooks: { onFailed?: OnFailed } = {},
+) {
   const fake = createFakeJobDatabase([ORG_A, ORG_B]);
   const clock = new Clock();
   const reportError = vi.fn(() => Promise.resolve());
@@ -46,7 +53,7 @@ function setUp(run: Run, options: Partial<JobRunnerOptions> = {}) {
   const runner = createJobRunner(
     {
       db: fake.db,
-      jobs: createJobRegistry([handleJob(CHECK, handler)]),
+      jobs: createJobRegistry([handleJob(CHECK, handler, hooks)]),
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       reportError,
       clock: clock.now,
@@ -280,6 +287,76 @@ describe('failures', () => {
   });
 });
 
+describe('a job that fails for good', () => {
+  function watchFailures(seen: { code: string; status?: string; documentId: string }[]) {
+    const onFailed: OnFailed = (context) => {
+      const job = seenJob.current;
+      seen.push({
+        code: context.code,
+        documentId: context.payload.documentId,
+        ...(job ? { status: job.status } : {}),
+      });
+      expect(context.actor.userId).toBe(SYSTEM_ACTOR_ID);
+      expect(context.requestId).toBe(`job:${context.job.id}`);
+      return Promise.resolve();
+    };
+    return onFailed;
+  }
+  const seenJob: { current?: FakeJobRow } = {};
+
+  it('tells the kind, in the transaction that ends the job, with the code it failed with', async () => {
+    const seen: { code: string; status?: string; documentId: string }[] = [];
+    const { runner, seed } = setUp(
+      () => Promise.reject(new JobError('not_found', false)),
+      {},
+      { onFailed: watchFailures(seen) },
+    );
+    seenJob.current = seed();
+    await runner.runDue();
+    expect(seen).toEqual([{ code: 'not_found', status: 'failed', documentId: DOCUMENT }]);
+  });
+
+  it('does not tell the kind about an attempt that will be retried', async () => {
+    const onFailed = vi.fn(() => Promise.resolve());
+    const { runner, seed } = setUp(
+      () => Promise.reject(new JobError('check_unfinished', true)),
+      {},
+      { onFailed },
+    );
+    const job = seed();
+    await runner.runDue();
+    expect(job.status).toBe('queued');
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+
+  it('tells the kind when a worker died on the last attempt', async () => {
+    const seen: { code: string; status?: string; documentId: string }[] = [];
+    const { runner, seed, handler } = setUp(succeed, {}, { onFailed: watchFailures(seen) });
+    seenJob.current = seed({
+      status: 'running',
+      attempts: 3,
+      leaseOwner: 'dead-worker:lease',
+      leaseExpiresAt: new Date(START.getTime() - 1),
+    });
+    await runner.runDue();
+    expect(handler).not.toHaveBeenCalled();
+    expect(seen).toEqual([{ code: 'lease_expired', status: 'failed', documentId: DOCUMENT }]);
+  });
+
+  it('still ends the job and reports it when the kind cannot record the failure', async () => {
+    const broken = new Error('synthetic hook failure');
+    const { runner, seed, reportError } = setUp(
+      () => Promise.reject(new JobError('not_found', false)),
+      {},
+      { onFailed: () => Promise.reject(broken) },
+    );
+    const job = seed();
+    await runner.runDue();
+    expect(job).toMatchObject({ status: 'failed', lastErrorCode: 'not_found' });
+    expect(reportError).toHaveBeenCalledWith(broken, CHECK.kind);
+  });
+});
+
 describe('shutdown', () => {
   it('stops claiming and lets a running job finish', async () => {
     let finish: () => void = () => undefined;
@@ -426,5 +503,137 @@ describe('recurring jobs', () => {
     const { runner, fake } = setUp(succeed);
     await runner.runDue();
     expect(fake.rows).toEqual([]);
+  });
+});
+
+const EXPORT = defineJob({
+  kind: 'synthetic.export',
+  payloadIds: ['documentId'],
+  resourceType: 'document',
+  resourceKey: 'documentId',
+  maxAttempts: 3,
+  runsWhileSuspended: true,
+});
+const SEND = defineJob({
+  kind: 'synthetic.send',
+  payloadIds: ['documentId'],
+  resourceType: 'document',
+  resourceKey: 'documentId',
+  maxAttempts: 3,
+});
+
+/** ORG_A active, ORG_B suspended; one kind marked to run while suspended, one not. */
+function setUpSuspended(recurring: readonly RecurringJob[] = []) {
+  const fake = createFakeJobDatabase([ORG_A], [ORG_B]);
+  const clock = new Clock();
+  const ran: { kind: string; orgId: string }[] = [];
+  const record = (kind: string) => () => {
+    ran.push({ kind, orgId: requireOrgId('test') });
+    return Promise.resolve();
+  };
+  const runner = createJobRunner(
+    {
+      db: fake.db,
+      jobs: createJobRegistry([
+        handleJob(EXPORT, record(EXPORT.kind)),
+        handleJob(SEND, record(SEND.kind)),
+        handleJob(DAILY, record(DAILY.kind)),
+      ]),
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      reportError: vi.fn(() => Promise.resolve()),
+      clock: clock.now,
+      recurring,
+    },
+    { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'worker-test', renewEveryMs: 3_600_000 },
+  );
+  const seed = (kind: string, orgId = ORG_B, row: Partial<FakeJobRow> = {}) =>
+    fake.seed({ orgId, kind, payload: { documentId: DOCUMENT }, ...row });
+  return { fake, clock, runner, ran, seed };
+}
+
+describe('suspended organisations', () => {
+  it('runs a kind marked to run while suspended', async () => {
+    const { runner, ran, seed } = setUpSuspended();
+    const job = seed(EXPORT.kind);
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([{ kind: EXPORT.kind, orgId: ORG_B }]);
+    expect(job.status).toBe('succeeded');
+  });
+
+  it('parks every unmarked kind, even when it is the oldest due job', async () => {
+    const { runner, ran, seed } = setUpSuspended();
+    const send = seed(SEND.kind, ORG_B, { runAfter: new Date(0) });
+    seed(EXPORT.kind, ORG_B, { runAfter: new Date(1) });
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([{ kind: EXPORT.kind, orgId: ORG_B }]);
+    expect(send).toMatchObject({ status: 'queued', attempts: 0 });
+  });
+
+  it('parks an unmarked kind whose worker died, without failing it', async () => {
+    const { runner, seed } = setUpSuspended();
+    const send = seed(SEND.kind, ORG_B, {
+      status: 'running',
+      attempts: 3,
+      leaseOwner: 'gone',
+      leaseExpiresAt: new Date(START.getTime() - 1),
+    });
+    expect(await runner.runDue()).toBe(0);
+    expect(send).toMatchObject({ status: 'running', lastErrorCode: null });
+  });
+
+  it('parks a kind nobody registered, rather than failing it as unknown', async () => {
+    const { runner, seed } = setUpSuspended();
+    const stray = seed('synthetic.unregistered');
+    expect(await runner.runDue()).toBe(0);
+    expect(stray.status).toBe('queued');
+  });
+
+  it('still runs every kind of an active organisation', async () => {
+    const { runner, ran, seed } = setUpSuspended();
+    seed(SEND.kind, ORG_A);
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([{ kind: SEND.kind, orgId: ORG_A }]);
+  });
+
+  it('runs the parked jobs once the organisation is restored', async () => {
+    const { fake, runner, ran, seed } = setUpSuspended();
+    const send = seed(SEND.kind);
+    expect(await runner.runDue()).toBe(0);
+    fake.setStatus(ORG_B, 'active');
+    expect(await runner.runDue()).toBe(1);
+    expect(ran).toEqual([{ kind: SEND.kind, orgId: ORG_B }]);
+    expect(send.status).toBe('succeeded');
+  });
+
+  it('parks the unmarked kinds again when an active organisation is suspended', async () => {
+    const { fake, runner, seed } = setUpSuspended();
+    fake.setStatus(ORG_A, 'suspended');
+    const send = seed(SEND.kind, ORG_A);
+    expect(await runner.runDue()).toBe(0);
+    expect(send.status).toBe('queued');
+  });
+
+  it('schedules no recurring job for a suspended organisation', async () => {
+    const { fake, runner } = setUpSuspended([
+      {
+        definition: DAILY,
+        payloadFor: (orgId) => ({ organisationId: orgId }),
+        firstRunAt: (now) => new Date(now.getTime() + ONE_DAY_MS),
+      },
+    ]);
+    await runner.runDue();
+    expect(fake.rows.filter((row) => row.orgId === ORG_B)).toEqual([]);
+    expect(fake.rows.filter((row) => row.orgId === ORG_A)).toHaveLength(1);
+  });
+
+  it('asks a suspended organisation’s queue only for the marked kinds', async () => {
+    const { fake, runner } = setUpSuspended();
+    const findFirst = vi.spyOn(fake.tenant.job as { findFirst: () => unknown }, 'findFirst');
+    await runner.runDue();
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ kind: { in: [EXPORT.kind] } }) as unknown,
+      }),
+    );
   });
 });

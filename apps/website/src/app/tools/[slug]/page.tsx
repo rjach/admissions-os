@@ -7,7 +7,8 @@ import { CommissionEstimator } from '@/components/tools/commission-estimator';
 import { FundsCalculator } from '@/components/tools/funds-calculator';
 import { GsSelfReview } from '@/components/tools/gs-self-review';
 import { SelfCheckTool, type RuleSummary } from '@/components/tools/self-check-tool';
-import { ButtonLink, Eyebrow, Notice, Ticks } from '@/components/ui';
+import { TOOL_ART } from '@/components/page-art';
+import { ButtonLink, Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
 import { TOOLS } from '@/content/tools';
 import { formatDate } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
@@ -198,19 +199,18 @@ export default async function ToolPage({ params }: Props) {
   const buildView = VIEWS[slug];
   if (!buildView) notFound();
   const view = buildView();
+  const Art = TOOL_ART[slug];
 
   return (
     <>
-      <header className="page-head ruled">
-        <div className="wrap">
-          <Eyebrow>
-            <Link href="/tools">Free tools</Link>
-          </Eyebrow>
-          <h1 className="title">{view.title}</h1>
-          <p className="lede">{view.lede}</p>
-          <p className="print-only fine">By Admissions OS</p>
-        </div>
-      </header>
+      <PageHead
+        eyebrow={<Link href="/tools">Free tools</Link>}
+        title={view.title}
+        lede={view.lede}
+        art={Art ? <Art /> : undefined}
+      >
+        <p className="print-only fine">By Admissions OS</p>
+      </PageHead>
       <section className="section">
         <div className="wrap stack-lg">
           {view.pack ? <PackStatus pack={view.pack} /> : null}

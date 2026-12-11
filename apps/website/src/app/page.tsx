@@ -1,20 +1,47 @@
 import Link from 'next/link';
+import { type ComponentType } from 'react';
+import { ClipboardArt, LedgerArt, ShelfArt } from '@/components/home/chapter-art';
+import { DeskMat } from '@/components/desk-mat';
+import { DeskScene } from '@/components/home/desk-scene';
+import { RoleTabs } from '@/components/home/role-tabs';
+import {
+  CalculatorArt,
+  JourneySketch,
+  PaperPlane,
+  SelfCheckArt,
+  TapeArt,
+  type JourneySketchName,
+} from '@/components/home/sketches';
+import { Circled, HandArrow, HandCross, Underlined } from '@/components/ink';
 import { ConfidenceChip, SourceList } from '@/components/pack-facts';
-import { ReviewSlip } from '@/components/review-slip';
-import { ButtonLink, CardLink, Eyebrow, SectionHead, Ticks } from '@/components/ui';
+import { ButtonLink, CardLink, Chip, Eyebrow, Ticks } from '@/components/ui';
 import { PLANS, PRICING_STATUS } from '@/content/pricing';
 import { BUILD_STATUS } from '@/content/site';
-import { formatDate, formatMoney, formatNprSpoken } from '@/lib/format';
+import { formatMoney, formatNprSpoken } from '@/lib/format';
 import { pageMetadata } from '@/lib/metadata';
 import { packFigure, packMoney, packRule, packSources } from '@/lib/packs';
 
 export const metadata = pageMetadata('/');
 
-const PILLARS = [
+interface Pillar {
+  art: ComponentType;
+  title: string;
+  headline: string;
+  href: string;
+  linkLabel: string;
+  planned: boolean;
+  text: string;
+  points: string[];
+}
+
+const PILLARS: Pillar[] = [
   {
-    number: '01',
+    art: ClipboardArt,
     title: 'Clean files',
+    headline: 'Every document read as it arrives.',
     href: '/product/document-checks',
+    linkLabel: 'How document checks work',
+    planned: false,
     text: 'It reads each document as it arrives and lists what is missing and what does not match, in plain words. Your documentation officer decides what to do about each one.',
     points: [
       'A checklist per student, from the country rules',
@@ -23,9 +50,12 @@ const PILLARS = [
     ],
   },
   {
-    number: '02',
+    art: ShelfArt,
     title: 'Compliant office',
+    headline: 'The licence paperwork, kept as the work happens.',
     href: '/product/compliance',
+    linkLabel: 'How the compliance hub works',
+    planned: false,
     text: 'A signed agreement before any work starts. A receipt for every payment. A record for every counsellor. The quarterly report built from what is already there.',
     points: [
       'Licence and deposit register with renewal reminders',
@@ -34,54 +64,59 @@ const PILLARS = [
     ],
   },
   {
-    number: '03',
+    art: LedgerArt,
     title: 'Every commission claimed',
+    headline: 'What each institution owes you, and what it paid.',
     href: '/product/commissions',
+    linkLabel: 'How commission tracking works',
+    planned: true,
     text: 'A line for every enrolled student from the day they accept. A claim in each institution’s format. A list of what was paid short or not at all.',
     points: [
       'Students with a confirmation of enrolment and no claim, every month',
       'Payments matched to claims',
-      'Planned for a later release, in the Growth plan',
+      'In the Growth plan',
     ],
   },
 ];
 
-const STEPS = [
-  { title: 'Enquiry', text: 'Arrives on WhatsApp, Facebook or at the desk.' },
+const STEPS: { sketch: JourneySketchName; title: string; text: string }[] = [
+  { sketch: 'enquiry', title: 'Enquiry', text: 'Arrives on WhatsApp, Facebook or at the desk.' },
   {
+    sketch: 'invite',
     title: 'Invite',
     text: 'The student gets a link, agrees to how their data is used and signs your agreement.',
   },
-  { title: 'Documents', text: 'They upload from their phone. The file is checked.' },
   {
+    sketch: 'documents',
+    title: 'Documents',
+    text: 'They upload from their phone. The file is checked.',
+  },
+  {
+    sketch: 'application',
     title: 'Application and visa',
     text: 'Every step and deadline tracked against the checklist for that country.',
   },
-  { title: 'Enrolment', text: 'Commission is tracked until it reaches your bank.' },
-];
-
-const TEAM = [
-  { role: 'Owner', text: 'Compliance, file quality and money on one screen.' },
   {
-    role: 'Counsellor',
-    text: 'WhatsApp, students and reminders together. No retyping for each university.',
-  },
-  {
-    role: 'Documentation officer',
-    text: 'Checklists built for each student, and the mismatches found for you.',
-  },
-  { role: 'Finance', text: 'Receipts, VAT invoices and commission claims.' },
-  {
-    role: 'Student',
-    text: 'A simple page on the phone: what to bring, what is missing, where things stand.',
+    sketch: 'enrolment',
+    title: 'Enrolment',
+    text: 'Commission is tracked until it reaches your bank.',
   },
 ];
 
 const WILL_NOT = [
-  'It does not promise visas. Nobody can.',
-  'It does not write a student’s statement. It must be the student’s own words, and universities reject statements that are not.',
-  'It does not decide whether a document is real. It shows what differs; your staff decide.',
-  'It does not take money from students. They pay your bank; you issue the receipt.',
+  { lead: 'It does not promise visas.', rest: 'Nobody can.' },
+  {
+    lead: 'It does not write a student’s statement.',
+    rest: 'It must be the student’s own words, and universities reject statements that are not.',
+  },
+  {
+    lead: 'It does not decide whether a document is real.',
+    rest: 'It shows what differs; your staff decide.',
+  },
+  {
+    lead: 'It does not take money from students.',
+    rest: 'They pay your bank; you issue the receipt.',
+  },
 ];
 
 const DATA_POINTS = [
@@ -89,6 +124,33 @@ const DATA_POINTS = [
   'Documents are private files, opened through links that expire within minutes, and every view is logged.',
   'Our staff cannot open your files without your approval, and you see it in your log.',
   'You can export or delete everything.',
+];
+
+const TOOLS = [
+  {
+    href: '/tools/compliance-self-check',
+    art: SelfCheckArt,
+    audience: 'for owners',
+    title: '2083 compliance self-check',
+    text: '20 questions. A list of gaps, each with its rule.',
+    action: 'Start the check',
+  },
+  {
+    href: '/tools/australia-funds-calculator',
+    art: CalculatorArt,
+    audience: 'for students and counsellors',
+    title: 'Australia funds calculator',
+    text: 'Course fee, living costs and travel, in AUD and NPR.',
+    action: 'Open the calculator',
+  },
+  {
+    href: '/tools/commission-leak-estimator',
+    art: TapeArt,
+    audience: 'for owners',
+    title: 'Commission at stake',
+    text: 'Your own numbers, and where money goes unclaimed.',
+    action: 'Work it out',
+  },
 ];
 
 const QUESTIONS = [
@@ -127,105 +189,120 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="hero ruled">
-        <div className="wrap hero-grid">
+      <section className="hero">
+        <div className="wrap">
           <div className="hero-copy">
-            <p className="eyebrow reveal">The office system for study-abroad consultancies</p>
+            <Link href="/customers" className="hero-tag reveal">
+              Founding partners wanted in Kathmandu
+            </Link>
             <h1 className="display reveal reveal-2">
-              <span>Every file checked.</span>
+              <span>
+                Every file <Underlined>checked.</Underlined>
+              </span>
               <span>Every rule met.</span>
               <span>Every commission claimed.</span>
             </h1>
             <p className="lede reveal reveal-3">
-              It reads your students’ documents, keeps your licence paperwork ready and shows what
-              each university owes you.
+              The office system for study-abroad consultancies. It reads your students’ documents,
+              keeps your licence paperwork ready and shows what each university owes you.
             </p>
-            <div className="actions reveal reveal-4">
+            <div className="hero-cta reveal reveal-4">
               <ButtonLink href="/demo" arrow>
                 Book a demo in Kathmandu
               </ButtonLink>
-              <ButtonLink href="/tools/compliance-self-check" variant="secondary">
-                Check your office against the 2083 rules
-              </ButtonLink>
+              <p className="hero-aside hand">
+                <HandArrow turn="right" />
+                30 minutes, at your office or online
+              </p>
             </div>
-            <p className="fine reveal reveal-4">
-              Built in Kathmandu. Works with the WhatsApp your team already uses. {BUILD_STATUS}
-            </p>
+            <div className="hero-more reveal reveal-4">
+              <Link href="/tools/compliance-self-check" className="card-link">
+                Check your office against the 2083 rules
+              </Link>
+            </div>
           </div>
-          <ReviewSlip />
+          <DeskScene />
         </div>
       </section>
 
       <section className="section" aria-labelledby="why-now">
         <div className="wrap">
-          <div className="section-head">
+          <div className="section-head rise">
             <Eyebrow>Why now</Eyebrow>
             <h2 id="why-now" className="heading">
-              2026 changed what an office has to prove.
+              2026 changed what an office has to <Circled>prove.</Circled>
             </h2>
           </div>
-          <div className="cards cards-3">
-            <article className="card">
-              <p className="card-ref">The deposit</p>
-              <h3 className="subheading">
-                {formatNprSpoken(depositMoney.amount_minor)} for each office
-              </h3>
+          <div className="pinboard rise">
+            <article className="index-card">
+              <p className="index-label">the deposit</p>
+              <p className="index-figure">{formatNprSpoken(depositMoney.amount_minor)}</p>
               <p className="muted small">
-                Held for the main office and for each branch, and rules that can forfeit it.
+                For each office. Held for the main office and for each branch, and rules that can
+                forfeit it.
               </p>
-              <ConfidenceChip confidence={deposit.confidence} />
+              <div className="index-foot">
+                <ConfidenceChip confidence={deposit.confidence} />
+              </div>
             </article>
-            <article className="card">
-              <p className="card-ref">The refusals</p>
-              <h3 className="subheading">Nepal is at Australia’s highest evidence level</h3>
+            <article className="index-card">
+              <p className="index-label">the refusals</p>
+              <p className="index-figure">Evidence Level 3</p>
               <p className="muted small">
-                Evidence Level 3 since 8 January 2026. Universities are watching every agent’s
-                files.
+                Nepal is at Australia’s highest evidence level, since 8 January 2026. Universities
+                are watching every agent’s files.
               </p>
-              <ConfidenceChip confidence="M" />
-              <details>
-                <summary className="fine">Sources</summary>
-                <div className="small">
-                  <SourceList sources={packSources('au', ['A8', 'A9'])} />
-                </div>
-              </details>
+              <div className="index-foot">
+                <ConfidenceChip confidence="M" />
+                <details>
+                  <summary className="fine">Sources</summary>
+                  <div className="small">
+                    <SourceList sources={packSources('au', ['A8', 'A9'])} />
+                  </div>
+                </details>
+              </div>
             </article>
-            <article className="card">
-              <p className="card-ref">The reports</p>
-              <h3 className="subheading">Agreements, receipts and quarterly figures, on request</h3>
-              <p className="muted small">{reports.rule_en}</p>
-              <ConfidenceChip confidence={reports.confidence} />
+            <article className="index-card">
+              <p className="index-label">the reports</p>
+              <p className="index-figure">On request</p>
+              <p className="muted small">
+                Agreements, receipts and quarterly figures. {reports.rule_en}
+              </p>
+              <div className="index-foot">
+                <ConfidenceChip confidence={reports.confidence} />
+              </div>
             </article>
           </div>
-          <p className="fine section-foot">
-            Sources and checked-on dates ({formatDate(deposit.retrieved_on)}) are on{' '}
-            <Link href="/compliance/nepal-2083">the 2083 regulations page</Link>.
-          </p>
         </div>
       </section>
 
       <section className="section" aria-labelledby="what-it-does">
         <div className="wrap">
-          <div className="section-head">
+          <div className="section-head rise">
             <Eyebrow>What it does</Eyebrow>
             <h2 id="what-it-does" className="heading">
               Three jobs your office does by hand today.
             </h2>
           </div>
-          <div className="pillars">
-            {PILLARS.map((pillar) => (
-              <article key={pillar.number} className="pillar">
-                <p className="pillar-number" aria-hidden="true">
-                  {pillar.number}
-                </p>
-                <div className="stack">
-                  <h3 className="heading">{pillar.title}</h3>
+          <div className="chapters">
+            {PILLARS.map((pillar, index) => (
+              <article key={pillar.title} className="chapter">
+                <div className="chapter-copy rise">
+                  <p className="chapter-kicker">
+                    <span className="chapter-number">{index + 1}</span>
+                    {pillar.title}
+                    {pillar.planned ? <Chip>Planned for a later release</Chip> : null}
+                  </p>
+                  <h3 className="heading">{pillar.headline}</h3>
                   <p className="muted">{pillar.text}</p>
+                  <Ticks items={pillar.points} />
                   <Link href={pillar.href} className="card-link">
-                    How {pillar.title.toLowerCase()} works
+                    {pillar.linkLabel}
                   </Link>
                 </div>
-                <Ticks items={pillar.points} />
+                <div className="chapter-art rise">
+                  <pillar.art />
+                </div>
               </article>
             ))}
           </div>
@@ -234,156 +311,197 @@ export default function HomePage() {
 
       <section className="section" aria-labelledby="journey">
         <div className="wrap">
-          <div className="section-head">
+          <div className="section-head rise">
             <Eyebrow>How a student moves through it</Eyebrow>
             <h2 id="journey" className="heading">
               From the first message to the last commission payment.
             </h2>
           </div>
-          <ol className="steps">
-            {STEPS.map((step) => (
-              <li key={step.title}>
-                <h3 className="subheading">{step.title}</h3>
-                <p className="small muted">{step.text}</p>
-              </li>
-            ))}
-          </ol>
+          <div className="journey rise">
+            <svg
+              className="journey-path"
+              viewBox="0 0 1000 120"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M-20 62C30 62 50 76 100 76s130-30 200-30 130 30 200 30 130-30 200-30 130 30 200 30c44 0 62-20 84-40" />
+            </svg>
+            <span className="journey-plane" aria-hidden="true">
+              <PaperPlane />
+            </span>
+            <ol className="journey-stops">
+              {STEPS.map((step, index) => (
+                <li key={step.title} className="journey-stop">
+                  <span className="journey-mark" aria-hidden="true">
+                    <JourneySketch name={step.sketch} />
+                  </span>
+                  <div className="journey-text">
+                    <span className="journey-number" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <h3 className="subheading">{step.title}</h3>
+                    <p className="small muted">{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
 
       <section className="section" aria-labelledby="team">
         <div className="wrap">
-          <div className="section-head">
+          <div className="section-head rise">
             <Eyebrow>For your team</Eyebrow>
             <h2 id="team" className="heading">
               Each person sees their part.
             </h2>
           </div>
-          <div className="cards cards-team">
-            {TEAM.map((member) => (
-              <article key={member.role} className="card">
-                <p className="card-ref">{member.role}</p>
-                <p>{member.text}</p>
-              </article>
-            ))}
+          <div className="rise">
+            <RoleTabs />
           </div>
         </div>
       </section>
 
-      <section className="section" aria-labelledby="limits">
-        <div className="wrap split">
-          <div className="stack">
-            <Eyebrow>What it will not do</Eyebrow>
-            <h2 id="limits" className="heading">
-              You have heard the opposite from other vendors.
-            </h2>
-            <p className="muted">A careful owner should know the limits before the features.</p>
-          </div>
-          <Ticks items={WILL_NOT} negative />
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="data">
-        <div className="wrap split">
-          <div className="stack">
-            <Eyebrow>Your students’ data</Eyebrow>
-            <h2 id="data" className="heading">
-              Passports and bank statements deserve more than a shared drive.
-            </h2>
+      <section className="section" aria-label="Limits and data">
+        <div className="wrap pair">
+          <article className="page-sheet page-sheet-pad rise" aria-labelledby="limits">
+            <div className="stack">
+              <Eyebrow>What it will not do</Eyebrow>
+              <h2 id="limits" className="heading">
+                You have heard the opposite from other vendors.
+              </h2>
+              <p className="muted">A careful owner should know the limits before the features.</p>
+            </div>
+            <ul className="strikes">
+              {WILL_NOT.map((item) => (
+                <li key={item.lead}>
+                  <HandCross />
+                  <span>
+                    <strong>{item.lead}</strong> {item.rest}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </article>
+          <article className="page-sheet page-sheet-plain rise" aria-labelledby="data">
+            <div className="stack">
+              <Eyebrow>Your students’ data</Eyebrow>
+              <h2 id="data" className="heading">
+                Passports and bank statements deserve more than a shared drive.
+              </h2>
+            </div>
+            <Ticks items={DATA_POINTS} />
             <Link href="/security" className="card-link">
               Security and data handling
             </Link>
-          </div>
-          <Ticks items={DATA_POINTS} />
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="partners">
-        <div className="wrap split">
-          <div className="stack">
-            <Eyebrow>Founding partners</Eyebrow>
-            <h2 id="partners" className="heading">
-              We are looking for a small group of consultancies in Kathmandu.
-            </h2>
-            <p className="muted">
-              Help shape the first release. Half price for a year, and a weekly session with the
-              people building it.
-            </p>
-          </div>
-          <div className="stack">
-            <p className="muted">
-              We will publish case studies only with a customer’s permission and measured results.
-              Until then, there are none here.
-            </p>
-            <div className="actions">
-              <ButtonLink href="/customers" variant="secondary">
-                About founding partners
-              </ButtonLink>
+            <div className="log-slip" aria-hidden="true">
+              <p className="log-slip-title">Access log</p>
+              <ul>
+                <li>
+                  <span className="mono">14:02</span>
+                  <span>Passport opened by the documentation officer</span>
+                </li>
+                <li>
+                  <span className="mono">14:02</span>
+                  <span>Link created</span>
+                </li>
+                <li>
+                  <span className="mono">14:06</span>
+                  <span>Link expired</span>
+                </li>
+              </ul>
             </div>
-          </div>
+          </article>
         </div>
       </section>
 
       <section className="section" aria-labelledby="tools">
         <div className="wrap">
-          <SectionHead
-            eyebrow="Free tools"
-            title="Useful on their own. No account needed."
-            lede="They run in your browser and send nothing to us."
-          />
-          <div className="cards cards-3">
-            <Link href="/tools/compliance-self-check" className="card">
-              <p className="card-ref">For owners</p>
-              <h3 className="subheading">2083 compliance self-check</h3>
-              <p className="small muted">20 questions. A list of gaps, each with its rule.</p>
-              <CardLink>Start the check</CardLink>
-            </Link>
-            <Link href="/tools/australia-funds-calculator" className="card">
-              <p className="card-ref">For students and counsellors</p>
-              <h3 className="subheading">Australia funds calculator</h3>
-              <p className="small muted">Course fee, living costs and travel, in AUD and NPR.</p>
-              <CardLink>Open the calculator</CardLink>
-            </Link>
-            <Link href="/tools/commission-leak-estimator" className="card">
-              <p className="card-ref">For owners</p>
-              <h3 className="subheading">Commission at stake</h3>
-              <p className="small muted">Your own numbers, and where money goes unclaimed.</p>
-              <CardLink>Work it out</CardLink>
-            </Link>
+          <div className="section-head rise">
+            <Eyebrow>Free tools</Eyebrow>
+            <h2 id="tools" className="heading">
+              Useful on their own. No account needed.
+            </h2>
+            <p className="lede">They run in your browser and send nothing to us.</p>
+          </div>
+          <div className="cards cards-3 rise">
+            {TOOLS.map((tool) => (
+              <Link key={tool.href} href={tool.href} className="card tool-card">
+                <tool.art />
+                <p className="tool-audience">{tool.audience}</p>
+                <h3 className="subheading">{tool.title}</h3>
+                <p className="small muted">{tool.text}</p>
+                <CardLink>{tool.action}</CardLink>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="section" aria-labelledby="price">
-        <div className="wrap split">
-          <div className="stack">
-            <Eyebrow>Pricing</Eyebrow>
-            <h2 id="price" className="heading">
-              From {office ? formatMoney(office.nprMonthlyMinor, 'NPR') : ''} per office per month.
-            </h2>
-            <p className="muted">
-              Billed in rupees with a VAT invoice. A 30-day paid pilot, refunded if it does not
-              help.
-            </p>
-            <p className="fine">{PRICING_STATUS.label}: not yet tested with customers.</p>
-          </div>
-          <div className="actions">
-            <ButtonLink href="/pricing" variant="secondary" arrow>
-              See pricing
-            </ButtonLink>
-          </div>
+      <section className="section" aria-label="Founding partners and pricing">
+        <div className="wrap pair pair-offer">
+          <article className="invite rise" aria-labelledby="partners">
+            <div className="invite-card">
+              <Eyebrow>Founding partners</Eyebrow>
+              <h2 id="partners" className="heading">
+                We are looking for a small group of consultancies in Kathmandu.
+              </h2>
+              <p className="muted">
+                Help shape the first release. Half price for a year, and a weekly session with the
+                people building it.
+              </p>
+              <p className="fine">
+                {BUILD_STATUS} We will publish case studies only with a customer’s permission and
+                measured results. Until then, there are none here.
+              </p>
+              <div className="actions">
+                <ButtonLink href="/customers" variant="secondary" arrow>
+                  About founding partners
+                </ButtonLink>
+              </div>
+            </div>
+          </article>
+          <article className="price rise" aria-labelledby="price">
+            <div className="price-tag">
+              <span className="price-hole" aria-hidden="true" />
+              <Eyebrow>Pricing</Eyebrow>
+              <h2 id="price" className="price-line">
+                <span className="price-from">from</span>
+                <strong>{office ? formatMoney(office.nprMonthlyMinor, 'NPR') : ''}</strong>
+                <span className="muted">per office per month, to start</span>
+              </h2>
+              <p className="muted">
+                Billed in rupees with a VAT invoice. A 30-day paid pilot, refunded if it does not
+                help.
+              </p>
+              <p className="fine">{PRICING_STATUS.label}: not yet tested with customers.</p>
+              <div className="actions">
+                <ButtonLink href="/pricing" variant="secondary" arrow>
+                  See pricing
+                </ButtonLink>
+              </div>
+            </div>
+            <svg className="price-string" viewBox="0 0 120 120" aria-hidden="true">
+              <path d="M104 60C86 38 62 46 44 28 30 14 12 14 5 30" />
+              <path d="M104 60C82 60 62 86 38 82 20 79 8 66 3 48" />
+            </svg>
+          </article>
         </div>
       </section>
 
       <section className="section" aria-labelledby="questions">
         <div className="wrap split">
-          <div className="stack">
+          <div className="stack rise">
             <Eyebrow>Questions</Eyebrow>
             <h2 id="questions" className="heading">
               What owners ask first.
             </h2>
+            <p className="sticky-note">
+              Something else? <Link href="/demo">Ask us at a demo</Link>.
+            </p>
           </div>
-          <div className="faq">
+          <div className="faq rise">
             {QUESTIONS.map((item) => (
               <details key={item.q}>
                 <summary>{item.q}</summary>
@@ -396,18 +514,18 @@ export default function HomePage() {
 
       <section className="section">
         <div className="wrap">
-          <div className="callout">
-            <h2 className="title">Bring one student file. See what it finds.</h2>
-            <p className="lede">
-              Book a 30-minute demo at your office in Kathmandu, or online. Until the product is
-              ready, we walk through a synthetic file.
-            </p>
-            <div className="actions">
-              <ButtonLink href="/demo" arrow>
-                Book a demo
-              </ButtonLink>
-            </div>
-          </div>
+          <DeskMat
+            hand="before you decide"
+            title="Bring one student file. See what it finds."
+            lede="Book a 30-minute demo at your office in Kathmandu, or online."
+          >
+            <ButtonLink href="/demo" arrow>
+              Book a demo
+            </ButtonLink>
+            <ButtonLink href="/product" variant="secondary">
+              See the product
+            </ButtonLink>
+          </DeskMat>
         </div>
       </section>
     </>

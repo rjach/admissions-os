@@ -2,6 +2,7 @@ import { PROVIDER_GATES, type ProviderGate } from '@aos/shared';
 import { ApiError } from './api-client';
 import { refusedGates } from './document-errors';
 import { refusedForNoc } from './visa-errors';
+import { restrictionMessage } from './restricted-errors';
 
 /*
   Reads refusals in the providers and applications area. Screens switch on
@@ -46,6 +47,9 @@ export function isGateRefusal(error: unknown): boolean {
  * @param fallback - The whole sentence when nothing more specific applies
  */
 export function applicationFailureMessage(error: unknown, fallback: string): string {
+  // A suspension or a read-only support session is said in its own words, before anything else.
+  const restriction = restrictionMessage(error);
+  if (restriction) return restriction;
   if (!(error instanceof ApiError)) return fallback;
   if (error.code === 'forbidden') return 'Your role cannot do this.';
   if (error.code === 'not_found') return 'This is no longer available. Refresh the page.';

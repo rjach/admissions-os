@@ -189,4 +189,5 @@ export const ORGANISATION = {
   legalName: 'Synthetic Consultancy Private Limited',
   licenceNumber: 'SYNTHETIC-LICENCE-000',
   vatNumber: 'SYNTHETIC-PAN-000',
+  paymentInstructions: null,
 };

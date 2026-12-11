@@ -19,7 +19,7 @@ import {
 import type { Actor } from '../../platform/context';
 import type { TenantTransaction } from '../../platform/db/database';
 import { openField, sealField, type FieldKey } from '../../platform/field-encryption';
-import { AppError } from '../../platform/errors';
+import { AppError, notFound } from '../../platform/errors';
 import {
   COUNSELLOR_ROLES,
   DOCUMENTATION_OFFICER_ROLES,
@@ -131,17 +131,25 @@ export function literalPattern(text: string): string {
   return text.replace(PATTERN_CHARACTERS, String.raw`\$&`);
 }
 
-function searchWhere(text: string): StudentWhere {
+/**
+ * The conditions a name, email or phone search matches on, for any record
+ * with `fullName`, `email` and `phoneKey` (students and leads). Combine with OR.
+ *
+ * @param text - What the person typed
+ * @returns One condition per field the text can match
+ */
+export function contactSearchConditions(text: string) {
   const digits = text.replace(NON_DIGITS, '');
-  const literal = literalPattern(text);
-  return {
-    OR: [
-      { fullName: { contains: literal, mode: 'insensitive' } },
-      // Emails are stored lower-cased (EmailSchema).
-      { email: { contains: literalPattern(text.toLowerCase()) } },
-      ...(digits.length >= MIN_PHONE_SEARCH_DIGITS ? [{ phoneKey: { contains: digits } }] : []),
-    ],
-  };
+  return [
+    { fullName: { contains: literalPattern(text), mode: 'insensitive' as const } },
+    // Emails are stored lower-cased (EmailSchema).
+    { email: { contains: literalPattern(text.toLowerCase()) } },
+    ...(digits.length >= MIN_PHONE_SEARCH_DIGITS ? [{ phoneKey: { contains: digits } }] : []),
+  ];
+}
+
+function searchWhere(text: string): StudentWhere {
+  return { OR: contactSearchConditions(text) };
 }
 
 interface StudentPage {
@@ -498,4 +506,32 @@ export async function revealStudentField(
           field: request.field,
         });
   return { studentId: student.id, field: request.field, value };
+}
+
+/**
+ * Opens the student's date of birth for a rule that needs it on the server
+ * (the under-18 consent check). The value never leaves the calling service:
+ * it is not returned to a client and not logged. The change it guards is
+ * audited by its route.
+ *
+ * @param student - A student already loaded through the tenant client and within scope
+ * @returns The AD date `YYYY-MM-DD`, or null when not recorded
+ * @throws AppError not_found when the student record has gone
+ */
+export async function readDateOfBirthForCheck(
+  db: TenantTransaction,
+  fieldKey: FieldKey,
+  student: { orgId: string; studentId: string },
+): Promise<string | null> {
+  const row = await db.student.findUnique({
+    where: { id: student.studentId },
+    select: { dateOfBirthSealed: true },
+  });
+  if (!row) throw notFound('Student', { studentId: student.studentId });
+  if (!row.dateOfBirthSealed) return null;
+  return openField(fieldKey, row.dateOfBirthSealed, {
+    orgId: student.orgId,
+    model: STUDENT_MODEL,
+    field: 'dateOfBirth',
+  });
 }

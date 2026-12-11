@@ -13,6 +13,7 @@ import {
   OTHER_MEMBER,
   RECORD,
   type Fake,
+  supportInOrg,
 } from '../../test/route-contract';
 import { SYNTHETIC } from '../../test/synthetic';
 import { studentRoutes } from './students.routes';
@@ -304,10 +305,28 @@ describe('POST /students/:studentId/stage', () => {
       body: { stage },
     });
 
-  /** A student with a signed agreement, so the onboarding gate is passed. */
+  const consentRecord = (withdrawnAt: Date | null) => ({
+    id: OTHER_MEMBER,
+    noticeVersion: '2026-12-08.draft-2',
+    servicePurposeAccepted: true,
+    crossBorderAccepted: true,
+    aiReadingAccepted: false,
+    givenBy: 'student',
+    channel: 'portal',
+    acceptedAt: NOW,
+    withdrawnAt,
+  });
+
+  /** A student with current consent. */
+  const withConsent = (fake: Fake): Fake => {
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(consentRecord(null));
+    return fake;
+  };
+
+  /** A student with current consent and a signed agreement, so the onboarding gates are passed. */
   const withSignedAgreement = (fake: Fake): Fake => {
     fake.tenant.serviceAgreement?.count?.mockResolvedValue(1);
-    return fake;
+    return withConsent(fake);
   };
 
   it('moves along the table, records the change and audits', async () => {
@@ -343,8 +362,34 @@ describe('POST /students/:studentId/stage', () => {
     expect(fake.tenant.student?.updateMany).toHaveBeenCalled();
   });
 
-  it('keeps a student in onboarding until an agreement is signed', async () => {
+  it('keeps a student in onboarding until consent is given and an agreement is signed', async () => {
     const fake = withStudent(fakeWithMember());
+    const response = await move(fake, 'counsellor', 'documents');
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'conflict',
+        issues: [
+          { path: 'gate', message: 'current_consent' },
+          { path: 'gate', message: 'signed_agreement' },
+        ],
+      },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a student in onboarding when their consent was withdrawn', async () => {
+    const fake = withStudent(fakeWithMember());
+    fake.tenant.serviceAgreement?.count?.mockResolvedValue(1);
+    fake.tenant.consentRecord?.findFirst?.mockResolvedValue(consentRecord(NOW));
+    const response = await move(fake, 'counsellor', 'documents');
+    expect(response.json()).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'gate', message: 'current_consent' }] },
+    });
+    expect(fake.tenant.student?.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a student in onboarding until an agreement is signed', async () => {
+    const fake = withConsent(withStudent(fakeWithMember()));
     const response = await move(fake, 'counsellor', 'documents');
     expect(response.json()).toMatchObject({
       error: { code: 'conflict', issues: [{ path: 'gate', message: 'signed_agreement' }] },
@@ -540,5 +585,57 @@ describe('GET /students/:studentId/timeline', () => {
     const body = response.json<{ items: { kind: string }[]; nextCursor: string | null }>();
     expect(body.items.map((item) => item.kind)).toEqual(['stage_change', 'note']);
     expect(body.nextCursor).toBe('000000000000000000000002');
+  });
+});
+
+describe('/students/search in a support session', () => {
+  it('runs, audited as support with the search event, without a membership', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/students/search',
+      body: { text: SYNTHETIC.studentName },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read', 'student.search']);
+    expect(fake.tenant.membership?.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(fake.tenant.auditEvent?.create?.mock.calls)).not.toContain(
+      SYNTHETIC.studentName,
+    );
+  });
+});
+
+describe('a support session on student routes', () => {
+  it('reads a student with the owner’s scope, audited as support', async () => {
+    const fake = withStudent(fakeWithMember());
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'GET',
+      url: `/students/${RECORD}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.read']);
+  });
+
+  it('refuses a reveal of a sensitive field with support_read_only', async () => {
+    const fake = withStudent(fakeWithMember());
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: `/students/${RECORD}/reveal/passport-number`,
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    // The refusal is audited; no reveal is.
+    expect(auditActionsOf(fake.tenant)).toEqual(['support.refused']);
+  });
+
+  it('refuses a change with support_read_only', async () => {
+    const fake = fakeWithMember();
+    const response = await call(routes, fake, supportInOrg(), {
+      method: 'POST',
+      url: '/students',
+      body: { fullName: SYNTHETIC.studentName },
+    });
+    expect(response.json()).toMatchObject({ error: { code: 'support_read_only' } });
+    expect(fake.tenant.student?.create).not.toHaveBeenCalled();
   });
 });

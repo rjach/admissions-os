@@ -6,6 +6,7 @@ import { SYNTHETIC } from '../../test/synthetic';
 import {
   buildSessionApp,
   createTestOrganisation,
+  recordCurrentConsent,
   recordSignedAgreement,
   syntheticPhone,
   type SessionApp,
@@ -85,6 +86,7 @@ async function readyStudent(
     branchId: org.branchId,
     ...extra,
   });
+  await recordCurrentConsent(db, org, studentId);
   await recordSignedAgreement(db, org, studentId);
   await recordFileApproval(org, studentId);
   await ok('POST', `/students/${studentId}/stage`, { stage: 'documents' });

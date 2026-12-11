@@ -7,12 +7,21 @@ import type { Database } from '../platform/db/database';
 import type { AiGatewayDeps } from '../modules/ai';
 import { complianceJobs, complianceRecurringJobs } from '../modules/compliance';
 import { documentJobs } from '../modules/documents';
+import { messagingJobs, type WhatsAppSetup } from '../modules/messaging';
 import { deriveFieldKey } from '../platform/field-encryption';
+import { organisationDataJobs } from '../modules/organisation-data';
 import { createJobRegistry, createJobRunner, DEFAULT_JOB_RUNNER_OPTIONS } from '../platform/jobs';
 import { createLogger } from '../platform/logger';
 import type { Scanner } from '../platform/storage/clamav';
-import { buildAuthApp, FROM_WEB_APP, TestClock, uniqueSuffix } from './auth-harness';
+import {
+  buildAuthApp,
+  documentTestDependencies,
+  FROM_WEB_APP,
+  TestClock,
+  uniqueSuffix,
+} from './auth-harness';
 import { createFakeStorage, fakeScanner, type FakeStorage } from './fake-storage';
+import { sessionOf } from './session-actor';
 
 /**
  * Organisations with members, on the real database, and the real app with a
@@ -127,6 +136,8 @@ export async function buildSessionApp(
     ai?: AiGatewayDeps;
     /** Whether the runner starts recurring jobs (the daily compliance run). Off: other tests count jobs. */
     recurring?: boolean;
+    /** WhatsApp routes and jobs. Default: off. */
+    whatsApp?: WhatsAppSetup;
   } = {},
 ): Promise<SessionApp> {
   const clock = new TestClock();
@@ -138,10 +149,11 @@ export async function buildSessionApp(
   const jobFaults: unknown[] = [];
   const app = await buildAuthApp(db, clock, {
     storage: storage.storage,
-    resolveSession: () => Promise.resolve(current),
+    resolveSession: () => Promise.resolve(sessionOf(current)),
     logger,
     encryptionKey,
     ...(options.ai ? { ai: options.ai } : {}),
+    ...(options.whatsApp ? { whatsApp: options.whatsApp } : {}),
   });
   const jobs = createJobRegistry([
     ...documentJobs({
@@ -152,6 +164,16 @@ export async function buildSessionApp(
       ...(options.ai ? { ai: options.ai } : {}),
     }),
     ...complianceJobs({ storage: storage.storage, scan: (source) => scanner(source), logger }),
+    ...organisationDataJobs({
+      storage: storage.storage,
+      fieldKey: deriveFieldKey(encryptionKey),
+    }),
+    ...messagingJobs({
+      setup: options.whatsApp ?? { mode: 'off' },
+      fieldKey: deriveFieldKey(encryptionKey),
+      packs: (await documentTestDependencies(logger)).packs,
+      ...(options.ai ? { ai: options.ai } : {}),
+    }),
   ]);
   const runJobs = (...orgIds: string[]) =>
     createJobRunner(
@@ -223,6 +245,35 @@ export async function recordSignedAgreement(
         generatedAt: now,
         signedAt: now,
         signatureMethod: 'signed_copy_upload',
+      },
+      select: { id: true },
+    }),
+  );
+}
+
+/**
+ * Records a current consent directly, for tests about what the onboarding
+ * gate unlocks. The real paths (the portal, and paper consent recorded by
+ * staff) are proved in modules/portal/portal.int.test.ts.
+ */
+export async function recordCurrentConsent(
+  db: Database,
+  org: TestOrganisation,
+  studentId: string,
+): Promise<void> {
+  await runWithContext({ requestId: 'harness', actor: org.owner.actor }, () =>
+    db.tenant.consentRecord.create({
+      data: {
+        orgId: org.orgId,
+        studentId,
+        noticeVersion: 'synthetic-notice',
+        servicePurposeAccepted: true,
+        crossBorderAccepted: true,
+        aiReadingAccepted: false,
+        givenBy: 'student',
+        channel: 'paper',
+        recordedByMemberId: org.owner.memberId,
+        acceptedAt: new Date(),
       },
       select: { id: true },
     }),

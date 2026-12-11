@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { DeskMat } from '@/components/desk-mat';
 import { FigureFact } from '@/components/pack-facts';
+import { SharedFoldersArt } from '@/components/page-art';
 import { ButtonLink, Eyebrow, Notice, PageHead, Ticks } from '@/components/ui';
 import { PLANS } from '@/content/pricing';
 import { formatMoney } from '@/lib/format';
@@ -17,6 +19,7 @@ export default function ForNetworksPage() {
         eyebrow="For sub-agent networks"
         title="Clean files from every sub-agent, and the records providers now ask for."
         lede="Your sub-agents’ files arrive complete, consistent and with an audit trail, and you can report on every one of them."
+        art={<SharedFoldersArt />}
       >
         <div className="actions">
           <ButtonLink href="/demo" arrow>
@@ -103,27 +106,28 @@ export default function ForNetworksPage() {
 
       <section className="section">
         <div className="wrap">
-          <div className="callout">
-            <h2 className="title">
-              {network
+          <DeskMat
+            title={
+              network
                 ? `Network plan: ${formatMoney(network.usdMonthlyMinor, 'USD')} per branch per month`
-                : 'Network plan'}
-            </h2>
-            <p className="lede">
-              {network?.usdNote
-                ? `${network.usdNote.charAt(0).toUpperCase()}${network.usdNote.slice(1)}. `
-                : ''}
-              Draft prices, not yet tested with customers.
-            </p>
-            <div className="actions">
-              <ButtonLink href="/demo" arrow>
-                Book a demo
-              </ButtonLink>
-              <ButtonLink href="/pricing" variant="secondary">
-                All plans
-              </ButtonLink>
-            </div>
-          </div>
+                : 'Network plan'
+            }
+            lede={
+              <>
+                {network?.usdNote
+                  ? `${network.usdNote.charAt(0).toUpperCase()}${network.usdNote.slice(1)}. `
+                  : ''}
+                Draft prices, not yet tested with customers.
+              </>
+            }
+          >
+            <ButtonLink href="/demo" arrow>
+              Book a demo
+            </ButtonLink>
+            <ButtonLink href="/pricing" variant="secondary">
+              All plans
+            </ButtonLink>
+          </DeskMat>
         </div>
       </section>
     </>

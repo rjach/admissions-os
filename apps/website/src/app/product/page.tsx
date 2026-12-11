@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FolderArt } from '@/components/home/sketches';
 import { ButtonLink, CardLink, Chip, Notice, PageHead } from '@/components/ui';
 import { PRODUCT_MODULES, RELEASE_LABEL } from '@/content/products';
 import { BUILD_STATUS } from '@/content/site';
@@ -13,6 +14,7 @@ export default function ProductPage() {
         eyebrow="Product"
         title="One system for the work your office does by hand."
         lede="Each module removes a task: a document chased, a field retyped, a report compiled, a claim calculated."
+        art={<FolderArt className="head-art head-art-folder" />}
       />
       <section className="section">
         <div className="wrap stack-lg">

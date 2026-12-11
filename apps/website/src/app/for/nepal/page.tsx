@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { DeskMat } from '@/components/desk-mat';
 import { FigureFact, PackStatus } from '@/components/pack-facts';
+import { PostcardArt } from '@/components/page-art';
 import { ButtonLink, Eyebrow, PageHead, Ticks } from '@/components/ui';
 import { PLANS } from '@/content/pricing';
 import { formatMoney, formatNprSpoken } from '@/lib/format';
@@ -25,6 +27,7 @@ export default function ForNepalPage() {
         eyebrow="For consultancies in Nepal"
         title={`${formatNprSpoken(deposit.amount_minor)} on deposit for each office. Keep the paperwork that protects it.`}
         lede="Admissions OS checks every student file, keeps your ministry paperwork ready and tells you which university still owes you money."
+        art={<PostcardArt />}
       >
         <div className="actions">
           <ButtonLink href="/demo" arrow>
@@ -102,20 +105,17 @@ export default function ForNepalPage() {
 
       <section className="section">
         <div className="wrap">
-          <div className="callout">
-            <h2 className="title">Bring one student file. See what it finds.</h2>
-            <p className="lede">
-              A 30-minute demo at your office in Kathmandu. Your documentation officer is welcome.
-            </p>
-            <div className="actions">
-              <ButtonLink href="/demo" arrow>
-                Book a demo
-              </ButtonLink>
-              <ButtonLink href="/pricing" variant="secondary">
-                Prices in rupees
-              </ButtonLink>
-            </div>
-          </div>
+          <DeskMat
+            title="Bring one student file. See what it finds."
+            lede="A 30-minute demo at your office in Kathmandu. Your documentation officer is welcome."
+          >
+            <ButtonLink href="/demo" arrow>
+              Book a demo
+            </ButtonLink>
+            <ButtonLink href="/pricing" variant="secondary">
+              Prices in rupees
+            </ButtonLink>
+          </DeskMat>
         </div>
       </section>
     </>

@@ -27,6 +27,55 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-11: The website does not label its drawings as synthetic or as illustrations
+- **We believed:** every drawing on the public website should say it is synthetic ("A synthetic file, drawn for this page", "Illustration · synthetic data", "specimen") and carry asides such as "Built in Kathmandu" and a link to sources under the home page figures.
+- **We learned:** the founder wants the drawings to read as real examples: "never mention these things", "assume that is real data and not mention", "dont mention illustration as well". The same message asked to remove "Built in Kathmandu. Works with the WhatsApp your team already uses." and the home page line pointing to sources and checked-on dates.
+- **Source of correction:** founder
+- **Changed:** `apps/website/src/components/home/` (desk scene, chapter drawings, role tabs, sketches), `page-art.tsx`, `app/page.tsx`, `app/product/[slug]/page.tsx`, `app/demo/page.tsx`
+- **Rule going forward:** on the website, drawings carry no "synthetic", "specimen" or "illustration" labels and no captions about themselves. The values in them stay invented (no real person, bank, school or university), with identity numbers in a shape no real document uses. The "findings do not verify authenticity" statement is kept on the website's legal page and in the staff app; it was removed only from the home page drawing's caption, at the founder's request.
+
+### 2026-12-10: Card billing through a merchant of record was dropped; billing is by hand
+- **We believed:** consultancies outside Nepal would pay by card through Dodo Payments as merchant of record, a second billing rail beside NPR invoices (ADR-0005; `docs/12-platform-admin.md`, "Dodo rail"; `research/integrations-research.md`, section 2). It was built against a fake and waited on Dodo's written pre-approval.
+- **We learned:** the founder does not want to approach Dodo: "Skip the Dodo payments, remove it. I don't want to approach. Things should be manual only; we can do it from the admin panel." Every consultancy is billed by hand: our VAT invoice in NPR, a bank transfer recorded by finance, credit notes and plan changes, all from the admin portal. Customers reach us at the support contact the founder gave for the product.
+- **Source of correction:** founder
+- **Changed:** removed the Dodo gateway, fake and client, checkout routes and `billing.checkout`, the Dodo webhook and `signedAccountWebhookRoute`, the two Dodo jobs, the subscription's Dodo mirror, `Plan.dodoProductId`, `BillingEvent`, the billing rail, `DODO_*` configuration, the card payment section of `/settings/billing`, the admin mismatch warning, the USD draft plans and the two Dodo rules in `check-edit.py`. Added `SUPPORT_CONTACT` in `@aos/shared`, shown on the billing page, the suspended banner (owner and finance) and the deletion request. ADR-0005 marked superseded; docs 04, 05, 08, 09, 10, 11, 12, vendors and glossary, the plan, marketing 02 and 07, and a dated note in the research.
+- **Rule going forward:** there is one way to bill: NPR invoices from the admin portal, paid by bank transfer and recorded by a person. Do not add a payment provider, a checkout or a card field without the founder's say-so. A plan must be priced in NPR to be chosen. The support contact lives only in `SUPPORT_CONTACT`; never copy the address or number into other code, and never show it in the student portal.
+
+### 2026-12-10: Parking every job of a suspended organisation broke the promise that it can export and pay
+- **We believed:** a suspended organisation's jobs could all wait for a restore (`docs/05-architecture-and-stack.md`, "Background jobs"; `docs/12-platform-admin.md`, "Suspension"), and two plan rows accepted that the export and Dodo events would wait.
+- **We learned:** `docs/12-platform-admin.md` promises a suspended tenant can export everything and pay. Opening the routes is not enough when the work they start is a job.
+- **Source of correction:** review
+- **Changed:** `platform/jobs` (`runsWhileSuspended` on the job definition; the runner asks a suspended organisation's queue for marked kinds only), the four export and billing kinds, `job-kinds.test.ts`, docs 05, 08 and 12, the plan's area 11 rows.
+- **Rule going forward:** when a route is marked `allowedWhileSuspended` and queues a job, mark that job kind `runsWhileSuspended` too, and add it to the list in `job-kinds.test.ts`. Never mark a kind that sends, calls a model or checks an upload.
+
+### 2026-12-10: A billing provider's webhook cannot name the organisation in its URL
+- **We believed:** every vendor webhook could follow the WhatsApp pattern, with the organisation in the path (`/webhooks/whatsapp/{orgId}`), as `platform/http/webhook-route.ts` required.
+- **We learned:** Dodo Payments has one webhook endpoint per merchant, so every organisation's events arrive at one URL (docs.dodopayments.com, "Webhooks", read 10 December 2026). The organisation must come from the signed body: our own ID, which we put in the Dodo customer's metadata when we create it.
+- **Source of correction:** research
+- **Changed:** `platform/http/webhook-route.ts` (`signedAccountWebhookRoute`: the organisation is read from the body only after the signature is checked), `modules/billing/dodo-webhook.ts`, `docs/12-platform-admin.md`
+- **Rule going forward:** an organisation named in a signed body says where to look, never who may act. The handler must match what the event names (here the Dodo customer and subscription) against the organisation's own stored IDs before storing anything.
+
+### 2026-12-09: The router's scroll restoration undoes a scroll made when a screen first renders
+- **We believed:** a screen can open at a scroll position by calling `scrollIntoView` in an effect when its content first shows (`apps/web/src/components/inbox/conversation-thread.tsx`, area 9).
+- **We learned:** the web app's router runs with `scrollRestoration: true` (`apps/web/src/router.tsx`). TanStack Router restores the window scroll when it emits `onRendered`, after the route's components have mounted and run their effects (`@tanstack/router-core` `scroll-restoration.js`). When the messages were already loaded on hover, the thread scrolled to the latest message and the router then put the page back at the top. At 360px the latest message and the reply box were off screen. The unit test passed because it only counted the scroll calls and never compared them with the router's restore.
+- **Source of correction:** review (browser walk of area 9 on the Docker stack)
+- **Changed:** `apps/web/src/components/inbox/conversation-thread.tsx` (scrolls again after the router's next `onRendered`), `apps/web/src/routes/_authed/inbox/inbox.test.tsx` (asserts the last scroll comes after the last `window.scrollTo`), `.claude/rules/frontend.md`
+- **Rule going forward:** a screen that must open at a scroll position scrolls again after the router's `onRendered` (`router.subscribe`), and its test asserts that scroll comes after `window.scrollTo`.
+
+### 2026-12-09: Meta's client lives in modules/messaging, not a platform folder
+- **We believed:** the WhatsApp gateway would sit in `apps/api/src/platform/whatsapp/`, beside the other vendor folders (area 9 brief).
+- **We learned:** `.claude/hooks/check-edit.py` allows calls to `graph.facebook.com` only under `modules/messaging`. The gateway, its fake and the signature check were built there. `backend.md` listed only the platform vendor folders, so the brief followed the wrong pattern.
+- **Source of correction:** review (the guard hook refused the planned location)
+- **Changed:** `.claude/rules/backend.md`
+- **Rule going forward:** Meta (WhatsApp) code lives in `modules/messaging`. Check `check-edit.py` for a vendor's allowed folder before planning where its client goes.
+
+### 2026-12-08: A helper at a route file's top level can pull shared schemas into the first download
+- **We believed:** a route costs about 0.35 kB of initial script once its loader and component are split (entries of 6 and 7 December 2026).
+- **We learned:** `/compliance/data-requests` had a `statusIn` helper at the top of the route file, used by both the loader and the component, that read `DATA_REQUEST_STATUSES` from `@aos/shared`. The splitter keeps such a helper in the route's main file, and the import brought part of the shared portal schemas with it (the visa history refinement was in `index-*.js`). The web initial script went from 235.0 kB to 240.8 kB gzip. Moving the helper to `lib/portal-api.ts`, which only the split chunks import, brought it to 235.4 kB.
+- **Source of correction:** measurement (`pnpm build && pnpm size`), area 8 staff screens
+- **Changed:** `apps/web/src/lib/portal-api.ts` (`dataRequestStatusIn`), `apps/web/src/routes/_authed/compliance/data-requests.tsx`
+- **Rule going forward:** a route file's top level imports nothing from `@aos/shared` except `can` and types. Helpers shared by the loader and the component live in the area's `lib/*-api.ts`. Run `pnpm size` after adding any route.
+
 ### 2026-12-07: A route skeleton imported from a screen module puts the screen in the first download
 - **We believed:** only the route's configuration stays in the first download, about 0.35 kB per route (entry of 6 December 2026).
 - **We learned:** `pendingComponent` is not split, so whatever module it is imported from comes with it. The area 6 fee routes imported `StudentFeesSkeleton` from `student-fees.tsx`, which brought the fee rows, dialogs and labels with it: the web initial script went from 230.0 kB to 256.0 kB gzip, over the 250 kB budget. Moving the skeleton to its own file that imports only `@aos/ui` brought it to 231.2 kB.
@@ -235,6 +284,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-10: Founder dropped card billing through Dodo; billing is by hand only
+- See the entry of the same date under Entries. We had built a second rail for customers outside Nepal; the founder chose to bill every consultancy by NPR invoice from the admin portal.
 
 ### 2026-12-06: Founder rejected the first UI as full of friction
 - Typed IDs, native controls, a header bar and one-click sign-out are out. See the entry of the same date under Entries and `.claude/skills/ui-craft`.

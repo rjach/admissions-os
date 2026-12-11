@@ -134,6 +134,8 @@ function checklistRoutes(dependencies: DocumentDependencies): RegisteredRoute[] 
       method: 'POST',
       url: '/students/:studentId/checklist/reveal-facts',
       action: 'checklist.reveal_facts',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: StudentParamsSchema },
       output: RevealedChecklistFactsSchema,
       audit: { action: 'checklist.reveal_facts', resource: studentResource },
@@ -257,6 +259,8 @@ function uploadRoutes(dependencies: DocumentDependencies): RegisteredRoute[] {
       method: 'POST',
       url: '/students/:studentId/documents/:documentId/download-link',
       action: 'document.download',
+      // Open while suspended: a read sent as a POST.
+      allowedWhileSuspended: true,
       input: { params: StudentDocumentParamsSchema },
       output: DownloadLinkSchema,
       audit: { action: 'document.download', resource: documentResource },

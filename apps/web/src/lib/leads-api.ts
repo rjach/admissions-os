@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PAGE_SIZE,
   LeadBoardSchema,
   LeadListItemSchema,
   LeadSchema,
@@ -26,6 +27,8 @@ export const leadKeys = {
   all: () => ['leads'] as const,
   lists: () => [...leadKeys.all(), 'list'] as const,
   list: (filters: LeadFilters) => [...leadKeys.lists(), filters] as const,
+  search: (filters: LeadFilters, text: string) =>
+    [...leadKeys.lists(), 'search', filters, text] as const,
   boards: () => [...leadKeys.all(), 'board'] as const,
   board: (filters: Pick<LeadFilters, 'branchId' | 'ownerMemberId'>) =>
     [...leadKeys.boards(), filters] as const,
@@ -38,6 +41,29 @@ export function leadListQueryOptions(filters: LeadFilters) {
     queryKey: leadKeys.list(filters),
     queryFn: ({ pageParam, signal }) =>
       apiRequest(withQuery('/leads', { ...filters, cursor: pageParam }), LeadPageSchema, {
+        signal,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+/**
+ * Leads whose name, phone or email matches. The text travels in a request
+ * body, never the address (personal-data.md); the API audits each search.
+ */
+export function leadSearchQueryOptions(filters: LeadFilters, text: string) {
+  return infiniteQueryOptions({
+    queryKey: leadKeys.search(filters, text),
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest('/leads/search', LeadPageSchema, {
+        method: 'POST',
+        body: {
+          ...filters,
+          text,
+          limit: DEFAULT_PAGE_SIZE,
+          ...(pageParam ? { cursor: pageParam } : {}),
+        },
         signal,
       }),
     initialPageParam: null as string | null,

@@ -5,8 +5,10 @@ export { studentRoutes, type StudentDependencies } from './students.routes';
 export {
   assertIdCursor,
   asDestination,
+  contactSearchConditions,
   createStudent,
   literalPattern,
+  readDateOfBirthForCheck,
   STUDENT_LIST_FIELDS,
   toStudentListItem,
 } from './students.service';

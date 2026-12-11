@@ -12,7 +12,7 @@ import { ErrorState, NoRecordsState, NoResultsState } from '@/components/states'
 import { exportAuditEvents } from '@/lib/compliance-actions';
 import { auditEventsQueryOptions } from '@/lib/compliance-api';
 import { complianceFailureMessage } from '@/lib/compliance-errors';
-import { auditActionLabel, auditRecordTypeLabel } from '@/lib/compliance-labels';
+import { auditActionLabel, auditRecordTypeLabel, supportRouteOf } from '@/lib/compliance-labels';
 import { formatDateTime } from '@/lib/format';
 import { pickValidSearch } from '@/lib/search-params';
 
@@ -168,12 +168,37 @@ function AuditList({ filter, onClear }: { filter: AuditFilter; onClear: () => vo
 /** Who acted, in words: a colleague, Admissions OS support, or the system on someone's behalf. */
 function actorText(event: AuditEvent): string {
   if (event.actorKind === 'platform_support') return 'Admissions OS support';
+  if (event.actorKind === 'student') return 'Student portal';
   if (event.actorKind === 'system') {
     return event.onBehalfOf
       ? `Admissions OS (automatic), for ${event.onBehalfOf.name}`
       : 'Admissions OS (automatic)';
   }
   return event.actor?.name ?? 'A former colleague';
+}
+
+/**
+ * What the event was about: the record type and its ID, or for a page support
+ * opened or was refused, the route pattern and the record IDs in its path.
+ */
+function AuditRecord({ event }: { event: AuditEvent }) {
+  const supportRoute = event.resourceType === 'route' ? supportRouteOf(event.resourceId) : null;
+  if (!supportRoute) {
+    return (
+      <span className="text-muted-foreground truncate text-xs">
+        <span>{`${auditRecordTypeLabel(event.resourceType)} `}</span>
+        <span className="font-mono">{event.resourceId}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="text-muted-foreground grid gap-0.5 text-xs">
+      <span className="truncate font-mono">{supportRoute.route}</span>
+      {supportRoute.recordIds.length > 0 ? (
+        <span className="font-mono break-all">{`Records: ${supportRoute.recordIds.join(', ')}`}</span>
+      ) : null}
+    </span>
+  );
 }
 
 function AuditRow({ event }: { event: AuditEvent }) {
@@ -184,10 +209,7 @@ function AuditRow({ event }: { event: AuditEvent }) {
       </span>
       <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
         <span className="text-[13px] font-medium">{auditActionLabel(event.action)}</span>
-        <span className="text-muted-foreground truncate text-xs">
-          <span>{`${auditRecordTypeLabel(event.resourceType)} `}</span>
-          <span className="font-mono">{event.resourceId}</span>
-        </span>
+        <AuditRecord event={event} />
       </div>
       <span className="text-[13px] sm:w-56 sm:text-right">{actorText(event)}</span>
     </RecordRow>

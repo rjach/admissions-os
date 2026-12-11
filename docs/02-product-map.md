@@ -97,9 +97,9 @@ Route names are proposals. `R1`, `R2`, `R3` mark the release each page belongs t
 | `/settings/team` | Invite, roles, deactivate, reassign students | R1 |
 | `/settings/roles` | Role permissions | R1 fixed roles, R2 custom |
 | `/settings/whatsapp` | Connect number through Embedded Signup; templates | R1 |
-| `/settings/security` | Two-factor enforcement, session length, allowed domains, export and deletion requests | R1 |
+| `/settings/security` | Two-factor enforcement (always on, shown, not a setting), session length, allowed domains, export and deletion requests | R1 |
 | `/settings/billing` | Plan, seats, invoices | R1 |
-| `/settings/data` | Export everything; retention settings | R1 |
+| `/settings/data` | Export everything; retention settings (read only in R1: the schedule from `04-data-model.md`) | R1 |
 
 ### Roles
 

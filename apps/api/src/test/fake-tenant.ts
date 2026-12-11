@@ -6,6 +6,7 @@ type FakeModel = Record<string, Mock>;
 /**
  * A stand-in tenant client where every model and every operation exists and
  * resolves to null (counts to 0, lists to []) until a test says otherwise.
+ * The one exception: an organisation looked up by ID is found, and active.
  * Transactions run inline on the same fakes. For route tests of modules that
  * touch many models.
  */
@@ -52,6 +53,8 @@ export function flexibleFakeDatabase() {
   transaction.mockImplementation((work: (client: unknown) => Promise<unknown>) => work(tenant));
 
   const directory = { user: model('User'), organisation: model('Organisation') };
+  // The portal pipeline reads the organisation's status before a change: active unless a test says otherwise.
+  directory.organisation.findUnique?.mockResolvedValue({ status: 'active' });
   const db = {
     tenant,
     global: directory,

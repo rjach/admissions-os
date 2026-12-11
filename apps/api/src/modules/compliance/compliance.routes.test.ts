@@ -746,3 +746,22 @@ describe('reports and exports', () => {
     expect(response.json()).toMatchObject({ rowCount: 10_000, truncated: true });
   });
 });
+
+describe('complaint handling while the organisation is suspended', () => {
+  // The founder kept it blocked on 10 December 2026 (.rstack/plans/release-1.md, area 11).
+  it.each([
+    ['/grievances', validGrievance],
+    [`/grievances/${RECORD}/steps`, { note: 'Synthetic note' }],
+    [`/grievances/${RECORD}/resolve`, { outcome: 'Synthetic outcome' }],
+  ] as const)('refuses POST %s', async (url, body) => {
+    const fake = fakeWithMember();
+    const response = await call(
+      routes,
+      fake,
+      { ...actorAs('owner'), kind: 'member', organisationStatus: 'suspended' },
+      { method: 'POST', url, body },
+    );
+    expect(response.json()).toMatchObject({ error: { code: 'organisation_suspended' } });
+    expect(auditActionsOf(fake.tenant)).toEqual([]);
+  });
+});

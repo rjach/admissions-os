@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDay, formatMoney, formatTime, label } from './format';
+import {
+  formatBasisPoints,
+  formatDate,
+  formatDay,
+  formatMoney,
+  formatTime,
+  label,
+  minorToAmountText,
+  parseAmountToMinor,
+} from './format';
 
 describe('formatMoney', () => {
   it('shows rupees with lakh grouping from paisa', () => {
@@ -42,5 +51,41 @@ describe('formatDay', () => {
 describe('formatTime', () => {
   it('shows UTC hours and minutes and says so', () => {
     expect(formatTime('2026-12-06T14:05:00.000Z')).toBe('14:05 UTC');
+  });
+});
+
+describe('parseAmountToMinor', () => {
+  it.each([
+    ['12000', 1_200_000],
+    ['12,000.5', 1_200_050],
+    ['0.29', 29],
+    ['0', 0],
+    [' 1 500.05 ', 150_005],
+  ])('reads %s as %i paisa', (text, minor) => {
+    expect(parseAmountToMinor(text)).toBe(minor);
+  });
+
+  it.each(['', 'abc', '1.234', '-5', '1e3', '12.'])('refuses %s', (text) => {
+    expect(parseAmountToMinor(text)).toBeNull();
+  });
+});
+
+describe('minorToAmountText', () => {
+  it.each([
+    [1_200_000, '12000'],
+    [1_200_050, '12000.50'],
+    [5, '0.05'],
+  ])('writes %i paisa as %s', (minor, text) => {
+    expect(minorToAmountText(minor)).toBe(text);
+  });
+});
+
+describe('formatBasisPoints', () => {
+  it.each([
+    [1300, '13%'],
+    [1250, '12.5%'],
+    [5, '0.05%'],
+  ])('writes %i basis points as %s', (basisPoints, text) => {
+    expect(formatBasisPoints(basisPoints)).toBe(text);
   });
 });

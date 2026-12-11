@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { findForbiddenWording } from './wording-filter';
+import { findForbiddenWording, listForbiddenWordingCategories } from './wording-filter';
 
 describe('findForbiddenWording', () => {
   it.each([
-    ['We guarantee your visa', 'guarantee'],
-    ['Admission is guaranteed', 'guarantee'],
-    ['assured admission for every student', 'guarantee'],
-    ['100% visa success', 'guarantee'],
+    ['We guarantee your visa', 'promised_outcome'],
+    ['Admission is guaranteed', 'promised_outcome'],
+    ['assured admission for every student', 'promised_outcome'],
+    ['100% visa success', 'promised_outcome'],
     ['Your approval chances are high', 'outcome_prediction'],
     ['The success rate for this profile is good', 'outcome_prediction'],
     ['Her chances of approval improve with more funds', 'outcome_prediction'],
@@ -36,11 +36,11 @@ describe('findForbiddenWording', () => {
   });
 
   it.each([
-    ['a zero-width space inside a word', 'We gua\u200Brantee the outcome', 'guarantee'],
+    ['a zero-width space inside a word', 'We gua\u200Brantee the outcome', 'promised_outcome'],
     ['a zero-width joiner inside a word', 'This looks fa\u200Dke', 'accusation'],
     ['a soft hyphen inside a word', 'The passport is for\u00ADged', 'accusation'],
     ['a byte-order mark inside a word', 'fra\uFEFFud detected', 'accusation'],
-    ['full-width letters', 'ｇｕａｒａｎｔｅｅｄ admission', 'guarantee'],
+    ['full-width letters', 'ｇｕａｒａｎｔｅｅｄ admission', 'promised_outcome'],
     [
       'a percentage and an outcome on two lines',
       'Estimate: 80%\nlikely to be granted',
@@ -80,12 +80,35 @@ describe('findForbiddenWording', () => {
   });
 
   it.each([
+    ['Get a free laptop when you enrol with us', 'inducement'],
+    ['Enrol this month and receive a free gift', 'inducement'],
+    ['Cashback of Rs 10,000 for every student', 'inducement'],
+    ['cash-back on your service fee', 'inducement'],
+    ['A gift voucher on enrolment', 'inducement'],
+    ['Special discount on admission through our office', 'inducement'],
+    ['Free air ticket for students who sign up', 'inducement'],
+    ['The course can lead to permanent residence', 'migration_promise'],
+    ['Apply for permanent residency later', 'migration_promise'],
+    ['You can get PR after the course', 'migration_promise'],
+    ['The PR visa route is open to graduates', 'migration_promise'],
+    ['a visa pathway to PR', 'migration_promise'],
+    ['You can stay in Australia after you graduate', 'migration_promise'],
+    ['remain in Australia after the course', 'migration_promise'],
+  ])('blocks the inducement or migration phrase "%s" as %s', (text, category) => {
+    expect(findForbiddenWording(text)?.category).toBe(category);
+  });
+
+  it.each([
     'A bank guarantee from the sponsor is attached.',
     'I guarantee to bear all expenses of my son during his studies.',
     'The offer includes a 50% scholarship on tuition.',
     'A 20% discount applies to the first semester.',
     'Refund of 100% of the tuition fee if the visa is refused.',
     'If the visa is refused, 90% of the deposit is returned.',
+    'The PR department of the university sent the brochure.',
+    'Tuition is free for the first week of the bridging class.',
+    'Your counsellor will explain where you can stay in Australia during your studies.',
+    'The offer letter arrived after you enrolled.',
   ])('does not block the ordinary sentence "%s"', (text) => {
     expect(findForbiddenWording(text)).toBeUndefined();
   });
@@ -118,10 +141,29 @@ describe('findForbiddenWording', () => {
   });
 
   it('checks object keys as well as values', () => {
-    expect(findForbiddenWording({ guaranteed: true })).toEqual({ category: 'guarantee', path: '' });
+    expect(findForbiddenWording({ guaranteed: true })).toEqual({
+      category: 'promised_outcome',
+      path: '',
+    });
   });
 
   it('ignores numbers, booleans and null', () => {
     expect(findForbiddenWording({ score: 100, ok: true, reason: null })).toBeUndefined();
+  });
+});
+
+describe('listForbiddenWordingCategories', () => {
+  it('lists each kind of banned wording once', () => {
+    expect(
+      listForbiddenWordingCategories(
+        'Guaranteed admission, a free laptop on enrolment, and a pathway to PR. Guaranteed.',
+      ),
+    ).toEqual(['promised_outcome', 'migration_promise', 'inducement']);
+  });
+
+  it('lists nothing for clean text', () => {
+    expect(listForbiddenWordingCategories('Hello {{1}}, your counsellor will call you.')).toEqual(
+      [],
+    );
   });
 });

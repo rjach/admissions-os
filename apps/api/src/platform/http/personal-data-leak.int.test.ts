@@ -9,16 +9,34 @@ import {
   enrolFromPending,
   tenantBody,
 } from '../../test/admin-harness';
+import { createCapturingCodeSender } from '../../test/fake-code-sender';
 import {
   buildAuthApp,
+  FROM_PORTAL,
   get,
+  PORTAL_ORIGIN,
   post,
   SYNTHETIC_PASSWORD,
   TestClock,
   tokenFromInviteUrl,
 } from '../../test/auth-harness';
 import { captureLogs, type CapturedLogger } from '../../test/log-capture';
+import { sessionOf } from '../../test/session-actor';
 import { findSyntheticData, SYNTHETIC } from '../../test/synthetic';
+import {
+  fakeWhatsAppSetup,
+  SYNTHETIC_APP_SECRET,
+  syntheticDelivery,
+  syntheticWaId,
+} from '../../test/synthetic-whatsapp';
+import {
+  buildSessionApp,
+  createTestOrganisation,
+  type SessionApp,
+  type TestOrganisation,
+} from '../../test/tenant-harness';
+import { fakeNumberForCode, signLikeMeta } from '../../modules/messaging';
+import { PORTAL_COOKIE_NAME } from '../portal-auth/portal-session';
 import type { Actor } from '../context';
 import { createDatabase, type Database } from '../db/database';
 import { createErrorReporter, type ScrubbedError } from '../error-report';
@@ -104,7 +122,7 @@ beforeAll(async () => {
     env: { WEB_ORIGIN, COOKIE_SECRET: 'x'.repeat(32), NODE_ENV: 'test' },
     logger: logs.logger,
     db,
-    resolveSession: () => Promise.resolve(actor),
+    resolveSession: () => Promise.resolve(sessionOf(actor)),
     routes: [healthRoute, echoRoute, ...failingRoutes],
     reportError: createErrorReporter([
       (fault) => {
@@ -207,7 +225,7 @@ describe('sign-in details never reach the logs', () => {
     authLogs = captureLogs('trace');
     authApp = await buildAuthApp(db, new TestClock(), {
       logger: authLogs.logger,
-      resolveSession: () => Promise.resolve(owner),
+      resolveSession: () => Promise.resolve(sessionOf(owner)),
     });
   });
 
@@ -322,5 +340,186 @@ describe('admin sign-in and create tenant never log personal data', () => {
     expect(findSyntheticData(logged)).toBeUndefined();
     expect(logged).not.toContain(staff.email);
     expect(logged).not.toContain(SYNTHETIC_PASSWORD);
+  });
+});
+
+describe('portal invite, sign-in and consent never log personal data', () => {
+  let portalApp: FastifyInstance;
+  let portalLogs: CapturedLogger;
+  let org: TestOrganisation;
+  const codes = createCapturingCodeSender();
+
+  beforeAll(async () => {
+    org = await createTestOrganisation(db, 'leak-portal');
+    portalLogs = captureLogs('trace');
+    portalApp = await buildAuthApp(db, new TestClock(), {
+      logger: portalLogs.logger,
+      resolveSession: () => Promise.resolve(sessionOf(org.owner.actor)),
+      portal: { origin: PORTAL_ORIGIN, secureCookies: false, sendCode: codes.sender },
+    });
+  });
+
+  afterAll(async () => {
+    await portalApp.close();
+  });
+
+  const portalPost = (url: string, payload: Record<string, unknown>, cookie?: string) =>
+    portalApp.inject({
+      method: 'POST',
+      url: `/api${url}`,
+      headers: cookie ? { ...FROM_PORTAL, cookie } : FROM_PORTAL,
+      payload,
+    });
+
+  it('through invite, codes right and wrong, sign-in and consent', async () => {
+    const created = await post(portalApp, '/students', {
+      fullName: SYNTHETIC.studentName,
+      phone: '+977 9800000000',
+      email: SYNTHETIC.email,
+      branchId: org.branchId,
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const studentId = created.json<{ studentId: string }>().studentId;
+    portalLogs.lines.length = 0;
+
+    const invited = await post(portalApp, `/students/${studentId}/portal-invite`, undefined);
+    const { inviteUrl, accountId } = invited.json<{ inviteUrl: string; accountId: string }>();
+    const token = tokenFromInviteUrl(inviteUrl);
+    const started = await portalPost('/portal/auth/invite/start', { token });
+    const code = codes.lastCodeFor(accountId);
+    const wrongCode = code === '000000' ? '111111' : '000000';
+    const wrong = await portalPost('/portal/auth/invite/verify', { token, code: wrongCode });
+    const verified = await portalPost('/portal/auth/invite/verify', { token, code });
+    const portalCookie = verified.cookies.find((cookie) => cookie.name === PORTAL_COOKIE_NAME);
+    const cookie = `${PORTAL_COOKIE_NAME}=${portalCookie?.value ?? ''}`;
+    const signInStart = await portalPost('/portal/auth/sign-in/start', {
+      organisationId: org.orgId,
+      email: SYNTHETIC.email,
+    });
+    const signInWrong = await portalPost('/portal/auth/sign-in/verify', {
+      organisationId: org.orgId,
+      email: SYNTHETIC.email,
+      code: wrongCode,
+    });
+    const consent = await portalPost(
+      '/portal/consent',
+      {
+        noticeVersion: 'not-current',
+        servicePurposeAccepted: true,
+        crossBorderAccepted: true,
+        aiReadingAccepted: false,
+        givenBy: 'guardian',
+        guardianName: SYNTHETIC.studentName,
+      },
+      cookie,
+    );
+
+    expect([started.statusCode, wrong.statusCode, verified.statusCode]).toEqual([200, 401, 200]);
+    expect([signInStart.statusCode, signInWrong.statusCode, consent.statusCode]).toEqual([
+      200, 401, 409,
+    ]);
+    for (const response of [started, wrong, verified, signInStart, signInWrong, consent]) {
+      expect(findSyntheticData(response.body)).toBeUndefined();
+      expect(response.body).not.toContain(code);
+    }
+    const logged = portalLogs.lines.join('\n');
+    expect(portalLogs.lines.length).toBeGreaterThan(0);
+    expect(findSyntheticData(logged)).toBeUndefined();
+    expect(logged).not.toContain(token.split('.').at(-1) ?? token);
+  });
+});
+
+describe('WhatsApp webhooks and the inbound job never log personal data', () => {
+  let whatsAppLogs: CapturedLogger;
+  let session: SessionApp;
+  let org: TestOrganisation;
+  let phoneNumberId: string;
+  const waId = syntheticWaId();
+
+  beforeAll(async () => {
+    org = await createTestOrganisation(db, 'leak-whatsapp');
+    whatsAppLogs = captureLogs('trace');
+    session = await buildSessionApp(db, {
+      logger: whatsAppLogs.logger,
+      whatsApp: fakeWhatsAppSetup(),
+    });
+    session.signInAs(org.owner);
+    const started = await session.request('POST', '/settings/whatsapp/connect', {
+      branchId: org.branchId,
+    });
+    const dialog = new URL(started.json<{ dialogUrl: string }>().dialogUrl);
+    const code = dialog.searchParams.get('code') ?? '';
+    await session.request('POST', '/settings/whatsapp/connect/complete', {
+      code,
+      state: dialog.searchParams.get('state') ?? '',
+    });
+    await session.runJobs(org.orgId);
+    phoneNumberId = fakeNumberForCode(code).phoneNumberId;
+  });
+
+  afterAll(async () => {
+    await session.app.close();
+  });
+
+  const deliver = (body: unknown, secret = SYNTHETIC_APP_SECRET) => {
+    const raw = JSON.stringify(body);
+    return session.app.inject({
+      method: 'POST',
+      url: `/api/webhooks/whatsapp/${org.orgId}`,
+      payload: raw,
+      headers: {
+        'content-type': 'application/json',
+        'x-hub-signature-256': signLikeMeta(raw, secret),
+      },
+    });
+  };
+
+  it('through a signed delivery, a bad signature, a foreign number and the job', async () => {
+    whatsAppLogs.lines.length = 0;
+    const body = syntheticDelivery({
+      phoneNumberId,
+      waId,
+      profileName: SYNTHETIC.studentName,
+      messages: [{ id: `wamid.leak.${waId}`, type: 'text', text: `Passport ${passport}` }],
+    });
+    const responses = [
+      await deliver(body),
+      await deliver(body, 'synthetic-wrong-secret-0000'),
+      await deliver({
+        ...body,
+        entry: [
+          {
+            id: '1',
+            changes: [
+              {
+                field: 'messages',
+                value: {
+                  metadata: { phone_number_id: '199999999999999' },
+                  contacts: [{ wa_id: waId, profile: { name: SYNTHETIC.studentName } }],
+                  messages: [
+                    {
+                      id: 'wamid.foreign',
+                      from: waId,
+                      timestamp: '1',
+                      type: 'text',
+                      text: { body: passport },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    expect(responses.map((response) => response.statusCode)).toEqual([200, 401, 200]);
+    expect(await session.runJobs(org.orgId)).toBe(1);
+    expect(session.jobFaults).toEqual([]);
+
+    const logged = whatsAppLogs.lines.join('\n');
+    expect(whatsAppLogs.lines.length).toBeGreaterThan(0);
+    expect(findSyntheticData(logged)).toBeUndefined();
+    expect(logged).not.toContain(waId);
+    expect(logged).not.toContain(waId.slice(-10));
   });
 });
