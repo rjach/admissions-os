@@ -200,7 +200,8 @@ export function feeRoutes(dependencies: FeeDependencies): RegisteredRoute[] {
     tenantRoute({
       method: 'GET',
       url: '/fees/vat-terms',
-      action: 'invoice.issue',
+      // Counsellors work out a quote with it; they already see VAT on the invoices they read.
+      action: 'fee.read',
       output: VatTermsSchema,
       handler: ({ db }) => resolveVatTerms(db, packs),
     }),
