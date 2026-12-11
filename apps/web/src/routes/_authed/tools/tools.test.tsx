@@ -138,7 +138,7 @@ describe('tools', () => {
   it('shows no figure when there is none, and says the review date has passed', async () => {
     fakeApi(routes());
     renderApp('/tools/visa-charge');
-    expect(await screen.findAllByText(/We do not have a fee we can show/)).toHaveLength(4);
+    expect(await screen.findAllByText(/We do not have a fee we can show/)).toHaveLength(1);
     expect(screen.getByRole('note')).toHaveTextContent('Do not treat it as current');
   });
 
