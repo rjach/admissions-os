@@ -1,9 +1,9 @@
-import { chooseDatePreset, chooseOption, pickFromCombobox } from '@aos/ui/test';
+import { chooseDatePreset, chooseOption } from '@aos/ui/test';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
-import { FEE_STUDENT, SCHEDULE } from '@/test/synthetic-fees';
+import { SCHEDULE } from '@/test/synthetic-fees';
 
 const PACK = {
   name: 'Synthetic country',
@@ -192,7 +192,7 @@ describe('tools', () => {
     expect(screen.getByRole('status')).toHaveTextContent('AD: 2026-08-20');
   });
 
-  it('prepares a quote from a student, active fee and VAT before printing', async () => {
+  it('prepares a quote from an active fee and VAT before printing', async () => {
     fakeApi(
       routes({
         'GET /fee-schedule?status=active&limit=100': SCHEDULE,
@@ -203,16 +203,19 @@ describe('tools', () => {
           packVersion: '0.2.0',
           unavailableReason: null,
         }),
-        'POST /fees/students/search': ok({ items: [FEE_STUDENT] }),
       }),
     );
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     renderApp('/tools/quote');
-    const button = await screen.findByRole('button', { name: 'Print or save PDF' });
-    expect(button).toBeDisabled();
-    await pickFromCombobox(screen.getByLabelText('Student'), 'Synthetic Student', 'Synth');
+    expect(await screen.findByText('Nothing in the quote yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: /Synthetic counselling fee/ }));
-    expect(screen.getByText('NPR 28,250.00')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('article', { name: 'Quote' })).getByRole('list', {
+        name: 'Total for what is listed',
+      }),
+    ).toHaveTextContent('NPR 28,250.00');
+    const button = screen.getByRole('button', { name: 'Print' });
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(print).toHaveBeenCalledOnce();
