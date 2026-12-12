@@ -14,6 +14,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "seed:dev": "tsx --env-file-if-exists=.env scripts/seed-dev.ts",
     "admin:create-owner": "tsx --env-file-if-exists=.env scripts/admin-create-owner.ts",
+    "plans:load": "tsx --env-file-if-exists=.env scripts/load-plans.ts",
     "eval": "tsx --env-file-if-exists=.env src/modules/ai/evals/cli.ts",
     "test:clamav": "vitest run --config vitest.clamav.config.ts"
   },

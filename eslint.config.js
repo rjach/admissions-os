@@ -187,13 +187,14 @@ export default tseslint.config(
   },
   {
     // The entry points that read the environment: the server, the integration test set-up,
-    // the dev seed, the admin bootstrap, and the evaluation command line.
+    // the dev seed, the admin bootstrap, the plan loader, and the evaluation command line.
     files: [
       'apps/api/src/server.ts',
       'apps/api/src/test/integration-setup.ts',
       'apps/api/src/test/clamav-setup.ts',
       'apps/api/scripts/seed-dev.ts',
       'apps/api/scripts/admin-create-owner.ts',
+      'apps/api/scripts/load-plans.ts',
       'apps/api/src/modules/ai/evals/cli.ts',
     ],
     // Only the environment is allowed here; Math.random stays banned.
