@@ -1,14 +1,23 @@
-# Serves the student portal on its own origin (the my. subdomain in production)
-# and forwards only /api/portal/ to the API. Staff and admin routes are not
-# reachable from this origin, and the API accepts portal changes only from it.
+# Serves the admin app on its own origin and forwards only /api/admin to the
+# API. The staff API is not reachable from this origin, and the admin API is
+# not reachable from the staff origin (the API checks Origin on every change).
+
+# A template. Before nginx starts, the image's entrypoint fills in
+# ${API_UPSTREAM} (the API's host:port, set per deployment) and
+# ${NGINX_LOCAL_RESOLVERS} (this container's DNS servers). See the Dockerfile.
+
+# The API's name is looked up again while running, so a redeployed API with a
+# new address is found without restarting this server.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
 
 upstream api {
-  server api:4000;
+  zone api 64k;
+  server ${API_UPSTREAM} resolve;
   keepalive 16;
 }
 
 server {
-  listen 8080;
+  listen 8081;
   server_name _;
   root /usr/share/nginx/html;
   server_tokens off;
@@ -24,8 +33,8 @@ server {
     return 200 "ok";
   }
 
-  location /api/portal/ {
-    # Portal answers hold a student's personal data and must never be stored by a shared cache.
+  location /api/admin/ {
+    # Admin answers name tenants and staff and must never be stored by a shared cache.
     add_header Cache-Control "no-store" always;
     proxy_pass http://api;
     proxy_http_version 1.1;
@@ -36,19 +45,15 @@ server {
   }
 
   location /api/ {
-    add_header Cache-Control "no-store" always;
     return 404;
   }
 
-  # File names contain a hash of their content, so a file never changes and
-  # can be cached for a year. A new release has new file names.
   location /assets/ {
     include /etc/nginx/snippets/security-headers.conf;
     add_header Cache-Control "public, max-age=31536000, immutable" always;
     try_files $uri =404;
   }
 
-  # The page itself is always revalidated, so a release reaches students on their next visit.
   location / {
     include /etc/nginx/snippets/security-headers.conf;
     add_header Cache-Control "no-cache" always;

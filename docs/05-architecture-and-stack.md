@@ -33,7 +33,7 @@ Exact versions are in each `package.json`. Every package must be on the allowlis
 | Topic | Note |
 |---|---|
 | Sign-in | Needs staff two-factor and one-time codes for students. Until it exists, every tenant route answers "unauthenticated" |
-| Hosting | The web app is static files and can go on Vercel or any CDN. The API is a long-running container and cannot run as Vercel functions without changes. The founder handles infrastructure |
+| Hosting | The API, clamd and the staff, admin and portal apps run on Render in Singapore (`render.yaml`); the website stays on Vercel; the database is MongoDB Atlas in the same region. The API is a long-running container with in-process job workers, so it cannot run as Vercel functions. Each app's nginx forwards its own `/api` paths over Render's private network, so the API has no public address. Steps: `deployment.md`. The founder handles accounts, secrets and the production deploy |
 | Interface language | English and Nepali. No library chosen |
 | Portal and admin apps | The student portal and the admin portal will be separate web apps in `apps/`, sharing `packages/` |
 

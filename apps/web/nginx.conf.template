@@ -2,8 +2,17 @@
 # one origin. One origin means no CORS preflight requests and a SameSite=Strict
 # session cookie.
 
+# A template. Before nginx starts, the image's entrypoint fills in
+# ${API_UPSTREAM} (the API's host:port, set per deployment) and
+# ${NGINX_LOCAL_RESOLVERS} (this container's DNS servers). See the Dockerfile.
+
+# The API's name is looked up again while running, so a redeployed API with a
+# new address is found without restarting this server.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
 upstream api {
-  server api:4000;
+  zone api 64k;
+  server ${API_UPSTREAM} resolve;
   # Reuse connections to the API instead of opening one per request.
   keepalive 32;
 }

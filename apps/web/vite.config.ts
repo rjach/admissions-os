@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => ({
     proxy: {
       '/api': {
         target: API_DEV_ORIGIN,
-        // The admin API is served only on the admin origin, as in apps/web/nginx.conf. false answers 404.
+        // The admin API is served only on the admin origin, as in apps/web/nginx.conf.template. false answers 404.
         bypass: (request) => (request.url?.startsWith(ADMIN_API_PREFIX) ? false : undefined),
       },
     },
