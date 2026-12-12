@@ -40,7 +40,8 @@ export const InviteMemberBodySchema = z.strictObject({
 /** The invite link is returned once, to the person who created it. It is never stored. */
 export const InviteMemberResultSchema = z.object({
   memberId: z.string(),
-  inviteUrl: z.string(),
+  inviteUrl: z.optional(z.string()),
+  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
 });
 
 export const ChangeMemberRoleBodySchema = z.strictObject({ role: z.enum(ASSIGNABLE_ROLES) });

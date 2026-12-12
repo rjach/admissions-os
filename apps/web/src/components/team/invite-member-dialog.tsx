@@ -97,11 +97,16 @@ export function InviteMemberDialog({
             <DialogHeader>
               <DialogTitle>Send {name} their invite</DialogTitle>
               <DialogDescription>
-                Send it yourself, for example by email or WhatsApp. If it is lost, invite them
-                again: the old link then stops working.
+                {invite.data.inviteUrl
+                  ? 'Send the link yourself. Inviting them again replaces the old link.'
+                  : invite.data.emailStatus === 'accepted'
+                    ? 'The invitation email was accepted for delivery. If it does not arrive, invite them again.'
+                    : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
               </DialogDescription>
             </DialogHeader>
-            <CopyOnce label={`Invite link for ${email}`} value={invite.data.inviteUrl} />
+            {invite.data.inviteUrl ? (
+              <CopyOnce label={`Invite link for ${email}`} value={invite.data.inviteUrl} />
+            ) : null}
             <DialogFooter>
               <Button variant="secondary" onClick={() => handleOpenChange(false)}>
                 Done
@@ -113,7 +118,7 @@ export function InviteMemberDialog({
             <DialogHeader>
               <DialogTitle>Invite a member</DialogTitle>
               <DialogDescription>
-                You get a link to send them. They set their own password and two-factor.
+                They set their own password and two-factor from the invitation.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">

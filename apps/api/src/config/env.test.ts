@@ -277,6 +277,31 @@ describe('loadEnv', () => {
     );
   });
 
+  it('requires a sender configuration when Resend code delivery is selected', () => {
+    expect(() => loadEnv({ ...production, PORTAL_CODE_DELIVERY: 'resend' })).toThrow(
+      /RESEND_API_KEY/,
+    );
+    expect(() =>
+      loadEnv({ ...production, PORTAL_CODE_DELIVERY: 'resend', RESEND_API_KEY: 're_synthetic' }),
+    ).toThrow(/RESEND_FROM/);
+    expect(
+      loadEnv({
+        ...production,
+        PORTAL_CODE_DELIVERY: 'resend',
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+      }).PORTAL_CODE_DELIVERY,
+    ).toBe('resend');
+    expect(() =>
+      loadEnv({
+        ...validEnv,
+        PORTAL_CODE_DELIVERY: 'resend',
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+      }),
+    ).toThrow(/production only/);
+  });
+
   it('refuses a portal origin that is not a URL', () => {
     expect(() => loadEnv({ ...validEnv, PORTAL_ORIGIN: 'portal' })).toThrow(/PORTAL_ORIGIN/);
   });

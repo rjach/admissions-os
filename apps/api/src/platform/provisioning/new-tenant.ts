@@ -37,6 +37,11 @@ export type ProvisionNewTenant = (
   request: ProvisioningRequest,
 ) => Promise<{ inviteUrl: string }>;
 
+export type ReissueOwnerInvite = (
+  orgId: string,
+  request: ProvisioningRequest,
+) => Promise<{ organisationId: string; inviteUrl: string; email: string }>;
+
 interface ProvisioningDependencies {
   db: Pick<Database, 'tenant' | 'directory'>;
   inviteOwner: InviteOwner;
@@ -80,6 +85,41 @@ export function createNewTenantProvisioning(
           await recordSupportAuditIn(transaction, orgId, request.requestId, change);
         }
         return { inviteUrl: invite.inviteUrl };
+      }),
+    );
+}
+
+/** Reissues only the existing invited owner's link; a live owner cannot be replaced here. */
+export function createOwnerInviteReissue(
+  dependencies: ProvisioningDependencies,
+): ReissueOwnerInvite {
+  const { db, inviteOwner, webOrigin } = dependencies;
+  return (orgId, request) =>
+    runWithContext({ requestId: request.requestId, actor: supportActor(orgId) }, () =>
+      db.tenant.$transaction(async (transaction) => {
+        const owner = await transaction.membership.findFirst({
+          where: { role: 'owner', status: 'invited' },
+          select: { id: true, userId: true, displayName: true },
+        });
+        if (!owner) throw new AppError('conflict', 'No pending owner invitation can be reissued');
+        const user = await db.directory.user.findUnique({
+          where: { id: owner.userId },
+          select: { email: true },
+        });
+        if (!user) throw new AppError('conflict', 'Owner account is unavailable');
+        const invite = await inviteOwner(
+          transaction,
+          db.directory,
+          { orgId, userId: null },
+          { email: user.email, name: owner.displayName, role: 'owner', branchIds: [] },
+          { now: request.now, webOrigin },
+        );
+        await recordSupportAuditIn(transaction, orgId, request.requestId, {
+          action: 'member.invite',
+          resourceType: 'member',
+          resourceId: invite.memberId,
+        });
+        return { organisationId: orgId, inviteUrl: invite.inviteUrl, email: user.email };
       }),
     );
 }

@@ -100,6 +100,9 @@ export function CreateTenantScreen() {
     mutationFn: adminChanges.createTenant,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.tenantLists }),
   });
+  const reissue = useMutation({
+    mutationFn: (organisationId: string) => adminChanges.reissueOwnerInvite(organisationId),
+  });
 
   const set =
     <Key extends keyof Draft>(field: Key) =>
@@ -146,11 +149,33 @@ export function CreateTenantScreen() {
                 {draft.organisationName} is set up
               </h1>
               <p className="text-muted-foreground mt-1.5 text-sm">
-                Send the owner their invite. They set their own password and two-factor.
+                {create.data.inviteUrl
+                  ? 'Send the owner their invite. They set their own password and two-factor.'
+                  : (reissue.data?.emailStatus ?? create.data.emailStatus) === 'accepted'
+                    ? 'The owner invitation email was accepted for delivery.'
+                    : 'Email delivery could not be confirmed. Reissue the owner invitation below.'}
               </p>
             </div>
           </div>
-          <CopyOnce label={`Owner invite for ${draft.ownerEmail}`} value={create.data.inviteUrl} />
+          {create.data.inviteUrl ? (
+            <CopyOnce
+              label={`Owner invite for ${draft.ownerEmail}`}
+              value={create.data.inviteUrl}
+            />
+          ) : null}
+          {!create.data.inviteUrl &&
+          (reissue.data?.emailStatus ?? create.data.emailStatus) !== 'accepted' ? (
+            <div className="grid gap-2">
+              <Button
+                variant="secondary"
+                disabled={reissue.isPending}
+                onClick={() => reissue.mutate(create.data.organisationId)}
+              >
+                {reissue.isPending ? 'Reissuing…' : 'Reissue owner invitation'}
+              </Button>
+              {reissue.isError ? <FormError error={reissue.error} /> : null}
+            </div>
+          ) : null}
           <div>
             <Button variant="secondary" asChild>
               <Link

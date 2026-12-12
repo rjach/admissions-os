@@ -59,6 +59,12 @@ describe('scrubError', () => {
     expect(findSyntheticData(JSON.stringify(scrubError(forged)))).toBeUndefined();
   });
 
+  it('drops a stack path outside the code roots even if it contains private data', () => {
+    const forged = new Error('synthetic');
+    forged.stack = `Error: synthetic\n    at handler (/tmp/${passport}.js:1:1)`;
+    expect(scrubError(forged).frames).toEqual([]);
+  });
+
   it('scrubs the cause chain and stops after three causes', () => {
     let error: unknown = new Error(`deepest ${passport}`);
     for (let level = 0; level < 5; level += 1) {

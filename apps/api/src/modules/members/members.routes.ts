@@ -13,6 +13,9 @@ import {
   pageOf,
 } from '@aos/shared';
 import type { Clock } from '../../platform/auth/session';
+import type { EmailSender } from '../../platform/email/resend-email';
+import { staffInviteEmail } from '../../platform/email/resend-email';
+import { AppError } from '../../platform/errors';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 import {
   type RevokeMemberSessions,
@@ -29,6 +32,8 @@ export interface MemberDependencies {
   /** Invite links point at the web app. */
   webOrigin: string;
   revokeMemberSessions: RevokeMemberSessions;
+  emailSender?: EmailSender;
+  requireEmail?: boolean;
 }
 
 const memberResource = (result: { memberId: string }) => ({
@@ -43,7 +48,7 @@ const memberResource = (result: { memberId: string }) => ({
  * @returns The routes, for routes.ts
  */
 export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[] {
-  const { clock, webOrigin, revokeMemberSessions } = dependencies;
+  const { clock, webOrigin, revokeMemberSessions, emailSender, requireEmail } = dependencies;
 
   const listRoute = tenantRoute({
     method: 'GET',
@@ -61,14 +66,30 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     input: { body: InviteMemberBodySchema },
     output: InviteMemberResultSchema,
     audit: { action: 'member.invite', resource: memberResource },
-    handler: ({ db, directory, actor, body }) =>
-      inviteMember(
+    onCommitted: emailSender
+      ? async ({ body, result }) => {
+          const invite = result as {
+            inviteUrl?: string;
+            emailStatus?: 'accepted' | 'rejected' | 'unknown';
+          };
+          const url = invite.inviteUrl;
+          invite.inviteUrl = undefined;
+          invite.emailStatus = 'unknown';
+          if (url) invite.emailStatus = await emailSender.send(staffInviteEmail(body.email, url));
+        }
+      : undefined,
+    handler: ({ db, directory, actor, body }) => {
+      if (requireEmail && !emailSender) {
+        throw new AppError('unavailable', 'Invitation email is not configured');
+      }
+      return inviteMember(
         db,
         directory,
         { orgId: actor.orgId, userId: actor.userId },
         invitationFrom(body),
         { now: clock(), webOrigin },
-      ),
+      );
+    },
   });
 
   const changeRoleRoute = tenantRoute({

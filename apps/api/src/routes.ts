@@ -40,13 +40,17 @@ import type { AdminAccounts } from './platform/admin-auth/admin-accounts';
 import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/staff-auth';
 import { createSupportSessions, type SupportSessions } from './platform/auth/support-session';
 import { deriveFieldKey, type FieldKey } from './platform/field-encryption';
+import type { EmailSender } from './platform/email/resend-email';
 import { healthRoute, readyRoute } from './platform/http/health';
 import { createPortalRoutes } from './platform/http/portal-route';
 import { createPortalAuth } from './platform/portal-auth/portal-auth';
 import type { PortalCodeSender } from './platform/portal-auth/portal-code-sender';
 import { createPortalSessionResolver } from './platform/portal-auth/portal-session';
 import type { RegisteredRoute } from './platform/http/route';
-import { createNewTenantProvisioning } from './platform/provisioning/new-tenant';
+import {
+  createNewTenantProvisioning,
+  createOwnerInviteReissue,
+} from './platform/provisioning/new-tenant';
 import type { UploadCheckDependencies } from './platform/storage/check-upload';
 import type { DocumentStorage } from './platform/storage/storage';
 import type { PackLibrary } from '@aos/shared/packs';
@@ -75,6 +79,8 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   whatsApp?: WhatsAppSetup;
   /** Our billing (area 11). Absent: no seller details, so issuing is refused. */
   billing?: BillingSetup;
+  emailSender?: EmailSender;
+  requireEmail?: boolean;
 }
 
 export interface BillingSetup {
@@ -93,6 +99,9 @@ export interface StudentPortalSetup {
   secureCookies: boolean;
   /** How codes reach the student. Null: sign-in steps answer `unavailable`. */
   sendCode: PortalCodeSender | null;
+  /** True for a real sender (platform/portal-auth). */
+  deliverSignInCodeInBackground?: boolean;
+  onCodeDeliveryFailure?: (error: unknown) => void;
 }
 
 function portalRoutes(
@@ -111,7 +120,15 @@ function portalRoutes(
       resolvePortalSession: createPortalSessionResolver(db, clock, portal.secureCookies),
       secureCookies: portal.secureCookies,
     }),
-    auth: createPortalAuth({ db, clock, sendCode: portal.sendCode }),
+    auth: createPortalAuth({
+      db,
+      clock,
+      sendCode: portal.sendCode,
+      ...(portal.deliverSignInCodeInBackground ? { deliverSignInCodeInBackground: true } : {}),
+      ...(portal.onCodeDeliveryFailure
+        ? { onCodeDeliveryFailure: portal.onCodeDeliveryFailure }
+        : {}),
+    }),
   });
 }
 
@@ -122,10 +139,21 @@ function adminPortalRoutes(
 ): RegisteredRoute[] {
   return [
     ...adminAuthRoutes({ adminAccounts }),
-    ...adminStaffRoutes({ adminAccounts }),
+    ...adminStaffRoutes({
+      adminAccounts,
+      ...(dependencies.emailSender ? { emailSender: dependencies.emailSender } : {}),
+      ...(dependencies.requireEmail ? { requireEmail: true } : {}),
+    }),
     ...adminTenantRoutes({
       clock: dependencies.clock,
+      ...(dependencies.emailSender ? { emailSender: dependencies.emailSender } : {}),
+      ...(dependencies.requireEmail ? { requireEmail: true } : {}),
       provisionNewTenant: createNewTenantProvisioning({
+        db: dependencies.db,
+        inviteOwner: inviteMember,
+        webOrigin: dependencies.webOrigin,
+      }),
+      reissueOwnerInvite: createOwnerInviteReissue({
         db: dependencies.db,
         inviteOwner: inviteMember,
         webOrigin: dependencies.webOrigin,
@@ -175,6 +203,8 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       clock: dependencies.clock,
       webOrigin: dependencies.webOrigin,
       revokeMemberSessions: auth.revokeMemberSessions,
+      ...(dependencies.emailSender ? { emailSender: dependencies.emailSender } : {}),
+      ...(dependencies.requireEmail ? { requireEmail: true } : {}),
     }),
     ...auditRoutes(),
     ...supportAccessRoutes({ clock, revokeSupportSessions: supportSessions.revokeForRequest }),
@@ -205,7 +235,13 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     ...visaRoutes({ clock, packs: dependencies.packs, fieldKey }),
     ...feeRoutes({ clock, packs: dependencies.packs }),
     ...complianceRoutes({ storage: dependencies.storage, packs: dependencies.packs, clock }),
-    ...portalStaffRoutes({ clock, portalOrigin: dependencies.portal?.origin, fieldKey }),
+    ...portalStaffRoutes({
+      clock,
+      portalOrigin: dependencies.portal?.origin,
+      fieldKey,
+      ...(dependencies.emailSender ? { emailSender: dependencies.emailSender } : {}),
+      ...(dependencies.requireEmail ? { requireEmail: true } : {}),
+    }),
     ...messagingRoutes({
       setup: dependencies.whatsApp ?? { mode: 'off' },
       fieldKey,

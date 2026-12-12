@@ -19,6 +19,13 @@ import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
 import { loadPackLibrary } from './platform/packs/load-packs';
 import { createPostHogErrorSink } from './platform/posthog-errors';
+import { createPostHogProductAnalytics } from './platform/product-analytics';
+import {
+  complianceReminderEmail,
+  createResendEmailSender,
+  EmailNotAcceptedError,
+} from './platform/email/resend-email';
+import { createAdminSignInAlert } from './platform/email/admin-sign-in-alert';
 import { createScanner } from './platform/storage/clamav';
 import {
   createCloudinaryStorage,
@@ -51,6 +58,24 @@ async function main(): Promise<void> {
       ]
     : [];
   const reportError = createErrorReporter(errorSinks);
+  const captureProductEvent = env.POSTHOG_API_KEY
+    ? createPostHogProductAnalytics({
+        apiKey: env.POSTHOG_API_KEY,
+        host: env.POSTHOG_HOST,
+        fetch,
+        logger,
+      })
+    : undefined;
+  const emailSender =
+    env.NODE_ENV === 'production' && env.RESEND_API_KEY && env.RESEND_FROM
+      ? createResendEmailSender({
+          apiKey: env.RESEND_API_KEY,
+          from: env.RESEND_FROM,
+          fetch,
+          onNotAccepted: () =>
+            void reportError(logger, new EmailNotAcceptedError(), { route: 'email:send' }),
+        })
+      : undefined;
   // Node's default handler prints the message and stack, which can hold personal data.
   for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
     process.on(event, (error: unknown) => {
@@ -80,6 +105,13 @@ async function main(): Promise<void> {
         encryptionKey: env.AUTH_ENCRYPTION_KEY,
         checkPasswordBreached,
         adminOrigin,
+        ...(emailSender
+          ? {
+              onSuccessfulSignIn: createAdminSignInAlert(db, emailSender),
+              onSignInAlertFailure: (error: unknown) =>
+                void reportError(logger, error, { route: 'email:admin-sign-in' }),
+            }
+          : {}),
       })
     : undefined;
   // Both are required in production (config/env.ts). Elsewhere, without them, uploads report
@@ -127,13 +159,40 @@ async function main(): Promise<void> {
           fieldKey,
           ai,
         }),
-        ...complianceJobs({ storage, scan, logger }),
+        ...complianceJobs({
+          storage,
+          scan,
+          logger,
+          ...(emailSender
+            ? {
+                onReminder: async ({ assigneeMemberId, reminder }) => {
+                  const member = await db.tenant.membership.findUnique({
+                    where: { id: assigneeMemberId },
+                    select: { userId: true },
+                  });
+                  if (!member) return;
+                  const user = await db.global.user.findUnique({
+                    where: { id: member.userId },
+                    select: { email: true },
+                  });
+                  if (!user) return;
+                  const status = await emailSender.send(
+                    complianceReminderEmail(user.email, reminder),
+                  );
+                  if (status !== 'accepted') {
+                    logger.warn({ alert: 'compliance_reminder' }, 'compliance email not accepted');
+                  }
+                },
+              }
+            : {}),
+        }),
         ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
         ...organisationDataJobs({ storage, fieldKey }),
       ]),
       recurring: complianceRecurringJobs,
       logger,
       reportError: (error, kind) => reportError(logger, error, { route: `job:${kind}` }),
+      ...(captureProductEvent ? { captureProductEvent } : {}),
       clock,
     },
     {
@@ -145,6 +204,8 @@ async function main(): Promise<void> {
   );
   const routes = createRoutes({
     db,
+    ...(emailSender ? { emailSender } : {}),
+    requireEmail: env.NODE_ENV === 'production',
     storage,
     scan,
     logger,
@@ -164,10 +225,17 @@ async function main(): Promise<void> {
         nodeEnv: env.NODE_ENV,
         directory: tmpdir(),
         clock,
+        ...(env.RESEND_API_KEY && env.RESEND_FROM
+          ? { resend: { apiKey: env.RESEND_API_KEY, from: env.RESEND_FROM, fetch } }
+          : {}),
       }),
+      deliverSignInCodeInBackground: env.PORTAL_CODE_DELIVERY === 'resend',
+      onCodeDeliveryFailure: (error) =>
+        void reportError(logger, error, { route: 'portal:code-delivery' }),
     },
   });
   const app = await buildApp({
+    ...(captureProductEvent ? { captureProductEvent } : {}),
     env,
     logger,
     db,
