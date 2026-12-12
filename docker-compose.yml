@@ -15,12 +15,14 @@ name: admissions-os
 # once its signatures are loaded, and twice that for a moment while freshclam
 # reloads them. Shared by the two clamav services below.
 x-clamav: &clamav
-  image: clamav/clamav:1.5.5-debian13-slim
+  # The image with our limits and alerts in it (config/clamav/clamd.conf), the
+  # same image the hosted scanner runs.
+  build:
+    context: .
+    dockerfile: config/clamav/Dockerfile
   volumes:
     # Keeps downloaded signatures between restarts.
     - clamav-db:/var/lib/clamav
-    # Our limits and alerts. Read-only: nothing in the container may change them.
-    - ./config/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
   healthcheck:
     # The image's own check: clamd answers PING with PONG once signatures are loaded.
     test: ['CMD-SHELL', 'clamdcheck.sh']
