@@ -111,6 +111,9 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    environment:
+      # Where nginx forwards /api. In production, the API's private address on the host.
+      API_UPSTREAM: api:4000
     ports:
       - '127.0.0.1:8080:8080'
     depends_on:
@@ -125,6 +128,9 @@ services:
     build:
       context: .
       dockerfile: apps/admin/Dockerfile
+    environment:
+      # Where nginx forwards /api. In production, the API's private address on the host.
+      API_UPSTREAM: api:4000
     ports:
       - '127.0.0.1:8081:8081'
     depends_on:
@@ -140,6 +146,9 @@ services:
     build:
       context: .
       dockerfile: apps/portal/Dockerfile
+    environment:
+      # Where nginx forwards /api. In production, the API's private address on the host.
+      API_UPSTREAM: api:4000
     ports:
       - '127.0.0.1:8083:8080'
     depends_on:
