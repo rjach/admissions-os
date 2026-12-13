@@ -7,7 +7,7 @@ import {
   type SetFlagBody,
 } from '@aos/shared';
 import type { AdminTransaction } from '../../platform/db/admin-client';
-import { notFound } from '../../platform/errors';
+import { AppError, notFound } from '../../platform/errors';
 import { decideGlobalAndTenant, GLOBAL_FLAG_TARGET } from '../../platform/flags/feature-flags';
 
 const FLAG_FIELDS = {
@@ -127,17 +127,47 @@ export async function setFlag(
   const organisationId = body.organisationId ?? null;
   if (organisationId) await assertOrganisationExists(db, organisationId);
   const target = organisationId ?? GLOBAL_FLAG_TARGET;
-  const flag = await db.featureFlag.upsert({
-    where: { key_targetOrganisationId: { key: body.key, targetOrganisationId: target } },
-    create: {
-      key: body.key,
-      scope: organisationId ? 'tenant' : 'global',
-      targetOrganisationId: target,
-      enabled: body.enabled,
-      changedByStaffId: staffId,
-    },
-    update: { enabled: body.enabled, changedByStaffId: staffId },
-    select: { id: true },
-  });
+  const flag = await retryableFlagWrite(() =>
+    db.featureFlag.upsert({
+      where: { key_targetOrganisationId: { key: body.key, targetOrganisationId: target } },
+      create: {
+        key: body.key,
+        scope: organisationId ? 'tenant' : 'global',
+        targetOrganisationId: target,
+        enabled: body.enabled,
+        changedByStaffId: staffId,
+      },
+      update: { enabled: body.enabled, changedByStaffId: staffId },
+      select: { id: true },
+    }),
+  );
   return { flagId: flag.id, organisationId };
+}
+
+// Prisma's codes, read structurally: only platform/db may import the Prisma client's errors.
+// P2034: the transaction lost a write conflict. P2002: the unique index refused a second new row.
+const RETRYABLE_CODES = new Set(['P2034', 'P2002']);
+
+function prismaCode(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+}
+
+/**
+ * Two admins setting the same flag at the same moment write the same row: on MongoDB the second
+ * transaction loses a write conflict, or the unique index refuses its first-time create. The loser
+ * is told to try again instead of getting an internal error.
+ *
+ * @throws AppError conflict (`retry: concurrent_change`) when another writer won
+ */
+async function retryableFlagWrite<TResult>(write: () => Promise<TResult>): Promise<TResult> {
+  try {
+    return await write();
+  } catch (error) {
+    if (RETRYABLE_CODES.has(String(prismaCode(error)))) {
+      throw new AppError('conflict', 'Someone changed this flag at the same moment. Try again', {
+        issues: [{ path: 'retry', message: 'concurrent_change' }],
+      });
+    }
+    throw error;
+  }
 }
