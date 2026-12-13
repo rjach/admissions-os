@@ -130,6 +130,15 @@ interface TenantRouteDefinition<TBody, TQuery, TParams, TOutput> {
     /** Handler result before the output schema strips internal notification metadata. */
     result: unknown;
   }) => void | Promise<void>;
+  /** Durable side effects, such as an email outbox row, written with the audited change. */
+  onInTransaction?: (context: {
+    db: TenantTransaction;
+    actor: StaffSessionActor;
+    body: TBody;
+    params: TParams;
+    requestId: string;
+    result: TOutput;
+  }) => void | Promise<void>;
   /**
    * A change a suspended organisation may still make: leaving it, reading or
    * exporting through a POST, answering a data request, removing access.
@@ -386,7 +395,7 @@ export function tenantRoute<
       `Route ${definition.method} ${definition.url} changes data and must declare an audit event.`,
     );
   }
-  if (definition.onCommitted && !definition.audit) {
+  if ((definition.onCommitted || definition.onInTransaction) && !definition.audit) {
     throw new Error(
       `Route ${definition.method} ${definition.url} needs an audit to notify after commit.`,
     );
@@ -446,6 +455,16 @@ export function tenantRoute<
           }
           return db.tenant.$transaction(async (transaction) => {
             const result = await definition.handler({ ...shared, db: transaction });
+            if (definition.onInTransaction) {
+              await definition.onInTransaction({
+                db: transaction,
+                actor,
+                body: input.body,
+                params: input.params,
+                requestId,
+                result,
+              });
+            }
             const resource = audit.resource(result);
             await recordAudit(transaction, actor, requestId, {
               action: audit.action,

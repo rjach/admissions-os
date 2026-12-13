@@ -13,6 +13,9 @@ import { createToken, hashToken, tokenHashesMatch } from '../auth/tokens';
 import { base32Encode, buildOtpauthUri, createTotpSecret, verifyTotp } from '../auth/totp';
 import type { AdminAuthDb, AdminAuthTransaction } from '../db/admin-client';
 import { AppError, notFound } from '../errors';
+import type { FieldKey } from '../field-encryption';
+import { enqueuePlatformEmail } from '../email/email-outbox';
+import { staffInviteEmail } from '../email/resend-email';
 import {
   completeAdminTwoFactor,
   findUsableAdminSession,
@@ -39,7 +42,14 @@ export interface AdminAccountsDependencies {
   /** Invite links point at the admin portal. */
   adminOrigin: string;
   /** Runs only after a completed two-factor sign-in and its audit writes. */
-  onSuccessfulSignIn?: (staffId: string, at: Date, requestId: string) => Promise<void>;
+  emailOutboxKey?: FieldKey;
+  onSuccessfulSignIn?: (
+    transaction: AdminAuthTransaction,
+    staffId: string,
+    at: Date,
+    requestId: string,
+    context: { clientAddress: string; userAgent: string },
+  ) => Promise<void>;
   onSignInAlertFailure?: (error: unknown) => void;
 }
 
@@ -143,7 +153,16 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
   const { adminAuth, clock, encryptionKey, checkPasswordBreached, adminOrigin } = dependencies;
 
   async function record(event: AdminEvent, requestId: string): Promise<void> {
-    await adminAuth.platformAuditEvent.create({ data: { ...event, requestId } });
+    await recordOn(adminAuth, event, requestId);
+  }
+
+  async function recordOn(
+    client:
+      Pick<AdminAuthDb, 'platformAuditEvent'> | Pick<AdminAuthTransaction, 'platformAuditEvent'>,
+    event: AdminEvent,
+    requestId: string,
+  ): Promise<void> {
+    await client.platformAuditEvent.create({ data: { ...event, requestId } });
   }
 
   async function claimAttempt(staffId: string, now: Date): Promise<boolean> {
@@ -243,25 +262,40 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
     session: StoredAdminSession,
     actions: readonly string[],
     requestId: string,
+    context: { clientAddress: string; userAgent: string },
   ): Promise<IssuedAdminToken> {
-    const issued = await completeAdminTwoFactor(adminAuth, session.id, clock());
-    for (const action of actions) {
-      await record(
-        {
-          staffId: session.staffId,
-          action,
-          targetType: 'platform_staff',
-          targetId: session.staffId,
-        },
-        requestId,
-      );
-    }
-    if (dependencies.onSuccessfulSignIn) {
-      // Not awaited: an email outage must not slow or fail an already issued session.
-      void dependencies
-        .onSuccessfulSignIn(session.staffId, clock(), requestId)
-        .catch((error: unknown) => dependencies.onSignInAlertFailure?.(error));
-    }
+    let alertError: unknown;
+    const issued = await adminAuth.$transaction(async (transaction) => {
+      const completed = await completeAdminTwoFactor(transaction, session.id, clock());
+      for (const action of actions) {
+        await recordOn(
+          transaction,
+          {
+            staffId: session.staffId,
+            action,
+            targetType: 'platform_staff',
+            targetId: session.staffId,
+          },
+          requestId,
+        );
+      }
+      if (dependencies.onSuccessfulSignIn) {
+        // Persist the alert in the same transaction. Delivery itself remains asynchronous.
+        try {
+          await dependencies.onSuccessfulSignIn(
+            transaction,
+            session.staffId,
+            clock(),
+            requestId,
+            context,
+          );
+        } catch (error) {
+          alertError = error;
+        }
+      }
+      return completed;
+    });
+    if (alertError) dependencies.onSignInAlertFailure?.(alertError);
     return issued;
   }
 
@@ -329,10 +363,11 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
       token: string | undefined,
       code: string,
       requestId: string,
+      context: { clientAddress: string; userAgent: string },
     ): Promise<IssuedAdminToken> {
       const session = await requirePendingSession(token, clock());
       await checkCode(session, code, false, requestId);
-      return finishSignIn(session, ['admin.sign_in'], requestId);
+      return finishSignIn(session, ['admin.sign_in'], requestId, context);
     },
 
     /**
@@ -372,10 +407,11 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
       token: string | undefined,
       code: string,
       requestId: string,
+      context: { clientAddress: string; userAgent: string },
     ): Promise<IssuedAdminToken> {
       const session = await requirePendingSession(token, clock());
       await checkCode(session, code, true, requestId);
-      return finishSignIn(session, ['admin.two_factor_enrol', 'admin.sign_in'], requestId);
+      return finishSignIn(session, ['admin.two_factor_enrol', 'admin.sign_in'], requestId, context);
     },
 
     /** Ends the session on this browser. Safe to call with no session. */
@@ -501,10 +537,22 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
               select: { id: true },
             });
         await recordStaffChange(transaction, STAFF_AUDIT_ACTIONS.invite, staff.id, audit);
+        if (dependencies.emailOutboxKey) {
+          await enqueuePlatformEmail(
+            transaction,
+            dependencies.emailOutboxKey,
+            staffInviteEmail(
+              invitation.email,
+              `${adminOrigin}${INVITE_PATH}#token=${[staff.id, secret].join(INVITE_SEPARATOR)}`,
+            ),
+          );
+        }
         return staff.id;
       });
-      const token = [staffId, secret].join(INVITE_SEPARATOR);
-      return { staffId, inviteUrl: `${adminOrigin}${INVITE_PATH}#token=${token}` };
+      return {
+        staffId,
+        inviteUrl: `${adminOrigin}${INVITE_PATH}#token=${[staffId, secret].join(INVITE_SEPARATOR)}`,
+      };
     },
 
     /**

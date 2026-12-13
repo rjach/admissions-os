@@ -21,6 +21,7 @@ import {
 import type { PackLibrary } from '@aos/shared/packs';
 import type { FieldKey } from '../../platform/field-encryption';
 import { portalInviteEmail, type EmailSender } from '../../platform/email/resend-email';
+import { enqueueTenantEmail } from '../../platform/email/email-outbox';
 import { AppError } from '../../platform/errors';
 import type { PortalRoutes } from '../../platform/http/portal-route';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
@@ -75,18 +76,24 @@ export function portalStaffRoutes(dependencies: PortalStaffDependencies): Regist
       input: { params: StudentParamsSchema },
       output: PortalInviteResultSchema,
       audit: { action: 'portal.invite', resource: studentResource },
-      onCommitted: emailSender
-        ? async ({ result }) => {
-            const invite = result as {
+      onInTransaction: emailSender
+        ? async ({ db, actor, result }) => {
+            const invite = result as unknown as {
               inviteUrl?: string;
               email: string;
-              emailStatus?: 'accepted' | 'rejected' | 'unknown';
+              emailStatus?: 'queued' | 'accepted' | 'rejected' | 'unknown';
             };
             const url = invite.inviteUrl;
-            invite.inviteUrl = undefined;
-            invite.emailStatus = 'unknown';
-            if (url)
-              invite.emailStatus = await emailSender.send(portalInviteEmail(invite.email, url));
+            if (url) {
+              await enqueueTenantEmail(
+                db,
+                fieldKey,
+                actor.orgId,
+                portalInviteEmail(invite.email, url),
+              );
+              invite.inviteUrl = undefined;
+              invite.emailStatus = 'queued';
+            }
           }
         : undefined,
       handler: async ({ db, actor, params }) => {

@@ -39,7 +39,15 @@ let db: Database;
 let app: FastifyInstance;
 let clock: TestClock;
 let owner: AdminSignedIn & { staffId: string; email: string };
-const notifySignIn = vi.fn((_staffId: string, _at: Date, _requestId: string) => Promise.resolve());
+const notifySignIn = vi.fn(
+  (
+    _transaction: unknown,
+    _staffId: string,
+    _at: Date,
+    _requestId: string,
+    _context: { clientAddress: string; userAgent: string },
+  ) => Promise.resolve(),
+);
 
 beforeAll(async () => {
   db = createDatabase(inject('databaseUrl'));
@@ -74,7 +82,13 @@ describe('admin sign-in', () => {
     expect(notifySignIn.mock.calls).toHaveLength(before);
     await enrolFromPending(app, clock, adminCookieFrom(pending));
     expect(notifySignIn.mock.calls).toHaveLength(before + 1);
-    expect(notifySignIn).toHaveBeenLastCalledWith(staff.id, clock.now(), expect.any(String));
+    expect(notifySignIn).toHaveBeenLastCalledWith(
+      expect.anything(),
+      staff.id,
+      clock.now(),
+      expect.any(String),
+      expect.anything(),
+    );
   });
   it('takes a new admin from password to an enrolled, working session', async () => {
     const session = await adminGet('/admin/auth/session', owner.cookie);

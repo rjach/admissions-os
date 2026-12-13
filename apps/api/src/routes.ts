@@ -41,12 +41,14 @@ import { createStaffAuth, type StaffAuthDependencies } from './platform/auth/sta
 import { createSupportSessions, type SupportSessions } from './platform/auth/support-session';
 import { deriveFieldKey, type FieldKey } from './platform/field-encryption';
 import type { EmailSender } from './platform/email/resend-email';
+import type { PortalAuthDependencies } from './platform/portal-auth/portal-auth';
 import { healthRoute, readyRoute } from './platform/http/health';
 import { createPortalRoutes } from './platform/http/portal-route';
 import { createPortalAuth } from './platform/portal-auth/portal-auth';
 import type { PortalCodeSender } from './platform/portal-auth/portal-code-sender';
 import { createPortalSessionResolver } from './platform/portal-auth/portal-session';
 import type { RegisteredRoute } from './platform/http/route';
+import { resendWebhookRoute } from './platform/email/resend-webhook';
 import {
   createNewTenantProvisioning,
   createOwnerInviteReissue,
@@ -80,6 +82,7 @@ export interface RouteListDependencies extends StaffAuthDependencies {
   /** Our billing (area 11). Absent: no seller details, so issuing is refused. */
   billing?: BillingSetup;
   emailSender?: EmailSender;
+  resendWebhookSecret?: string;
   requireEmail?: boolean;
 }
 
@@ -102,6 +105,7 @@ export interface StudentPortalSetup {
   /** True for a real sender (platform/portal-auth). */
   deliverSignInCodeInBackground?: boolean;
   onCodeDeliveryFailure?: (error: unknown) => void;
+  enqueueCodeInTransaction?: PortalAuthDependencies['enqueueCodeInTransaction'];
 }
 
 function portalRoutes(
@@ -124,6 +128,9 @@ function portalRoutes(
       db,
       clock,
       sendCode: portal.sendCode,
+      ...(portal.enqueueCodeInTransaction
+        ? { enqueueCodeInTransaction: portal.enqueueCodeInTransaction }
+        : {}),
       ...(portal.deliverSignInCodeInBackground ? { deliverSignInCodeInBackground: true } : {}),
       ...(portal.onCodeDeliveryFailure
         ? { onCodeDeliveryFailure: portal.onCodeDeliveryFailure }
@@ -136,6 +143,7 @@ function adminPortalRoutes(
   dependencies: RouteListDependencies,
   adminAccounts: AdminAccounts,
   supportSessions: SupportSessions,
+  fieldKey: FieldKey,
 ): RegisteredRoute[] {
   return [
     ...adminAuthRoutes({ adminAccounts }),
@@ -146,6 +154,7 @@ function adminPortalRoutes(
     }),
     ...adminTenantRoutes({
       clock: dependencies.clock,
+      fieldKey,
       ...(dependencies.emailSender ? { emailSender: dependencies.emailSender } : {}),
       ...(dependencies.requireEmail ? { requireEmail: true } : {}),
       provisionNewTenant: createNewTenantProvisioning({
@@ -154,6 +163,7 @@ function adminPortalRoutes(
         webOrigin: dependencies.webOrigin,
       }),
       reissueOwnerInvite: createOwnerInviteReissue({
+        ...(dependencies.emailSender ? { emailOutboxKey: fieldKey } : {}),
         db: dependencies.db,
         inviteOwner: inviteMember,
         webOrigin: dependencies.webOrigin,
@@ -203,6 +213,7 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
       clock: dependencies.clock,
       webOrigin: dependencies.webOrigin,
       revokeMemberSessions: auth.revokeMemberSessions,
+      fieldKey,
       ...(dependencies.emailSender ? { emailSender: dependencies.emailSender } : {}),
       ...(dependencies.requireEmail ? { requireEmail: true } : {}),
     }),
@@ -251,6 +262,11 @@ export function createRoutes(dependencies: RouteListDependencies): readonly Regi
     }),
     ...billingRoutes({ clock, plans, packs: dependencies.packs }),
     ...(dependencies.portal ? portalRoutes(dependencies, dependencies.portal, fieldKey) : []),
-    ...(adminAccounts ? adminPortalRoutes(dependencies, adminAccounts, supportSessions) : []),
+    ...(adminAccounts
+      ? adminPortalRoutes(dependencies, adminAccounts, supportSessions, fieldKey)
+      : []),
+    ...(dependencies.resendWebhookSecret
+      ? [resendWebhookRoute(dependencies.resendWebhookSecret, dependencies.clock)]
+      : []),
   ];
 }

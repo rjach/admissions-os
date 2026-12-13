@@ -88,7 +88,10 @@ export interface ComplianceReminderNotification {
 }
 
 export interface ComplianceNotificationDependencies {
-  onReminder?: (notification: ComplianceReminderNotification) => Promise<void>;
+  enqueueReminderInTransaction?: (
+    transaction: TenantTransaction,
+    notification: ComplianceReminderNotification,
+  ) => Promise<void>;
 }
 
 const reminderKey = (licenceId: string, threshold: string, expiresOn: string) =>
@@ -209,7 +212,16 @@ export async function runComplianceDaily(
   await context.db.$transaction(async (transaction) => {
     await context.holdLeaseIn(transaction);
     if (assignee !== null) {
-      for (const reminder of due) await createReminder(transaction, context, reminder, assignee);
+      for (const reminder of due) {
+        await createReminder(transaction, context, reminder, assignee);
+        if (notifications.enqueueReminderInTransaction) {
+          await notifications.enqueueReminderInTransaction(transaction, {
+            orgId: context.job.orgId,
+            assigneeMemberId: assignee,
+            reminder,
+          });
+        }
+      }
     }
     // Ended first, so this run no longer counts as pending when the next is queued.
     await context.completeIn(transaction);
@@ -221,19 +233,6 @@ export async function runComplianceDaily(
       nextDailyRunAt(now),
     );
   });
-  if (assignee !== null && notifications.onReminder) {
-    for (const reminder of due) {
-      try {
-        await notifications.onReminder({
-          orgId: context.job.orgId,
-          assigneeMemberId: assignee,
-          reminder,
-        });
-      } catch {
-        context.logger.warn({ jobId: context.job.id }, 'compliance reminder email failed');
-      }
-    }
-  }
 }
 
 /** The daily run, as the runner keeps it scheduled for every active organisation. */

@@ -207,6 +207,9 @@ const EnvSchema = z
     PORTAL_CODE_DELIVERY: z.enum(['file', 'none', 'resend']).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),
     RESEND_FROM: z.email().optional(),
+    // Signing secret from the Resend delivery-status webhook. In production,
+    // configuring email delivery also requires status reconciliation.
+    RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
     AUTH_ENCRYPTION_KEY: EncryptionKeySchema,
@@ -284,6 +287,21 @@ const EnvSchema = z
       }
     }
     if (env.NODE_ENV !== 'production') return;
+    if (Boolean(env.RESEND_API_KEY) !== Boolean(env.RESEND_FROM)) {
+      const missing = env.RESEND_API_KEY ? 'RESEND_FROM' : 'RESEND_API_KEY';
+      context.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'Set both production Resend sender fields together',
+      });
+    }
+    if (env.RESEND_API_KEY && env.RESEND_FROM && !env.RESEND_WEBHOOK_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['RESEND_WEBHOOK_SECRET'],
+        message: 'Required when Resend email delivery is configured',
+      });
+    }
     for (const [key, placeholder] of Object.entries(SYNTHETIC_SELLER)) {
       if (env[key as keyof typeof SYNTHETIC_SELLER] === placeholder) {
         context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });

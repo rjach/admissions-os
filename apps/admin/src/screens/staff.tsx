@@ -100,9 +100,11 @@ function InviteDialog({
               <DialogDescription>
                 {invite.data.inviteUrl
                   ? 'Send the link to them. They set their own password and two-factor.'
-                  : invite.data.emailStatus === 'accepted'
-                    ? 'Their invitation email was accepted for delivery.'
-                    : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
+                  : invite.data.emailStatus === 'queued'
+                    ? 'Their invitation is queued for email delivery. If it does not arrive, invite them again.'
+                    : invite.data.emailStatus === 'accepted'
+                      ? 'Their invitation email was accepted for delivery.'
+                      : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
               </DialogDescription>
             </DialogHeader>
             {invite.data.inviteUrl ? (

@@ -45,6 +45,18 @@ export interface PortalAuthDependencies {
   clock: () => Date;
   /** Null when no sender is configured: every step that sends a code answers `unavailable`. */
   sendCode: PortalCodeSender | null;
+  /** Production delivery: insert the encrypted email in the code-write transaction. */
+  enqueueCodeInTransaction?: (
+    transaction: TenantTransaction,
+    message: {
+      orgId: string;
+      accountId: string;
+      email: string;
+      code: string;
+      expiresAt: Date;
+      previousCodeSentAt: readonly Date[];
+    },
+  ) => Promise<void>;
   /**
    * Set for a real sender: sign-in by email then answers without waiting for it,
    * so neither a failure nor its timing tells whether the address has an account.
@@ -85,9 +97,11 @@ async function audit(
   });
 }
 
-function requireSender(sendCode: PortalCodeSender | null): PortalCodeSender {
-  if (!sendCode) throw new AppError('unavailable', NO_SENDER);
-  return sendCode;
+function requireSender(deps: PortalAuthDependencies): PortalCodeSender | null {
+  if (!deps.sendCode && !deps.enqueueCodeInTransaction) {
+    throw new AppError('unavailable', NO_SENDER);
+  }
+  return deps.sendCode;
 }
 
 /**
@@ -187,12 +201,29 @@ async function refuseCode(
 
 async function sendNewCode(
   deps: PortalAuthDependencies,
-  sender: PortalCodeSender,
+  sender: PortalCodeSender | null,
   orgId: string,
   account: PortalAccountRow,
 ): Promise<{ expiresAt: Date } | null> {
-  const issued = await issueOneTimeCode(deps.db.tenant, account, deps.clock());
+  const enqueue = deps.enqueueCodeInTransaction;
+  const issued = enqueue
+    ? await deps.db.tenant.$transaction(async (transaction) => {
+        const next = await issueOneTimeCode(transaction, account, deps.clock());
+        if (!next) return null;
+        await enqueue(transaction, {
+          orgId,
+          accountId: account.id,
+          email: account.email,
+          code: next.code,
+          expiresAt: next.expiresAt,
+          previousCodeSentAt: account.codeSentAt,
+        });
+        return next;
+      })
+    : await issueOneTimeCode(deps.db.tenant, account, deps.clock());
   if (!issued) return null;
+  if (deps.enqueueCodeInTransaction) return { expiresAt: issued.expiresAt };
+  if (!sender) throw new AppError('unavailable', NO_SENDER);
   try {
     await sender.send({
       orgId,
@@ -237,7 +268,7 @@ export async function startPortalInvite(
   token: string,
   requestId: string,
 ): Promise<{ maskedEmail: string; expiresAt: Date }> {
-  const sender = requireSender(deps.sendCode);
+  const sender = requireSender(deps);
   const parsed = parsePortalToken(token);
   if (!parsed) throw invalidInvite();
   return runInPortalOrganisation(parsed.orgId, requestId, async () => {
@@ -326,7 +357,7 @@ export async function startPortalSignIn(
   body: { organisationId: string; email: string },
   requestId: string,
 ): Promise<void> {
-  const sender = requireSender(deps.sendCode);
+  const sender = requireSender(deps);
   await runInPortalOrganisation(body.organisationId, requestId, async () => {
     const account = await findActiveAccount(deps, body.email);
     if (!account) return;

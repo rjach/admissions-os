@@ -73,6 +73,15 @@ interface AdminRouteDefinition<TBody, TQuery, TParams, TOutput> {
   };
   /** Notification after the admin change and its audit have committed. */
   onCommitted?: (context: { body: TBody; result: unknown }) => void | Promise<void>;
+  /** Durable side effects, such as an email outbox row, written with the audited change. */
+  onInTransaction?: (context: {
+    db: AdminTransaction;
+    actor: AdminActor;
+    body: TBody;
+    params: TParams;
+    requestId: string;
+    result: TOutput;
+  }) => void | Promise<void>;
   handler: (context: AdminHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
@@ -83,6 +92,8 @@ export interface AdminPublicHandlerContext<TBody, TQuery, TParams> extends Parse
 > {
   adminCookie: AdminCookie;
   requestId: string;
+  clientAddress: string;
+  userAgent: string;
 }
 
 interface AdminPublicRouteDefinition<TBody, TQuery, TParams, TOutput> {
@@ -173,6 +184,16 @@ export function adminRoute<
               requestId,
               db: transaction,
             });
+            if (definition.onInTransaction) {
+              await definition.onInTransaction({
+                db: transaction,
+                actor,
+                body: input.body,
+                params: input.params,
+                requestId,
+                result,
+              });
+            }
             const target = audit.target(result);
             await transaction.platformAuditEvent.create({
               data: {
@@ -233,6 +254,11 @@ export function adminPublicRoute<
             ...input,
             requestId: request.id,
             adminCookie: adminCookieFor(request, reply, secureAdminCookies ?? true),
+            clientAddress: request.ip.slice(0, 64),
+            userAgent:
+              typeof request.headers['user-agent'] === 'string'
+                ? request.headers['user-agent'].slice(0, 160)
+                : 'unknown',
           }),
         );
         return parse(definition.output, output);

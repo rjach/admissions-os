@@ -26,6 +26,10 @@ export const GLOBAL_MODELS: ReadonlySet<string> = new Set([
   // Our own invoice and credit note number series per fiscal year: a counter, no tenant data.
   // Founder approval, 10 December 2026 (.rstack/plans/release-1.md, area 11).
   'PlatformInvoiceSeries',
+  // Platform notification queue and provider receipt IDs contain no clear message payload.
+  // Area 12 completion: these models are accessed only by the constrained admin client.
+  'PlatformEmailOutbox',
+  'ResendWebhookReceipt',
 ]);
 
 export class TenantScopeError extends Error {
@@ -175,6 +179,8 @@ const ADMIN_ONLY_MODELS: ReadonlySet<string> = new Set([
   'PlatformStaff',
   'PlatformSession',
   'PlatformAuditEvent',
+  'PlatformEmailOutbox',
+  'ResendWebhookReceipt',
 ]);
 
 /**
