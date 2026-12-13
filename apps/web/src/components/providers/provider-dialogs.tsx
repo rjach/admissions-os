@@ -15,6 +15,7 @@ import {
 import {
   Button,
   ConfirmDialog,
+  DialogBody,
   DatePicker,
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -239,7 +241,7 @@ function ProviderFields({
   onChange: (next: Partial<ProviderDraft>) => void;
 }) {
   return (
-    <div className="grid max-h-[60vh] gap-4 overflow-y-auto px-0.5">
+    <DialogBody>
       <Field label="Name" error={errors.name}>
         <Input
           placeholder="Name as registered"
@@ -361,7 +363,7 @@ function ProviderFields({
           </Field>
         </div>
       )}
-    </div>
+    </DialogBody>
   );
 }
 
@@ -419,7 +421,7 @@ export function NewProviderDialog({ onClose }: { onClose: () => void }) {
   const refresh = useProviderRefresh();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(() => draftOf(undefined));
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [draft]);
   const create = useMutation({
     mutationFn: (body: CreateProviderBody) => createProvider(body),
     onSuccess: async (result) => {
@@ -431,8 +433,13 @@ export function NewProviderDialog({ onClose }: { onClose: () => void }) {
     onError: (error) => setErrors(errorsFromServer(error)),
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
+    return draftErrors(draft);
+  }
+
   function submit() {
-    const next = draftErrors(draft);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = createBodyOf(draft);
@@ -474,7 +481,7 @@ export function EditProviderDialog({
 }) {
   const refresh = useProviderRefresh();
   const [draft, setDraft] = useState(() => draftOf(provider));
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: (body: UpdateProviderBody) => updateProvider(provider.id, body),
     onSuccess: async () => {
@@ -485,8 +492,13 @@ export function EditProviderDialog({
     onError: (error) => setErrors(errorsFromServer(error)),
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
+    return draftErrors(draft);
+  }
+
   function submit() {
-    const next = draftErrors(draft);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = updateBodyOf(provider, draft);
@@ -544,7 +556,13 @@ export function RecordCheckDialog({
   const [sourceUrl, setSourceUrl] = useState('');
   const [checkedOn, setCheckedOn] = useState(today);
   const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [
+    status,
+    registrationCode,
+    sourceUrl,
+    checkedOn,
+    note,
+  ]);
   const record = useMutation({
     mutationFn: (body: RecordRegistrationCheckBody) => recordRegistrationCheck(provider.id, body),
     onSuccess: async (result) => {
@@ -555,7 +573,8 @@ export function RecordCheckDialog({
     onError: (error) => setErrors(errorsFromServer(error)),
   });
 
-  function submit() {
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
     const next: Errors = {};
     if (status === 'registered' && !RegistrationCodeSchema.safeParse(registrationCode).success) {
       next.registrationCode = TEXT_ERRORS.registrationCode;
@@ -564,6 +583,11 @@ export function RecordCheckDialog({
     if (!checkedOn || checkedOn > today) next.checkedOn = TEXT_ERRORS.checkedOn;
     if (note.trim() !== '' && !ShortTextSchema.safeParse(note).success)
       next.note = TEXT_ERRORS.note;
+    return next;
+  }
+
+  function submit() {
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = parsedOrNull(

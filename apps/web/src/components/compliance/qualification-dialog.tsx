@@ -15,6 +15,7 @@ import {
   SegmentedControl,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -138,7 +139,7 @@ export function QualificationDialog({
 }) {
   const refresh = useStaffRefresh();
   const [draft, setDraft] = useState<Draft>(draftOf(qualification));
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: (body: QualificationBody) =>
       qualification
@@ -152,9 +153,14 @@ export function QualificationDialog({
   });
   const set = (next: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
+    return qualificationErrorsOf(draft, todayIso());
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = qualificationErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     save.mutate(bodyOf(draft));

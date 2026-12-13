@@ -10,7 +10,7 @@ import {
   DialogTitle,
   Field,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   toast,
@@ -203,7 +203,7 @@ export function FiscalYearsScreen({ canStart }: { canStart: boolean }) {
     >
       <PageHeader title="Fiscal years" description={EXPLANATION} actions={startButton} />
       {years.isPending ? (
-        <ListSkeleton rows={3} label="Loading fiscal years" />
+        <ListLoading rows={3} label="Loading fiscal years" />
       ) : years.isError ? (
         <ErrorState error={years.error} onRetry={() => void years.refetch()} />
       ) : rows.length === 0 ? (

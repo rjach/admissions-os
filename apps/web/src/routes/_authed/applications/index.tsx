@@ -1,5 +1,5 @@
 import { can, IntakeSchema, ObjectIdSchema, type ApplicationStages, type Role } from '@aos/shared';
-import { Badge, Button, Crumb, formatIsoDate, Page, PageHeader, Skeleton, todayIso } from '@aos/ui';
+import { Badge, Button, Crumb, formatIsoDate, Page, PageHeader, todayIso } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ApplicationBoard } from '@/components/applications/application-board';
 import { NewApplicationDialog } from '@/components/applications/application-dialogs';
 import { ProviderPicker } from '@/components/applications/record-pickers';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { IntakePicker } from '@/components/pickers';
 import { FilterBar } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
@@ -20,8 +20,6 @@ const crumbs = <Crumb current>Applications</Crumb>;
 
 /** Filters only: an ID and a month, both safe in the address. */
 const BOARD_SEARCH = { providerId: ObjectIdSchema, intake: IntakeSchema };
-const SKELETON_COLUMNS = 4;
-
 /** `/applications`: every application the person may see, by stage, with stage names from the pack. */
 export const Route = createFileRoute('/_authed/applications/')({
   head: () => pageHead('Applications'),
@@ -34,26 +32,13 @@ export const Route = createFileRoute('/_authed/applications/')({
     if (!can(context.session.role, 'application.read')) return;
     await context.queryClient.query(applicationStagesQueryOptions('AU'));
   },
-  pendingComponent: BoardSkeleton,
+  pendingComponent: BoardLoading,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="wide" />,
   component: ApplicationsScreen,
 });
 
-function BoardSkeleton() {
-  return (
-    <Page crumbs={crumbs} width="wide">
-      <HeaderSkeleton />
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:flex" aria-hidden="true">
-        <Skeleton className="h-(--control-h) lg:w-48" />
-        <Skeleton className="h-(--control-h) lg:w-48" />
-      </div>
-      <div role="status" aria-label="Loading applications" className="flex gap-3 overflow-hidden">
-        {Array.from({ length: SKELETON_COLUMNS }, (_, index) => (
-          <Skeleton key={index} className="h-72 w-64 shrink-0 rounded-lg" />
-        ))}
-      </div>
-    </Page>
-  );
+function BoardLoading() {
+  return <PageLoading crumbs={crumbs} label="Loading applications" width="wide" />;
 }
 
 function ApplicationsScreen() {

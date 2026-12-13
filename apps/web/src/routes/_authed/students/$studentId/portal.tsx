@@ -1,5 +1,5 @@
 import { can } from '@aos/shared';
-import { ListSkeleton } from '@aos/ui';
+import { ListLoading } from '@aos/ui';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ConsentSummary } from '@/components/portal/consent-summary';
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authed/students/$studentId/portal')({
   head: () => pageHead('Portal', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   loader: ({ context, params }) => {
-    // Not waited for: each region shows its own skeleton meanwhile.
+    // Not waited for: each region shows its own loading state meanwhile.
     void context.queryClient
       .query(portalStatusQueryOptions(params.studentId))
       .catch(ignorePrefetchFailure);
@@ -41,8 +41,8 @@ function StudentPortal() {
     <div className="grid gap-8">
       {status.isPending ? (
         <div className="grid gap-8">
-          <ListSkeleton rows={2} label="Loading portal access" />
-          <ListSkeleton rows={4} label="Loading consent" />
+          <ListLoading rows={2} label="Loading portal access" />
+          <ListLoading rows={4} label="Loading consent" />
         </div>
       ) : status.isError ? (
         <ErrorState error={status.error} onRetry={() => void status.refetch()} />

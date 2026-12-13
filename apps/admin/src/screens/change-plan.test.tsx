@@ -19,7 +19,7 @@ const change = (element: HTMLElement, value: string) => {
 };
 
 describe('change plan screen', () => {
-  it('shows a skeleton while the plan loads', async () => {
+  it('shows the loading state while the plan loads', async () => {
     renderApp(path, { ...api, 'GET /admin/plans': NEVER });
     expect(await screen.findByLabelText('Loading plan')).toBeInTheDocument();
   });

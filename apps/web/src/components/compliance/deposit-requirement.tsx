@@ -1,4 +1,4 @@
-import { DescriptionList, formatIsoDate, ListSkeleton, Section, todayIso } from '@aos/ui';
+import { DescriptionList, formatIsoDate, ListLoading, Section, todayIso } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { depositRequirementQueryOptions } from '@/lib/compliance-api';
@@ -26,7 +26,7 @@ export function DepositRequirement() {
       description="From the Nepal country pack, for reference. Your own records are below."
     >
       {requirement.isPending ? (
-        <ListSkeleton rows={2} label="Loading the deposit figure" />
+        <ListLoading rows={2} label="Loading the deposit figure" />
       ) : requirement.isError ? (
         <ErrorState error={requirement.error} onRetry={() => void requirement.refetch()} />
       ) : (

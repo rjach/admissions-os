@@ -1,10 +1,10 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type SubmitEvent, useId, useRef, useState } from 'react';
 import { MEETING_KINDS, OFFICE_COUNTS, ROLES } from '@/lib/demo/demo-request';
 import { DEMO_STATUS_MESSAGES, type DemoStatus } from '@/lib/demo/messages';
+import { LoadingMark } from './brand-mark';
 import { Segmented } from './segmented';
 import { TextField } from './text-field';
 
@@ -145,7 +145,7 @@ export function DemoForm({ initialStatus }: { initialStatus?: DemoStatus }) {
           disabled={pending}
           aria-disabled={pending}
         >
-          {pending ? <Loader2 aria-hidden="true" className="spin" /> : null}
+          {pending ? <LoadingMark /> : null}
           {pending ? 'Sending request' : 'Request a demo'}
         </button>
       </div>

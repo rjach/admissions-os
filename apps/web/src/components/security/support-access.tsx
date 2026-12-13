@@ -1,5 +1,5 @@
 import { type SupportRequest } from '@aos/shared';
-import { Badge, Button, ConfirmDialog, FormMessage, ListSkeleton, Section, toast } from '@aos/ui';
+import { Badge, Button, ConfirmDialog, FormMessage, ListLoading, Section, toast } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Eye } from 'lucide-react';
@@ -241,7 +241,7 @@ export function SupportAccessSection({
     >
       {canReadAudit ? <SupportAuditLinks /> : null}
       {requests.isPending ? (
-        <ListSkeleton rows={2} label="Loading support requests" />
+        <ListLoading rows={2} label="Loading support requests" />
       ) : requests.isError ? (
         <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
       ) : items.length === 0 ? (

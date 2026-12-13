@@ -11,6 +11,7 @@ import {
   FormMessage,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -59,7 +60,7 @@ export function AddItemDialog({
   onChanged: () => Promise<unknown>;
 }) {
   const [documentType, setDocumentType] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [documentType]);
   const add = useMutation({
     mutationFn: (type: string) => addChecklistItem(studentId, type),
     onSuccess: async () => {
@@ -69,13 +70,17 @@ export function AddItemDialog({
     },
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (!documentType) return 'Choose a document.';
+    return undefined;
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!documentType) {
-      setError('Choose a document.');
-      return;
-    }
-    setError(undefined);
+    const next = errorNow();
+    setError(next);
+    if (next) return;
     add.mutate(documentType);
   }
 

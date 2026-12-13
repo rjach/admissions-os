@@ -16,7 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PrintButton } from '@/components/fees/printable';
-import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { NoRecordsState } from '@/components/states';
 import { QuoteDocument } from '@/components/tools/quote-document';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
@@ -39,7 +39,11 @@ export const Route = createFileRoute('/_authed/tools/quote')({
     ]);
   },
   pendingComponent: () => (
-    <FormPageSkeleton crumbs={toolCrumbs('Quote builder')} label="Loading the quote builder" />
+    <PageLoading
+      crumbs={toolCrumbs('Quote builder')}
+      label="Loading the quote builder"
+      width="narrow"
+    />
   ),
   errorComponent: ({ error }) => (
     <PageError crumbs={toolCrumbs('Quote builder')} error={error} width="narrow" />
@@ -123,7 +127,7 @@ function QuoteScreen() {
 
   if (!allowed) return <PageNoAccess crumbs={crumbs} />;
   if (!schedule.data || !vatTerms.data || !reference.data) {
-    return <FormPageSkeleton crumbs={crumbs} label="Loading the quote builder" />;
+    return <PageLoading crumbs={crumbs} label="Loading the quote builder" width="narrow" />;
   }
 
   const items = schedule.data.items;

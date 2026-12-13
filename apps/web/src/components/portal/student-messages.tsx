@@ -1,5 +1,15 @@
 import { PORTAL_TEXT_MAX_LENGTH, PortalTextSchema, type StaffPortalMessage } from '@aos/shared';
-import { Badge, Button, Field, FormMessage, ListSkeleton, Section, Textarea, toast } from '@aos/ui';
+import {
+  Badge,
+  Button,
+  Field,
+  FormMessage,
+  ListLoading,
+  Section,
+  Textarea,
+  toast,
+  useLiveErrors,
+} from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MessageSquare } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
@@ -14,7 +24,7 @@ import { failureSentence } from '@/lib/restricted-errors';
 function ReplyForm({ studentId }: { studentId: string }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [text]);
   const send = useMutation({
     mutationFn: () => replyToStudent(studentId, text.trim()),
     onSuccess: async () => {
@@ -24,17 +34,20 @@ function ReplyForm({ studentId }: { studentId: string }) {
     },
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (!PortalTextSchema.safeParse(text).success)
+      return text.trim()
+        ? `Keep the message under ${String(PORTAL_TEXT_MAX_LENGTH)} characters.`
+        : 'Write the message first.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!PortalTextSchema.safeParse(text).success) {
-      setError(
-        text.trim()
-          ? `Keep the message under ${String(PORTAL_TEXT_MAX_LENGTH)} characters.`
-          : 'Write the message first.',
-      );
-      return;
-    }
-    setError(undefined);
+    const next = errorNow();
+    setError(next);
+    if (next) return;
     send.mutate();
   }
 
@@ -112,7 +125,7 @@ export function StudentMessages({ studentId }: { studentId: string }) {
         card={false}
       >
         {thread.isPending ? (
-          <ListSkeleton rows={4} label="Loading messages" />
+          <ListLoading rows={4} label="Loading messages" />
         ) : thread.isError ? (
           <ErrorState error={thread.error} onRetry={() => void thread.refetch()} />
         ) : messages.length === 0 ? (

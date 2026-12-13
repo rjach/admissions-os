@@ -20,7 +20,7 @@ const tabLinkClass = cn(
 export function TabBar({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav aria-label={label} className="-mx-4 mb-6 border-b px-4 sm:mx-0 sm:px-0">
-      <ul className="flex gap-5 overflow-x-auto [scrollbar-width:none]">{children}</ul>
+      <ul className="relative flex gap-5 overflow-x-auto [scrollbar-width:none]">{children}</ul>
     </nav>
   );
 }

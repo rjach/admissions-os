@@ -21,7 +21,7 @@ async function fillTheForm() {
 }
 
 describe('create tenant screen', () => {
-  it('shows a skeleton while plans load', async () => {
+  it('shows the loading state while plans load', async () => {
     renderApp('/tenants/new', { ...signedIn, 'GET /admin/plans': NEVER });
     expect(await screen.findByLabelText('Loading plans')).toBeInTheDocument();
   });

@@ -10,6 +10,7 @@ import {
   Field,
   FormMessage,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -28,7 +29,9 @@ import { movedSummary, reassignFailure } from './reassign-work';
 export function ReassignWorkDialog({ member, onClose }: { member: Member; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [toMemberId, setToMemberId] = useState<string | null>(null);
-  const [pickError, setPickError] = useState<string | undefined>();
+  const [pickError, setPickError] = useLiveErrors<string | undefined>(undefined, pickErrorNow, [
+    toMemberId,
+  ]);
   const reassign = useMutation({
     mutationFn: (target: string) => reassignMemberWork(member.id, target),
     onSuccess: async (result) => {
@@ -42,13 +45,17 @@ export function ReassignWorkDialog({ member, onClose }: { member: Member; onClos
     },
   });
 
+  /** The check on what is on screen now. */
+  function pickErrorNow(): string | undefined {
+    if (!toMemberId) return 'Choose who takes the work.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!toMemberId) {
-      setPickError('Choose who takes the work.');
-      return;
-    }
-    setPickError(undefined);
+    const next = pickErrorNow();
+    setPickError(next);
+    if (next || !toMemberId) return;
     reassign.mutate(toMemberId);
   }
 

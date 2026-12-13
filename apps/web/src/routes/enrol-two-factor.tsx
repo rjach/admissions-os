@@ -4,7 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
 import { CopyButton } from '@/components/copy-button';
-import { Button, FormMessage } from '@aos/ui';
+import { Button, FormMessage, useLiveErrors } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { confirmTwoFactorEnrolment, startTwoFactorEnrolment } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
@@ -71,7 +71,9 @@ function EnrolTwoFactorScreen() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState<string>();
+  const [codeError, setCodeError] = useLiveErrors<string | undefined>(undefined, codeErrorNow, [
+    code,
+  ]);
 
   // Starting is a button, not automatic: each start replaces the secret, so
   // it must happen once, when the person is ready to scan it.
@@ -85,13 +87,17 @@ function EnrolTwoFactorScreen() {
     onError: () => setCode(''),
   });
 
+  /** The check on what is on screen now. */
+  function codeErrorNow(): string | undefined {
+    if (!isCompleteCode(code)) return 'Enter the six digits shown in your authenticator app.';
+    return undefined;
+  }
+
   function handleConfirm(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isCompleteCode(code)) {
-      setCodeError('Enter the six digits shown in your authenticator app.');
-      return;
-    }
-    setCodeError(undefined);
+    const next = codeErrorNow();
+    setCodeError(next);
+    if (next) return;
     confirm.mutate();
   }
 

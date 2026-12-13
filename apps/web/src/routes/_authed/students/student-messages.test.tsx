@@ -21,7 +21,7 @@ function routes(overrides: Record<string, unknown> = {}) {
 }
 
 describe('student messages tab', () => {
-  it('shows a skeleton while the thread loads', async () => {
+  it('shows the loading state while the thread loads', async () => {
     fakeApi(routes({ [THREAD]: 'never' }));
     renderApp(`${PATH}/messages`);
     expect(

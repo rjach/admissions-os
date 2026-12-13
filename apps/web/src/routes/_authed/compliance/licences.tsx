@@ -2,10 +2,9 @@ import { can } from '@aos/shared';
 import { buttonVariants, Crumb, Page, PageHeader } from '@aos/ui';
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { OfficesSkeleton } from '@/components/compliance/compliance-skeletons';
 import { DepositRequirement } from '@/components/compliance/deposit-requirement';
 import { OfficeCard } from '@/components/compliance/office-card';
-import { PageError, PageNoAccess } from '@/components/page-states';
+import { PageError, PageNoAccess, PageLoading } from '@/components/page-states';
 import { ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
 import { depositRequirementQueryOptions, officesQueryOptions } from '@/lib/compliance-api';
@@ -30,7 +29,7 @@ export const Route = createFileRoute('/_authed/compliance/licences')({
     void context.queryClient.query(depositRequirementQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.infiniteQuery(officesQueryOptions);
   },
-  pendingComponent: () => <OfficesSkeleton crumbs={crumbs} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading licences and deposits" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: LicencesScreen,
 });

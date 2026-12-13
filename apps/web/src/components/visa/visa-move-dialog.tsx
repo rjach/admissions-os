@@ -24,6 +24,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
@@ -165,7 +166,7 @@ export function VisaMoveDialog({
   const refresh = useVisaRefresh();
   const today = todayIso();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [draft]);
   const move = useMutation({
     mutationFn: (body: ChangeVisaStageBody) => changeVisaStage(visaCase.id, body),
     onSuccess: async () => {
@@ -176,9 +177,14 @@ export function VisaMoveDialog({
   });
   const change = (next: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
+    return errorsOf(stage, draft, today);
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = errorsOf(stage, draft, today);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = bodyOf(stage, draft);

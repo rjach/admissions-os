@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   SegmentedControl,
@@ -285,7 +285,7 @@ function FeatureSwitches({
   onToggle: (key: string, enabled: boolean) => void;
 }) {
   const known = useQuery(knownFlagsQuery(organisationId));
-  if (known.isPending) return <ListSkeleton label="Loading features" />;
+  if (known.isPending) return <ListLoading label="Loading features" />;
   if (known.isError) {
     return <ErrorState error={known.error} onRetry={() => void known.refetch()} />;
   }
@@ -400,7 +400,7 @@ export function FlagsScreen({
       />
       <h2 className="mb-2 text-sm font-medium">All flags</h2>
       {flags.isPending ? (
-        <ListSkeleton label="Loading flags" />
+        <ListLoading label="Loading flags" />
       ) : flags.isError ? (
         <ErrorState error={flags.error} onRetry={() => void flags.refetch()} />
       ) : items.length === 0 ? (

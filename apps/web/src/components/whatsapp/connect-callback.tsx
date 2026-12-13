@@ -1,5 +1,5 @@
 import { type CompleteWhatsAppConnectBody } from '@aos/shared';
-import { Button, buttonVariants, EmptyState, Skeleton } from '@aos/ui';
+import { Button, buttonVariants, EmptyState, Loader } from '@aos/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -44,7 +44,7 @@ function Waiting({ label }: { label: string }) {
       <p className="text-muted-foreground text-[13px]">
         This usually takes less than a minute. Keep this window open.
       </p>
-      <Skeleton className="h-2 w-full" aria-hidden="true" />
+      <Loader className="text-primary-ink size-5" />
     </div>
   );
 }

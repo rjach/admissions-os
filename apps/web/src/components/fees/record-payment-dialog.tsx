@@ -13,6 +13,7 @@ import {
   Input,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -63,7 +64,7 @@ export function RecordPaymentDialog({
   const refresh = useFeeRefresh();
   const [amount, setAmount] = useState(minorToDecimalText(invoice.outstandingMinor));
   const [payment, setPayment] = useState<PaymentDraft>(EMPTY_PAYMENT);
-  const [errors, setErrors] = useState<ReceiptErrors>({});
+  const [errors, setErrors] = useLiveErrors<ReceiptErrors>({}, errorsNow, [amount, payment]);
   const record = useMutation({
     mutationFn: (body: {
       amountMinor: number;
@@ -78,13 +79,18 @@ export function RecordPaymentDialog({
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ReceiptErrors {
     const amountError = receiptAmountError(amount, invoice.outstandingMinor);
-    const next: ReceiptErrors = {
+    return {
       ...paymentErrorsOf(payment, todayIso()),
       ...(amountError ? { amount: amountError } : {}),
     };
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     const parsed = parseMoneyToMinor(amount);
     if (Object.keys(next).length > 0 || !parsed.ok || !payment.channel) return;

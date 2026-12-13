@@ -1,11 +1,11 @@
 import { can, ObjectIdSchema, TASK_STATES, type Role } from '@aos/shared';
-import { Button, Crumb, ListSkeleton, Page, PageHeader, SegmentedControl } from '@aos/ui';
+import { Button, Crumb, ListLoading, Page, PageHeader, SegmentedControl } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import * as z from 'zod/mini';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { MemberPicker } from '@/components/pickers';
 import { FilterBar, RecordList, ShowMore } from '@/components/record-list';
 import { AllDoneState, ErrorState, NoRecordsState } from '@/components/states';
@@ -46,7 +46,7 @@ export const Route = createFileRoute('/_authed/tasks')({
     }
     await context.queryClient.infiniteQuery(taskListQueryOptions(filtersOf(deps)));
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading tasks" filters={1} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading tasks" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: TasksScreen,
 });
@@ -109,7 +109,7 @@ function TasksBody({ role }: { role: Role }) {
 function TaskList({ filters, newTask }: { filters: TaskFilters; newTask: ReactNode }) {
   const tasks = useInfiniteQuery(taskListQueryOptions(filters));
   const now = new Date();
-  if (tasks.isPending) return <ListSkeleton rows={6} label="Loading tasks" />;
+  if (tasks.isPending) return <ListLoading rows={6} label="Loading tasks" />;
   if (tasks.isError) {
     if (tasks.error instanceof ApiError && tasks.error.code === 'forbidden') {
       return (

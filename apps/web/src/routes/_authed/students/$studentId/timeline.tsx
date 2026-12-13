@@ -1,5 +1,5 @@
 import { can, type TimelineEntry } from '@aos/shared';
-import { ListSkeleton, Section } from '@aos/ui';
+import { ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ArrowRight, History } from 'lucide-react';
@@ -75,7 +75,7 @@ function StudentTimeline() {
         card={false}
       >
         {timeline.isPending ? (
-          <ListSkeleton rows={5} label="Loading the timeline" />
+          <ListLoading rows={5} label="Loading the timeline" />
         ) : timeline.isError ? (
           <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
         ) : entries.length === 0 ? (

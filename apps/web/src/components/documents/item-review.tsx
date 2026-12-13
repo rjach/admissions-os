@@ -13,7 +13,7 @@ import {
 import { documentFailureMessage } from '@/lib/document-errors';
 import { ITEM_STATUS_LABELS, ITEM_STATUS_TONES } from '@/lib/document-labels';
 import { describeVersion } from './checklist-item-row';
-import { AiRegionSkeleton } from './ai-parts';
+import { AiRegionLoading } from './ai-parts';
 import { BlockedLink, useOpenDocument } from './open-document';
 import { ReasonDialog } from './reason-dialog';
 
@@ -297,7 +297,7 @@ export function ItemReview({
         )}
       </Section>
       {version ? (
-        <Suspense fallback={<AiRegionSkeleton label="Loading what AI read" />}>
+        <Suspense fallback={<AiRegionLoading label="Loading what AI read" />}>
           <DocumentReading
             key={`reading-${version.id}`}
             studentId={studentId}
@@ -307,7 +307,7 @@ export function ItemReview({
         </Suspense>
       ) : null}
       {version ? (
-        <Suspense fallback={<AiRegionSkeleton label="Loading the findings" />}>
+        <Suspense fallback={<AiRegionLoading label="Loading the findings" />}>
           <FindingsPanel
             key={`findings-${version.id}`}
             studentId={studentId}

@@ -64,6 +64,19 @@ describe('consent', () => {
     expect(api.callsTo('POST /portal/consent')).toHaveLength(0);
   });
 
+  it('clears each message as soon as its box is ticked, without pressing the button again', async () => {
+    withoutConsent();
+    renderApp('/consent');
+    fireEvent.click(await screen.findByRole('button', { name: 'Give consent' }));
+    expect(await screen.findAllByText('Tick this to continue.')).toHaveLength(2);
+    tick(/my consultancy using my information/);
+    expect(screen.getAllByText('Tick this to continue.')).toHaveLength(1);
+    tick(/sent and stored outside Nepal/);
+    expect(screen.queryByText('Tick this to continue.')).not.toBeInTheDocument();
+    tick(/sent and stored outside Nepal/);
+    expect(screen.getAllByText('Tick this to continue.')).toHaveLength(1);
+  });
+
   it('records the service and abroad ticks separately, AI reading left off, then goes home', async () => {
     const api = withoutConsent({
       'POST /portal/consent': () => {

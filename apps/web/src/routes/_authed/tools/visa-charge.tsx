@@ -3,7 +3,7 @@ import { Checkbox, Input, Page, PageHeader } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import {
   FeeSection,
@@ -24,7 +24,11 @@ export const Route = createFileRoute('/_authed/tools/visa-charge')({
     await context.queryClient.query(toolReferenceQueryOptions());
   },
   pendingComponent: () => (
-    <FormPageSkeleton crumbs={toolCrumbs('Visa charge')} label="Loading the visa charge" />
+    <PageLoading
+      crumbs={toolCrumbs('Visa charge')}
+      label="Loading the visa charge"
+      width="narrow"
+    />
   ),
   errorComponent: ({ error }) => (
     <PageError crumbs={toolCrumbs('Visa charge')} error={error} width="narrow" />
@@ -41,7 +45,7 @@ function VisaChargeScreen() {
   const allowed = can(role, 'tool.read');
   const { data } = useQuery({ ...toolReferenceQueryOptions(), enabled: allowed });
   if (!allowed) return <PageNoAccess crumbs={crumbs} />;
-  if (!data) return <FormPageSkeleton crumbs={crumbs} label="Loading the visa charge" />;
+  if (!data) return <PageLoading crumbs={crumbs} label="Loading the visa charge" width="narrow" />;
   const { visaCharge } = data;
   return (
     <Page crumbs={crumbs} width="narrow">

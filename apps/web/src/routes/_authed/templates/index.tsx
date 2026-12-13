@@ -1,11 +1,11 @@
 import { can, type Role, type TemplateKind, type TemplateListItem } from '@aos/shared';
-import { Badge, Button, Crumb, ListSkeleton, Page, PageHeader, Switch } from '@aos/ui';
+import { Badge, Button, Crumb, ListLoading, Page, PageHeader, Switch } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { PackagePlus, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import * as z from 'zod/mini';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { CodeFilter } from '@/components/pickers';
 import { FilterBar, RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, NoResultsState } from '@/components/states';
@@ -49,9 +49,7 @@ export const Route = createFileRoute('/_authed/templates/')({
     if (!can(context.session.role, 'template.read')) return;
     await context.queryClient.infiniteQuery(templateListQueryOptions(deps));
   },
-  pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading templates" filters={2} />
-  ),
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading templates" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: TemplatesScreen,
 });
@@ -162,7 +160,7 @@ function TemplateList({
   onInstall: (() => void) | undefined;
 }) {
   const templates = useInfiniteQuery(templateListQueryOptions(filters));
-  if (templates.isPending) return <ListSkeleton rows={4} label="Loading templates" />;
+  if (templates.isPending) return <ListLoading rows={4} label="Loading templates" />;
   if (templates.isError) {
     return <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;
   }

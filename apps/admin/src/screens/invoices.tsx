@@ -1,4 +1,4 @@
-import { Button, Crumb, ListSkeleton, Page, PageHeader, SegmentedControl, Select } from '@aos/ui';
+import { Button, Crumb, ListLoading, Page, PageHeader, SegmentedControl, Select } from '@aos/ui';
 import type { PlatformInvoiceStatus, PlatformPaymentStatus } from '@aos/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -102,7 +102,7 @@ export function InvoicesScreen() {
         ) : null}
       </div>
       {invoices.isPending ? (
-        <ListSkeleton label="Loading invoices" />
+        <ListLoading label="Loading invoices" />
       ) : invoices.isError ? (
         <ErrorState error={invoices.error} onRetry={() => void invoices.refetch()} />
       ) : items.length === 0 ? (

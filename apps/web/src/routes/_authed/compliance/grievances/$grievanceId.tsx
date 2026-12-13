@@ -6,7 +6,7 @@ import {
   Crumb,
   DescriptionList,
   formatIsoDate,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
@@ -15,14 +15,13 @@ import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { CircleCheck, CircleX, Play, UserRoundPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { RecordSkeleton } from '@/components/compliance/compliance-skeletons';
 import {
   AddStepForm,
   AssignGrievanceDialog,
   GrievanceStatusDialog,
   ResolveGrievanceDialog,
 } from '@/components/compliance/grievance-actions';
-import { PageError, PageNoAccess } from '@/components/page-states';
+import { PageError, PageNoAccess, PageLoading } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
@@ -64,7 +63,7 @@ export const Route = createFileRoute('/_authed/compliance/grievances/$grievanceI
       .catch(ignorePrefetchFailure);
     await context.queryClient.query(grievanceQueryOptions(params.grievanceId));
   },
-  pendingComponent: () => <RecordSkeleton crumbs={loadingCrumbs} label="Loading the complaint" />,
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the complaint" />,
   errorComponent: GrievanceError,
   component: GrievanceScreen,
 });
@@ -305,7 +304,7 @@ function stepHeadline(step: {
 
 function StepList({ grievanceId }: { grievanceId: string }) {
   const steps = useInfiniteQuery(grievanceStepsQueryOptions(grievanceId));
-  if (steps.isPending) return <ListSkeleton rows={3} label="Loading the steps" />;
+  if (steps.isPending) return <ListLoading rows={3} label="Loading the steps" />;
   if (steps.isError) return <ErrorState error={steps.error} onRetry={() => void steps.refetch()} />;
   const items = steps.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {

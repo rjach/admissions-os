@@ -20,6 +20,7 @@ import {
   Input,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -86,7 +87,7 @@ export function EditLeadDialog({ lead, onClose }: { lead: Lead; onClose: () => v
   const refresh = useLeadRefresh(lead.id);
   const before = detailsOf(lead);
   const [details, setDetails] = useState(before);
-  const [fieldErrors, setFieldErrors] = useState<DetailErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<DetailErrors>({}, errorsNow, [details]);
   const changes = changesOf(before, details);
   const set = <Key extends keyof LeadDetails>(key: Key, value: LeadDetails[Key]) =>
     setDetails((previous) => ({ ...previous, [key]: value }));
@@ -99,9 +100,14 @@ export function EditLeadDialog({ lead, onClose }: { lead: Lead; onClose: () => v
     },
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): DetailErrors {
+    return validate(details);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(details);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     save.mutate();

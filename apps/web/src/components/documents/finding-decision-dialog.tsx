@@ -1,5 +1,13 @@
 import { FINDING_DECISIONS, ReviewReasonSchema, type FindingDecision } from '@aos/shared';
-import { ConfirmDialog, Field, FormMessage, Label, SegmentedControl, Textarea } from '@aos/ui';
+import {
+  ConfirmDialog,
+  Field,
+  FormMessage,
+  Label,
+  SegmentedControl,
+  Textarea,
+  useLiveErrors,
+} from '@aos/ui';
 import { useId, useState } from 'react';
 import { FINDING_DECISION_HINTS, FINDING_DECISION_LABELS } from '@/lib/document-ai-labels';
 
@@ -31,21 +39,22 @@ export function FindingDecisionDialog({
 }) {
   const [outcome, setOutcome] = useState<FindingDecision>('resolved');
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [reason]);
   const labelId = useId();
   const hintId = useId();
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (ReviewReasonSchema.safeParse(reason).success) return undefined;
+    return reason.trim().length === 0
+      ? 'Write the reason.'
+      : 'Write between a few words and a short paragraph.';
+  }
+
   function confirm() {
     const parsed = ReviewReasonSchema.safeParse(reason);
-    if (!parsed.success) {
-      setError(
-        reason.trim().length === 0
-          ? 'Write the reason.'
-          : 'Write between a few words and a short paragraph.',
-      );
-      return;
-    }
-    setError(undefined);
+    setError(errorNow());
+    if (!parsed.success) return;
     onConfirm({ outcome, reason: parsed.data });
   }
 

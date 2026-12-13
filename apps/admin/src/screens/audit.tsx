@@ -5,7 +5,7 @@ import {
   cn,
   Combobox,
   Crumb,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   type ComboboxOption,
@@ -101,7 +101,7 @@ export function AuditScreen() {
         ) : null}
       </div>
       {audit.isPending ? (
-        <ListSkeleton label="Loading the admin audit log" />
+        <ListLoading label="Loading the admin audit log" />
       ) : audit.isError ? (
         <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />
       ) : items.length === 0 ? (

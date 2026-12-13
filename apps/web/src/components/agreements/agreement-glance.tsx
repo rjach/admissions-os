@@ -1,4 +1,4 @@
-import { Badge, buttonVariants, Section, Skeleton } from '@aos/ui';
+import { Badge, buttonVariants, LoadingState, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ErrorState } from '@/components/states';
@@ -25,7 +25,7 @@ export function AgreementGlance({ studentId }: { studentId: string }) {
     >
       <div className="px-4 py-3.5 text-[13px]">
         {agreements.isPending ? (
-          <Skeleton className="h-5 w-48" />
+          <LoadingState size="sm" label="Loading the agreement" className="justify-start py-0" />
         ) : agreements.isError ? (
           <ErrorState error={agreements.error} onRetry={() => void agreements.refetch()} />
         ) : current ? (

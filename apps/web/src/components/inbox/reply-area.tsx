@@ -1,5 +1,5 @@
 import { can, MAX_WHATSAPP_TEXT_LENGTH, type Conversation, type Role } from '@aos/shared';
-import { Button, ConfirmDialog, Field, FormMessage, Textarea, toast } from '@aos/ui';
+import { Button, ConfirmDialog, Field, FormMessage, Textarea, toast, useLiveErrors } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Info, Link2, Send } from 'lucide-react';
@@ -53,7 +53,7 @@ function TextComposer({ conversation, draft }: { conversation: Conversation; dra
   const refresh = useConversationRefresh(conversation.id);
   const [text, setText] = useState(draft.text);
   const [fromSuggestionId, setFromSuggestionId] = useState(draft.suggestionId);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [text]);
   const send = useMutation({
     mutationFn: () =>
       sendConversationMessage(conversation.id, {
@@ -70,17 +70,19 @@ function TextComposer({ conversation, draft }: { conversation: Conversation; dra
     onError: () => refresh(),
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (text.trim() === '') return 'Write the message first.';
+    if (text.trim().length > MAX_WHATSAPP_TEXT_LENGTH)
+      return 'WhatsApp takes up to 4,096 characters. Shorten the message.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (text.trim() === '') {
-      setError('Write the message first.');
-      return;
-    }
-    if (text.trim().length > MAX_WHATSAPP_TEXT_LENGTH) {
-      setError('WhatsApp takes up to 4,096 characters. Shorten the message.');
-      return;
-    }
-    setError(undefined);
+    const next = errorNow();
+    setError(next);
+    if (next) return;
     send.mutate();
   }
 

@@ -38,7 +38,7 @@ function routes(overrides: Record<string, unknown> = {}, session = OWNER_SESSION
 }
 
 describe('the billing page', () => {
-  it('shows a skeleton while billing loads', async () => {
+  it('shows the loading state while billing loads', async () => {
     fakeApi(routes({ [OVERVIEW]: 'never' }));
     renderApp('/settings/billing');
     expect(

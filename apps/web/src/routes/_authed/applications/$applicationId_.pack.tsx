@@ -4,23 +4,14 @@ import {
   type ApplicationPack,
   type Role,
 } from '@aos/shared';
-import {
-  Badge,
-  buttonVariants,
-  Crumb,
-  ListSkeleton,
-  Page,
-  PageHeader,
-  Section,
-  Skeleton,
-} from '@aos/ui';
+import { Badge, buttonVariants, Crumb, Page, PageHeader, Section } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { ProviderGateList } from '@/components/applications/application-refusal';
 import { CopyButton } from '@/components/copy-button';
 import { OpenDocumentButton } from '@/components/documents/open-document';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { SensitiveValue } from '@/components/students/sensitive-field';
 import { AllDoneState, NoRecordsState, RecordNotFoundState } from '@/components/states';
@@ -74,23 +65,14 @@ export const Route = createFileRoute('/_authed/applications/$applicationId_/pack
     if (!can(context.session.role, 'application.pack_read')) return;
     await context.queryClient.query(applicationPackQueryOptions(params.applicationId));
   },
-  pendingComponent: PackSkeleton,
+  pendingComponent: PackLoading,
   errorComponent: PackError,
   component: PackScreen,
 });
 
-function PackSkeleton() {
+function PackLoading() {
   const { applicationId } = Route.useParams();
-  return (
-    <Page crumbs={crumbsFor(applicationId)}>
-      <HeaderSkeleton />
-      <Skeleton className="mb-6 h-12 rounded-md" />
-      <div className="grid gap-8 lg:grid-cols-2">
-        <ListSkeleton rows={6} label="Loading the application pack" />
-        <ListSkeleton rows={4} label="Loading the documents" />
-      </div>
-    </Page>
-  );
+  return <PageLoading crumbs={crumbsFor(applicationId)} label="Loading the application pack" />;
 }
 
 function PackError({ error }: { error: unknown }) {

@@ -12,6 +12,7 @@ import {
   SegmentedControl,
   Textarea,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
@@ -59,7 +60,9 @@ export function DecideDataRequestDialog({
   const queryClient = useQueryClient();
   const [decision, setDecision] = useState<Decision>('done');
   const [note, setNote] = useState('');
-  const [noteError, setNoteError] = useState<string | undefined>();
+  const [noteError, setNoteError] = useLiveErrors<string | undefined>(undefined, noteErrorNow, [
+    note,
+  ]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: portalKeys.dataRequests() });
   const decide = useMutation({
     mutationFn: () => decideDataRequest(request.id, { status: decision, note: note.trim() }),
@@ -73,17 +76,20 @@ export function DecideDataRequestDialog({
     },
   });
 
+  /** The check on what is on screen now. */
+  function noteErrorNow(): string | undefined {
+    if (!PortalTextSchema.safeParse(note).success)
+      return note.trim()
+        ? `Keep the note under ${String(PORTAL_TEXT_MAX_LENGTH)} characters.`
+        : 'Write a note for the student.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!PortalTextSchema.safeParse(note).success) {
-      setNoteError(
-        note.trim()
-          ? `Keep the note under ${String(PORTAL_TEXT_MAX_LENGTH)} characters.`
-          : 'Write a note for the student.',
-      );
-      return;
-    }
-    setNoteError(undefined);
+    const next = noteErrorNow();
+    setNoteError(next);
+    if (next) return;
     decide.mutate();
   }
 
@@ -103,7 +109,7 @@ export function DecideDataRequestDialog({
           ) : null}
           <div className="bg-muted grid gap-1 rounded-md px-3 py-2">
             <span className="text-muted-foreground text-xs">The student wrote</span>
-            <p className="max-h-40 overflow-y-auto text-[13px] break-words whitespace-pre-wrap">
+            <p className="relative max-h-40 overflow-y-auto text-[13px] break-words whitespace-pre-wrap">
               {request.details}
             </p>
           </div>

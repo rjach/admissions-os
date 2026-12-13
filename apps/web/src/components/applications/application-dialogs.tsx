@@ -17,6 +17,7 @@ import {
   FormMessage,
   Input,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -116,7 +117,11 @@ export function NewApplicationDialog({
     courseCode: '',
     intake: null as string | null,
   });
-  const [errors, setErrors] = useState<CourseErrors>({});
+  const [errors, setErrors] = useLiveErrors<CourseErrors>({}, errorsNow, [
+    studentId,
+    providerId,
+    course,
+  ]);
   const create = useMutation({
     mutationFn: (request: { studentId: string; providerId: string; intake: string }) =>
       createApplication(request.studentId, {
@@ -136,14 +141,20 @@ export function NewApplicationDialog({
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): CourseErrors {
     const next = courseErrors(course);
     if (!studentId) next.student = 'Choose the student.';
     if (!providerId) next.provider = 'Choose the provider.';
     if (!course.intake || !IntakeSchema.safeParse(course.intake).success) {
       next.intake = 'Choose the month the course starts.';
     }
+    return next;
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0 || !studentId || !providerId || !course.intake) return;
     create.mutate({ studentId, providerId, intake: course.intake });
@@ -253,7 +264,10 @@ export function EditApplicationDialog({
     intake: application.intake,
   });
   const [reference, setReference] = useState(application.externalReference ?? '');
-  const [errors, setErrors] = useState<CourseErrors & { reference?: string }>({});
+  const [errors, setErrors] = useLiveErrors<CourseErrors & { reference?: string }>({}, errorsNow, [
+    course,
+    reference,
+  ]);
   const save = useMutation({
     mutationFn: (changes: UpdateApplicationBody) => updateApplication(application.id, changes),
     onSuccess: async () => {
@@ -263,12 +277,18 @@ export function EditApplicationDialog({
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): CourseErrors & { reference?: string } {
     const next: CourseErrors & { reference?: string } = courseErrors(course);
     if (reference.trim() !== '' && !ShortTextSchema.safeParse(reference).success) {
       next.reference = REFERENCE_ERROR;
     }
+    return next;
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const changes = changesOf(application, { ...course, reference });

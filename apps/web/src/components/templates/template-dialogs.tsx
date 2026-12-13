@@ -8,6 +8,7 @@ import {
 import {
   Button,
   ConfirmDialog,
+  DialogBody,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -20,6 +21,7 @@ import {
   SegmentedControl,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -58,7 +60,7 @@ export function NewVersionDialog({
 }) {
   const refresh = useTemplateRefresh();
   const [body, setBody] = useState(template.body);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [body]);
   const save = useMutation({
     mutationFn: () => addTemplateVersion(template.id, body),
     onSuccess: async (result) => {
@@ -68,13 +70,19 @@ export function NewVersionDialog({
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const problem =
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    return (
       templateTextError(template.kind, body) ??
       (body.trim() === template.body.trim()
         ? 'The text is the same as the current version.'
-        : undefined);
+        : undefined)
+    );
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const problem = errorNow();
     setError(problem);
     if (!problem) save.mutate();
   }
@@ -89,9 +97,9 @@ export function NewVersionDialog({
               {`This becomes version ${String(template.currentVersion + 1)}. Earlier versions are kept, and agreements already generated keep the text they were made from.`}
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto">
+          <DialogBody className="block">
             <TemplateTextField kind={template.kind} value={body} onChange={setBody} error={error} />
-          </div>
+          </DialogBody>
           {save.isError ? (
             <FormMessage>
               {templateFailureMessage(save.error, 'Could not save the version. Try again.')}
@@ -124,7 +132,7 @@ export function NewTemplateDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [language, setLanguage] = useState<Language>('en');
   const [body, setBody] = useState('');
-  const [errors, setErrors] = useState<NewTemplateErrors>({});
+  const [errors, setErrors] = useLiveErrors<NewTemplateErrors>({}, errorsNow, [kind, name, body]);
   const create = useMutation({
     mutationFn: () => createTemplate({ kind, name: name.trim(), language, body }),
     onSuccess: async (result) => {
@@ -135,12 +143,18 @@ export function NewTemplateDialog({ onClose }: { onClose: () => void }) {
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): NewTemplateErrors {
     const next: NewTemplateErrors = {};
     if (!ShortTextSchema.safeParse(name).success) next.name = 'Give the template a short name.';
     const bodyError = templateTextError(kind, body);
     if (bodyError) next.body = bodyError;
+    return next;
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length === 0) create.mutate();
   }
@@ -156,7 +170,7 @@ export function NewTemplateDialog({ onClose }: { onClose: () => void }) {
               before use.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid max-h-[60vh] gap-4 overflow-y-auto">
+          <DialogBody>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Kind">
                 <Select
@@ -183,7 +197,7 @@ export function NewTemplateDialog({ onClose }: { onClose: () => void }) {
               />
             </Field>
             <TemplateTextField kind={kind} value={body} onChange={setBody} error={errors.body} />
-          </div>
+          </DialogBody>
           {create.isError ? (
             <FormMessage>
               {templateFailureMessage(create.error, 'Could not create the template. Try again.')}
@@ -248,7 +262,7 @@ export function RenameTemplateDialog({
 }) {
   const refresh = useTemplateRefresh();
   const [name, setName] = useState(template.name);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [name]);
   const rename = useMutation({
     mutationFn: () => updateTemplate(template.id, { name: name.trim() }),
     onSuccess: async () => {
@@ -257,11 +271,14 @@ export function RenameTemplateDialog({
       onClose();
     },
   });
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    return ShortTextSchema.safeParse(name).success ? undefined : 'Give the template a short name.';
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problem = ShortTextSchema.safeParse(name).success
-      ? undefined
-      : 'Give the template a short name.';
+    const problem = errorNow();
     setError(problem);
     if (!problem) rename.mutate();
   }

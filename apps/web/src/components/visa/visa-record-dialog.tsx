@@ -20,6 +20,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
@@ -182,7 +183,7 @@ export function VisaRecordDialog({
   const refresh = useVisaRefresh();
   const today = todayIso();
   const [draft, setDraft] = useState(() => draftOf(visaCase));
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: (body: UpdateVisaCaseBody) => updateVisaCase(visaCase.id, body),
     onSuccess: async () => {
@@ -193,9 +194,14 @@ export function VisaRecordDialog({
   });
   const change = (next: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
+    return errorsOf(record, draft, today);
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = errorsOf(record, draft, today);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = bodyOf(record, draft);

@@ -12,6 +12,7 @@ import {
   Textarea,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
@@ -112,7 +113,7 @@ export function AssignGrievanceDialog({
 }) {
   const refresh = useGrievanceRefresh(grievanceId);
   const [memberId, setMemberId] = useState<string | null>(assignee?.id ?? null);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [memberId]);
   const assign = useMutation({
     mutationFn: (chosen: string) => assignGrievance(grievanceId, chosen),
     onSuccess: async () => {
@@ -121,6 +122,12 @@ export function AssignGrievanceDialog({
       onClose();
     },
   });
+
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    return memberId ? undefined : 'Choose a person by name.';
+  }
+
   return (
     <ActionDialog
       title="Who handles this complaint"
@@ -134,10 +141,8 @@ export function AssignGrievanceDialog({
           : null
       }
       onSubmit={() => {
-        if (!memberId) {
-          setError('Choose a person by name.');
-          return;
-        }
+        setError(errorNow());
+        if (!memberId) return;
         if (memberId === assignee?.id) {
           onClose();
           return;
@@ -188,7 +193,7 @@ export function GrievanceStatusDialog({
   const refresh = useGrievanceRefresh(grievanceId);
   const text = STATUS_TEXT[to];
   const [note, setNote] = useState('');
-  const [error, setError] = useState<string>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [note]);
   const move = useMutation({
     mutationFn: () =>
       changeGrievanceStatus(grievanceId, {
@@ -202,6 +207,11 @@ export function GrievanceStatusDialog({
     },
     onError: () => void refresh(),
   });
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    return noteError(note, false);
+  }
+
   return (
     <ActionDialog
       title={text.title}
@@ -215,7 +225,7 @@ export function GrievanceStatusDialog({
           : null
       }
       onSubmit={() => {
-        const problem = noteError(note, false);
+        const problem = errorNow();
         setError(problem);
         if (!problem) move.mutate();
       }}
@@ -245,7 +255,11 @@ export function ResolveGrievanceDialog({
   const refresh = useGrievanceRefresh(grievanceId);
   const [resolution, setResolution] = useState('');
   const [resolvedOn, setResolvedOn] = useState(todayIso());
-  const [errors, setErrors] = useState<{ resolution?: string; resolvedOn?: string }>({});
+  const [errors, setErrors] = useLiveErrors<{ resolution?: string; resolvedOn?: string }>(
+    {},
+    errorsNow,
+    [resolution, resolvedOn],
+  );
   const resolve = useMutation({
     mutationFn: () => resolveGrievance(grievanceId, { resolution: resolution.trim(), resolvedOn }),
     onSuccess: async () => {
@@ -255,6 +269,18 @@ export function ResolveGrievanceDialog({
     },
     onError: () => void refresh(),
   });
+
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): { resolution?: string; resolvedOn?: string } {
+    const next: { resolution?: string; resolvedOn?: string } = {};
+    const problem = noteError(resolution, true);
+    if (problem) next.resolution = problem;
+    if (!resolvedOn || resolvedOn > todayIso() || resolvedOn < receivedOn) {
+      next.resolvedOn = 'Choose a day from when it was received up to today.';
+    }
+    return next;
+  }
+
   return (
     <ActionDialog
       title="Resolve this complaint"
@@ -268,12 +294,7 @@ export function ResolveGrievanceDialog({
           : null
       }
       onSubmit={() => {
-        const next: { resolution?: string; resolvedOn?: string } = {};
-        const problem = noteError(resolution, true);
-        if (problem) next.resolution = problem;
-        if (!resolvedOn || resolvedOn > todayIso() || resolvedOn < receivedOn) {
-          next.resolvedOn = 'Choose a day from when it was received up to today.';
-        }
+        const next = errorsNow();
         setErrors(next);
         if (Object.keys(next).length === 0) resolve.mutate();
       }}
@@ -297,7 +318,7 @@ export function ResolveGrievanceDialog({
 export function AddStepForm({ grievanceId }: { grievanceId: string }) {
   const refresh = useGrievanceRefresh(grievanceId);
   const [text, setText] = useState('');
-  const [error, setError] = useState<string>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [text]);
   const add = useMutation({
     mutationFn: () => addGrievanceStep(grievanceId, text.trim()),
     onSuccess: async () => {
@@ -307,9 +328,14 @@ export function AddStepForm({ grievanceId }: { grievanceId: string }) {
     },
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    return noteError(text, true);
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problem = noteError(text, true);
+    const problem = errorNow();
     setError(problem);
     if (!problem) add.mutate();
   }

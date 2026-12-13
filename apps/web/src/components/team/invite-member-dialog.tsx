@@ -12,6 +12,7 @@ import {
   Field,
   FormMessage,
   Input,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -62,7 +63,12 @@ export function InviteMemberDialog({
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<AssignableRole>(DEFAULT_ROLE);
   const [branchIds, setBranchIds] = useState<string[]>([]);
-  const [fieldErrors, setFieldErrors] = useState<InviteErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<InviteErrors>({}, errorsNow, [
+    name,
+    email,
+    role,
+    branchIds,
+  ]);
 
   const invite = useMutation({
     mutationFn: () => inviteMember({ name, email, role, branchIds }),
@@ -82,9 +88,14 @@ export function InviteMemberDialog({
     setFieldErrors({});
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): InviteErrors {
+    return validate(name, email);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(name, email);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (errors.name || errors.email) return;
     invite.mutate();
@@ -106,7 +117,7 @@ export function InviteMemberDialog({
               </DialogDescription>
             </DialogHeader>
             {invite.data.inviteUrl ? (
-              <CopyOnce label={`Invite link for ${email}`} value={invite.data.inviteUrl} />
+              <CopyOnce label="Invite link" recipient={email} value={invite.data.inviteUrl} />
             ) : null}
             <DialogFooter>
               <Button variant="secondary" onClick={() => handleOpenChange(false)}>

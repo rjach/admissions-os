@@ -10,11 +10,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   formatIsoDate,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
-  Skeleton,
 } from '@aos/ui';
 import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -29,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { ProviderGateList } from '@/components/applications/application-refusal';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import {
   ArchiveProviderDialog,
   EditProviderDialog,
@@ -70,15 +69,7 @@ export const Route = createFileRoute('/_authed/providers/$providerId')({
     if (!can(context.session.role, 'provider.read')) return;
     await context.queryClient.query(providerQueryOptions(params.providerId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Skeleton className="h-64 rounded-lg" />
-        <Skeleton className="h-64 rounded-lg" />
-      </div>
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the provider" />,
   errorComponent: ProviderError,
   component: ProviderScreen,
 });
@@ -332,7 +323,7 @@ function CheckHistory({ providerId }: { providerId: string }) {
   return (
     <Section title="All checks" card={false}>
       {checks.isPending ? (
-        <ListSkeleton rows={2} label="Loading registration checks" />
+        <ListLoading rows={2} label="Loading registration checks" />
       ) : checks.isError ? (
         <ErrorState error={checks.error} onRetry={() => void checks.refetch()} />
       ) : checks.data.pages[0]?.items.length === 0 ? (

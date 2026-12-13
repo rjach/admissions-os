@@ -27,6 +27,7 @@ import {
   toast,
   type ComboboxOption,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, EyeOff, Plus, Trash2, TriangleAlert } from 'lucide-react';
@@ -149,7 +150,7 @@ function WorksheetForm({
   const queryClient = useQueryClient();
   const today = todayIso();
   const [draft, setDraft] = useState<FundsDraft>(() => draftOf(worksheet.saved));
-  const [errors, setErrors] = useState<FundsDraftErrors>({});
+  const [errors, setErrors] = useLiveErrors<FundsDraftErrors>({}, errorsNow, [draft]);
   const [savedNow, setSavedNow] = useState(false);
   const nextKey = useRef(draft.evidence.length);
   const { figures } = worksheet.current;
@@ -173,8 +174,13 @@ function WorksheetForm({
       evidence: draft.evidence.map((line) => (line.key === key ? { ...line, ...next } : line)),
     });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): FundsDraftErrors {
+    return draftErrors(draft, today);
+  }
+
   function submit() {
-    const next = draftErrors(draft, today);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     if (!bodyOf(draft)) {

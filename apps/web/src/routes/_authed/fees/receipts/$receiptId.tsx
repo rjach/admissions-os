@@ -1,8 +1,8 @@
 import { can } from '@aos/shared';
-import { buttonVariants, Crumb, formatIsoDate, Page, PageHeader, Skeleton } from '@aos/ui';
+import { buttonVariants, Crumb, formatIsoDate, Page, PageHeader } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { PrintableDocument, PrintButton } from '@/components/fees/printable';
 import { RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
@@ -34,12 +34,7 @@ export const Route = createFileRoute('/_authed/fees/receipts/$receiptId')({
     if (!can(context.session.role, 'fee.read')) return;
     await context.queryClient.query(receiptQueryOptions(params.receiptId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <Skeleton className="h-96 rounded-lg" />
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the receipt" />,
   errorComponent: ReceiptError,
   component: ReceiptScreen,
 });

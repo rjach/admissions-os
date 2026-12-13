@@ -40,7 +40,7 @@ export function createQueryClient(): QueryClient {
 
 /**
  * Starts a screen's data from its route loader without holding up navigation.
- * The screen shows its own skeleton while this runs and its own error state if
+ * The screen shows its own loading state while this runs and its own error state if
  * it fails, so the failure is not handled a second time here.
  */
 export function startLoading(load: Promise<unknown>): void {

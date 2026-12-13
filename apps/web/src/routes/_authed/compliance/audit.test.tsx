@@ -196,7 +196,7 @@ describe('/compliance/audit', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the log loads', async () => {
+  it('shows the loading state while the log loads', async () => {
     fakeApi(routes({ 'GET /audit-events': 'never' }));
     renderApp('/compliance/audit');
     expect(

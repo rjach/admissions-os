@@ -1,5 +1,13 @@
 import { EmailSchema } from '@aos/shared';
-import { FIELD_EXAMPLES, Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
+import {
+  FIELD_EXAMPLES,
+  Button,
+  EmptyState,
+  Field,
+  FormMessage,
+  Input,
+  useLiveErrors,
+} from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -72,7 +80,7 @@ function SignInSteps({ organisationId, notice }: { organisationId: string; notic
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState(false);
+  const [emailError, setEmailError] = useLiveErrors(false, emailInvalid, [email]);
   const start = useMutation({
     mutationFn: (address: string) => portalAuth.startSignIn({ organisationId, email: address }),
   });
@@ -85,9 +93,14 @@ function SignInSteps({ organisationId, notice }: { organisationId: string; notic
     },
   });
 
+  /** The check on what is on screen now. */
+  function emailInvalid(): boolean {
+    return !EmailSchema.safeParse(email).success;
+  }
+
   function submitEmail(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const valid = EmailSchema.safeParse(email).success;
+    const valid = !emailInvalid();
     setEmailError(!valid);
     if (valid) start.mutate(email.trim());
   }

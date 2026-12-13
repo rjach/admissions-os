@@ -1,12 +1,12 @@
 import { can, type AuditEvent, type AuditFilter } from '@aos/shared';
-import { Button, Crumb, FormMessage, ListSkeleton, Page, PageHeader } from '@aos/ui';
+import { Button, Crumb, FormMessage, ListLoading, Page, PageHeader } from '@aos/ui';
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Download } from 'lucide-react';
 import * as z from 'zod/mini';
 import { AuditFilters, hasAuditFilter } from '@/components/compliance/audit-filters';
 import { deliverCsv } from '@/components/compliance/csv-export';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, NoResultsState } from '@/components/states';
 import { exportAuditEvents } from '@/lib/compliance-actions';
@@ -67,7 +67,7 @@ export const Route = createFileRoute('/_authed/compliance/audit')({
     await context.queryClient.infiniteQuery(auditEventsQueryOptions(filterOf(deps)));
   },
   pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading the audit log" filters={5} width="wide" />
+    <PageLoading crumbs={crumbs} label="Loading the audit log" width="wide" />
   ),
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="wide" />,
   component: AuditScreen,
@@ -132,7 +132,7 @@ function AuditBody({ canExport }: { canExport: boolean }) {
 
 function AuditList({ filter, onClear }: { filter: AuditFilter; onClear: () => void }) {
   const events = useInfiniteQuery(auditEventsQueryOptions(filter));
-  if (events.isPending) return <ListSkeleton rows={8} label="Loading the audit log" />;
+  if (events.isPending) return <ListLoading rows={8} label="Loading the audit log" />;
   if (events.isError) {
     return <ErrorState error={events.error} onRetry={() => void events.refetch()} />;
   }

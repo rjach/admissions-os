@@ -16,11 +16,12 @@ import {
   Section,
   Textarea,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
-import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { ApiError } from '@/lib/api-client';
 import { organisationKeys, organisationQueryOptions } from '@/lib/organisation-api';
 import { updateOrganisation } from '@/lib/organisation-actions';
@@ -43,7 +44,9 @@ export const Route = createFileRoute('/_authed/settings/organisation')({
     if (!can(context.session.role, 'organisation.read')) return;
     await context.queryClient.query(organisationQueryOptions);
   },
-  pendingComponent: () => <FormPageSkeleton crumbs={crumbs} label="Loading the organisation" />,
+  pendingComponent: () => (
+    <PageLoading crumbs={crumbs} label="Loading the organisation" width="narrow" />
+  ),
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="narrow" />,
   component: OrganisationScreen,
 });
@@ -134,7 +137,12 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
   // Like the VAT number: sent only when it changed, and an empty field clears it with null.
   const instructionsChanged =
     paymentInstructions.trim() !== (organisation.paymentInstructions ?? '');
-  const [fieldErrors, setFieldErrors] = useState<RegistrationErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<RegistrationErrors>({}, errorsNow, [
+    legalName,
+    licenceNumber,
+    vatNumber,
+    paymentInstructions,
+  ]);
   const unchanged =
     legalName.trim() === (organisation.legalName ?? '') &&
     licenceNumber.trim() === (organisation.licenceNumber ?? '') &&
@@ -154,8 +162,8 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
     },
   });
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): RegistrationErrors {
     const errors: RegistrationErrors = {};
     if (!legalName.trim()) errors.legalName = 'Enter the name as registered.';
     if (!licenceNumber.trim())
@@ -166,6 +174,12 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
     if (paymentInstructions.trim().length > PAYMENT_INSTRUCTIONS_MAX_LENGTH) {
       errors.paymentInstructions = `Keep the instructions under ${String(PAYMENT_INSTRUCTIONS_MAX_LENGTH)} characters.`;
     }
+    return errors;
+  }
+
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
     save.mutate();

@@ -1,11 +1,11 @@
 import { can, type ProviderListItem, type Role } from '@aos/shared';
-import { Button, Crumb, ListSkeleton, Page, PageHeader, SegmentedControl } from '@aos/ui';
+import { Button, Crumb, ListLoading, Page, PageHeader, SegmentedControl } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import * as z from 'zod/mini';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { ProviderGateBadge } from '@/components/providers/provider-gate-badge';
 import { NewProviderDialog } from '@/components/providers/provider-dialogs';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
@@ -44,9 +44,7 @@ export const Route = createFileRoute('/_authed/providers/')({
     if (!can(context.session.role, 'provider.read')) return;
     await context.queryClient.infiniteQuery(providerListQueryOptions(deps));
   },
-  pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading providers" filters={1} />
-  ),
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading providers" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: ProvidersScreen,
 });
@@ -129,7 +127,7 @@ function ProviderList({
   onAdd: (() => void) | undefined;
 }) {
   const providers = useInfiniteQuery(providerListQueryOptions(filters));
-  if (providers.isPending) return <ListSkeleton rows={4} label="Loading providers" />;
+  if (providers.isPending) return <ListLoading rows={4} label="Loading providers" />;
   if (providers.isError) {
     return <ErrorState error={providers.error} onRetry={() => void providers.refetch()} />;
   }

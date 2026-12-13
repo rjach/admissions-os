@@ -4,7 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { AllDoneState } from '@/components/states';
 import { NewTaskDialog } from '@/components/tasks/new-task-dialog';
@@ -26,7 +26,7 @@ export const Route = createFileRoute('/_authed/today')({
     if (!can(context.session.role, 'today.read')) return;
     await context.queryClient.query(todayQueryOptions);
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading your day" />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading your day" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: TodayScreen,
 });

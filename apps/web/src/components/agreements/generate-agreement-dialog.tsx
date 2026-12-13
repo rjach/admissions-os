@@ -3,6 +3,7 @@ import {
   Button,
   buttonVariants,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -13,6 +14,7 @@ import {
   Select,
   Textarea,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -49,6 +51,7 @@ const PER_STUDENT_PARTS = [
 ] as const;
 
 type PartKey = (typeof PER_STUDENT_PARTS)[number]['key'];
+type AgreementErrors = Partial<Record<PartKey | 'template', string>>;
 const AGREEMENT_FILTERS = { kind: 'agreement' } as const;
 
 /** Names the details the API said are not recorded, such as the student's phone. */
@@ -104,7 +107,6 @@ export function GenerateAgreementDialog({
     fees: '',
     institutions: '',
   });
-  const [errors, setErrors] = useState<Partial<Record<PartKey | 'template', string>>>({});
   const generate = useMutation({
     mutationFn: (body: GenerateAgreementBody) => generateAgreement(studentId, body),
     onSuccess: async () => {
@@ -122,16 +124,26 @@ export function GenerateAgreementDialog({
   const usedParts = PER_STUDENT_PARTS.filter((part) =>
     template.data?.placeholders.includes(part.placeholder),
   );
+  const [errors, setErrors] = useLiveErrors<AgreementErrors>({}, errorsNow, [templateId, parts]);
+
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): AgreementErrors {
+    const next: AgreementErrors = {};
+    if (!templateId) next.template = 'Choose a template.';
+    for (const part of usedParts) {
+      if (PerStudentTextSchema.safeParse(parts[part.key]).success) continue;
+      next[part.key] = parts[part.key].trim() ? 'This is too long.' : 'Write this part.';
+    }
+    return next;
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next: Partial<Record<PartKey | 'template', string>> = {};
-    if (!templateId) next.template = 'Choose a template.';
+    const next = errorsNow();
     const body: GenerateAgreementBody = { templateId };
     for (const part of usedParts) {
       const parsed = PerStudentTextSchema.safeParse(parts[part.key]);
       if (parsed.success) body[part.key] = parsed.data;
-      else next[part.key] = parts[part.key].trim() ? 'This is too long.' : 'Write this part.';
     }
     setErrors(next);
     if (Object.keys(next).length === 0) generate.mutate(body);
@@ -162,7 +174,7 @@ export function GenerateAgreementDialog({
               </Link>
             </div>
           ) : (
-            <div className="grid max-h-[60vh] gap-4 overflow-y-auto">
+            <DialogBody>
               <Field label="Template" error={errors.template}>
                 <Select
                   value={templateId}
@@ -190,7 +202,7 @@ export function GenerateAgreementDialog({
                   />
                 </Field>
               ))}
-            </div>
+            </DialogBody>
           )}
           {generate.isError ? <FormMessage>{failureMessage(generate.error)}</FormMessage> : null}
           <DialogFooter>

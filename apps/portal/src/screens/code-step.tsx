@@ -1,4 +1,4 @@
-import { Button, FormMessage } from '@aos/ui';
+import { Button, FormMessage, useLiveErrors } from '@aos/ui';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
@@ -40,11 +40,16 @@ export function CodeStep({
   children?: ReactNode;
 }) {
   const [code, setCode] = useState('');
-  const [shapeError, setShapeError] = useState(false);
+  const [shapeError, setShapeError] = useLiveErrors(false, codeIncomplete, [code]);
+
+  /** The check on what is on screen now. */
+  function codeIncomplete(): boolean {
+    return !isCompleteCode(code);
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const incomplete = !isCompleteCode(code);
+    const incomplete = codeIncomplete();
     setShapeError(incomplete);
     if (!incomplete) onSubmit(code);
   }

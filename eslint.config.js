@@ -310,11 +310,27 @@ export default tseslint.config(
             'A text field needs a placeholder: an example in the expected form, or a short prompt of what to write. Never the label again (ui-craft skill).',
         },
         {
+          // Founder, 13 December 2026: a field's message goes away the moment the field is fixed,
+          // not on the next submit. Errors kept in state go stale; useLiveErrors works them out again.
+          selector:
+            'VariableDeclarator[id.type="ArrayPattern"][id.elements.0.name=/^(?!show)(error|errors|\\w+Error|\\w+Errors)$/][init.callee.name="useState"]',
+          message:
+            'Keep field errors with useLiveErrors from @aos/ui, not useState, so a message clears as soon as its field is fixed (ui-craft skill).',
+        },
+        {
           // A raw field skips the placeholder rule above and the shared look (QA B-013, 13 December 2026).
           // File pickers stay native; the design system's own Input and Textarea pass their props by spread.
           selector:
             'JSXOpeningElement[name.name=/^(input|textarea)$/]:not(:has(JSXAttribute[name.name="type"][value.value="file"])):not(:has(JSXSpreadAttribute))',
           message: 'Use Input or Textarea from @aos/ui, not a raw <input> or <textarea>.',
+        },
+        {
+          // An unpositioned scroll area lets absolute children (sr-only text, the hidden control behind a
+          // choice) escape it, widening the page or leaving blank space to scroll into (learning log, 13 December 2026).
+          selector:
+            ':matches(JSXAttribute[name.name="className"] > Literal, CallExpression[callee.name="cn"] > Literal)[value=/overflow(-[xy])?-(auto|scroll)/]:not([value=/(^|\\s)(relative|absolute|fixed|sticky)(\\s|$)/])',
+          message:
+            'A scroll container must be positioned: add `relative`, or use DialogBody inside a dialog (ui-craft skill).',
         },
       ],
     },

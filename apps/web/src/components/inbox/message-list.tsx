@@ -9,7 +9,7 @@ import { formatDateTime } from '@/lib/format';
 import { conversationMessagesQueryOptions } from '@/lib/inbox-api';
 import { DELIVERY_STATE_LABELS, formatFileSize, SEND_FAILURE_TEXT } from '@/lib/inbox-labels';
 import { HeldMessageActions } from './held-messages';
-import { ThreadListSkeleton } from './inbox-skeletons';
+import { ThreadListLoading } from './inbox-loading';
 
 const DELIVERY_ICONS: Record<DeliveryState, ReactNode> = {
   queued: <Clock aria-hidden="true" className="size-3.5" />,
@@ -210,7 +210,7 @@ export function MessageList({
   onShown: () => void;
 }) {
   const thread = useMessagePages(conversationId);
-  if (thread.isPending) return <ThreadListSkeleton label="Loading messages" />;
+  if (thread.isPending) return <ThreadListLoading label="Loading messages" />;
   if (thread.isError) {
     return <ErrorState error={thread.error} onRetry={() => void thread.refetch()} />;
   }

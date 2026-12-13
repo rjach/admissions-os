@@ -5,11 +5,11 @@ import {
   buttonVariants,
   cn,
   Crumb,
-  ListSkeleton,
+  ListLoading,
+  LoadingState,
   Page,
   PageHeader,
   Section,
-  Skeleton,
 } from '@aos/ui';
 import {
   useInfiniteQuery,
@@ -24,7 +24,7 @@ import { GenerateAgreementDialog } from '@/components/agreements/generate-agreem
 import { RecordSentDialog } from '@/components/agreements/record-sent-dialog';
 import { OpenDocumentButton } from '@/components/documents/open-document';
 import { UploadControl } from '@/components/documents/upload-control';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
 import { requestAgreementUploadTicket } from '@/lib/agreements-actions';
@@ -75,13 +75,7 @@ export const Route = createFileRoute('/_authed/students/$studentId_/agreement')(
       context.queryClient.infiniteQuery(agreementListQueryOptions(params.studentId)),
     ]);
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <Skeleton className="mb-6 h-16 rounded-lg" />
-      <Skeleton className="h-72 rounded-lg" />
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the agreement" />,
   errorComponent: AgreementError,
   component: AgreementScreen,
 });
@@ -165,7 +159,7 @@ function AgreementBody({ role }: { role: Role }) {
         }
       />
       {agreements.isPending ? (
-        <ListSkeleton rows={3} label="Loading the agreement" />
+        <ListLoading rows={3} label="Loading the agreement" />
       ) : agreements.isError ? (
         <ErrorState error={agreements.error} onRetry={() => void agreements.refetch()} />
       ) : current ? (
@@ -327,7 +321,10 @@ function CurrentAgreement({
         </div>
       ) : null}
       {detail.isPending ? (
-        <Skeleton className="h-72 rounded-lg" />
+        <LoadingState
+          label="Loading the agreement"
+          className="bg-card shadow-raised min-h-72 rounded-lg"
+        />
       ) : detail.isError ? (
         <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
       ) : (
@@ -370,7 +367,7 @@ function AgreementDetail({
         description="As generated. Check it before you give it to the student."
       >
         {/* Plain text, never markup. */}
-        <pre className="overflow-x-auto p-4 font-sans text-[13px] leading-relaxed whitespace-pre-wrap">
+        <pre className="relative overflow-x-auto p-4 font-sans text-[13px] leading-relaxed whitespace-pre-wrap">
           {agreement.renderedText}
         </pre>
       </Section>

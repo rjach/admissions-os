@@ -1,14 +1,4 @@
-import {
-  Avatar,
-  Badge,
-  Crumb,
-  ListSkeleton,
-  Page,
-  PageHeader,
-  Skeleton,
-  TabBar,
-  TabBarItem,
-} from '@aos/ui';
+import { Avatar, Badge, Crumb, Page, PageHeader, TabBar, TabBarItem, LoadingState } from '@aos/ui';
 import type { TenantDetail } from '@aos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -113,12 +103,8 @@ export function TenantPage({
 
   if (tenant.isPending) {
     return (
-      <Page crumbs={crumbsFor(<Skeleton className="h-3.5 w-28" />, organisationId, tab)}>
-        <div className="mb-8 grid gap-2">
-          <Skeleton className="h-7 w-64 max-w-full" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-        <ListSkeleton rows={4} label={loadingLabel} />
+      <Page crumbs={crumbsFor('Tenant', organisationId, tab)}>
+        <LoadingState label={loadingLabel} size="lg" className="min-h-[60vh]" />
       </Page>
     );
   }

@@ -1,12 +1,12 @@
 import { can, GRIEVANCE_STATUSES, type GrievanceStatus } from '@aos/shared';
-import { Badge, Button, Crumb, formatIsoDate, ListSkeleton, Page, PageHeader } from '@aos/ui';
+import { Badge, Button, Crumb, formatIsoDate, ListLoading, Page, PageHeader } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { MessageSquarePlus } from 'lucide-react';
 import { useState } from 'react';
 import * as z from 'zod/mini';
 import { RecordComplaintDialog } from '@/components/compliance/record-complaint-dialog';
-import { ListPageSkeleton, PageError } from '@/components/page-states';
+import { PageLoading, PageError } from '@/components/page-states';
 import { CodeFilter } from '@/components/pickers';
 import { FilterBar, RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, NoResultsState } from '@/components/states';
@@ -50,9 +50,7 @@ export const Route = createFileRoute('/_authed/compliance/grievances/')({
     if (!can(context.session.role, 'grievance.work_assigned')) return;
     await context.queryClient.infiniteQuery(grievanceListQueryOptions(statusIn(deps.status)));
   },
-  pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading grievances" filters={1} />
-  ),
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading grievances" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: GrievancesScreen,
 });
@@ -121,7 +119,7 @@ function GrievanceList({
   onRecord: () => void;
 }) {
   const query = useInfiniteQuery(grievanceListQueryOptions(status));
-  if (query.isPending) return <ListSkeleton rows={6} label="Loading grievances" />;
+  if (query.isPending) return <ListLoading rows={6} label="Loading grievances" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const items = query.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {

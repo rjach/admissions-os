@@ -1,17 +1,8 @@
 import { can, type VisaStages } from '@aos/shared';
-import {
-  Badge,
-  buttonVariants,
-  Crumb,
-  formatIsoDate,
-  Page,
-  PageHeader,
-  Skeleton,
-  todayIso,
-} from '@aos/ui';
+import { Badge, buttonVariants, Crumb, formatIsoDate, Page, PageHeader, todayIso } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { NoRecordsState } from '@/components/states';
 import { VisaBoard } from '@/components/visa/visa-board';
 import { DESTINATION_LABELS } from '@/lib/labels';
@@ -19,8 +10,6 @@ import { visaStagesQueryOptions } from '@/lib/visa-api';
 import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Visa</Crumb>;
-const SKELETON_COLUMNS = 4;
-
 /** `/visa`: every visa case the person may see, by stage, with stage names from the pack. */
 export const Route = createFileRoute('/_authed/visa/')({
   head: () => pageHead('Visa'),
@@ -31,22 +20,13 @@ export const Route = createFileRoute('/_authed/visa/')({
     if (!can(context.session.role, 'visa.read')) return;
     await context.queryClient.query(visaStagesQueryOptions('AU'));
   },
-  pendingComponent: BoardSkeleton,
+  pendingComponent: BoardLoading,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="wide" />,
   component: VisaScreen,
 });
 
-function BoardSkeleton() {
-  return (
-    <Page crumbs={crumbs} width="wide">
-      <HeaderSkeleton />
-      <div role="status" aria-label="Loading visa cases" className="flex gap-3 overflow-hidden">
-        {Array.from({ length: SKELETON_COLUMNS }, (_, index) => (
-          <Skeleton key={index} className="h-72 w-64 shrink-0 rounded-lg" />
-        ))}
-      </div>
-    </Page>
-  );
+function BoardLoading() {
+  return <PageLoading crumbs={crumbs} label="Loading visa cases" width="wide" />;
 }
 
 function VisaScreen() {

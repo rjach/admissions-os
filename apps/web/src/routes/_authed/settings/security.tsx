@@ -2,7 +2,7 @@ import { can, type Role, type SecuritySettings } from '@aos/shared';
 import { Badge, Crumb, DescriptionList, Page, PageHeader, Section } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { SecurityForm } from '@/components/security/security-form';
 import { SupportAccessSection } from '@/components/security/support-access';
 import { securitySettingsQueryOptions, supportRequestsQueryOptions } from '@/lib/security-api';
@@ -34,7 +34,7 @@ export const Route = createFileRoute('/_authed/settings/security')({
     ]);
   },
   pendingComponent: () => (
-    <FormPageSkeleton crumbs={crumbs} label="Loading security settings" fields={4} />
+    <PageLoading crumbs={crumbs} label="Loading security settings" width="narrow" />
   ),
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="narrow" />,
   component: SecurityScreen,

@@ -13,6 +13,7 @@ import {
   Input,
   Section,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HardDriveDownload } from 'lucide-react';
@@ -94,7 +95,10 @@ function ExportDialog({
   const sealedId = useId();
   const [includeSealed, setIncludeSealed] = useState(false);
   const [typed, setTyped] = useState('');
-  const [nameError, setNameError] = useState<string>();
+  const [nameError, setNameError] = useLiveErrors<string | undefined>(undefined, nameErrorNow, [
+    typed,
+    includeSealed,
+  ]);
   const request = useMutation({
     mutationFn: () => requestOrganisationExport(includeSealed ? typed.trim() : null),
     onSuccess: async () => {
@@ -104,12 +108,17 @@ function ExportDialog({
     },
   });
 
+  /** The check on what is on screen now. */
+  function nameErrorNow(): string | undefined {
+    if (includeSealed && typed.trim() !== organisationName.trim())
+      return `Type ${organisationName} exactly, to show you mean it.`;
+    return undefined;
+  }
+
   function confirm() {
-    if (includeSealed && typed.trim() !== organisationName.trim()) {
-      setNameError(`Type ${organisationName} exactly, to show you mean it.`);
-      return;
-    }
-    setNameError(undefined);
+    const next = nameErrorNow();
+    setNameError(next);
+    if (next) return;
     request.mutate();
   }
 
@@ -162,7 +171,7 @@ function ExportDialog({
                   value={typed}
                   onChange={(event) => {
                     setTyped(event.target.value);
-                    // The message was about the name as it was; it no longer applies.
+                    // A half-typed name is not a mistake yet: the message waits for the next try.
                     setNameError(undefined);
                   }}
                 />

@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { FIELD_EXAMPLES, Button, Field, FormMessage, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, FormMessage, Input, useLiveErrors } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { signInWithPassword } from '@/lib/auth-actions';
 import { hasHeldInviteToken } from '@/lib/held-invite';
@@ -42,7 +42,10 @@ function SignInScreen() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<FieldErrors>({}, errorsNow, [
+    email,
+    password,
+  ]);
 
   const signIn = useMutation({
     mutationFn: () => signInWithPassword({ email, password }),
@@ -51,9 +54,14 @@ function SignInScreen() {
     onError: () => setPassword(''),
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): FieldErrors {
+    return validate(email, password);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(email, password);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (errors.email || errors.password) return;
     signIn.mutate();
