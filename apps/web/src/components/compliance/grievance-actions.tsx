@@ -222,7 +222,11 @@ export function GrievanceStatusDialog({
       onClose={onClose}
     >
       <Field label="Note" aside="Optional" error={error}>
-        <Textarea value={note} onChange={(event) => setNote(event.target.value)} />
+        <Textarea
+          placeholder="Anything colleagues should know"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </Field>
     </ActionDialog>
   );
@@ -276,7 +280,11 @@ export function ResolveGrievanceDialog({
       onClose={onClose}
     >
       <Field label="Resolution" error={errors.resolution}>
-        <Textarea value={resolution} onChange={(event) => setResolution(event.target.value)} />
+        <Textarea
+          placeholder="What was done, and what the person was told"
+          value={resolution}
+          onChange={(event) => setResolution(event.target.value)}
+        />
       </Field>
       <Field label="Resolved on" error={errors.resolvedOn}>
         <DatePicker value={resolvedOn} onChange={setResolvedOn} min={receivedOn} max={todayIso()} />
@@ -313,7 +321,11 @@ export function AddStepForm({ grievanceId }: { grievanceId: string }) {
         hint="What was done, said or decided. Steps cannot be changed later."
         error={error}
       >
-        <Textarea value={text} onChange={(event) => setText(event.target.value)} />
+        <Textarea
+          placeholder="For example: called the student and agreed a meeting"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
       </Field>
       {add.isError ? (
         <FormMessage>

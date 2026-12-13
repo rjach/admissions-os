@@ -23,18 +23,28 @@ export function UiRoot({ children }: { children: ReactNode }) {
 }
 
 /**
+ * The first stop for a keyboard: a link to the page's main content. It takes no space and has no size until it is
+ * focused, so its padding applies only then.
+ */
+export function SkipLink({ children }: { children: ReactNode }) {
+  return (
+    <a
+      href="#main"
+      className="bg-primary text-primary-foreground sr-only z-50 rounded-md text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-2"
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
  * The signed-in frame: the sidebar on the left and the page on a raised panel
  * beside it. On a phone the panel fills the screen and the sidebar is a sheet.
  */
 export function AppFrame({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
   return (
     <ShellProvider>
-      <a
-        href="#main"
-        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
-        Skip to content
-      </a>
+      <SkipLink>Skip to content</SkipLink>
       <div className="bg-frame flex min-h-dvh print:bg-transparent">
         {sidebar}
         <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2 print:p-0!">
@@ -212,7 +222,7 @@ export function DescriptionList({
       {items.map((item) => (
         <div key={item.label} className="grid grid-cols-[minmax(8rem,40%)_1fr] gap-4 px-4 py-2.5">
           <dt className="text-muted-foreground text-[13px]">{item.label}</dt>
-          <dd className="min-w-0 text-[13px] font-medium break-words">{item.value}</dd>
+          <dd className="min-w-0 text-[13px] font-medium wrap-anywhere">{item.value}</dd>
         </div>
       ))}
     </dl>

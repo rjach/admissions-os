@@ -13,6 +13,7 @@ import { ErrorState, NoRecordsState } from '@/components/states';
 import { PROVIDER_CHANNEL_LABELS } from '@/lib/application-labels';
 import { providerListQueryOptions, type ProviderFilters } from '@/lib/providers-api';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Providers</Crumb>;
 
@@ -32,6 +33,7 @@ const STATUS_OPTIONS = [
 
 /** `/providers`: the institutions the consultancy applies to, and whether each can take applications. */
 export const Route = createFileRoute('/_authed/providers/')({
+  head: () => pageHead('Providers'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

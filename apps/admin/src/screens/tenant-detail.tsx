@@ -109,7 +109,7 @@ function TenantOverview({ tenant }: { tenant: TenantDetail }) {
       <div className="grid content-start gap-8">
         <Section
           title="Owner contact"
-          description={`${String(tenant.activeMemberCount)} active members in total. Other members are not shown here.`}
+          description={`${String(tenant.activeMemberCount)} active ${tenant.activeMemberCount === 1 ? 'member' : 'members'} in total. Other members are not shown here.`}
         >
           {owner ? (
             <div className="flex items-center gap-3 px-4 py-3">

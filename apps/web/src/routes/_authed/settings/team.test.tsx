@@ -129,7 +129,7 @@ describe('team screen', () => {
     const api = fakeApi({ 'GET /auth/session': ok(sessionAs({ role: 'counsellor' })) });
     renderApp('/settings/team');
     expect(
-      await screen.findByRole('heading', { name: 'You do not have access to this' }),
+      await screen.findByRole('heading', { level: 1, name: 'You do not have access to this' }),
     ).toBeInTheDocument();
     expect(api.callsTo('GET /members')).toHaveLength(0);
   });

@@ -44,6 +44,7 @@ import {
 import { formatDate, formatDateTime } from '@/lib/format';
 import { homeKeys } from '@/lib/home-api';
 import { studentKeys, studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 const studentsCrumb = (
   <Crumb>
@@ -63,6 +64,7 @@ const loadingCrumbs = (
  * A signed agreement is what lets a student move from onboarding to documents.
  */
 export const Route = createFileRoute('/_authed/students/$studentId_/agreement')({
+  head: () => pageHead('Service agreement', 'Student'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

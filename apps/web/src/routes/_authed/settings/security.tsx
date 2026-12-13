@@ -6,6 +6,7 @@ import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-sta
 import { SecurityForm } from '@/components/security/security-form';
 import { SupportAccessSection } from '@/components/security/support-access';
 import { securitySettingsQueryOptions, supportRequestsQueryOptions } from '@/lib/security-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -20,6 +21,7 @@ const crumbs = (
  * OS support's requests for access. The owner's page.
  */
 export const Route = createFileRoute('/_authed/settings/security')({
+  head: () => pageHead('Security', 'Settings'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     const { role } = context.session;

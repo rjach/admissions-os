@@ -40,6 +40,7 @@ import {
   type StudentFilters,
 } from '@/lib/students-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Students</Crumb>;
 
@@ -55,6 +56,7 @@ const STUDENT_SEARCH = {
 const COUNSELLOR_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
 export const Route = createFileRoute('/_authed/students/')({
+  head: () => pageHead('Students'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

@@ -58,6 +58,7 @@ export function TemplateTextField({
         error={error}
       >
         <Textarea
+          placeholder="Write the template text"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="min-h-64 font-mono text-[13px] leading-relaxed"

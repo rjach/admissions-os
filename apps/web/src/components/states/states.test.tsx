@@ -2,7 +2,7 @@ import { ORGANISATION_SUSPENDED_MESSAGE, SUPPORT_READ_ONLY_MESSAGE } from '@aos/
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
-import { ErrorState, NoAccessState, NoRecordsState } from './index';
+import { ErrorState, NoAccessState, NoRecordsState, RecordNotFoundState } from './index';
 
 // The SVG files are replaced by a plain element: these tests are about what the
 // states say and do, not about the drawings.
@@ -86,5 +86,32 @@ describe('NoAccessState', () => {
   it('tells the person who to ask', () => {
     render(<NoAccessState />);
     expect(screen.getByText(/Ask the owner/)).toBeInTheDocument();
+  });
+});
+
+describe('heading level', () => {
+  it('makes a record that cannot be shown the page title, so the page keeps one level-one heading', () => {
+    render(
+      <RecordNotFoundState
+        title="This student is not available"
+        description="They do not exist, or they are not one of the students you work with."
+        action={null}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This student is not available' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a no-access state inside a page at level two', () => {
+    render(<NoAccessState />);
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument();
+  });
+
+  it('makes a whole-page error the level-one heading when asked', () => {
+    render(<ErrorState error={new Error('offline')} headingLevel={1} />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Something went wrong' }),
+    ).toBeInTheDocument();
   });
 });

@@ -41,15 +41,21 @@ export function Field({ label, hint, error, aside, id, className, children }: Fi
   const controlId = id ?? generatedId;
   const hintId = `${controlId}-hint`;
   const errorId = `${controlId}-error`;
+  const labelId = `${controlId}-label`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
   return (
     <div data-slot="field" className={cn('grid gap-2', className)}>
       <div className="flex items-baseline justify-between gap-2">
-        <Label htmlFor={controlId}>{label}</Label>
+        <Label id={labelId} htmlFor={controlId}>
+          {label}
+        </Label>
         {aside ? <span className="text-faint-foreground text-xs">{aside}</span> : null}
       </div>
       {cloneElement(children, {
         id: controlId,
+        // `htmlFor` names only native controls. A radio group or other div-based control needs
+        // `aria-labelledby` (QA B-017). A name the control gives itself is kept.
+        'aria-labelledby': namesItself(children) ? children.props['aria-labelledby'] : labelId,
         'aria-invalid': error ? true : undefined,
         'aria-describedby': describedBy || undefined,
       })}
@@ -67,6 +73,12 @@ export function Field({ label, hint, error, aside, id, className, children }: Fi
         </p>
       ) : null}
     </div>
+  );
+}
+
+function namesItself(control: ReactElement<Record<string, unknown>>): boolean {
+  return (
+    control.props['aria-label'] !== undefined || control.props['aria-labelledby'] !== undefined
   );
 }
 

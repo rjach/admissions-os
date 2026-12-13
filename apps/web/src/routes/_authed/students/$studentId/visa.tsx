@@ -9,9 +9,11 @@ import { formatIntake } from '@/lib/format';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { studentVisaCasesQueryOptions, visaStagesQueryOptions } from '@/lib/visa-api';
 import { VISA_STAGE_TONES } from '@/lib/visa-labels';
+import { pageHead } from '@/lib/page-title';
 
 /** Visa: the student's visa cases with their stage, and where a case comes from when there is none. */
 export const Route = createFileRoute('/_authed/students/$studentId/visa')({
+  head: () => pageHead('Visa', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'visa.read')) return;

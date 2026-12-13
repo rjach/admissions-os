@@ -34,6 +34,7 @@ import {
 } from '@/lib/compliance-labels';
 import { formatDateTime } from '@/lib/format';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const listCrumbs = (
   <>
@@ -54,6 +55,7 @@ const loadingCrumbs = (
 
 /** `/compliance/grievances/[id]`: one complaint, its steps, and what a manager may do next. */
 export const Route = createFileRoute('/_authed/compliance/grievances/$grievanceId')({
+  head: () => pageHead('Grievance', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'grievance.work_assigned')) return;

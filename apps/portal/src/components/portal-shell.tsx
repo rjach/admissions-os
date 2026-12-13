@@ -1,4 +1,4 @@
-import { cn, LogoMark } from '@aos/ui';
+import { cn, LogoMark, SkipLink } from '@aos/ui';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -94,12 +94,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="bg-frame flex min-h-dvh print:bg-transparent">
-      <a
-        href="#main"
-        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
-        {t('skip.toContent')}
-      </a>
+      <SkipLink>{t('skip.toContent')}</SkipLink>
       <aside className="hidden w-56 shrink-0 flex-col gap-4 p-3 md:flex print:hidden">
         <div className="flex h-10 items-center gap-2 px-1.5">
           <LogoMark />

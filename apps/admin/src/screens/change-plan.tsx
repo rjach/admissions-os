@@ -137,7 +137,7 @@ function PlanForm({ tenant, plans }: { tenant: TenantDetail; plans: Plan[] }) {
   return (
     <ChangeForm
       title="Change plan"
-      description={`Currently on ${subscription.planCode}. Only plans billed in ${subscription.currency} are offered.`}
+      description={`Currently on ${subscription.planName ?? subscription.planCode}. Only plans billed in ${subscription.currency} are offered.`}
       submitLabel="Change plan"
       pendingLabel="Changing plan"
       successMessage="Plan changed"
@@ -313,7 +313,7 @@ export function ChangePlanScreen({
         title="Plan and price"
         description={
           subscription
-            ? `${name} is on ${subscription.planCode}, ${label(subscription.status).toLowerCase()}, billed by NPR invoice.`
+            ? `${name} is on ${subscription.planName ?? subscription.planCode}, ${label(subscription.status).toLowerCase()}, billed by NPR invoice.`
             : `${name} has no subscription.`
         }
       />

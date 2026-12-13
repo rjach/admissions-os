@@ -9,6 +9,7 @@ import {
   type Role,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Crumb,
   Field,
@@ -36,6 +37,7 @@ import { studentKeys } from '@/lib/students-api';
 import { createStudent } from '@/lib/students-actions';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { failureSentence } from '@/lib/restricted-errors';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -53,6 +55,7 @@ const LANGUAGE_OPTIONS = [
 ] as const;
 
 export const Route = createFileRoute('/_authed/students/new')({
+  head: () => pageHead('New student', 'Students'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -184,6 +187,7 @@ function NewStudentForm({ role }: { role: Role }) {
           <FieldGroup title="Contact" description="As the student gave it.">
             <Field label="Full name" error={fieldErrors.fullName}>
               <Input
+                placeholder={FIELD_EXAMPLES.nameAsOnPassport}
                 autoComplete="off"
                 value={form.fullName}
                 onChange={(event) => set('fullName', event.target.value)}
@@ -191,6 +195,7 @@ function NewStudentForm({ role }: { role: Role }) {
             </Field>
             <Field label="Phone" error={fieldErrors.phone}>
               <Input
+                placeholder={FIELD_EXAMPLES.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
@@ -200,6 +205,7 @@ function NewStudentForm({ role }: { role: Role }) {
             </Field>
             <Field label="Email" aside="Optional" error={fieldErrors.email}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={form.email}
@@ -269,6 +275,7 @@ function NewStudentForm({ role }: { role: Role }) {
             />
             <Field label="Passport number" aside="Optional" error={fieldErrors.passportNumber}>
               <Input
+                placeholder={FIELD_EXAMPLES.passportNumber}
                 autoComplete="off"
                 spellCheck={false}
                 className="font-mono uppercase"

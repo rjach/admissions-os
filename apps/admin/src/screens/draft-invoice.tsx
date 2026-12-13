@@ -189,6 +189,7 @@ function LineEditor({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Field label="Quantity" error={problems.quantity ?? issueFor(apiError, path('quantity'))}>
           <Input
+            placeholder="1"
             inputMode="numeric"
             className="tabular"
             value={line.quantity}

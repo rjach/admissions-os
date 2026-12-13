@@ -18,6 +18,7 @@ import {
 } from '@/lib/compliance-labels';
 import { optionsOf } from '@/lib/labels';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -40,6 +41,7 @@ function statusIn(value?: string): GrievanceStatus | undefined {
 
 /** `/compliance/grievances`: the complaint register, by status. Anyone may record one. */
 export const Route = createFileRoute('/_authed/compliance/grievances/')({
+  head: () => pageHead('Grievances', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>): { status?: string } =>
     pickValidSearch(GRIEVANCE_SEARCH, raw),

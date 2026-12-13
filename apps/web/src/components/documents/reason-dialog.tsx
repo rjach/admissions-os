@@ -15,6 +15,7 @@ export function ReasonDialog({
   description,
   label,
   hint,
+  placeholder,
   confirmLabel,
   pendingLabel,
   tone = 'default',
@@ -28,6 +29,8 @@ export function ReasonDialog({
   description: string;
   label: string;
   hint: string;
+  /** A short prompt shown in the empty field (ui-craft, Controls). */
+  placeholder: string;
   confirmLabel: string;
   pendingLabel: string;
   tone?: 'default' | 'destructive';
@@ -73,7 +76,11 @@ export function ReasonDialog({
     >
       <div className="grid gap-3">
         <Field label={label} hint={hint} error={error}>
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Textarea
+            placeholder={placeholder}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
         </Field>
         {failure ? <FormMessage>{failure}</FormMessage> : null}
       </div>

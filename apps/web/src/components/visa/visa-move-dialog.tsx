@@ -253,6 +253,7 @@ function MoveFields({
             error={errors.reference}
           >
             <Input
+              placeholder="Reference in ImmiAccount"
               autoComplete="off"
               value={draft.reference}
               onChange={(event) => onChange({ reference: event.target.value })}
@@ -295,6 +296,7 @@ function MoveFields({
             error={errors.conditions}
           >
             <Textarea
+              placeholder="One condition per line"
               rows={3}
               value={draft.conditions}
               onChange={(event) => onChange({ conditions: event.target.value })}

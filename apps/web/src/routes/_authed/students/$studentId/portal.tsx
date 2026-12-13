@@ -9,12 +9,14 @@ import { ErrorState } from '@/components/states';
 import { portalStatusQueryOptions, studentDataRequestsQueryOptions } from '@/lib/portal-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 /**
  * Portal: the student's portal account, their consent, and (for the owner)
  * their correction and deletion requests. Release 1, area 8.
  */
 export const Route = createFileRoute('/_authed/students/$studentId/portal')({
+  head: () => pageHead('Portal', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   loader: ({ context, params }) => {
     // Not waited for: each region shows its own skeleton meanwhile.

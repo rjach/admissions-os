@@ -12,6 +12,7 @@ import {
   billingOverviewQueryOptions,
   billingPlanChangesQueryOptions,
 } from '@/lib/billing-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -26,6 +27,7 @@ const crumbs = (
  * owner and finance. Reads only, so it stays open while suspended.
  */
 export const Route = createFileRoute('/_authed/settings/billing/')({
+  head: () => pageHead('Billing', 'Settings'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'billing.read')) return;

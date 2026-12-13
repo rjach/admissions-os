@@ -7,6 +7,7 @@ import { StudentFeesSkeleton } from '@/components/fees/student-fees-skeleton';
 import { ErrorState, NoAccessState } from '@/components/states';
 import { studentFeesQueryOptions } from '@/lib/fees-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 /**
  * Money: the student's fees, read-only. Issuing, payments, voids and refunds
@@ -14,6 +15,7 @@ import { ignorePrefetchFailure } from '@/lib/prefetch';
  * may act there.
  */
 export const Route = createFileRoute('/_authed/students/$studentId/money')({
+  head: () => pageHead('Money', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   loader: ({ context, params }) => {
     if (!can(context.session.role, 'fee.read')) return;

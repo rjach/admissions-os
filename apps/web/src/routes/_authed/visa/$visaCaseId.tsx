@@ -47,6 +47,7 @@ import {
   visaStagesQueryOptions,
 } from '@/lib/visa-api';
 import { VISA_CONFIRM_STAGES, VISA_STAGE_TONES } from '@/lib/visa-labels';
+import { pageHead } from '@/lib/page-title';
 
 // The worksheet is the largest part of the page and is opened on request, so it loads on first use.
 const FundsWorksheetPanel = lazy(() => import('@/components/visa/funds-worksheet'));
@@ -66,6 +67,7 @@ const LINK_CLASS = 'text-primary-ink hover:underline';
 
 /** `/visa/[id]`: one visa case, its stage, key dates, checklist, funds worksheet and history. */
 export const Route = createFileRoute('/_authed/visa/$visaCaseId')({
+  head: () => pageHead('Visa case'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

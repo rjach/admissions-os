@@ -33,6 +33,7 @@ import { RecordList, ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
 import { staffRegisterQueryOptions } from '@/lib/compliance-api';
 import { ROLE_LABELS } from '@/lib/roles';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -45,6 +46,7 @@ const crumbs = (
 
 /** `/compliance/staff`: each colleague's degree and counselling training, with certificates. */
 export const Route = createFileRoute('/_authed/compliance/staff')({
+  head: () => pageHead('Staff register', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'staff_register.read')) return;

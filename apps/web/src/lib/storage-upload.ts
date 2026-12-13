@@ -16,8 +16,11 @@ export interface StorageTicket {
   fields: Record<string, string>;
 }
 
-/** Why the file did not reach storage. Never carries the store's own answer. */
-export type StorageUploadFailure = 'network' | 'refused' | 'aborted';
+/**
+ * Why the file did not reach storage. Never carries the store's own answer. `unreadable` is the store refusing
+ * this file's content (a 400): sending the same file again cannot help, so the person is told to make a new copy.
+ */
+export type StorageUploadFailure = 'network' | 'unreadable' | 'refused' | 'aborted';
 
 export class StorageUploadError extends Error {
   readonly failure: StorageUploadFailure;
@@ -31,6 +34,13 @@ export class StorageUploadError extends Error {
 
 const PERCENT = 100;
 const FIRST_FAILED_STATUS = 300;
+const UNREADABLE_FILE_STATUS = 400;
+
+/** The storage host's status as a failure, or undefined when the file arrived. */
+function storageFailureOf(status: number): StorageUploadFailure | undefined {
+  if (status < FIRST_FAILED_STATUS) return undefined;
+  return status === UNREADABLE_FILE_STATUS ? 'unreadable' : 'refused';
+}
 
 /**
  * Posts the file and the signed fields to the storage host.
@@ -69,9 +79,7 @@ export function sendToStorage(
     request.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * PERCENT));
     });
-    request.addEventListener('load', () =>
-      settle(request.status >= FIRST_FAILED_STATUS ? 'refused' : undefined),
-    );
+    request.addEventListener('load', () => settle(storageFailureOf(request.status)));
     request.addEventListener('error', () => settle('network'));
     request.addEventListener('timeout', () => settle('network'));
     request.addEventListener('abort', () => settle('aborted'));

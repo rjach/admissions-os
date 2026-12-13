@@ -242,6 +242,7 @@ function ProviderFields({
     <div className="grid max-h-[60vh] gap-4 overflow-y-auto px-0.5">
       <Field label="Name" error={errors.name}>
         <Input
+          placeholder="Name as registered"
           autoComplete="off"
           value={draft.name}
           onChange={(event) => onChange({ name: event.target.value })}
@@ -258,6 +259,7 @@ function ProviderFields({
       {draft.channel === 'aggregator' ? (
         <Field label="Aggregator" error={errors.aggregatorName}>
           <Input
+            placeholder="Name of the aggregator"
             autoComplete="off"
             value={draft.aggregatorName}
             onChange={(event) => onChange({ aggregatorName: event.target.value })}
@@ -322,6 +324,7 @@ function ProviderFields({
         error={errors.allocationNote}
       >
         <Input
+          placeholder="What the provider said about allocation"
           autoComplete="off"
           value={draft.allocationNote}
           onChange={(event) => onChange({ allocationNote: event.target.value })}
@@ -333,6 +336,7 @@ function ProviderFields({
         error={errors.englishMinimum}
       >
         <Input
+          placeholder="For example: IELTS 6.5"
           value={draft.englishMinimum}
           onChange={(event) => onChange({ englishMinimum: event.target.value })}
         />
@@ -606,6 +610,7 @@ export function RecordCheckDialog({
             error={errors.registrationCode}
           >
             <Input
+              placeholder="Code on the register"
               autoComplete="off"
               value={registrationCode}
               onChange={(event) => setRegistrationCode(event.target.value)}
@@ -632,6 +637,7 @@ export function RecordCheckDialog({
         </Field>
         <Field label="Note" hint="Optional." error={errors.note}>
           <Input
+            placeholder="Anything colleagues should know"
             autoComplete="off"
             value={note}
             onChange={(event) => setNote(event.target.value)}

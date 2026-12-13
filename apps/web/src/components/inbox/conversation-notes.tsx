@@ -46,7 +46,11 @@ function AddConversationNote({ conversationId }: { conversationId: string }) {
         hint="For your colleagues. The contact never sees it."
         error={error}
       >
-        <Textarea value={text} onChange={(event) => setText(event.target.value)} />
+        <Textarea
+          placeholder="Write a note for colleagues"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
       </Field>
       {add.isError ? (
         <FormMessage>
