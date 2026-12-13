@@ -169,7 +169,7 @@ function VisaCaseBody({ role }: { role: Role }) {
         }
       />
       <LodgeGateNote visaCase={visaCase} stageNames={stageNames} />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 content-start gap-8">
           <KeyDates visaCase={visaCase} role={role} isOpen={!isClosed(visaCase.stage)} />
           <Suspense

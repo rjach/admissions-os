@@ -69,7 +69,7 @@ export function TemplateTextField({
         <summary className="text-primary-ink cursor-pointer font-medium">
           Placeholders you can use
         </summary>
-        <dl className="mt-2 grid gap-1.5 sm:grid-cols-[auto_1fr] sm:gap-x-4">
+        <dl className="mt-2 grid gap-1.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-4">
           {PLACEHOLDERS_BY_KIND[kind].map((placeholder) => (
             <div key={placeholder} className="contents">
               <dt className="font-mono text-xs">{`{{${placeholder}}}`}</dt>

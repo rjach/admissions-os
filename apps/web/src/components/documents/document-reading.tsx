@@ -76,7 +76,7 @@ function FieldRow({
 }) {
   const evidence = describeEvidence(field);
   return (
-    <li className="grid gap-1.5 px-4 py-3 text-[13px] sm:grid-cols-[11rem_1fr] sm:gap-4">
+    <li className="grid gap-1.5 px-4 py-3 text-[13px] sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
       <div className="text-muted-foreground">{field.labelEn}</div>
       <div className="grid min-w-0 gap-1.5">
         {field.status !== 'read' ? (

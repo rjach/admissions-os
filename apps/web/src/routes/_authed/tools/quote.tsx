@@ -226,7 +226,10 @@ function QuoteScreen() {
           >
             <div className="grid gap-5 p-4">
               {typedReadings.map((cost) => (
-                <div key={cost.id} className="grid items-start gap-3 sm:grid-cols-[1fr_9rem]">
+                <div
+                  key={cost.id}
+                  className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]"
+                >
                   <Field
                     label={cost.label}
                     error={'error' in cost.reading ? cost.reading.error : undefined}

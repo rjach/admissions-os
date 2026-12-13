@@ -121,7 +121,7 @@ export function FieldGroup({
   return (
     <fieldset
       className={cn(
-        'grid gap-x-10 gap-y-4 border-t pt-6 first:border-t-0 first:pt-0 md:grid-cols-[13rem_1fr]',
+        'grid gap-x-10 gap-y-4 border-t pt-6 first:border-t-0 first:pt-0 md:grid-cols-[13rem_minmax(0,1fr)]',
         className,
       )}
     >
