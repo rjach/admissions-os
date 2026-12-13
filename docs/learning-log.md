@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-14: AI reading had never been followed on screen
+- **We believed:** document reading and inbox suggestions worked end to end. Every unit test passed against a fake model, and the review screen's toast said "It appears here when it is done".
+- **We learned:** the first run against the real model (the founder's key, synthetic documents, e2e DOC-04, DOC-11 to DOC-16, COU-12) showed reading, mismatch findings, injected instructions, wrong-kind files, missing consent and the switch all work. But the review screen never looked at the reading job the API reports, so it stayed on "Not read yet" until a reload, and never said why a reading failed (B-022). Also: two admins setting one flag at once got a 500 (B-021), and a long document name spilled over the review pane (B-023). A conversation summary that repeats a contact's question about visa chances is sometimes held back by the wording filter (B-024, open, founder's decision).
+- **Source of correction:** review
+- **Changed:** `fileAiQueryOptions` asks again every 3 s while a reading waits or runs; `document-reading.tsx` shows the reading in progress and a failed reading's reason (`READING_FAILURE_LABELS`); `setFlag` answers 409 `retry: concurrent_change`; the review list uses `minmax(0, 1fr)` tracks; `.claude/rules/frontend.md`.
+- **Rule going forward:** when the API reports a background job's state on a record, the screen shows it (waiting, running, failed with the reason) and asks again until the job ends. An AI feature is not done until it has run once against the real model on synthetic data.
+
 ### 2026-12-13: The apps can be added to a phone's home screen
 - **We believed:** the portal needs no install (`02-product-map.md`, portal rules), and nothing said the apps should work as home-screen apps.
 - **We learned:** the founder: "I want you to keep this as a PWA. If I am on a phone, then I should get a pop for Add to Home Screen ... maybe some initial times." Nothing has to be installed from a store; adding to the home screen is the person's choice.

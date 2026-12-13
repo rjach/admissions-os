@@ -42,6 +42,7 @@ src/illustrations/  SVG pictures for empty and error states
 - After a change, invalidate the smallest set of keys that changed. Never invalidate everything.
 - Lists use the cursor from `pageOf`. Never load "all" of anything.
 - Schemas come from `zod/mini`, never full `zod` (ESLint blocks it).
+- When a record carries the state of a background job (a reading, a suggestion, an upload check), show it: waiting and running with our mark, failed with the reason in plain words. Ask again with `refetchInterval` while it waits or runs, and stop when it ends. Never leave a screen that only a reload brings up to date.
 
 ## States
 
