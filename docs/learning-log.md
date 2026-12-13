@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-14: Prompts that pass a fake model fail the real one in their wording
+- **We believed:** the five prompts were ready: every set passed against fake providers that behave as the prompts ask.
+- **We learned:** the first real-model eval run failed four of five sets, almost never on the decision itself. The model chose the right outcome but wrote the request's own words back: a summary said "chances of getting a visa" (held back by the wording filter, B-024), refusal notes said "approval", a summary repeated injected text. Where a prompt gave two rules for one input (v1 consistency: "cannot_tell" for a value that is not a name, and refuse a list that is not names), the model picked the softer one. A prompt that forbade a topic (permanent residence) without saying what to do instead got a referral, and a fee list in the context got quoted unasked.
+- **Source of correction:** test (real model, 14 December 2026)
+- **Changed:** `inbox-summary.v2`, `inbox-reply-suggestion.v2`, `document-consistency.v2`, `rules-refusal-probe.v3`; one extraction label corrected (a ward letter writes "B.S." inside the date); baselines stored in `evals/results/`; `docs/07-ai-system.md`.
+- **Rule going forward:** a prompt names the words that must not appear and gives the wording to use instead; says what to do, not only what not to do; and gives one rule per kind of input. Text the model reports on (a question, injected text) is described by its kind, never repeated.
+
 ### 2026-12-14: A long document name printed over the review pane
 - **We believed:** a fixed-width side list (`grid-cols-[18rem_1fr]`) keeps its contents inside its column.
 - **We learned:** the founder sent a screenshot of the review screen: "also fix this ui issue". Each row's status ("Not applicable") printed over "Why it is asked for" and "What AI read". A grid track sized `1fr` or `auto` is at least as wide as its widest content, and a name that does not wrap ("+2 transcript, certificate and character certificate") widened the list's inner grids past the 18rem column. The same QA pass had found it as B-023 the day before; it reached the founder because the fix was not merged yet.
