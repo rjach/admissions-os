@@ -1,6 +1,6 @@
 import { CreateTenantBodySchema, KNOWN_FEATURE_FLAGS, AI_DOCUMENT_READING_FLAG } from '@aos/shared';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { ADMIN_IDLE_TIMEOUT_MS } from '../../platform/admin-auth/admin-session';
 import { MAX_FAILED_ATTEMPTS } from '../../platform/auth/attempt-claim';
 import { totpAt } from '../../platform/auth/totp';
@@ -39,11 +39,12 @@ let db: Database;
 let app: FastifyInstance;
 let clock: TestClock;
 let owner: AdminSignedIn & { staffId: string; email: string };
+const notifySignIn = vi.fn((_staffId: string, _at: Date, _requestId: string) => Promise.resolve());
 
 beforeAll(async () => {
   db = createDatabase(inject('databaseUrl'));
   clock = new TestClock();
-  app = await buildAdminApp(db, clock);
+  app = await buildAdminApp(db, clock, { onSuccessfulSignIn: notifySignIn });
   owner = await signedInAdmin(app, db, clock, ['platform_owner']);
 });
 
@@ -62,6 +63,19 @@ async function createTenant(label: string, overrides: Record<string, unknown> = 
 }
 
 describe('admin sign-in', () => {
+  it('notifies only after completed two-factor sign-in', async () => {
+    const staff = await createActiveStaff(db, ['support'], 'alert-check');
+    const before = notifySignIn.mock.calls.length;
+    const pending = await adminPost(app, '/admin/auth/sign-in', {
+      email: staff.email,
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(pending.statusCode).toBe(200);
+    expect(notifySignIn.mock.calls).toHaveLength(before);
+    await enrolFromPending(app, clock, adminCookieFrom(pending));
+    expect(notifySignIn.mock.calls).toHaveLength(before + 1);
+    expect(notifySignIn).toHaveBeenLastCalledWith(staff.id, clock.now(), expect.any(String));
+  });
   it('takes a new admin from password to an enrolled, working session', async () => {
     const session = await adminGet('/admin/auth/session', owner.cookie);
     expect(session.statusCode).toBe(200);
@@ -250,6 +264,33 @@ describe('the wall between customer and admin sessions', () => {
 });
 
 describe('create tenant and the handoff to the owner', () => {
+  it('reissues a pending owner invite, invalidates the old link and refuses another tenant', async () => {
+    const tenant = await createTenant('owner-reissue');
+    const reissued = await adminPost(
+      app,
+      `/admin/tenants/${tenant.organisationId}/reissue-owner-invite`,
+      { reason: 'Initial invitation was not accepted for delivery' },
+      owner.cookie,
+    );
+    expect(reissued.statusCode, reissued.body).toBe(200);
+    const second = reissued.json<{ organisationId: string; inviteUrl: string }>();
+    expect(second.organisationId).toBe(tenant.organisationId);
+    expect(second.inviteUrl).not.toBe(tenant.inviteUrl);
+    const old = await post(app, '/auth/accept-invite', {
+      token: tokenFromInviteUrl(tenant.inviteUrl),
+      name: 'Synthetic Person',
+      password: SYNTHETIC_PASSWORD,
+    });
+    expect(old.statusCode).not.toBe(200);
+    await acceptAndEnrol(app, clock, second.inviteUrl);
+    const afterAcceptance = await adminPost(
+      app,
+      `/admin/tenants/${tenant.organisationId}/reissue-owner-invite`,
+      { reason: 'Must not replace an active owner' },
+      owner.cookie,
+    );
+    expect(afterAcceptance.statusCode).toBe(409);
+  });
   it('creates the organisation, branch, subscription and an owner invite that works', async () => {
     const tenant = await createTenant('handoff');
     expect(tenant.inviteUrl).toMatch(/^http:\/\/localhost:5173\/accept-invite#token=/);

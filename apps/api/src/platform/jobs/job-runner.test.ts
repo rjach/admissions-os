@@ -3,6 +3,7 @@ import { createFakeJobDatabase, objectId, type FakeJobRow } from '../../test/fak
 import { SYSTEM_ACTOR_ID } from '../audit/audit';
 import { currentContext, requireOrgId } from '../context';
 import { TenantScopeError } from '../db/tenant-scope';
+import type { CaptureProductEvent } from '../product-analytics';
 import {
   createJobRegistry,
   defineJob,
@@ -22,7 +23,7 @@ const DOCUMENT = objectId();
 const START = new Date('2026-12-06T10:00:00.000Z');
 
 const CHECK = defineJob({
-  kind: 'synthetic.check',
+  kind: 'document.check',
   payloadIds: ['documentId'],
   resourceType: 'document',
   resourceKey: 'documentId',
@@ -44,7 +45,7 @@ type OnFailed = JobFailureHook<JobPayload<'documentId'>>;
 function setUp(
   run: Run,
   options: Partial<JobRunnerOptions> = {},
-  hooks: { onFailed?: OnFailed } = {},
+  hooks: { onFailed?: OnFailed; captureProductEvent?: CaptureProductEvent } = {},
 ) {
   const fake = createFakeJobDatabase([ORG_A, ORG_B]);
   const clock = new Clock();
@@ -56,6 +57,7 @@ function setUp(
       jobs: createJobRegistry([handleJob(CHECK, handler, hooks)]),
       logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       reportError,
+      ...(hooks.captureProductEvent ? { captureProductEvent: hooks.captureProductEvent } : {}),
       clock: clock.now,
     },
     { ...DEFAULT_JOB_RUNNER_OPTIONS, workerId: 'worker-test', renewEveryMs: 3_600_000, ...options },
@@ -68,6 +70,21 @@ function setUp(
 const succeed: Run = () => Promise.resolve();
 
 describe('claiming and running', () => {
+  it('captures a document-processing event once after the job succeeds', async () => {
+    const captured: string[] = [];
+    const { runner, seed } = setUp(
+      succeed,
+      {},
+      {
+        captureProductEvent: (event) =>
+          captured.push(`${event.action}:${event.orgId}:${event.requestId}`),
+      },
+    );
+    const job = seed();
+    expect(await runner.runDue()).toBe(1);
+    expect(await runner.runDue()).toBe(0);
+    expect(captured).toEqual([`document.check:${ORG_A}:job:${job.id}`]);
+  });
   it('runs a due job once, as the system actor of its own organisation, and marks it succeeded', async () => {
     const seen: { orgId: string; userId: string | undefined; requestId: string | undefined }[] = [];
     const { runner, seed } = setUp(() => {

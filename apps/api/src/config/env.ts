@@ -204,7 +204,9 @@ const EnvSchema = z
     // How portal sign-in codes reach the student. `file`: a development fake that writes them
     // to aos-portal-codes.jsonl in the temp folder; refused in production. `none`: sign-in
     // answers `unavailable` (production until an email vendor is added in area 12).
-    PORTAL_CODE_DELIVERY: z.enum(['file', 'none']).optional(),
+    PORTAL_CODE_DELIVERY: z.enum(['file', 'none', 'resend']).optional(),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    RESEND_FROM: z.email().optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
     AUTH_ENCRYPTION_KEY: EncryptionKeySchema,
@@ -244,6 +246,23 @@ const EnvSchema = z
       .default(DEFAULT_JOB_CONCURRENCY),
   })
   .superRefine((env, context) => {
+    if (env.PORTAL_CODE_DELIVERY === 'resend') {
+      if (env.NODE_ENV !== 'production') {
+        context.addIssue({
+          code: 'custom',
+          path: ['PORTAL_CODE_DELIVERY'],
+          message: 'Resend delivery is production only',
+        });
+      }
+      for (const key of ['RESEND_API_KEY', 'RESEND_FROM'] as const) {
+        if (!env[key])
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required for Resend delivery',
+          });
+      }
+    }
     if (env.ANTHROPIC_API_KEY !== undefined && env.AI_MONTHLY_BUDGET_MINOR_UNITS === undefined) {
       // A key without a cap would let one organisation spend without limit.
       context.addIssue({

@@ -75,6 +75,27 @@ describe('the daily compliance run', () => {
   const run = (context: JobContext<JobPayload<'organisationId'>>) =>
     asJob(context as JobContext<unknown>, () => runComplianceDaily(context));
 
+  it('notifies only after a committed reminder and does not send it on a failed transaction', async () => {
+    const success = setUp([{ id: LICENCE, expiresOn: '2027-01-06' }]);
+    const notify = vi.fn(() => Promise.resolve());
+    await asJob(success.context as JobContext<unknown>, () =>
+      runComplianceDaily(success.context, { onReminder: notify }),
+    );
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ orgId: ORG, assigneeMemberId: ME }),
+    );
+
+    const failure = setUp([{ id: LICENCE, expiresOn: '2027-01-06' }]);
+    failure.fake.tenant.task?.create?.mockRejectedValueOnce(new Error('synthetic write failure'));
+    await expect(
+      asJob(failure.context as JobContext<unknown>, () =>
+        runComplianceDaily(failure.context, { onReminder: notify }),
+      ),
+    ).rejects.toThrow('synthetic write failure');
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it('creates an owner task for a licence that reached a threshold, and none for one that has not', async () => {
     const { fake, context } = setUp([
       { id: LICENCE, expiresOn: '2027-01-06' }, // 30 days left

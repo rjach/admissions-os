@@ -26,6 +26,7 @@ const SAFE_KIND = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
  * Lines of a multi-line message that only look like frames fail this match.
  */
 const STACK_FRAME = /^\s+at (?:[\w$.<>[\] ]+ \()?(?:node:|file:\/\/|\/)[^\s()]+:\d+:\d+\)?$/;
+const CODE_FRAME = /(?:\/|\\)(?:apps|packages|node_modules)(?:\/|\\)|node:/;
 
 export interface ScrubbedError {
   kind: string;
@@ -57,7 +58,7 @@ function framesOf(error: unknown): string[] {
   if (!(error instanceof Error) || typeof error.stack !== 'string') return [];
   return error.stack
     .split('\n')
-    .filter((line) => STACK_FRAME.test(line))
+    .filter((line) => STACK_FRAME.test(line) && CODE_FRAME.test(line))
     .slice(0, MAX_FRAMES)
     .map((line) => line.trim());
 }

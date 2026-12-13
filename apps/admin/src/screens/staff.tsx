@@ -98,10 +98,16 @@ function InviteDialog({
             <DialogHeader>
               <DialogTitle>Send {name} their invite</DialogTitle>
               <DialogDescription>
-                They set their own password and two-factor when they open it.
+                {invite.data.inviteUrl
+                  ? 'Send the link to them. They set their own password and two-factor.'
+                  : invite.data.emailStatus === 'accepted'
+                    ? 'Their invitation email was accepted for delivery.'
+                    : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
               </DialogDescription>
             </DialogHeader>
-            <CopyOnce label={`Admin invite for ${email}`} value={invite.data.inviteUrl} />
+            {invite.data.inviteUrl ? (
+              <CopyOnce label={`Admin invite for ${email}`} value={invite.data.inviteUrl} />
+            ) : null}
             <DialogFooter>
               <Button variant="secondary" onClick={() => handleOpenChange(false)}>
                 Done
