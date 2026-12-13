@@ -19,6 +19,7 @@ import { AppError } from '../errors';
 import { UNMATCHED_ROUTE } from '../logger';
 import { PORTAL_PATH_PREFIX, PORTAL_PIPELINE } from './portal-route';
 import { ADMIN_PATH_PREFIX, type RegisteredRoute, type RouteDependencies } from './route';
+import type { CaptureProductEvent } from '../product-analytics';
 import { WEBHOOK_PATH_PREFIX } from './webhook-route';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -40,6 +41,7 @@ export interface AppDependencies extends Omit<
     Partial<Pick<Env, 'ADMIN_ORIGIN' | 'PORTAL_ORIGIN' | 'TRUST_PROXY_HOPS'>>;
   logger: FastifyBaseLogger;
   routes: readonly RegisteredRoute[];
+  captureProductEvent?: CaptureProductEvent;
   /** Records unexpected errors. Defaults to the redacting logger alone. */
   reportError?: ReportError;
 }
@@ -258,6 +260,9 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
         resolveSession,
         secureCookies,
         secureAdminCookies,
+        ...(dependencies.captureProductEvent
+          ? { captureProductEvent: dependencies.captureProductEvent }
+          : {}),
         ...(dependencies.resolveAdminSession
           ? { resolveAdminSession: dependencies.resolveAdminSession }
           : {}),

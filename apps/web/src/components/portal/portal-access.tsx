@@ -143,9 +143,15 @@ export function PortalAccess({
       <DescriptionList items={accountFacts(account, now)} />
       {invite.data ? (
         <div className="grid gap-2 border-t p-4">
-          <CopyOnce label="Portal invite link" value={invite.data.inviteUrl} />
+          {invite.data.inviteUrl ? (
+            <CopyOnce label="Portal invite link" value={invite.data.inviteUrl} />
+          ) : null}
           <p className="text-muted-foreground text-[13px] leading-snug">
-            {`The link works once, until ${formatDateTime(invite.data.expiresAt)}. ${SEND_IT_YOURSELF}`}
+            {invite.data.inviteUrl
+              ? `The link works once, until ${formatDateTime(invite.data.expiresAt)}. ${SEND_IT_YOURSELF}`
+              : invite.data.emailStatus === 'accepted'
+                ? 'The portal invitation email was accepted for delivery. If it does not arrive, send a new invitation.'
+                : 'Email delivery could not be confirmed. Send a new invitation to try again.'}
           </p>
         </div>
       ) : null}

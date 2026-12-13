@@ -31,7 +31,11 @@ export const FROM_ADMIN = { origin: ADMIN_ORIGIN };
 export async function buildAdminApp(
   db: Database,
   clock: TestClock,
-  options: { logger?: Logger; billing?: BillingSetup } = {},
+  options: {
+    logger?: Logger;
+    billing?: BillingSetup;
+    onSuccessfulSignIn?: (staffId: string, at: Date, requestId: string) => Promise<void>;
+  } = {},
 ): Promise<FastifyInstance> {
   const encryptionKey = randomBytes(32);
   const checkPasswordBreached = () => Promise.resolve(false);
@@ -41,6 +45,7 @@ export async function buildAdminApp(
     encryptionKey,
     checkPasswordBreached,
     adminOrigin: ADMIN_ORIGIN,
+    ...(options.onSuccessfulSignIn ? { onSuccessfulSignIn: options.onSuccessfulSignIn } : {}),
   });
   await seedDraftPlans(db);
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });

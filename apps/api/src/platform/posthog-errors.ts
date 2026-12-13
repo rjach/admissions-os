@@ -106,15 +106,15 @@ export function createPostHogErrorSink(options: PostHogSinkOptions): ErrorSink {
 
   return async (fault: ScrubbedError, context: ErrorContext): Promise<void> => {
     const body = {
-      api_key: options.apiKey,
-      event: EXCEPTION_EVENT,
-      distinct_id: SERVER_DISTINCT_ID,
-      timestamp: new Date().toISOString(),
+      api_key: options.apiKey, //	Identifies your PostHog project for ingestion
+      event: EXCEPTION_EVENT, // 	$exception, identifies an error event
+      distinct_id: SERVER_DISTINCT_ID, // 	Identifies the user (or server) that caused the event
+      timestamp: new Date().toISOString(), // 		When the report was created
       properties: {
-        $process_person_profile: false,
-        $exception_fingerprint: fault.fingerprint,
-        $exception_list: exceptionList(fault),
-        route: context.route,
+        $process_person_profile: false, // 	Prevents PostHog from linking the error to a person profile
+        $exception_fingerprint: fault.fingerprint, // 	Used to group errors into the same issue in PostHog
+        $exception_list: exceptionList(fault), // 	An array of errors in the causal chain, with stack frames
+        route: context.route, // 	The route where the error occurred, for filtering and grouping
       },
     };
     try {

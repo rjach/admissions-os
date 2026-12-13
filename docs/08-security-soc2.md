@@ -88,9 +88,9 @@ Open risk: a released compliance file is recorded in the same write as its relea
 
 Open risks for the founder:
 
-- **No email vendor.** Production answers `unavailable` until area 12 adds one. The development fake writes codes to a file in the temp folder.
+- **Email sender still needs release setup.** Area 12 added a Resend sender for portal codes, selected only with `PORTAL_CODE_DELIVERY=resend` and a configured verified sender. Production still answers `unavailable` when delivery is `none`. Live delivery has not been verified. The development fake writes codes to a file in the temp folder.
 - **Code hashes are guessable offline.** A six-digit code hashed with SHA-256 can be found from a stolen database in moments. It is useful for at most 10 minutes and only until used; a keyed hash would need a new secret in configuration.
-- **Timing.** Sign-in start does a little more work (a write and a send) when an account exists. A real email sender should be called after the response or through a job, so the difference does not show.
+- **Timing.** Sign-in start does a little more work (a write and a send) when an account exists. With Resend the sign-in code is now sent without making the response wait (area 12); the extra write still differs. An invite link still waits for its send.
 - **One email per account in an organisation.** Siblings sharing a parent's email cannot both have portal access.
 - **Parallel code sends** can pass the hourly cap by one or two in a race; the cap is a nuisance limit, not a security boundary.
 
@@ -214,7 +214,7 @@ The reasons are one shared list, `ORGANISATION_EXPORT_EXCLUSIONS` in `packages/s
 
 Open risks for the founder:
 
-- **The bulk export alert is a log line.** There is no alert mechanism yet. It is a `warn` line with `alert: "bulk_export"`, the event and IDs only. It is written before the transaction commits, so it may over-report a request that then failed, never under-report.
+- **The bulk export alert is a log line.** There is no email alert mechanism yet. It is a `warn` line with `alert: "bulk_export"`, the event and IDs only. Area 12 moved it after the audited transaction commits, so a rolled-back request cannot raise a success alert.
 - **A suspended organisation's export runs.** Since 10 December 2026 the export and expiry jobs are marked `runsWhileSuspended`, so they run while the organisation is suspended (`12-platform-admin.md`, "Suspension"). Test: `organisation-data.int.test.ts`.
 - **Sealed values can leave in clear.** Since 10 December 2026 the owner may include them (E8). The zip is then the most sensitive file we produce; it has the same 300-second links and 7-day deletion as any export. The audit has no detail column, so "sensitive" is a separate event (`organisation.export_sealed_values`) and a field on the alert line, not a field on `organisation.export_request`.
 - **Which columns are sealed is listed twice.** `sealed-export.ts` names each sealed column and its binding; the modules that seal them name them too. `export-manifest.test.ts` checks the list covers every sealed exclusion, and the integration test opens the student's two; the other bindings are checked only by unit tests with the same names.

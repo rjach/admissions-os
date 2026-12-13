@@ -81,6 +81,16 @@ interface DueReminder {
   threshold: LicenceReminderThreshold;
 }
 
+export interface ComplianceReminderNotification {
+  orgId: string;
+  assigneeMemberId: string;
+  reminder: DueReminder;
+}
+
+export interface ComplianceNotificationDependencies {
+  onReminder?: (notification: ComplianceReminderNotification) => Promise<void>;
+}
+
 const reminderKey = (licenceId: string, threshold: string, expiresOn: string) =>
   `${licenceId}:${threshold}:${expiresOn}`;
 
@@ -181,7 +191,10 @@ type DailyContext = JobContext<JobPayload<'organisationId'>>;
  *
  * @param context - The job
  */
-export async function runComplianceDaily(context: DailyContext): Promise<void> {
+export async function runComplianceDaily(
+  context: DailyContext,
+  notifications: ComplianceNotificationDependencies = {},
+): Promise<void> {
   const now = context.now();
   const today = utcDateOf(now);
   const due = await dueReminders(context, today);
@@ -208,6 +221,19 @@ export async function runComplianceDaily(context: DailyContext): Promise<void> {
       nextDailyRunAt(now),
     );
   });
+  if (assignee !== null && notifications.onReminder) {
+    for (const reminder of due) {
+      try {
+        await notifications.onReminder({
+          orgId: context.job.orgId,
+          assigneeMemberId: assignee,
+          reminder,
+        });
+      } catch {
+        context.logger.warn({ jobId: context.job.id }, 'compliance reminder email failed');
+      }
+    }
+  }
 }
 
 /** The daily run, as the runner keeps it scheduled for every active organisation. */
@@ -226,11 +252,13 @@ export const complianceRecurringJobs: readonly RecurringJob[] = [
  * @param deps - Storage, scanner and logger for the file check
  * @returns The jobs, for the runner's registry
  */
-export function complianceJobs(deps: ComplianceCheckDependencies): RegisteredJob[] {
+export function complianceJobs(
+  deps: ComplianceCheckDependencies & ComplianceNotificationDependencies,
+): RegisteredJob[] {
   return [
     handleJob(COMPLIANCE_DOCUMENT_CHECK_JOB, (context) =>
       runComplianceDocumentCheck(context, deps),
     ),
-    handleJob(COMPLIANCE_DAILY_JOB, (context) => runComplianceDaily(context)),
+    handleJob(COMPLIANCE_DAILY_JOB, (context) => runComplianceDaily(context, deps)),
   ];
 }
