@@ -84,6 +84,7 @@ Checked by `pnpm size` and in the Docker build. Raising a budget needs the found
 | Initial style | 15 kB |
 | Any lazy chunk | 60 kB |
 
+- Never list `pendingComponent` in the router plugin's `codeSplittingOptions`: a split loading screen mounts through `use()` and React logs an error (learning log, 13 December 2026).
 - Every route is its own chunk (automatic). Anything heavy that is not needed at first paint is loaded with `React.lazy` or a dynamic import: editors, PDF viewers, charts, large dialogs.
 - Lists that can pass 100 rows are virtualised.
 - No work at module top level. No large constant tables in the initial chunk.

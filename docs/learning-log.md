@@ -27,6 +27,41 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-13: Our quiet text colours were below the contrast minimum
+- **We believed:** the colour tokens met WCAG AA; the theme file says fills keep white text at "about 4.5:1".
+- **We learned:** a contrast check added in the QA pass (B-018) measured every text node and placeholder against its real background. The faint text colour (placeholders, hints, sidebar labels) was 3.1 to 3.4:1, status badge text 3.5 to 3.9:1, five dark-mode button colours 3.9 to 4.5:1, and the website's footer line and dark buttons 4.3:1. Nobody had measured; the suite ran in light mode only.
+- **Source of correction:** QA (measurement in the browser, light and dark)
+- **Changed:** `packages/ui/src/styles/theme.css`, `apps/website/src/app/globals.css`, four links moved to `text-primary-ink`, the `ui-craft` skill. The e2e sweeps now fail any text under 4.5:1.
+- **Rule going forward:** every text colour, placeholders included, reaches 4.5:1 (3:1 for large text) on every surface it sits on, in light and dark and in every accent. A new token value is computed against each surface before it ships. Text in the accent colour uses `--primary-ink`, never `--primary`.
+
+### 2026-12-13: A split loading screen makes React log an error, in production too
+- **We believed:** the portal's intermittent React error ("This library called use() to suspend in a previous render but did not call use() when it finished") came from the Vite dev server only, because 24 portal tests on a production build logged it 0 times (QA B-014).
+- **We learned:** the full QA run logged it on the production build. The portal and admin split each route's `pendingComponent` into its own chunk. TanStack's `Lazy` wrapper calls React's `use()` only while that chunk is loading, and React reports that as an error when the loading screen mounts. It happens whenever a page's data takes longer than the router's pending delay (one second) on a first visit; the earlier tests kept the session request fast, so the loading screen rarely showed. With every portal request slowed to 1.5 s it failed 4 of 4 runs. TanStack's default does not split `pendingComponent`; the web app uses that default and was not affected.
+- **Source of correction:** QA (full evidence run, then a slow-connection test that failed first)
+- **Changed:** `apps/portal/vite.config.ts`, `apps/admin/vite.config.ts` (no `pendingComponent` split), `apps/portal/src/components/page-skeleton.tsx` (the skeleton on its own), e2e `specs/60-student/portal-loading.spec.ts` and `specs/20-platform-admin/admin-loading.spec.ts`. The portal's initial script went from 125.5 to 135.1 kB gzip: `tailwind-merge` moved into it from a chunk the sign-in screen already loaded, so a first visit downloads the same bytes.
+- **Rule going forward:** never add `pendingComponent` to `codeSplittingOptions`. A loading screen must already be loaded when it is needed. Test loading states with every request slowed, the session included, and fail on any console error.
+
+### 2026-12-13: A filter on an optional field needs a real-database test
+- **We believed:** the audit log's person filter worked; its unit test passed, asserting `actorKind: 'member'` in the query.
+- **We learned:** member audit events are written with no `actorKind` (only support, student and system events carry one). On MongoDB an equality match misses an unset field, so filtering the audit log or its export by any colleague returned nothing. The unit test used a fake database and asserted the wrong clause, so it could not catch it. Found by the end-to-end QA pass (finding B-016).
+- **Source of correction:** review (QA pass)
+- **Changed:** `apps/api/src/modules/audit/audit.service.ts` (match unset, null or `member`), new `audit.int.test.ts`, corrected `audit.routes.test.ts`.
+- **Rule going forward:** `backend.md` already says to match an unset optional field with `isSet: false`. Any filter on an optional field also gets an integration test that writes the row through the real writer and reads it back through the filter; a mocked `where` clause proves nothing about MongoDB.
+
+### 2026-12-13: Every text field shows a placeholder
+- **We believed:** a visible label and an optional hint were enough; placeholders were left out (120 of 140 text fields across the staff app, admin and portal had none).
+- **We learned:** the founder, testing the running app: "on most of all the input fields i dont see any placeholder / we need placeholders on fields properly." An empty box gives no example of what to type or in what form.
+- **Source of correction:** founder
+- **Changed:** every `Input` and `Textarea` in `apps/web`, `apps/admin`, `apps/portal` and `packages/ui`; a rule in `.claude/skills/ui-craft`; an ESLint check that fails a text field without a placeholder.
+- **Rule going forward:** every text field has a placeholder that shows an example in the expected form ("name@example.com", "98XXXXXXXX", "25,000") or, for free text, a short prompt of what to write. It never repeats or replaces the label, never holds a rule the person needs while typing (that is the hint), and never looks like a real person's details. Portal placeholders come from the catalogue.
+
+### 2026-12-13: Tab titles keep naming the record type, not the student
+- **We believed:** browser tab titles name the screen and the record type ("Documents · Student · Admissions OS"), never a person (personal-data.md).
+- **We learned:** the founder asked for the student's name in the title. Shown the trade-off (a tab title reaches synced browser history in a Google or Microsoft account, shared office PCs, screen shares and screenshots), the founder chose to keep the rule.
+- **Source of correction:** founder decision, after the question was put
+- **Changed:** nothing beyond the titles added the same day (finding B-004).
+- **Rule going forward:** page titles stay free of personal data. Do not reopen this without the founder.
+
 ### 2026-12-11: The website does not use build-stage words
 - **We believed:** the public website should say where the product stands in our own terms: "Admissions OS is in development", "First release, in development", "Planned for a later release", "Current draft" prices "not yet tested with customers", "Nepal rules: draft pack, version 0.x", "before launch", and a changelog of "what has shipped" including "the foundation".
 - **We learned:** the founder said these are "tech things" that a visitor will not understand: "don't mention that it is in release, in development, or something like that… No one will come if we show it that way." What is not ready still has to be said, in plain words.
@@ -291,6 +326,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-13: Founder asked for placeholders on every field
+- See the entry of the same date under Entries and `.claude/skills/ui-craft` (Controls).
 
 ### 2026-12-10: Founder dropped card billing through Dodo; billing is by hand only
 - See the entry of the same date under Entries. We had built a second rail for customers outside Nepal; the founder chose to bill every consultancy by NPR invoice from the admin portal.
