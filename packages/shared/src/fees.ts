@@ -556,8 +556,25 @@ export const OwedAfterRefusalItemSchema = z.object({
 
 export const MAX_STUDENT_FEE_RECORDS = 100;
 
+/**
+ * An application as the fees page names it, so finance can record a
+ * remittance without opening the application: who, what and when, and
+ * whether the NOC that unlocks payment is issued. Nothing else of it.
+ */
+export const FeeApplicationSchema = z.object({
+  id: z.string(),
+  providerName: z.string(),
+  courseName: z.string(),
+  /** `YYYY-MM`. */
+  intake: z.string(),
+  nocIssued: z.boolean(),
+});
+export type FeeApplication = z.infer<typeof FeeApplicationSchema>;
+
 export const StudentFeesSchema = z.object({
   student: FeeStudentSchema,
+  /** The student's applications, newest first, at most MAX_STUDENT_FEE_RECORDS. */
+  applications: z.array(FeeApplicationSchema),
   invoices: z.array(
     z.object({ ...InvoiceListItemSchema.shape, lines: z.array(InvoiceLineSchema) }),
   ),
