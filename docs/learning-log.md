@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-14: A long document name printed over the review pane
+- **We believed:** a fixed-width side list (`grid-cols-[18rem_1fr]`) keeps its contents inside its column.
+- **We learned:** the founder sent a screenshot of the review screen: "also fix this ui issue". Each row's status ("Not applicable") printed over "Why it is asked for" and "What AI read". A grid track sized `1fr` or `auto` is at least as wide as its widest content, and a name that does not wrap ("+2 transcript, certificate and character certificate") widened the list's inner grids past the 18rem column. The same QA pass had found it as B-023 the day before; it reached the founder because the fix was not merged yet.
+- **Source of correction:** founder
+- **Changed:** every arbitrary grid track in the three apps and `@aos/ui` is `minmax(0,1fr)` instead of `1fr` (15 files); the review list's grids use `grid-cols-1`; an ESLint rule refuses a bare `1fr` track; the ui-craft skill.
+- **Rule going forward:** a grid track that holds text is `minmax(0,1fr)`, and a list of truncated names sits in `grid-cols-1` grids, so a long name truncates instead of widening its column. Check a screen with the longest names it can hold, not only the seed data.
+
 ### 2026-12-14: AI reading had never been followed on screen
 - **We believed:** document reading and inbox suggestions worked end to end. Every unit test passed against a fake model, and the review screen's toast said "It appears here when it is done".
 - **We learned:** the first run against the real model (the founder's key, synthetic documents, e2e DOC-04, DOC-11 to DOC-16, COU-12) showed reading, mismatch findings, injected instructions, wrong-kind files, missing consent and the switch all work. But the review screen never looked at the reading job the API reports, so it stayed on "Not read yet" until a reload, and never said why a reading failed (B-022). Also: two admins setting one flag at once got a 500 (B-021), and a long document name spilled over the review pane (B-023). A conversation summary that repeats a contact's question about visa chances is sometimes held back by the wording filter (B-024, open, founder's decision).
@@ -382,6 +389,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-14: Founder found a long document name printed over the review pane
+- See the entry of the same date under Entries. Rule and ESLint check added.
 
 ### 2026-12-13: Founder asked for the apps to be added to a phone's home screen
 - See the entry of the same date under Entries and `02-product-map.md`.
