@@ -50,6 +50,9 @@ async function pickDay(trigger: HTMLElement, iso: string) {
   fireEvent.click(
     await screen.findByRole('gridcell', { name: fullDate.format(new Date(`${iso}T00:00:00Z`)) }),
   );
+  // Wait for the calendar to close. A calendar still closing keeps its days in the page, so the
+  // next pick could click a day in this one and leave the other date unset (flaky, 1 run in 3).
+  await waitFor(() => expect(screen.queryByRole('grid')).not.toBeInTheDocument());
 }
 
 async function choosePeriod() {
