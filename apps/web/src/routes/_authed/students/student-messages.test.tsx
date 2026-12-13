@@ -55,9 +55,12 @@ describe('student messages tab', () => {
     expect(
       await screen.findByText('Synthetic reply: the bank statement.', {}, FIRST_RENDER_WAIT),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Synthetic question: which documents are still missing?'),
-    ).toBeVisible();
+    // The thread fades in: wait for the end of the animation, not only for the text (flaky under load).
+    await waitFor(() =>
+      expect(
+        screen.getByText('Synthetic question: which documents are still missing?'),
+      ).toBeVisible(),
+    );
     expect(screen.getByText('From the student')).toBeInTheDocument();
     expect(screen.getByText('Synthetic Counsellor')).toBeInTheDocument();
     expect(screen.getByText('Not read yet')).toBeInTheDocument();
