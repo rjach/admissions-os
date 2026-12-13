@@ -1,4 +1,4 @@
-import { Button, Field, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, Input } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -35,6 +35,7 @@ export function TwoFactorScreen() {
     >
       <Field label="Code" error={invalid ? 'Enter the six digits' : undefined}>
         <Input
+          placeholder={FIELD_EXAMPLES.oneTimeCode}
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
@@ -50,7 +51,7 @@ export function TwoFactorScreen() {
       </Button>
       <Link
         to="/sign-in"
-        className="text-primary block text-center text-sm underline underline-offset-4"
+        className="text-primary-ink block text-center text-sm underline underline-offset-4"
       >
         Start again
       </Link>

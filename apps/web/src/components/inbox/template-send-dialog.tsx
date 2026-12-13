@@ -145,6 +145,7 @@ export function TemplateSendDialog({
                   error={showErrors && value.trim() === '' ? 'Fill in this blank.' : undefined}
                 >
                   <Input
+                    placeholder="Text for this blank"
                     autoComplete="off"
                     maxLength={MAX_TEMPLATE_VALUE_LENGTH}
                     value={value}

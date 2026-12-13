@@ -1,5 +1,6 @@
 import { type Application, type RecordRemittanceBody } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   DatePicker,
   Dialog,
@@ -198,6 +199,7 @@ function RecordRemittanceDialog({
           <div className="grid gap-4">
             <Field label="Bank" hint="As named on its advice." error={errors.bank}>
               <Input
+                placeholder="Name of the sending bank"
                 value={draft.bank}
                 onChange={(event) => change({ bank: event.target.value })}
               />
@@ -219,6 +221,7 @@ function RecordRemittanceDialog({
             </Field>
             <Field label={`Amount (${draft.currency})`} error={errors.amount}>
               <Input
+                placeholder={FIELD_EXAMPLES.amount}
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"
@@ -228,6 +231,7 @@ function RecordRemittanceDialog({
             </Field>
             <Field label="Reference" hint="From the bank’s advice." error={errors.reference}>
               <Input
+                placeholder="Reference on the advice"
                 autoComplete="off"
                 spellCheck={false}
                 value={draft.reference}

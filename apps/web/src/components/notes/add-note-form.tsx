@@ -66,7 +66,11 @@ export function AddNoteForm({ studentId }: { studentId: string }) {
         hint={KIND_HINTS[kind]}
         error={error}
       >
-        <Textarea value={text} onChange={(event) => setText(event.target.value)} />
+        <Textarea
+          placeholder={kind === 'advice' ? 'What you advised' : 'Write a note for colleagues'}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
       </Field>
       {add.isError ? (
         <FormMessage>

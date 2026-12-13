@@ -188,6 +188,9 @@ export function QualificationDialog({
             )}
             <Field label={degree ? 'Degree' : 'Training'} error={errors.name}>
               <Input
+                placeholder={
+                  degree ? 'For example: Master of Education' : 'For example: Counsellor training'
+                }
                 autoComplete="off"
                 value={draft.name}
                 onChange={(event) => set({ name: event.target.value })}
@@ -195,6 +198,7 @@ export function QualificationDialog({
             </Field>
             <Field label={degree ? 'Institution' : 'Provider'} error={errors.from}>
               <Input
+                placeholder={degree ? 'University or college' : 'Who ran the training'}
                 autoComplete="off"
                 value={draft.from}
                 onChange={(event) => set({ from: event.target.value })}
@@ -203,6 +207,7 @@ export function QualificationDialog({
             {degree ? (
               <Field label="Year awarded" error={errors.year}>
                 <Input
+                  placeholder="2019"
                   inputMode="numeric"
                   autoComplete="off"
                   className="tabular"

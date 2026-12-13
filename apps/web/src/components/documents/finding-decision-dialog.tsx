@@ -86,7 +86,11 @@ export function FindingDecisionDialog({
           hint="Kept with the decision and shown to colleagues. Say what you checked and which document shows it."
           error={error}
         >
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Textarea
+            placeholder="Write what you checked"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
         </Field>
         {failure ? <FormMessage>{failure}</FormMessage> : null}
       </div>

@@ -142,10 +142,15 @@ export function RecordContactDialog({
               />
             </Field>
             <Field label="What was said" aside="Optional" error={fieldErrors.summary}>
-              <Textarea value={summary} onChange={(event) => setSummary(event.target.value)} />
+              <Textarea
+                placeholder="What was discussed"
+                value={summary}
+                onChange={(event) => setSummary(event.target.value)}
+              />
             </Field>
             <Field label="Next action" aside="Optional" error={fieldErrors.nextAction}>
               <Input
+                placeholder="For example: send the course list"
                 autoComplete="off"
                 value={nextAction}
                 onChange={(event) => setNextAction(event.target.value)}

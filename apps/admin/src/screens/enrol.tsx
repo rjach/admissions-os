@@ -1,4 +1,4 @@
-import { Button, Field, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, Input } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -60,13 +60,14 @@ export function EnrolScreen() {
             </code>
             <a
               href={start.data.otpauthUri}
-              className="text-primary text-sm underline underline-offset-4"
+              className="text-primary-ink text-sm underline underline-offset-4"
             >
               Open in authenticator app
             </a>
           </div>
           <Field label="Code from the app" error={invalid ? 'Enter the six digits' : undefined}>
             <Input
+              placeholder={FIELD_EXAMPLES.oneTimeCode}
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}

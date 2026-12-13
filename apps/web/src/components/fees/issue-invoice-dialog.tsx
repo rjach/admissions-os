@@ -6,6 +6,7 @@ import {
   type VatTerms,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Badge,
   Button,
   Combobox,
@@ -328,6 +329,7 @@ function InvoiceLineRow({
             error={errors.amount}
           >
             <Input
+              placeholder={FIELD_EXAMPLES.amount}
               inputMode="decimal"
               autoComplete="off"
               className="tabular"
@@ -341,6 +343,7 @@ function InvoiceLineRow({
             error={errors.reason}
           >
             <Textarea
+              placeholder="For example: discount agreed with the family"
               value={line.reason}
               onChange={(event) => onChange({ reason: event.target.value })}
             />

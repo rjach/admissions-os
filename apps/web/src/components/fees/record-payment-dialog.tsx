@@ -1,5 +1,6 @@
 import { type InvoiceListItem, type PaymentChannel } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Dialog,
   DialogContent,
@@ -112,6 +113,7 @@ export function RecordPaymentDialog({
               error={errors.amount}
             >
               <Input
+                placeholder={FIELD_EXAMPLES.amount}
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"

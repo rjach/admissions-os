@@ -175,6 +175,7 @@ function MarkSubmittedDialog({ report, onClose }: { report: SavedReport; onClose
             </Field>
             <Field label="Reference" error={errors.reference}>
               <Input
+                placeholder="Reference from the submission"
                 autoComplete="off"
                 spellCheck={false}
                 value={reference}

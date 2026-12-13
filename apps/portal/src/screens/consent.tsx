@@ -191,6 +191,7 @@ function ConsentForm({ noticeVersion }: { noticeVersion: string }) {
         {givenBy === 'guardian' ? (
           <Field label={t('consent.guardianName.label')} error={errors.guardianName}>
             <Input
+              placeholder={t('consent.guardianName.placeholder')}
               autoComplete="off"
               value={guardianName}
               onChange={(event) => setGuardianName(event.target.value)}

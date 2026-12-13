@@ -1,4 +1,5 @@
 import {
+  FIELD_EXAMPLES,
   Button,
   ConfirmDialog,
   DatePicker,
@@ -216,6 +217,7 @@ function AmountField({
   return (
     <Field label={label} hint={hint} error={error}>
       <Input
+        placeholder={FIELD_EXAMPLES.amount}
         inputMode="decimal"
         className="tabular pl-14"
         leading={<span className="text-xs font-medium">{currency}</span>}
@@ -301,6 +303,7 @@ function PaymentDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => 
           error={local.bankReference ?? issueFor(change.error, 'body.bankReference')}
         >
           <Input
+            placeholder="Reference from the bank statement"
             autoComplete="off"
             maxLength={100}
             value={bankReference}

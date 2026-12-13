@@ -310,6 +310,7 @@ export function RecordNocDialog({
                   error={errors.nocNumber}
                 >
                   <Input
+                    placeholder="Number on the certificate"
                     autoComplete="off"
                     value={draft.nocNumber}
                     onChange={(event) => change({ nocNumber: event.target.value })}

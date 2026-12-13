@@ -75,13 +75,18 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
           <div className="grid gap-4">
             <Field label="Name" error={nameError}>
               <Input
+                placeholder="For example: Pokhara branch"
                 autoComplete="off"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
             <Field label="Address" aside="Optional">
-              <Textarea value={address} onChange={(event) => setAddress(event.target.value)} />
+              <Textarea
+                placeholder="Street, area and city"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+              />
             </Field>
           </div>
           {save.isError ? <FormMessage>{failureMessage(save.error)}</FormMessage> : null}

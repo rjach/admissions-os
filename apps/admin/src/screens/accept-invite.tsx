@@ -1,4 +1,4 @@
-import { Button, Field, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, Input } from '@aos/ui';
 import { PASSWORD_MIN_LENGTH } from '@aos/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -47,6 +47,7 @@ export function AcceptInviteScreen({ token }: { token: string | null }) {
     >
       <Field label="Your name" error={nameError}>
         <Input
+          placeholder={FIELD_EXAMPLES.personName}
           autoComplete="name"
           value={name}
           onChange={(event) => {
@@ -60,6 +61,7 @@ export function AcceptInviteScreen({ token }: { token: string | null }) {
         error={passwordError}
       >
         <Input
+          placeholder="A short sentence works well"
           type="password"
           autoComplete="new-password"
           value={password}

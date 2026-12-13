@@ -1,5 +1,6 @@
 import { CONSENT_GIVEN_BY_PATH, PersonNameSchema, type CONSENT_GIVERS } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   CheckboxGroup,
   Dialog,
@@ -162,6 +163,7 @@ export function RecordConsentDialog({
               error={errors.guardianName}
             >
               <Input
+                placeholder={FIELD_EXAMPLES.personName}
                 autoComplete="off"
                 value={guardianName}
                 onChange={(event) => setGuardianName(event.target.value)}

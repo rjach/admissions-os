@@ -7,6 +7,7 @@ import {
   type UpdateFeeScheduleItemBody,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Badge,
   Button,
   ConfirmDialog,
@@ -65,6 +66,7 @@ export function SchedulePanel({ role }: { role: Role }) {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedControl<FeeScheduleStatus>
+          aria-label="Show"
           value={status}
           onChange={setStatus}
           size="sm"
@@ -300,18 +302,21 @@ function ScheduleItemDialog({
           <div className="grid gap-4">
             <Field label="Name" error={errors.name}>
               <Input
+                placeholder="For example: Application service"
                 value={draft.name}
                 onChange={(event) => change({ name: event.target.value })}
               />
             </Field>
             <Field label="Description" aside="Optional" error={errors.description}>
               <Textarea
+                placeholder="What this fee covers"
                 value={draft.description}
                 onChange={(event) => change({ description: event.target.value })}
               />
             </Field>
             <Field label="Amount (NPR)" hint="Before VAT." error={errors.amount}>
               <Input
+                placeholder={FIELD_EXAMPLES.amount}
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"
@@ -338,6 +343,7 @@ function ScheduleItemDialog({
               error={errors.refundShare}
             >
               <Input
+                placeholder="50"
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"
