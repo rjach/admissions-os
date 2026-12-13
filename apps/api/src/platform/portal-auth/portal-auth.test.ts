@@ -31,6 +31,40 @@ function setup(definite: boolean) {
 }
 
 describe('portal code delivery failures', () => {
+  it('stores the code and encrypted notification in one transaction when queued', async () => {
+    const { portalAccount, deps } = setup(false);
+    const transaction = { portalAccount };
+    const runTransaction = vi.fn(async (work: (tx: typeof transaction) => Promise<unknown>) =>
+      work(transaction),
+    );
+    const enqueueCodeInTransaction = vi.fn().mockResolvedValue(undefined);
+    const queuedDeps = {
+      ...deps,
+      db: { tenant: { portalAccount, $transaction: runTransaction } } as unknown as Pick<
+        Database,
+        'tenant'
+      >,
+      sendCode: null,
+      enqueueCodeInTransaction,
+    };
+    await startPortalSignIn(
+      queuedDeps,
+      { organisationId: ORG, email: SYNTHETIC.email },
+      'request-queued',
+    );
+    expect(runTransaction).toHaveBeenCalledOnce();
+    expect(enqueueCodeInTransaction).toHaveBeenCalledOnce();
+    const queued = enqueueCodeInTransaction.mock.calls[0]?.[1] as { code: string } | undefined;
+    expect(queued).toMatchObject({
+      orgId: ORG,
+      accountId: ACCOUNT,
+      email: SYNTHETIC.email,
+      expiresAt: new Date(NOW.getTime() + 10 * 60_000),
+      previousCodeSentAt: [],
+    });
+    expect(queued?.code).toMatch(/^\d{6}$/);
+  });
+
   it('clears a code and restores the send slot after a definite rejection', async () => {
     const { deps, portalAccount } = setup(true);
     // Resolves like an unknown address does: a failure must not show the account exists.

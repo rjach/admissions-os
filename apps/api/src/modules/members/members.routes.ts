@@ -15,6 +15,8 @@ import {
 import type { Clock } from '../../platform/auth/session';
 import type { EmailSender } from '../../platform/email/resend-email';
 import { staffInviteEmail } from '../../platform/email/resend-email';
+import { enqueueTenantEmail } from '../../platform/email/email-outbox';
+import type { FieldKey } from '../../platform/field-encryption';
 import { AppError } from '../../platform/errors';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 import {
@@ -33,6 +35,7 @@ export interface MemberDependencies {
   webOrigin: string;
   revokeMemberSessions: RevokeMemberSessions;
   emailSender?: EmailSender;
+  fieldKey?: FieldKey;
   requireEmail?: boolean;
 }
 
@@ -66,16 +69,25 @@ export function memberRoutes(dependencies: MemberDependencies): RegisteredRoute[
     input: { body: InviteMemberBodySchema },
     output: InviteMemberResultSchema,
     audit: { action: 'member.invite', resource: memberResource },
-    onCommitted: emailSender
-      ? async ({ body, result }) => {
+    onInTransaction: emailSender
+      ? async ({ db, actor, body, result }) => {
           const invite = result as {
             inviteUrl?: string;
-            emailStatus?: 'accepted' | 'rejected' | 'unknown';
+            emailStatus?: 'queued' | 'accepted' | 'rejected' | 'unknown';
           };
           const url = invite.inviteUrl;
-          invite.inviteUrl = undefined;
-          invite.emailStatus = 'unknown';
-          if (url) invite.emailStatus = await emailSender.send(staffInviteEmail(body.email, url));
+          if (url) {
+            if (!dependencies.fieldKey)
+              throw new Error('Email outbox encryption is not configured.');
+            await enqueueTenantEmail(
+              db,
+              dependencies.fieldKey,
+              actor.orgId,
+              staffInviteEmail(body.email, url),
+            );
+            invite.inviteUrl = undefined;
+            invite.emailStatus = 'queued';
+          }
         }
       : undefined,
     handler: ({ db, directory, actor, body }) => {

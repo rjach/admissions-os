@@ -22,6 +22,7 @@ export const EXPORT_EXCLUDED_MODELS: Readonly<Record<string, Kind>> = {
   PlatformCreditNote: 'our_billing',
   Job: 'work_queue',
   JobSchedule: 'work_queue',
+  EmailOutbox: 'work_queue',
 };
 
 /** Fields left out of an exported model. */

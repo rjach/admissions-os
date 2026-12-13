@@ -50,6 +50,12 @@ describe('schema tenancy rules', () => {
     }
   });
 
+  it('keeps tenant email outbox data tenant-scoped and platform email rows global', () => {
+    expect(GLOBAL_MODELS.has('EmailOutbox')).toBe(false);
+    expect(GLOBAL_MODELS.has('PlatformEmailOutbox')).toBe(true);
+    expect(GLOBAL_MODELS.has('ResendWebhookReceipt')).toBe(true);
+  });
+
   it('orgId is a required ObjectId on every tenant model', () => {
     for (const model of tenantModels) {
       const field = model.fields.find((candidate) => candidate.name === TENANT_FIELD);

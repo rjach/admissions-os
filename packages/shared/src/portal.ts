@@ -42,7 +42,7 @@ export const PortalInviteResultSchema = z.object({
   studentId: z.string(),
   accountId: z.string(),
   inviteUrl: z.optional(z.string()),
-  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
+  emailStatus: z.optional(z.enum(['queued', 'accepted', 'rejected', 'unknown'])),
   expiresAt: z.string(),
 });
 

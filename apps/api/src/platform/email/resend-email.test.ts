@@ -58,15 +58,18 @@ describe('Resend transactional email', () => {
     expect(await unknown.send(email)).toBe('unknown');
   });
 
-  it('keeps the sign-in alert free of credentials and personal details', () => {
+  it('includes bounded sign-in context without credentials', () => {
     const alert = adminSignInAlertEmail(
       SYNTHETIC.email,
       'aaaaaaaaaaaaaaaaaaaaaaaa',
       new Date('2026-12-12T12:00:00.000Z'),
       'request-synthetic',
+      { clientAddress: '192.0.2.1', userAgent: 'Synthetic Browser' },
     );
     expect(alert.text).toContain('2026-12-12T12:00:00.000Z');
     expect(alert.text).not.toContain(SYNTHETIC.email);
+    expect(alert.text).toContain('192.0.2.1');
+    expect(alert.text).toContain('Synthetic Browser');
     expect(alert.deliveryKey).toContain('request-synthetic');
   });
 });

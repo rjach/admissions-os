@@ -12,6 +12,7 @@ import { hashPassword } from '../platform/auth/password';
 import { createSessionResolver } from '../platform/auth/session';
 import { totpAt } from '../platform/auth/totp';
 import type { Database } from '../platform/db/database';
+import type { AdminAuthTransaction } from '../platform/db/admin-client';
 import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
 import { createRoutes, type BillingSetup } from '../routes';
@@ -34,7 +35,13 @@ export async function buildAdminApp(
   options: {
     logger?: Logger;
     billing?: BillingSetup;
-    onSuccessfulSignIn?: (staffId: string, at: Date, requestId: string) => Promise<void>;
+    onSuccessfulSignIn?: (
+      transaction: AdminAuthTransaction,
+      staffId: string,
+      at: Date,
+      requestId: string,
+      context: { clientAddress: string; userAgent: string },
+    ) => Promise<void>;
   } = {},
 ): Promise<FastifyInstance> {
   const encryptionKey = randomBytes(32);

@@ -2,6 +2,9 @@ import { recordSupportAuditIn, supportActor } from '../audit/audit';
 import { runWithContext } from '../context';
 import type { Database, DirectoryDb, TenantTransaction } from '../db/database';
 import { AppError } from '../errors';
+import type { FieldKey } from '../field-encryption';
+import { enqueueTenantEmail } from '../email/email-outbox';
+import { staffInviteEmail } from '../email/resend-email';
 
 /*
   The tenant side of a new organisation: its first branch and the owner's
@@ -46,6 +49,7 @@ interface ProvisioningDependencies {
   db: Pick<Database, 'tenant' | 'directory'>;
   inviteOwner: InviteOwner;
   webOrigin: string;
+  emailOutboxKey?: FieldKey;
 }
 
 /**
@@ -119,6 +123,14 @@ export function createOwnerInviteReissue(
           resourceType: 'member',
           resourceId: invite.memberId,
         });
+        if (dependencies.emailOutboxKey) {
+          await enqueueTenantEmail(
+            transaction,
+            dependencies.emailOutboxKey,
+            orgId,
+            staffInviteEmail(user.email, invite.inviteUrl),
+          );
+        }
         return { organisationId: orgId, inviteUrl: invite.inviteUrl, email: user.email };
       }),
     );

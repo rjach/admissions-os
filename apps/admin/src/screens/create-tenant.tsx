@@ -151,9 +151,11 @@ export function CreateTenantScreen() {
               <p className="text-muted-foreground mt-1.5 text-sm">
                 {create.data.inviteUrl
                   ? 'Send the owner their invite. They set their own password and two-factor.'
-                  : (reissue.data?.emailStatus ?? create.data.emailStatus) === 'accepted'
-                    ? 'The owner invitation email was accepted for delivery.'
-                    : 'Email delivery could not be confirmed. Reissue the owner invitation below.'}
+                  : (reissue.data?.emailStatus ?? create.data.emailStatus) === 'queued'
+                    ? 'The owner invitation is queued for email delivery. Reissue a fresh link if it does not arrive.'
+                    : (reissue.data?.emailStatus ?? create.data.emailStatus) === 'accepted'
+                      ? 'The owner invitation email was accepted for delivery.'
+                      : 'Email delivery could not be confirmed. Reissue the owner invitation below.'}
               </p>
             </div>
           </div>

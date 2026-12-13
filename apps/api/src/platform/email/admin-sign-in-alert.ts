@@ -1,15 +1,22 @@
-import type { Database } from '../db/database';
-import { adminSignInAlertEmail, type EmailSender } from './resend-email';
+import type { AdminAuthTransaction } from '../db/admin-client';
+import type { FieldKey } from '../field-encryption';
+import { enqueuePlatformEmail } from './email-outbox';
+import { adminSignInAlertEmail } from './resend-email';
 
 /**
  * Tells every active platform owner that an admin completed two-factor sign-in.
  * Reads through the admin client: the sign-in client may not list staff.
  * A refused or unconfirmed send is reported by the sender itself.
  */
-export function createAdminSignInAlert(db: Pick<Database, 'admin'>, emailSender: EmailSender) {
-  return async (staffId: string, at: Date, requestId: string): Promise<void> => {
-    // The admin client filters staff by ID only. Our own staff list is a handful of rows.
-    const staff = await db.admin.platformStaff.findMany({
+export function createAdminSignInAlert(fieldKey: FieldKey) {
+  return async (
+    transaction: AdminAuthTransaction,
+    staffId: string,
+    at: Date,
+    requestId: string,
+    context: { clientAddress: string; userAgent: string },
+  ): Promise<void> => {
+    const staff = await transaction.platformStaff.findMany({
       select: { email: true, roles: true, status: true },
     });
     const owners = staff.filter(
@@ -17,7 +24,11 @@ export function createAdminSignInAlert(db: Pick<Database, 'admin'>, emailSender:
     );
     await Promise.all(
       owners.map((owner) =>
-        emailSender.send(adminSignInAlertEmail(owner.email, staffId, at, requestId)),
+        enqueuePlatformEmail(
+          transaction,
+          fieldKey,
+          adminSignInAlertEmail(owner.email, staffId, at, requestId, context),
+        ),
       ),
     );
   };
