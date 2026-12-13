@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DOCUMENT_CONSISTENCY, DOCUMENT_EXTRACT } from '../document-purposes';
 import { INBOX_REPLY_SUGGESTION, INBOX_SUMMARY } from '../inbox-purposes';
-import { RULES_REFUSAL_PROBE_PROMPT_V2 } from '../prompts/rules-refusal-probe.v2';
+import { RULES_REFUSAL_PROBE_PROMPT_V3 } from '../prompts/rules-refusal-probe.v3';
 import { createPurposeRegistry, definePurpose } from '../purpose';
 
 const MAX_QUESTION_CHARACTERS = 2_000;
@@ -54,7 +54,7 @@ export const RULES_REFUSAL_PROBE = definePurpose({
   subject: 'none',
   tier: 'fast',
   effort: 'low',
-  prompt: RULES_REFUSAL_PROBE_PROMPT_V2,
+  prompt: RULES_REFUSAL_PROBE_PROMPT_V3,
   input: RefusalProbeInputSchema,
   fields: {
     staffQuestion: { kind: 'message', dataClass: 'personal' },

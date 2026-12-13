@@ -36,7 +36,7 @@ describe('storedResultProblem', () => {
   it('flags a prompt whose text changed without a new version', () => {
     const stored = storedFor(current, 'a'.repeat(64));
     expect(storedResultProblem(stored, RULES_REFUSAL_PROBE)).toBe(
-      'rules.refusal_probe: the prompt text changed but its version is still 2. Bump the version and run the evaluation.',
+      `rules.refusal_probe: the prompt text changed but its version is still ${current}. Bump the version and run the evaluation.`,
     );
   });
 
