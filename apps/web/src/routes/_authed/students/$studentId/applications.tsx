@@ -13,9 +13,11 @@ import { studentApplicationsQueryOptions } from '@/lib/applications-api';
 import { formatIntake } from '@/lib/format';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 /** Applications: each application to a provider for this student, and the way to start one. */
 export const Route = createFileRoute('/_authed/students/$studentId/applications')({
+  head: () => pageHead('Applications', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   // Started on hover and not waited for: the tab shows its own skeleton meanwhile.
   loader: ({ context, params }) => {

@@ -7,12 +7,14 @@ import { Button, FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { verifyTwoFactorCode } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/two-factor')({
+  head: () => pageHead('Enter your code'),
   component: TwoFactorScreen,
 });
 
-const LINK_CLASS = 'text-primary font-medium underline underline-offset-4';
+const LINK_CLASS = 'text-primary-ink font-medium underline underline-offset-4';
 
 function TwoFactorFailure({ error }: { error: unknown }) {
   if (error instanceof ApiError && error.code === 'conflict') {

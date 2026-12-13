@@ -14,11 +14,13 @@ import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-sta
 import { NoRecordsState } from '@/components/states';
 import { dashboardQueryOptions } from '@/lib/home-api';
 import { LEAD_STAGE_LABELS, STUDENT_STAGE_LABELS } from '@/lib/labels';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Dashboard</Crumb>;
 const ALL_BRANCHES = 'all';
 
 export const Route = createFileRoute('/_authed/dashboard')({
+  head: () => pageHead('Dashboard'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

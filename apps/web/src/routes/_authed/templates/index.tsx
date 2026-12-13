@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/format';
 import { LANGUAGE_LABELS, optionsOf } from '@/lib/labels';
 import { pickValidSearch } from '@/lib/search-params';
 import { templateListQueryOptions, type TemplateFilters } from '@/lib/templates-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Templates</Crumb>;
 
@@ -37,6 +38,7 @@ const TEMPLATE_SEARCH = {
 
 /** `/templates`: the organisation's agreement, receipt, letter and message text. */
 export const Route = createFileRoute('/_authed/templates/')({
+  head: () => pageHead('Templates'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

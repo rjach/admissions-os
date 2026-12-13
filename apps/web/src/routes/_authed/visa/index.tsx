@@ -16,12 +16,14 @@ import { NoRecordsState } from '@/components/states';
 import { VisaBoard } from '@/components/visa/visa-board';
 import { DESTINATION_LABELS } from '@/lib/labels';
 import { visaStagesQueryOptions } from '@/lib/visa-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Visa</Crumb>;
 const SKELETON_COLUMNS = 4;
 
 /** `/visa`: every visa case the person may see, by stage, with stage names from the pack. */
 export const Route = createFileRoute('/_authed/visa/')({
+  head: () => pageHead('Visa'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

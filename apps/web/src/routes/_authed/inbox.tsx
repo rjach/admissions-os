@@ -14,6 +14,7 @@ import {
 } from '@/lib/inbox-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Inbox</Crumb>;
 
@@ -31,6 +32,7 @@ const INBOX_SEARCH = {
  * the open one on a wide screen; on a phone they are separate views.
  */
 export const Route = createFileRoute('/_authed/inbox')({
+  head: () => pageHead('Inbox'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>): { view?: string; status?: string } =>
     pickValidSearch(INBOX_SEARCH, raw),

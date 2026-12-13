@@ -10,6 +10,7 @@ import { receiptQueryOptions } from '@/lib/fees-api';
 import { FEE_CURRENCY_CODE, PAYMENT_CHANNEL_LABELS } from '@/lib/fees-labels';
 import { formatDate } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
+import { pageHead } from '@/lib/page-title';
 
 const feesCrumb = (
   <Crumb>
@@ -25,6 +26,7 @@ const loadingCrumbs = (
 
 /** `/fees/receipts/[id]`: one receipt as it prints: amount, channel and reference. */
 export const Route = createFileRoute('/_authed/fees/receipts/$receiptId')({
+  head: () => pageHead('Receipt', 'Fees'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

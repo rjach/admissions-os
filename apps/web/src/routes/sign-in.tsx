@@ -3,12 +3,14 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { Button, Field, FormMessage, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, FormMessage, Input } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { signInWithPassword } from '@/lib/auth-actions';
 import { hasHeldInviteToken } from '@/lib/held-invite';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/sign-in')({
+  head: () => pageHead('Sign in'),
   component: SignInScreen,
 });
 
@@ -70,6 +72,7 @@ function SignInScreen() {
         {signIn.isError ? <FormMessage>{failureMessage(signIn.error)}</FormMessage> : null}
         <Field label="Email" error={fieldErrors.email}>
           <Input
+            placeholder={FIELD_EXAMPLES.email}
             type="email"
             autoComplete="username"
             autoFocus
@@ -79,6 +82,7 @@ function SignInScreen() {
         </Field>
         <Field label="Password" error={fieldErrors.password}>
           <Input
+            placeholder="Your password"
             type="password"
             autoComplete="current-password"
             value={password}

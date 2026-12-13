@@ -8,12 +8,14 @@ import { Button, FormMessage } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { confirmTwoFactorEnrolment, startTwoFactorEnrolment } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/enrol-two-factor')({
+  head: () => pageHead('Set up two-factor'),
   component: EnrolTwoFactorScreen,
 });
 
-const LINK_CLASS = 'text-primary font-medium underline underline-offset-4';
+const LINK_CLASS = 'text-primary-ink font-medium underline underline-offset-4';
 const KEY_GROUP_SIZE = 4;
 
 /** Splits the key into groups of four, which is how people read and type it. */

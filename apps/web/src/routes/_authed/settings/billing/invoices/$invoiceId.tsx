@@ -10,6 +10,7 @@ import { RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { billingInvoiceQueryOptions } from '@/lib/billing-api';
 import { PAYMENT_STATUS_LABELS } from '@/lib/billing-labels';
+import { pageHead } from '@/lib/page-title';
 
 const billingCrumbs = (
   <>
@@ -28,6 +29,7 @@ const loadingCrumbs = (
 
 /** `/settings/billing/invoices/[id]`: one of our invoices to the organisation, as it prints. */
 export const Route = createFileRoute('/_authed/settings/billing/invoices/$invoiceId')({
+  head: () => pageHead('Billing invoice', 'Settings'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'billing.read')) return;

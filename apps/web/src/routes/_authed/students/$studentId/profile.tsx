@@ -13,9 +13,11 @@ import { DESTINATION_LABELS, LANGUAGE_LABELS, STUDY_LEVEL_LABELS } from '@/lib/l
 import { studentPortalProfileQueryOptions } from '@/lib/portal-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 /** Profile: contact, plans and identity. Identity is masked until someone asks to see it. */
 export const Route = createFileRoute('/_authed/students/$studentId/profile')({
+  head: () => pageHead('Profile', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   loader: ({ context, params }) => {
     // Not waited for: the student's own lists are a region with their own skeleton.

@@ -9,6 +9,7 @@ import {
   type Role,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Crumb,
   Field,
@@ -34,6 +35,7 @@ import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { homeKeys } from '@/lib/home-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { failureSentence } from '@/lib/restricted-errors';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -48,6 +50,7 @@ const crumbs = (
 const LEAD_OWNER_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
 export const Route = createFileRoute('/_authed/leads/new')({
+  head: () => pageHead('New enquiry', 'Leads'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -189,6 +192,7 @@ function NewLeadForm({ role }: { role: Role }) {
           <FieldGroup title="Who" description="As they gave it.">
             <Field label="Full name" error={fieldErrors.fullName}>
               <Input
+                placeholder={FIELD_EXAMPLES.personName}
                 autoComplete="off"
                 value={form.fullName}
                 onChange={(event) => set('fullName', event.target.value)}
@@ -196,6 +200,7 @@ function NewLeadForm({ role }: { role: Role }) {
             </Field>
             <Field label="Phone" error={fieldErrors.phone}>
               <Input
+                placeholder={FIELD_EXAMPLES.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
@@ -205,6 +210,7 @@ function NewLeadForm({ role }: { role: Role }) {
             </Field>
             <Field label="Email" aside="Optional" error={fieldErrors.email}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={form.email}

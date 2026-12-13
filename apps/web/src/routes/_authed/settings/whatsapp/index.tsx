@@ -10,6 +10,7 @@ import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
 import { ConnectWhatsAppDialog } from '@/components/whatsapp/connect-dialog';
 import { ConnectAttemptNotice, WhatsAppNumberList } from '@/components/whatsapp/whatsapp-numbers';
 import { whatsAppKeys, whatsAppSettingsQueryOptions } from '@/lib/whatsapp-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -27,6 +28,7 @@ const CONNECT_WAIT_MS = 11 * 60 * 1000;
  * the roles that take enquiries see which numbers are connected.
  */
 export const Route = createFileRoute('/_authed/settings/whatsapp/')({
+  head: () => pageHead('WhatsApp', 'Settings'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'whatsapp.read')) return;

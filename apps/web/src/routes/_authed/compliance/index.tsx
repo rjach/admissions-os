@@ -24,12 +24,14 @@ import {
   REPORT_KIND_LABELS,
 } from '@/lib/compliance-labels';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Compliance</Crumb>;
 const LINK_CLASS = buttonVariants({ variant: 'secondary', size: 'sm' });
 
 /** `/compliance`: what the consultancy's records show today, and where to act. */
 export const Route = createFileRoute('/_authed/compliance/')({
+  head: () => pageHead('Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     const { role } = context.session;

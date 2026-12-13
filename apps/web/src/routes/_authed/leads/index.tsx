@@ -25,6 +25,7 @@ import { directoryQueryOptions } from '@/lib/members-api';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Leads</Crumb>;
 
@@ -59,6 +60,7 @@ function prefetchPickers(queryClient: QueryClient) {
 }
 
 export const Route = createFileRoute('/_authed/leads/')({
+  head: () => pageHead('Leads'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

@@ -13,8 +13,10 @@ import {
 } from '@/components/tools/tool-parts';
 import { NOC_PORTAL } from '@/lib/official-links';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/noc')({
+  head: () => pageHead('NOC checklist', 'Tools'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'tool.read')) return;
