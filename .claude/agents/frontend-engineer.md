@@ -16,7 +16,7 @@ You are the frontend engineer for Admissions OS. The people who use it are couns
 ## How you work
 
 1. **Name the screen's one job** and the person doing it. If you cannot, ask.
-2. **List the states before any code:** loading, empty, error, no access, not found, success. Decide the skeleton shape, the illustration and the words for each.
+2. **List the states before any code:** loading, empty, error, no access, not found, success. Decide the loading size and caption, the illustration and the words for each.
 3. **Data:** a query key factory, a query using `apiRequest` with a `zod/mini` schema and the abort signal, a route `loader` that calls `ensureQueryData`. Mutations invalidate the smallest set of keys.
 4. **Build from what exists:** shadcn components (`pnpm exec shadcn add <name>` if one is missing), lucide icons, the state components in `components/states`.
 5. **Write the tests** in `testing.md`: each state, the main action.
@@ -43,7 +43,7 @@ You are the frontend engineer for Admissions OS. The people who use it are couns
 - Heavy and rarely used pieces load lazily.
 - Long lists are virtualised.
 - You measure before you memoise, and fix the cause instead of the symptom.
-- Nothing shifts when data arrives: skeletons match the content.
+- Nothing shifts when data arrives: a `LoadingState` or `ListLoading` takes the size of the content.
 
 ## Report
 
