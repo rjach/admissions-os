@@ -3,21 +3,32 @@ import {
   type AiReadingStatus,
   type ExtractedField,
   type ExtractionSummary,
+  type ReadingJob,
   type RevealedField,
   type Role,
 } from '@aos/shared';
-import { Badge, Button, EmptyState, FormMessage, Section, toast } from '@aos/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  FormMessage,
+  Loader,
+  LoadingState,
+  Section,
+  toast,
+} from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, ScanText, TriangleAlert } from 'lucide-react';
-import { NoRecordsIllustration } from '@/illustrations';
+import { ErrorIllustration, NoRecordsIllustration } from '@/illustrations';
 import { requestDocumentReading, revealExtraction } from '@/lib/document-ai-actions';
-import { documentAiKeys, fileAiQueryOptions } from '@/lib/document-ai-api';
+import { documentAiKeys, fileAiQueryOptions, isReadingUnderway } from '@/lib/document-ai-api';
 import {
   CALENDAR_LABELS,
   describeEvidence,
   FIELD_STATUS_LABELS,
   QUALITY_NOTE_LABELS,
   READABILITY_LABELS,
+  READING_FAILURE_LABELS,
 } from '@/lib/document-ai-labels';
 import { documentAiFailureMessage } from '@/lib/document-errors';
 import { formatDate } from '@/lib/format';
@@ -238,6 +249,84 @@ function ReadButton({
   );
 }
 
+const READING_UNDERWAY_LABEL = 'AI is reading this document';
+
+/** A reading asked for and not saved yet. The view asks again by itself until it is. */
+function ReadingUnderway() {
+  return (
+    <div className="grid justify-items-center gap-1 py-8 text-center">
+      <LoadingState label={READING_UNDERWAY_LABEL} className="py-0" />
+      <p className="text-muted-foreground max-w-sm text-[13px] leading-snug">
+        The fields appear here when it is done. Review works as usual meanwhile.
+      </p>
+    </div>
+  );
+}
+
+/** The last reading did not finish: why, in plain words, and a way to ask again when AI is on. */
+function ReadingFailed({
+  studentId,
+  documentId,
+  reading,
+  status,
+  canRun,
+}: {
+  studentId: string;
+  documentId: string;
+  reading: ReadingJob;
+  status: AiReadingStatus;
+  canRun: boolean;
+}) {
+  return (
+    <EmptyState
+      illustration={ErrorIllustration}
+      className="py-8"
+      title="AI could not read this document"
+      description={READING_FAILURE_LABELS[reading.failure ?? 'something_went_wrong']}
+      {...(status.available && canRun
+        ? { action: <ReadButton studentId={studentId} documentId={documentId} again /> }
+        : {})}
+    />
+  );
+}
+
+/** Under a saved reading: a newer one on its way, why the last one failed, or the button to read again. */
+function ReadAgain({
+  studentId,
+  documentId,
+  reading,
+  status,
+  canRun,
+}: {
+  studentId: string;
+  documentId: string;
+  reading: ReadingJob | null;
+  status: AiReadingStatus;
+  canRun: boolean;
+}) {
+  if (isReadingUnderway(reading)) {
+    return (
+      <p role="status" className="text-muted-foreground flex items-center gap-2 text-[13px]">
+        <Loader />
+        Reading again. The fields update when it is done.
+      </p>
+    );
+  }
+  if (!status.available) {
+    return <p className="text-muted-foreground text-[13px]">{aiOffDescription(status)}</p>;
+  }
+  return (
+    <div className="grid justify-items-start gap-2">
+      {reading?.status === 'failed' ? (
+        <p className="text-muted-foreground text-[13px]">
+          {READING_FAILURE_LABELS[reading.failure ?? 'something_went_wrong']}
+        </p>
+      ) : null}
+      {canRun ? <ReadButton studentId={studentId} documentId={documentId} again /> : null}
+    </div>
+  );
+}
+
 function NotReadYet({
   studentId,
   documentId,
@@ -304,13 +393,27 @@ export default function DocumentReading({
         />
       );
     }
+    const reading = document?.reading ?? null;
+    const canRun = can(role, 'document_ai.run');
     if (!document?.extraction) {
+      if (isReadingUnderway(reading)) return <ReadingUnderway />;
+      if (reading?.status === 'failed') {
+        return (
+          <ReadingFailed
+            studentId={studentId}
+            documentId={documentId}
+            reading={reading}
+            status={aiReading}
+            canRun={canRun}
+          />
+        );
+      }
       return (
         <NotReadYet
           studentId={studentId}
           documentId={documentId}
           status={aiReading}
-          canRun={can(role, 'document_ai.run')}
+          canRun={canRun}
         />
       );
     }
@@ -322,15 +425,13 @@ export default function DocumentReading({
           extraction={document.extraction}
           canReveal={can(role, 'document_ai.reveal')}
         />
-        {aiReading.available ? (
-          can(role, 'document_ai.run') ? (
-            <div className="justify-self-start">
-              <ReadButton studentId={studentId} documentId={documentId} again />
-            </div>
-          ) : null
-        ) : (
-          <p className="text-muted-foreground text-[13px]">{aiOffDescription(aiReading)}</p>
-        )}
+        <ReadAgain
+          studentId={studentId}
+          documentId={documentId}
+          reading={reading}
+          status={aiReading}
+          canRun={canRun}
+        />
       </div>
     );
   }
