@@ -38,6 +38,9 @@ export interface AdminAccountsDependencies {
   checkPasswordBreached: BreachCheck;
   /** Invite links point at the admin portal. */
   adminOrigin: string;
+  /** Runs only after a completed two-factor sign-in and its audit writes. */
+  onSuccessfulSignIn?: (staffId: string, at: Date, requestId: string) => Promise<void>;
+  onSignInAlertFailure?: (error: unknown) => void;
 }
 
 /** The admin audit actions for staff changes. The service writes them; the routes declare them. */
@@ -252,6 +255,12 @@ export function createAdminAccounts(dependencies: AdminAccountsDependencies) {
         },
         requestId,
       );
+    }
+    if (dependencies.onSuccessfulSignIn) {
+      // Not awaited: an email outage must not slow or fail an already issued session.
+      void dependencies
+        .onSuccessfulSignIn(session.staffId, clock(), requestId)
+        .catch((error: unknown) => dependencies.onSignInAlertFailure?.(error));
     }
     return issued;
   }

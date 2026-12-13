@@ -5,6 +5,7 @@ import { currentContext, type StudentActor } from '../context';
 import type { Database } from '../db/database';
 import { createLogger } from '../logger';
 import type { PortalSessionResolver } from '../portal-auth/portal-session';
+import type { CaptureProductEvent } from '../product-analytics';
 import { buildApp } from './app';
 import { createPortalRoutes } from './portal-route';
 import { publicRoute, tenantRoute, type RegisteredRoute } from './route';
@@ -55,6 +56,7 @@ async function appWith(
   routes: (portal: ReturnType<typeof createPortalRoutes>) => RegisteredRoute[],
   who: { staff?: StaffSessionActor | null; student?: StudentActor | null },
   db: Database = fakeDatabase().db,
+  captureProductEvent?: CaptureProductEvent,
 ) {
   const resolvePortalSession: PortalSessionResolver = () => Promise.resolve(who.student ?? null);
   const portal = createPortalRoutes({ resolvePortalSession, secureCookies: false });
@@ -69,6 +71,7 @@ async function appWith(
     db,
     resolveSession: () => Promise.resolve(who.staff ?? null),
     routes: routes(portal),
+    ...(captureProductEvent ? { captureProductEvent } : {}),
   });
 }
 
@@ -181,6 +184,25 @@ describe('portalRoute pipeline', () => {
         resourceId: STUDENT_ID,
       }) as unknown,
     });
+  });
+
+  it('counts a student change only once it has committed', async () => {
+    const captured: string[] = [];
+    const { db, runTransaction } = fakeDatabase();
+    const app = await appWith(portalOnly, { student: STUDENT }, db, (event) =>
+      captured.push(event.action),
+    );
+    const give = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/portal/consent-test',
+        headers: FROM_PORTAL,
+        payload: { aiReadingAccepted: true },
+      });
+    expect((await give()).statusCode).toBe(200);
+    runTransaction.mockRejectedValueOnce(new Error('synthetic commit failure'));
+    expect((await give()).statusCode).toBe(500);
+    expect(captured).toEqual(['consent.give']);
   });
 
   it('refuses at start-up a portal change without an audit event', () => {

@@ -57,11 +57,7 @@ const organisationResource = (result: { organisationId: string }) => ({
   id: result.organisationId,
 });
 
-/**
- * Raises the bulk export alert. Written while the change's transaction is
- * still open, so a change that then fails to commit can alert without
- * happening; it never happens without alerting.
- */
+/** Raises the bulk export alert after the audited change commits. */
 function raiseBulkExportAlert(
   alerts: BulkExportAlertSink,
   event: 'organisation.export_request' | 'organisation.export_download',
@@ -151,17 +147,17 @@ export function organisationDataRoutes(
       input: { body: RequestOrganisationExportInputSchema },
       output: OrganisationDataRequestChangeResultSchema,
       audit: { action: 'organisation.export_request', resource: requestResource },
+      onCommitted: ({ actor, body, result }) =>
+        raiseBulkExportAlert(alerts, 'organisation.export_request', actor, {
+          requestId: (result as { requestId: string }).requestId,
+          sensitive: (body ?? WITHOUT_SEALED_VALUES).includeSealedValues,
+        }),
       handler: async ({ db, directory, actor, body: given, requestId }) => {
         const body = given ?? WITHOUT_SEALED_VALUES;
-        const result = await requestOrganisationExport(db, directory, actor, body, {
+        return requestOrganisationExport(db, directory, actor, body, {
           now: clock(),
           httpRequestId: requestId,
         });
-        raiseBulkExportAlert(alerts, 'organisation.export_request', actor, {
-          requestId: result.requestId,
-          sensitive: body.includeSealedValues,
-        });
-        return result;
       },
     }),
     tenantRoute({
@@ -172,16 +168,18 @@ export function organisationDataRoutes(
       input: { params: OrganisationDataRequestParamsSchema },
       output: OrganisationExportLinkSchema,
       audit: { action: 'organisation.export_download', resource: requestResource },
+      onCommitted: ({ actor, result }) => {
+        const link = result as { requestId: string; sensitive: boolean };
+        raiseBulkExportAlert(alerts, 'organisation.export_download', actor, {
+          requestId: link.requestId,
+          sensitive: link.sensitive,
+        });
+      },
       handler: async ({ db, actor, params }) => {
-        const { sensitive, ...link } = await createOrganisationExportLink(db, storage, actor, {
+        return createOrganisationExportLink(db, storage, actor, {
           requestId: params.requestId,
           now: clock(),
         });
-        raiseBulkExportAlert(alerts, 'organisation.export_download', actor, {
-          requestId: link.requestId,
-          sensitive,
-        });
-        return link;
       },
     }),
     tenantRoute({

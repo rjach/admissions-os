@@ -4,8 +4,14 @@ import { hashToken, tokenHashesMatch } from '../auth/tokens';
 import type { StudentActor } from '../context';
 import type { Database, TenantTransaction } from '../db/database';
 import { AppError } from '../errors';
-import { checkOneTimeCode, issueOneTimeCode, maskEmail, type CodeCheck } from './portal-code';
-import type { PortalCodeSender } from './portal-code-sender';
+import {
+  checkOneTimeCode,
+  hashOneTimeCode,
+  issueOneTimeCode,
+  maskEmail,
+  type CodeCheck,
+} from './portal-code';
+import { PortalCodeDeliveryError, type PortalCodeSender } from './portal-code-sender';
 import {
   findUsablePortalSession,
   runInPortalOrganisation,
@@ -26,6 +32,8 @@ const WRONG_CODE = 'That code is not valid or has expired. Ask for a new code';
 const TOO_MANY_CODES = 'Too many codes were sent. Try again in an hour';
 const NO_SENDER = 'Sign-in codes cannot be sent yet. Ask your counsellor';
 
+const CODE_NOT_SENT = 'We could not send your code. Try again shortly';
+
 const invalidInvite = () => new AppError('not_found', INVALID_INVITE);
 const wrongCode = () => new AppError('unauthenticated', WRONG_CODE);
 
@@ -37,6 +45,13 @@ export interface PortalAuthDependencies {
   clock: () => Date;
   /** Null when no sender is configured: every step that sends a code answers `unavailable`. */
   sendCode: PortalCodeSender | null;
+  /**
+   * Set for a real sender: sign-in by email then answers without waiting for it,
+   * so neither a failure nor its timing tells whether the address has an account.
+   */
+  deliverSignInCodeInBackground?: boolean;
+  /** Told when a code could not be handed to the sender. Never given the address or code. */
+  onCodeDeliveryFailure?: (error: unknown) => void;
 }
 
 export interface IssuedPortalSession {
@@ -178,7 +193,34 @@ async function sendNewCode(
 ): Promise<{ expiresAt: Date } | null> {
   const issued = await issueOneTimeCode(deps.db.tenant, account, deps.clock());
   if (!issued) return null;
-  await sender.send({ orgId, accountId: account.id, email: account.email, code: issued.code });
+  try {
+    await sender.send({
+      orgId,
+      accountId: account.id,
+      email: account.email,
+      code: issued.code,
+      expiresAt: issued.expiresAt,
+    });
+  } catch (error) {
+    if (error instanceof PortalCodeDeliveryError && error.definite) {
+      // Only undo a definitively rejected send. A timed-out request may have reached the inbox.
+      // The hash and expiry guard protects a newer code issued in another request.
+      await deps.db.tenant.portalAccount.updateMany({
+        where: {
+          id: account.id,
+          codeHash: hashOneTimeCode(account.id, issued.code),
+          codeExpiresAt: issued.expiresAt,
+        },
+        data: {
+          codeHash: null,
+          codeExpiresAt: null,
+          codeAttemptCount: 0,
+          codeSentAt: account.codeSentAt,
+        },
+      });
+    }
+    throw error;
+  }
   return { expiresAt: issued.expiresAt };
 }
 
@@ -200,7 +242,11 @@ export async function startPortalInvite(
   if (!parsed) throw invalidInvite();
   return runInPortalOrganisation(parsed.orgId, requestId, async () => {
     const invite = await loadOpenInvite(deps, parsed.orgId, parsed, requestId);
-    const sent = await sendNewCode(deps, sender, parsed.orgId, invite);
+    const sent = await sendNewCode(deps, sender, parsed.orgId, invite).catch((error: unknown) => {
+      if (!(error instanceof PortalCodeDeliveryError)) throw error;
+      deps.onCodeDeliveryFailure?.(error);
+      throw new AppError('unavailable', CODE_NOT_SENT);
+    });
     if (!sent) throw new AppError('rate_limited', TOO_MANY_CODES);
     return { maskedEmail: maskEmail(invite.email), expiresAt: sent.expiresAt };
   });
@@ -283,7 +329,11 @@ export async function startPortalSignIn(
   const sender = requireSender(deps.sendCode);
   await runInPortalOrganisation(body.organisationId, requestId, async () => {
     const account = await findActiveAccount(deps, body.email);
-    if (account) await sendNewCode(deps, sender, body.organisationId, account);
+    if (!account) return;
+    const delivery = sendNewCode(deps, sender, body.organisationId, account).catch(
+      (error: unknown) => deps.onCodeDeliveryFailure?.(error),
+    );
+    if (!deps.deliverSignInCodeInBackground) await delivery;
   });
 }
 

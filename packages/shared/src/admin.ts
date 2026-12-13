@@ -101,7 +101,11 @@ export const InviteStaffBodySchema = z.strictObject({
 });
 
 /** The invite link is returned once. It is never stored or sent anywhere else. */
-export const InviteStaffResultSchema = z.object({ staffId: z.string(), inviteUrl: z.string() });
+export const InviteStaffResultSchema = z.object({
+  staffId: z.string(),
+  inviteUrl: z.optional(z.string()),
+  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
+});
 
 export const ChangeStaffRolesBodySchema = z.strictObject({
   roles: PlatformRolesSchema,
@@ -288,7 +292,8 @@ export const OrganisationStatusChangeResultSchema = z.object({
 /** The owner's invite link is returned once, to the admin who created the tenant. */
 export const CreateTenantResultSchema = z.object({
   organisationId: z.string(),
-  inviteUrl: z.string(),
+  inviteUrl: z.optional(z.string()),
+  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
 });
 
 // ---------- Feature flags ----------

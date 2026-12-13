@@ -71,6 +71,8 @@ interface AdminRouteDefinition<TBody, TQuery, TParams, TOutput> {
      */
     recordedWithChange?: true;
   };
+  /** Notification after the admin change and its audit have committed. */
+  onCommitted?: (context: { body: TBody; result: unknown }) => void | Promise<void>;
   handler: (context: AdminHandlerContext<TBody, TQuery, TParams>) => Promise<TOutput>;
 }
 
@@ -191,6 +193,16 @@ export function adminRoute<
           });
         });
 
+        if (definition.onCommitted) {
+          try {
+            await definition.onCommitted({ body: input.body, result: output });
+          } catch {
+            request.log.warn(
+              { action: definition.audit?.action },
+              'post-commit notification failed',
+            );
+          }
+        }
         return parse(definition.output, output);
       },
     });

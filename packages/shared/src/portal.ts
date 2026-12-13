@@ -41,7 +41,8 @@ export const OneTimeCodeSchema = z
 export const PortalInviteResultSchema = z.object({
   studentId: z.string(),
   accountId: z.string(),
-  inviteUrl: z.string(),
+  inviteUrl: z.optional(z.string()),
+  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
   expiresAt: z.string(),
 });
 
