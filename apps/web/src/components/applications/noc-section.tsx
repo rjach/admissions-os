@@ -26,6 +26,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -241,7 +242,7 @@ export function RecordNocDialog({
     issuedOn: application.noc?.issuedOn ?? '',
     nocNumber: application.noc?.nocNumber ?? '',
   }));
-  const [errors, setErrors] = useState<NocErrors>({});
+  const [errors, setErrors] = useLiveErrors<NocErrors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: (body: RecordNocBody) => recordNoc(application.id, body),
     onSuccess: async (_, body) => {
@@ -254,9 +255,14 @@ export function RecordNocDialog({
   });
   const change = (next: Partial<NocDraft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): NocErrors {
+    return nocErrorsOf(draft, today);
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = nocErrorsOf(draft, today);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = bodyOf(draft);

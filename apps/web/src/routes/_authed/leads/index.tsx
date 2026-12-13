@@ -3,7 +3,7 @@ import {
   Button,
   buttonVariants,
   Crumb,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   SegmentedControl,
@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import * as z from 'zod/mini';
 import { LeadBoard } from '@/components/leads/lead-board';
 import { LeadRow } from '@/components/leads/lead-row';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { BranchFilter, CodeFilter, MemberPicker, useBranchNames } from '@/components/pickers';
 import { FilterBar, RecordList, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, NoResultsState } from '@/components/states';
@@ -77,7 +77,7 @@ export const Route = createFileRoute('/_authed/leads/')({
     }
     await context.queryClient.infiniteQuery(leadListQueryOptions(filtersOf(deps)));
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading leads" filters={4} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading leads" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: LeadsScreen,
 });
@@ -194,7 +194,7 @@ function ListView({
   const leads = useInfiniteQuery(leadListQueryOptions(filtersOf(search)));
   const branchName = useBranchNames();
   const now = new Date();
-  if (leads.isPending) return <ListSkeleton rows={6} label="Loading leads" />;
+  if (leads.isPending) return <ListLoading rows={6} label="Loading leads" />;
   if (leads.isError) return <ErrorState error={leads.error} onRetry={() => void leads.refetch()} />;
   const rows = leads.data.pages.flatMap((page) => page.items);
   if (rows.length === 0) {
@@ -240,7 +240,7 @@ function BoardView({
   const board = useQuery(
     leadBoardQueryOptions({ branchId: search.branchId, ownerMemberId: search.ownerMemberId }),
   );
-  if (board.isPending) return <ListSkeleton rows={4} label="Loading the board" />;
+  if (board.isPending) return <ListLoading rows={4} label="Loading the board" />;
   if (board.isError) return <ErrorState error={board.error} onRetry={() => void board.refetch()} />;
   if (board.data.columns.every((column) => column.count === 0)) {
     return (

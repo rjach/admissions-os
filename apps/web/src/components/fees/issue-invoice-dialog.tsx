@@ -20,9 +20,10 @@ import {
   Field,
   FormMessage,
   Input,
-  ListSkeleton,
+  ListLoading,
   Textarea,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -119,7 +120,10 @@ export function IssueInvoiceDialog({
   const vatTerms = useQuery(vatTermsQueryOptions);
   const [chosen, setChosen] = useState(student ?? null);
   const [lines, setLines] = useState<LineDraft[]>([]);
-  const [errors, setErrors] = useState<DialogErrors>({ byLine: {} });
+  const [errors, setErrors] = useLiveErrors<DialogErrors>({ byLine: {} }, errorsNow, [
+    chosen,
+    lines,
+  ]);
   const nextKey = useRef(0);
   const issue = useMutation({
     mutationFn: issueInvoice,
@@ -152,8 +156,8 @@ export function IssueInvoiceDialog({
     );
   }
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): DialogErrors {
     const next: DialogErrors = { byLine: {} };
     if (!chosen) next.student = 'Choose the student.';
     if (lines.length === 0) next.lines = 'Add at least one fee from the schedule.';
@@ -161,6 +165,12 @@ export function IssueInvoiceDialog({
       const lineErrors = lineErrorsOf(line);
       if (Object.keys(lineErrors).length > 0) next.byLine[line.key] = lineErrors;
     }
+    return next;
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     const invalid =
       next.student !== undefined || next.lines !== undefined || Object.keys(next.byLine).length > 0;
@@ -183,7 +193,7 @@ export function IssueInvoiceDialog({
             </DialogDescription>
           </DialogHeader>
           {schedule.isPending ? (
-            <ListSkeleton rows={2} label="Loading the fee schedule" />
+            <ListLoading rows={2} label="Loading the fee schedule" />
           ) : schedule.isError ? (
             <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />
           ) : !hasSchedule ? (

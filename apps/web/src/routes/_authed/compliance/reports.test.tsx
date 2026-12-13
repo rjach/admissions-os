@@ -230,7 +230,7 @@ describe('/compliance/reports', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the reports load', async () => {
+  it('shows the loading state while the reports load', async () => {
     fakeApi(routes({ 'GET /compliance/reports': 'never' }));
     renderApp('/compliance/reports');
     expect(

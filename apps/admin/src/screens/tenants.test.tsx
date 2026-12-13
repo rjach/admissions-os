@@ -16,7 +16,7 @@ describe('tenants screen', () => {
     expect(router.state.location.pathname).toBe('/sign-in');
   });
 
-  it('shows a skeleton while tenants load', async () => {
+  it('shows the loading state while tenants load', async () => {
     renderApp('/tenants', { ...signedIn, 'GET /admin/tenants': NEVER });
     expect(await screen.findByLabelText('Loading tenants')).toBeInTheDocument();
   });

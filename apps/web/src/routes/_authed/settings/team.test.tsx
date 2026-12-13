@@ -63,7 +63,7 @@ function rowOf(name: string): HTMLElement {
 }
 
 describe('team screen', () => {
-  it('shows a skeleton while the team loads', async () => {
+  it('shows the loading state while the team loads', async () => {
     fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /members': 'never' });
     renderApp('/settings/team');
     expect(

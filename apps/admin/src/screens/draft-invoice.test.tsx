@@ -140,7 +140,7 @@ describe('draft invoice screen', () => {
     expect(await screen.findByText(/VAT rate is not in the np country pack/)).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the VAT rate loads', async () => {
+  it('shows the loading state while the VAT rate loads', async () => {
     renderApp(path, { ...api, 'GET /admin/platform-vat': NEVER });
     await loaded();
     expect(screen.getByLabelText('Loading the VAT rate')).toBeInTheDocument();

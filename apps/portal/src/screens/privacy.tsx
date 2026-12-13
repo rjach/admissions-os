@@ -12,6 +12,7 @@ import {
   FormMessage,
   Select,
   Textarea,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -323,7 +324,10 @@ function RequestForm({
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<RequestKind | ''>('');
   const [details, setDetails] = useState('');
-  const [errors, setErrors] = useState<{ kind?: string; details?: string }>({});
+  const [errors, setErrors] = useLiveErrors<{ kind?: string; details?: string }>({}, errorsNow, [
+    kind,
+    details,
+  ]);
   const send = useMutation({
     mutationFn: portalChanges.requestDataChange,
     onSuccess: async () => {
@@ -333,14 +337,20 @@ function RequestForm({
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): { kind?: string; details?: string } {
     const found: { kind?: string; details?: string } = {};
     if (kind === '') found.kind = t('privacy.request.kind.required');
     if (details.trim() === '') found.details = t('form.required');
     else if (details.trim().length > PORTAL_TEXT_MAX_LENGTH) {
       found.details = t('help.tooLong', { max: PORTAL_TEXT_MAX_LENGTH });
     }
+    return found;
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const found = errorsNow();
     setErrors(found);
     if (kind !== '' && !found.details) send.mutate({ kind, details: details.trim() });
   }

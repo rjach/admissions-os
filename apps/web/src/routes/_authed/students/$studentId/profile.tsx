@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_authed/students/$studentId/profile')({
   head: () => pageHead('Profile', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
   loader: ({ context, params }) => {
-    // Not waited for: the student's own lists are a region with their own skeleton.
+    // Not waited for: the student's own lists are a region with their own loading state.
     void context.queryClient
       .query(studentPortalProfileQueryOptions(params.studentId))
       .catch(ignorePrefetchFailure);

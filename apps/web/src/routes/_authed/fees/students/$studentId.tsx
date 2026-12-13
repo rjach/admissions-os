@@ -4,11 +4,11 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { FilePlus2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { ApplicationRemittances } from '@/components/fees/application-remittances';
 import { IssueInvoiceDialog } from '@/components/fees/issue-invoice-dialog';
 import { RequestRefundDialog } from '@/components/fees/refund-dialogs';
 import { StudentFeesView } from '@/components/fees/student-fees';
-import { StudentFeesSkeleton } from '@/components/fees/student-fees-skeleton';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { studentFeesQueryOptions } from '@/lib/fees-api';
@@ -39,12 +39,7 @@ export const Route = createFileRoute('/_authed/fees/students/$studentId')({
     if (!can(context.session.role, 'fee.read')) return;
     await context.queryClient.query(studentFeesQueryOptions(params.studentId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <StudentFeesSkeleton />
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading fees" />,
   errorComponent: StudentFeesError,
   component: StudentFeesScreen,
 });
@@ -97,7 +92,7 @@ function StudentFeesBody({ role }: { role: Role }) {
     >
       <PageHeader
         title={fees.student.fullName}
-        description="Invoices, payments received by bank or digital channel, and refunds."
+        description="Invoices, payments received by bank or digital channel, refunds, and remittances to institutions."
         actions={
           <>
             {can(role, 'refund.request') && fees.totals.receivedMinor > 0 ? (
@@ -111,6 +106,12 @@ function StudentFeesBody({ role }: { role: Role }) {
         }
       />
       <StudentFeesView studentId={studentId} role={role} emptyAction={issueButton} />
+      {can(role, 'remittance.read') && fees.applications.length > 0 ? (
+        <ApplicationRemittances
+          applications={fees.applications}
+          canRecord={can(role, 'remittance.record')}
+        />
+      ) : null}
       {dialog === 'invoice' ? (
         <IssueInvoiceDialog
           student={fees.student}

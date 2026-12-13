@@ -3,6 +3,7 @@ import {
   Button,
   CheckboxGroup,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -15,6 +16,7 @@ import {
   SegmentedControl,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Eye } from 'lucide-react';
@@ -225,7 +227,7 @@ function FactsForm({
   onClose: () => void;
   onChanged: () => Promise<unknown>;
 }) {
-  const [countErrors, setCountErrors] = useState<CountErrors>({});
+  const [countErrors, setCountErrors] = useLiveErrors<CountErrors>({}, errorsNow, [draft]);
   const generate = useMutation({
     mutationFn: (body: GenerateChecklistBody) => generateChecklist(studentId, body),
     onSuccess: async () => {
@@ -237,9 +239,14 @@ function FactsForm({
   const update = (change: (current: Draft) => Draft) =>
     setDraft((previous) => (previous ? change(previous) : previous));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): CountErrors {
+    return countErrorsOf(draft);
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = countErrorsOf(draft);
+    const errors = errorsNow();
     setCountErrors(errors);
     if (Object.keys(errors).length > 0) return;
     const body = bodyOf(draft);
@@ -299,7 +306,7 @@ function FactsForm({
           recorded leaves the documents that depend on it undecided. Uploaded files are always kept.
         </DialogDescription>
       </DialogHeader>
-      <div className="-mx-1 grid max-h-[55vh] gap-6 overflow-y-auto px-1">
+      <DialogBody className="gap-6">
         <FieldGroup title="Funding" className={ONE_COLUMN}>
           {choice('funding.route')}
           {count('sponsors.count')}
@@ -326,7 +333,7 @@ function FactsForm({
         <FieldGroup title="Visa history" className={ONE_COLUMN}>
           {answer('visa_history.prior_refusal')}
         </FieldGroup>
-      </div>
+      </DialogBody>
       {generate.isError ? (
         <FormMessage>
           {documentFailureMessage(generate.error, 'Could not build the checklist. Try again.')}

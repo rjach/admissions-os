@@ -3,7 +3,7 @@ import { DatePicker, Input, Page, PageHeader, Section, Select } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { FormPageSkeleton, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageNoAccess } from '@/components/page-states';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import { FeeSection, PackNotice, SourcesSection } from '@/components/tools/tool-parts';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
@@ -41,7 +41,7 @@ function StudentVisaScreen() {
         <button onClick={() => void refetch()}>Could not load rules. Try again</button>
       </Page>
     );
-  if (!data) return <FormPageSkeleton crumbs={crumbs} label="Loading visa rules" />;
+  if (!data) return <PageLoading crumbs={crumbs} label="Loading visa rules" width="narrow" />;
   const reference = data.visaRules;
   const locationRule = reference?.rules.find((rule) => rule.code === 'au.apply.location');
   const transitionRule = reference?.rules.find((rule) => rule.code === 'au.apply.transition');

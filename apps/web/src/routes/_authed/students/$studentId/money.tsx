@@ -3,7 +3,7 @@ import { buttonVariants, Section } from '@aos/ui';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { StudentFeesView } from '@/components/fees/student-fees';
-import { StudentFeesSkeleton } from '@/components/fees/student-fees-skeleton';
+import { StudentFeesLoading } from '@/components/fees/student-fees-loading';
 import { ErrorState, NoAccessState } from '@/components/states';
 import { studentFeesQueryOptions } from '@/lib/fees-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
@@ -19,12 +19,12 @@ export const Route = createFileRoute('/_authed/students/$studentId/money')({
   codeSplitGroupings: [['loader'], ['component']],
   loader: ({ context, params }) => {
     if (!can(context.session.role, 'fee.read')) return;
-    // Not waited for: the tab shows its own skeleton meanwhile.
+    // Not waited for: the tab shows its own loading state meanwhile.
     void context.queryClient
       .query(studentFeesQueryOptions(params.studentId))
       .catch(ignorePrefetchFailure);
   },
-  pendingComponent: StudentFeesSkeleton,
+  pendingComponent: StudentFeesLoading,
   errorComponent: ({ error, reset }) => <ErrorState error={error} onRetry={reset} />,
   component: StudentMoney,
 });

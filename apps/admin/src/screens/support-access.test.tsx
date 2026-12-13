@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe('support access tab', () => {
-  it('shows a skeleton while requests load', async () => {
+  it('shows the loading state while requests load', async () => {
     renderApp(path, { ...api, [listKey]: NEVER });
     expect(await screen.findByLabelText('Loading support requests')).toBeInTheDocument();
   });

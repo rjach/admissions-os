@@ -5,7 +5,7 @@ import * as z from 'zod/mini';
 import { ConversationsPane } from '@/components/inbox/conversation-list';
 import { HeldMessagesNotice } from '@/components/inbox/held-messages';
 import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import {
   conversationListQueryOptions,
   heldMessagesQueryOptions,
@@ -51,7 +51,7 @@ export const Route = createFileRoute('/_authed/inbox')({
     ]);
   },
   pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading conversations" filters={2} width="wide" />
+    <PageLoading crumbs={crumbs} label="Loading conversations" width="wide" />
   ),
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="wide" />,
   component: InboxScreen,

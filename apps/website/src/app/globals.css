@@ -2462,13 +2462,83 @@ td.num {
   }
 }
 
-.spin {
-  animation: spin 900ms linear infinite;
+/* The loading mark: the same movement as the product's Loader (packages/ui theme.css). */
+.loading-mark {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.loading-mark-bowl,
+.loading-mark-stem {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+.loading-mark-bowl {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(-1);
+  animation: loading-mark-bowl 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.loading-mark-stem {
+  animation: loading-mark-stem 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.loading-mark-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loading-mark-dot 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.loading-mark-glyph {
+  animation: loading-mark-glyph 1.8s linear infinite;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@keyframes loading-mark-bowl {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  38%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes loading-mark-stem {
+  0%,
+  28% {
+    stroke-dashoffset: 100;
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes loading-mark-dot {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translate(-4.3px, 4.5px) scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-1.4px, -1.6px) scale(0.85);
+  }
+  70% {
+    transform: translate(0, 0) scale(1.18);
+  }
+  78%,
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes loading-mark-glyph {
+  0%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

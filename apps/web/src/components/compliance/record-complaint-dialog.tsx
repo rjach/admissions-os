@@ -21,6 +21,7 @@ import {
   useDebouncedValue,
   type ComboboxOption,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -151,7 +152,7 @@ export function RecordComplaintDialog({
     summary: '',
     assigneeId: null,
   });
-  const [errors, setErrors] = useState<ComplaintErrors>({});
+  const [errors, setErrors] = useLiveErrors<ComplaintErrors>({}, errorsNow, [draft]);
   const record = useMutation({
     mutationFn: createGrievance,
     onSuccess: async () => {
@@ -166,9 +167,14 @@ export function RecordComplaintDialog({
   });
   const set = (next: Partial<ComplaintDraft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ComplaintErrors {
+    return complaintErrorsOf(draft, todayIso());
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = complaintErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     const body = bodyOf(draft);
     if (Object.keys(next).length > 0 || !body) return;

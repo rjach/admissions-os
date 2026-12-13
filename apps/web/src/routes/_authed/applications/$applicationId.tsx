@@ -15,11 +15,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
-  Skeleton,
   toast,
 } from '@aos/ui';
 import {
@@ -40,7 +39,7 @@ import {
 } from '@/components/applications/application-refusal';
 import { useApplicationStageNames } from '@/components/applications/stage-names';
 import { useApplicationRefresh } from '@/components/applications/use-application-refresh';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { StageMenu } from '@/components/stage-menu';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
@@ -89,15 +88,7 @@ export const Route = createFileRoute('/_authed/applications/$applicationId')({
       .catch(ignorePrefetchFailure);
     await context.queryClient.query(applicationQueryOptions(params.applicationId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <Skeleton className="h-80 rounded-lg" />
-        <ListSkeleton rows={3} label="Loading the application" />
-      </div>
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the application" />,
   errorComponent: ApplicationError,
   component: ApplicationScreen,
 });
@@ -219,7 +210,11 @@ function ApplicationBody({ role }: { role: Role }) {
       <div className="mt-8 grid gap-8">
         <NocSection application={application} canManage={can(role, 'noc.manage')} />
         {can(role, 'remittance.read') ? (
-          <RemittanceSection application={application} canRecord={can(role, 'remittance.record')} />
+          <RemittanceSection
+            applicationId={application.id}
+            nocIssued={application.noc?.status === 'issued'}
+            canRecord={can(role, 'remittance.record')}
+          />
         ) : null}
       </div>
       {editing ? (
@@ -329,7 +324,7 @@ function StageHistory({
   return (
     <Section title="History" card={false}>
       {history.isPending ? (
-        <ListSkeleton rows={3} label="Loading the history" />
+        <ListLoading rows={3} label="Loading the history" />
       ) : history.isError ? (
         <ErrorState error={history.error} onRetry={() => void history.refetch()} />
       ) : history.data.pages[0]?.items.length === 0 ? (

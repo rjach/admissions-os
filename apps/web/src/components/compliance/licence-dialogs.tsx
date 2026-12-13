@@ -18,6 +18,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
@@ -190,7 +191,7 @@ export function LicenceDialog({
     issuedOn: start?.issuedOn ?? '',
     expiresOn: start?.expiresOn ?? '',
   });
-  const [errors, setErrors] = useState<LicenceErrors>({});
+  const [errors, setErrors] = useLiveErrors<LicenceErrors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: async (body: RecordLicenceBody) => {
       if (start) {
@@ -208,13 +209,22 @@ export function LicenceDialog({
   const set = (next: Partial<RecordLicenceBody>) =>
     setDraft((previous) => ({ ...previous, ...next }));
 
-  function submit() {
-    const body = {
+  function bodyNow(): RecordLicenceBody {
+    return {
       ...draft,
       number: draft.number.trim(),
       issuingBody: draft.issuingBody.trim(),
     };
-    const next = licenceErrorsOf(body, todayIso());
+  }
+
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): LicenceErrors {
+    return licenceErrorsOf(bodyNow(), todayIso());
+  }
+
+  function submit() {
+    const body = bodyNow();
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     if (start && Object.keys(changedFields(body, start)).length === 0) {
@@ -363,7 +373,7 @@ export function DepositDialog({
   const refresh = useOfficeRefresh(branch.id);
   const start = mode === 'correct' && deposit ? deposit : null;
   const [draft, setDraft] = useState<DepositDraft>(depositDraftOf(start));
-  const [errors, setErrors] = useState<DepositErrors>({});
+  const [errors, setErrors] = useLiveErrors<DepositErrors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: async (body: RecordDepositBody) => {
       if (start) {
@@ -380,8 +390,13 @@ export function DepositDialog({
   });
   const set = (next: Partial<DepositDraft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): DepositErrors {
+    return depositErrorsOf(draft, todayIso());
+  }
+
   function submit() {
-    const next = depositErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = depositBodyOf(draft);

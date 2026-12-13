@@ -19,7 +19,7 @@ function routes(overrides: Routes = {}): Routes {
 }
 
 describe('/tools/renewals', () => {
-  it('shows a skeleton in the shape of the offices while they load', async () => {
+  it('shows the loading state while they load', async () => {
     fakeApi(routes({ 'GET /compliance/branches': 'never' }));
     renderApp('/tools/renewals');
     expect(

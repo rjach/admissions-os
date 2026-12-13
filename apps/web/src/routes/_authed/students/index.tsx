@@ -8,7 +8,7 @@ import {
   type Role,
   type StudentListItem,
 } from '@aos/shared';
-import { Button, buttonVariants, Crumb, ListSkeleton, Page, PageHeader } from '@aos/ui';
+import { Button, buttonVariants, Crumb, ListLoading, Page, PageHeader } from '@aos/ui';
 import {
   useInfiniteQuery,
   type InfiniteData,
@@ -18,7 +18,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import * as z from 'zod/mini';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import {
   BranchFilter,
   CodeFilter,
@@ -69,7 +69,7 @@ export const Route = createFileRoute('/_authed/students/')({
     void context.queryClient.query(directoryQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.infiniteQuery(studentListQueryOptions(deps));
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading students" filters={5} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading students" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: StudentsScreen,
 });
@@ -198,7 +198,7 @@ function StudentList({
   addStudent: ReactNode;
 }) {
   const students = useInfiniteQuery(studentListQueryOptions(filters));
-  if (students.isPending) return <ListSkeleton rows={6} label="Loading students" />;
+  if (students.isPending) return <ListLoading rows={6} label="Loading students" />;
   if (students.isError) {
     return <ErrorState error={students.error} onRetry={() => void students.refetch()} />;
   }
@@ -226,7 +226,7 @@ function StudentList({
 
 function SearchResults({ filters, text }: { filters: StudentFilters; text: string }) {
   const results = useInfiniteQuery(studentSearchQueryOptions(filters, text));
-  if (results.isPending) return <ListSkeleton rows={4} label="Searching" />;
+  if (results.isPending) return <ListLoading rows={4} label="Searching" />;
   if (results.isError) {
     return <ErrorState error={results.error} onRetry={() => void results.refetch()} />;
   }

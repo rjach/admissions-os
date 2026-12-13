@@ -4,7 +4,16 @@ import {
   type ConsentNotice,
   type GiveConsentBody,
 } from '@aos/shared';
-import { Badge, Button, buttonVariants, Field, FormMessage, Input, Select } from '@aos/ui';
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Field,
+  FormMessage,
+  Input,
+  Select,
+  useLiveErrors,
+} from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -111,7 +120,13 @@ function ConsentForm({ noticeVersion }: { noticeVersion: string }) {
   const [aiReading, setAiReading] = useState(false);
   const [givenBy, setGivenBy] = useState<Giver | ''>('');
   const [guardianName, setGuardianName] = useState('');
-  const [errors, setErrors] = useState<ConsentErrors>({});
+  const [errors, setErrors] = useLiveErrors<ConsentErrors>({}, errorsNow, [
+    service,
+    abroad,
+    aiReading,
+    givenBy,
+    guardianName,
+  ]);
 
   const give = useMutation({
     mutationFn: portalChanges.giveConsent,
@@ -142,9 +157,14 @@ function ConsentForm({ noticeVersion }: { noticeVersion: string }) {
     return found;
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ConsentErrors {
+    return validate();
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found = validate();
+    const found = errorsNow();
     setErrors(found);
     if (Object.keys(found).length > 0 || givenBy === '') return;
     give.mutate({

@@ -27,7 +27,7 @@ import {
   AiNoAccessState,
   AiOffState,
   AiRegionError,
-  AiRegionSkeleton,
+  AiRegionLoading,
 } from './ai-parts';
 
 const SECTION_TITLE = 'What AI read';
@@ -282,7 +282,7 @@ export default function DocumentReading({
 
   function body() {
     if (!canRead) return <AiNoAccessState />;
-    if (view.isPending) return <AiRegionSkeleton label="Loading what AI read" />;
+    if (view.isPending) return <AiRegionLoading label="Loading what AI read" />;
     if (view.isError) {
       return (
         <AiRegionError

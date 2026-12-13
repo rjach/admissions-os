@@ -8,7 +8,7 @@ import {
   Field,
   FieldGroup,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   SegmentedControl,
@@ -117,7 +117,7 @@ export function CreateTenantScreen() {
   if (plans.isPending) {
     return (
       <Page crumbs={crumbs} width="narrow">
-        <ListSkeleton rows={6} label="Loading plans" />
+        <ListLoading rows={6} label="Loading plans" />
       </Page>
     );
   }
@@ -162,7 +162,8 @@ export function CreateTenantScreen() {
           </div>
           {create.data.inviteUrl ? (
             <CopyOnce
-              label={`Owner invite for ${draft.ownerEmail}`}
+              label="Owner invite link"
+              recipient={draft.ownerEmail}
               value={create.data.inviteUrl}
             />
           ) : null}

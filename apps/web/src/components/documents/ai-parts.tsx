@@ -3,7 +3,7 @@ import {
   FINDINGS_DISCLAIMER_EN,
   type AiReadingStatus,
 } from '@aos/shared';
-import { Badge, Button, EmptyState, ListSkeleton, Skeleton } from '@aos/ui';
+import { Badge, Button, EmptyState, ListLoading } from '@aos/ui';
 import { Info, Sparkles } from 'lucide-react';
 import { ComingLaterIllustration, ErrorIllustration, NoAccessIllustration } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
@@ -12,7 +12,7 @@ import { AI_OFF_STILL_WORKS } from '@/lib/document-ai-labels';
 /*
   Pieces every AI reading and findings region shares: the AI mark, the
   disclaimer, the "AI reading is off" state, the no-access state and the
-  skeleton. Kept together so each region says these the same way.
+  loading state. Kept together so each region says these the same way.
 */
 
 /** Marks text or values a model produced (ai-guardrails.md, "Showing output"). */
@@ -72,14 +72,9 @@ export function AiNoAccessState() {
   );
 }
 
-/** A region loading: a heading line and rows, the shape of what arrives. */
-export function AiRegionSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
-  return (
-    <div className="grid gap-3">
-      <Skeleton className="h-4 w-40" />
-      <ListSkeleton rows={rows} label={label} />
-    </div>
-  );
+/** A region loading, at the size of the rows that arrive. */
+export function AiRegionLoading({ label, rows = 3 }: { label: string; rows?: number }) {
+  return <ListLoading rows={rows} label={label} />;
 }
 
 /**

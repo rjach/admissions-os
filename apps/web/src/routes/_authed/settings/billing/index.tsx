@@ -2,11 +2,10 @@ import { can } from '@aos/shared';
 import { Crumb, Page, PageHeader } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { BillingPageSkeleton } from '@/components/billing/billing-skeleton';
 import { BillingInvoiceList, PlanChangeList } from '@/components/billing/billing-lists';
 import { HowToPay } from '@/components/billing/how-to-pay';
 import { PlanSummary } from '@/components/billing/plan-summary';
-import { PageError, PageNoAccess } from '@/components/page-states';
+import { PageError, PageNoAccess, PageLoading } from '@/components/page-states';
 import {
   billingInvoicesQueryOptions,
   billingOverviewQueryOptions,
@@ -37,7 +36,7 @@ export const Route = createFileRoute('/_authed/settings/billing/')({
       context.queryClient.infiniteQuery(billingPlanChangesQueryOptions),
     ]);
   },
-  pendingComponent: () => <BillingPageSkeleton crumbs={crumbs} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading billing" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: BillingScreen,
 });

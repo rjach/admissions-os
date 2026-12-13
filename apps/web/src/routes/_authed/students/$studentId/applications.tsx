@@ -1,5 +1,5 @@
 import { APPLICATION_OPEN_STUDENT_STAGES, can, type Role, type Student } from '@aos/shared';
-import { Badge, Button, ListSkeleton, Section } from '@aos/ui';
+import { Badge, Button, ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
@@ -19,7 +19,7 @@ import { pageHead } from '@/lib/page-title';
 export const Route = createFileRoute('/_authed/students/$studentId/applications')({
   head: () => pageHead('Applications', 'Student'),
   codeSplitGroupings: [['loader'], ['component']],
-  // Started on hover and not waited for: the tab shows its own skeleton meanwhile.
+  // Started on hover and not waited for: the tab shows its own loading state meanwhile.
   loader: ({ context, params }) => {
     if (!can(context.session.role, 'application.read')) return;
     void context.queryClient
@@ -79,7 +79,7 @@ function ApplicationList({
 }) {
   const applications = useInfiniteQuery(studentApplicationsQueryOptions(student.id));
   const stageNames = useApplicationStageNames();
-  if (applications.isPending) return <ListSkeleton rows={2} label="Loading applications" />;
+  if (applications.isPending) return <ListLoading rows={2} label="Loading applications" />;
   if (applications.isError) {
     return <ErrorState error={applications.error} onRetry={() => void applications.refetch()} />;
   }

@@ -56,7 +56,7 @@ describe('WhatsApp settings', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the settings load', async () => {
+  it('shows the loading state while the settings load', async () => {
     fakeApi(routes({ [SETTINGS_GET]: 'never' }));
     renderApp('/settings/whatsapp');
     expect(
@@ -186,7 +186,7 @@ function rowAt(rows: HTMLElement[], index: number): HTMLElement {
 describe('a connected number’s templates', () => {
   const listName = `Templates of ${NUMBER.displayNumber}`;
 
-  it('shows a skeleton while the templates load', async () => {
+  it('shows the loading state while the templates load', async () => {
     fakeApi(routes({ [TEMPLATES_GET]: 'never' }));
     renderApp('/settings/whatsapp');
     expect(

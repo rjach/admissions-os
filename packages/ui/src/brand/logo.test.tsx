@@ -1,9 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Logo } from './logo';
-
-// The unit test config has no SVG component transform; the mark is decorative here.
-vi.mock('./logo-mark.svg?react', () => ({ default: () => null }));
 
 describe('Logo', () => {
   it('shows the name beside the mark', () => {

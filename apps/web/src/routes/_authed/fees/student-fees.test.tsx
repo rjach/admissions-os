@@ -1,11 +1,11 @@
-import { chooseDatePreset, chooseOption, openMenu } from '@aos/ui/test';
+import { chooseDatePreset, chooseOption, chooseSegment, openMenu } from '@aos/ui/test';
 import { todayIso } from '@aos/ui';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, fakeApi, ok, OWNER_SESSION, sessionAs } from '@/test/fake-api';
 import { renderApp } from '@/test/render-app';
 import { INVOICE_ID, invoiceRowOf, receiptRowOf, studentFeesOf } from '@/test/synthetic-fees';
-import { illustrationIn, STUDENT_ID } from '@/test/synthetic-records';
+import { APPLICATION_ID, illustrationIn, page, STUDENT_ID } from '@/test/synthetic-records';
 
 const FIRST_RENDER_WAIT = { timeout: 3000 };
 const PATH = `/fees/students/${STUDENT_ID}`;
@@ -89,7 +89,7 @@ describe('one student’s fees', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the fees load', async () => {
+  it('shows the loading state while the fees load', async () => {
     fakeApi(routes({ [FEES]: 'never' }));
     renderApp(PATH);
     expect(
@@ -270,5 +270,79 @@ describe('void and refund', () => {
         reasonCategory: 'student_withdrew',
       }),
     );
+  });
+});
+
+describe('remittances on the student’s fees page (B-015)', () => {
+  const FINANCE_SESSION = sessionAs({ role: 'finance' });
+  const REMITTANCES = `/applications/${APPLICATION_ID}/remittances`;
+  const APPLICATION = {
+    id: APPLICATION_ID,
+    providerName: 'Synthetic University',
+    courseName: 'Bachelor of Synthetic Studies',
+    intake: '2027-02',
+    nocIssued: true,
+  };
+
+  function withApplication(nocIssued: boolean) {
+    return routes(
+      {
+        [FEES]: ok(studentFeesOf({ applications: [{ ...APPLICATION, nocIssued }] })),
+        [`GET ${REMITTANCES}`]: page([]),
+        [`POST ${REMITTANCES}`]: ok({ remittanceId: 'r1', applicationId: APPLICATION_ID }),
+      },
+      FINANCE_SESSION,
+    );
+  }
+
+  it('lets finance record a remittance without opening the application', async () => {
+    const api = fakeApi(withApplication(true));
+    renderApp(PATH);
+    await screen.findByRole(
+      'heading',
+      { name: 'Remittances to Synthetic University' },
+      FIRST_RENDER_WAIT,
+    );
+    expect(
+      screen.getByText(/Bachelor of Synthetic Studies, February 2027 intake/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Record remittance' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Bank'), {
+      target: { value: 'Synthetic Bank' },
+    });
+    await chooseDatePreset(within(dialog).getByLabelText('Sent on'), 'Yesterday');
+    chooseSegment('AUD');
+    fireEvent.change(within(dialog).getByLabelText('Amount (AUD)'), { target: { value: '5000' } });
+    fireEvent.change(within(dialog).getByLabelText('Reference'), {
+      target: { value: 'SYNTHETIC-SWIFT-003' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record remittance' }));
+    await waitFor(() =>
+      expect(api.callsTo(`POST ${REMITTANCES}`)[0]?.body).toMatchObject({
+        bank: 'Synthetic Bank',
+        currency: 'AUD',
+        amountMinor: 500_000,
+        reference: 'SYNTHETIC-SWIFT-003',
+      }),
+    );
+  });
+
+  it('holds the action until the NOC is issued', async () => {
+    fakeApi(withApplication(false));
+    renderApp(PATH);
+    await screen.findByRole(
+      'heading',
+      { name: 'Remittances to Synthetic University' },
+      FIRST_RENDER_WAIT,
+    );
+    expect(screen.getByRole('button', { name: 'Record remittance' })).toBeDisabled();
+  });
+
+  it('shows no remittance section for a student with no application', async () => {
+    fakeApi(routes({}, FINANCE_SESSION));
+    renderApp(PATH);
+    await screen.findByRole('heading', { name: 'Synthetic Student', level: 1 }, FIRST_RENDER_WAIT);
+    expect(screen.queryByRole('heading', { name: /Remittances to/ })).not.toBeInTheDocument();
   });
 });

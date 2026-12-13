@@ -24,6 +24,13 @@ export const en = {
   'skip.toContent': 'Skip to content',
   'language.reviewNote':
     'Nepali text is being reviewed. Pages show in English until a native speaker has checked them.',
+  'install.title': 'Add the portal to your home screen',
+  'install.description':
+    'Open your documents, payments and messages straight from your phone, full screen, like an app.',
+  'install.shareSteps': 'In Safari, tap Share, then Add to Home Screen.',
+  'install.action': 'Add to home screen',
+  'install.pending': 'Adding',
+  'install.notNow': 'Not now',
 
   // ---------- Shared states ----------
   'state.notFound.title': 'Page not found',

@@ -20,11 +20,12 @@ import {
   PageHeader,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
-import { FormPageSkeleton, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageNoAccess } from '@/components/page-states';
 import { BranchSelect, IntakePicker, MemberPicker } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { LEAD_SOURCE_LABELS, optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
@@ -59,7 +60,7 @@ export const Route = createFileRoute('/_authed/leads/new')({
     void context.queryClient.query(directoryQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.query(branchPickerQueryOptions);
   },
-  pendingComponent: () => <FormPageSkeleton crumbs={crumbs} label="Loading the form" fields={6} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading the form" width="narrow" />,
   component: NewLeadScreen,
 });
 
@@ -143,7 +144,7 @@ function NewLeadForm({ role }: { role: Role }) {
     preferredIntake: null,
     levelSought: '',
   });
-  const [fieldErrors, setFieldErrors] = useState<LeadErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<LeadErrors>({}, errorsNow, [form]);
   const [hiddenDuplicate, setHiddenDuplicate] = useState(false);
   const set = <Key extends keyof LeadForm>(key: Key, value: LeadForm[Key]) =>
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -170,9 +171,14 @@ function NewLeadForm({ role }: { role: Role }) {
     },
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): LeadErrors {
+    return validate(form);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(form);
+    const errors = errorsNow();
     setFieldErrors(errors);
     setHiddenDuplicate(false);
     if (Object.keys(errors).length > 0) return;

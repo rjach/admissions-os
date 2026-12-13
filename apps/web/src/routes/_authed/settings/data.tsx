@@ -1,8 +1,8 @@
 import { can } from '@aos/shared';
-import { Crumb, ListSkeleton, Page, PageHeader, Section } from '@aos/ui';
+import { Crumb, ListLoading, Page, PageHeader, Section } from '@aos/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { OrganisationDataRequestRows } from '@/components/organisation-data/data-request-list';
 import { DeletionSection } from '@/components/organisation-data/deletion-section';
 import { ExportSection } from '@/components/organisation-data/export-section';
@@ -40,7 +40,7 @@ export const Route = createFileRoute('/_authed/settings/data')({
         : undefined,
     ]);
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading data settings" />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading data settings" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: DataScreen,
 });
@@ -97,7 +97,7 @@ function OwnerRequests({
         card={false}
       >
         {requests.isPending ? (
-          <ListSkeleton rows={2} label="Loading requests" />
+          <ListLoading rows={2} label="Loading requests" />
         ) : requests.isError ? (
           <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
         ) : items.length === 0 ? (
@@ -129,7 +129,7 @@ function OwnerRequests({
 
 function Retention() {
   const schedule = useQuery(retentionScheduleQueryOptions);
-  if (schedule.isPending) return <ListSkeleton rows={6} label="Loading the retention schedule" />;
+  if (schedule.isPending) return <ListLoading rows={6} label="Loading the retention schedule" />;
   if (schedule.isError) {
     return <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />;
   }

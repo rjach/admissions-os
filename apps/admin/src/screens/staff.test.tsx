@@ -15,7 +15,7 @@ async function manage(memberName: string, item: string) {
 const listed = { ...signedIn, 'GET /admin/staff': { body: page([staffMember]) } };
 
 describe('admin users screen', () => {
-  it('shows a skeleton while admin users load', async () => {
+  it('shows the loading state while admin users load', async () => {
     renderApp('/staff', { ...signedIn, 'GET /admin/staff': NEVER });
     expect(await screen.findByLabelText('Loading admin users')).toBeInTheDocument();
   });

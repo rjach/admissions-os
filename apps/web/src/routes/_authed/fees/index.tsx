@@ -8,7 +8,7 @@ import {
   type RefundStatus,
   type Role,
 } from '@aos/shared';
-import { Button, Crumb, ListSkeleton, Page, PageHeader, Select, TabBar, TabBarItem } from '@aos/ui';
+import { Button, Crumb, ListLoading, Page, PageHeader, Select, TabBar, TabBarItem } from '@aos/ui';
 import { useInfiniteQuery, type UseInfiniteQueryResult } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { FilePlus2 } from 'lucide-react';
@@ -17,7 +17,7 @@ import * as z from 'zod/mini';
 import { InvoiceRow, ReceiptRow, RefundRow } from '@/components/fees/fee-rows';
 import { IssueInvoiceDialog } from '@/components/fees/issue-invoice-dialog';
 import { SchedulePanel } from '@/components/fees/schedule-panel';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { FilterBar, RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, NoResultsState } from '@/components/states';
 import {
@@ -110,7 +110,7 @@ export const Route = createFileRoute('/_authed/fees/')({
         );
     }
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading fees" filters={1} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading fees" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: FeesScreen,
 });
@@ -250,7 +250,7 @@ function PagedList<Item>({
   renderRow: (item: Item) => ReactNode;
 }) {
   const setStatus = useStatusFilter();
-  if (query.isPending) return <ListSkeleton rows={6} label={`Loading ${label.toLowerCase()}`} />;
+  if (query.isPending) return <ListLoading rows={6} label={`Loading ${label.toLowerCase()}`} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const items = query.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {

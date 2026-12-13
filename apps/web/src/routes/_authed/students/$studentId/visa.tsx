@@ -1,5 +1,5 @@
 import { can } from '@aos/shared';
-import { Badge, buttonVariants, formatIsoDate, ListSkeleton, Section } from '@aos/ui';
+import { Badge, buttonVariants, formatIsoDate, ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
@@ -17,14 +17,14 @@ export const Route = createFileRoute('/_authed/students/$studentId/visa')({
   codeSplitGroupings: [['loader'], ['component']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'visa.read')) return;
-    // The cases start loading and are not waited for: the tab shows its own skeleton meanwhile.
+    // The cases start loading and are not waited for: the tab shows its own loading state meanwhile.
     void context.queryClient
       .infiniteQuery(studentVisaCasesQueryOptions(params.studentId))
       .catch(ignorePrefetchFailure);
     // Stage names come from the pack; there is no list of our own to fall back on.
     await context.queryClient.query(visaStagesQueryOptions('AU'));
   },
-  pendingComponent: () => <ListSkeleton rows={1} label="Loading visa cases" />,
+  pendingComponent: () => <ListLoading rows={1} label="Loading visa cases" />,
   errorComponent: ({ error, reset }) => <ErrorState error={error} onRetry={reset} />,
   component: StudentVisa,
 });
@@ -47,7 +47,7 @@ function VisaCaseList({ canOpenApplications }: { canOpenApplications: boolean })
   const { studentId } = Route.useParams();
   const cases = useInfiniteQuery(studentVisaCasesQueryOptions(studentId));
   const stageNames = useVisaStageNames();
-  if (cases.isPending) return <ListSkeleton rows={1} label="Loading visa cases" />;
+  if (cases.isPending) return <ListLoading rows={1} label="Loading visa cases" />;
   if (cases.isError) {
     return <ErrorState error={cases.error} onRetry={() => void cases.refetch()} />;
   }

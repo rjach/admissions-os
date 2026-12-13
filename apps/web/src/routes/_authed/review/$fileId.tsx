@@ -1,14 +1,5 @@
 import { can, ObjectIdSchema, type ChecklistItemView, type Role } from '@aos/shared';
-import {
-  Badge,
-  buttonVariants,
-  cn,
-  Crumb,
-  ListSkeleton,
-  Page,
-  PageHeader,
-  Skeleton,
-} from '@aos/ui';
+import { Badge, buttonVariants, cn, Crumb, Page, PageHeader } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -17,7 +8,7 @@ import { groupChecklist } from '@/components/documents/checklist-groups';
 import { FileApproval } from '@/components/documents/file-approval';
 import { ItemReview } from '@/components/documents/item-review';
 import { useFileRefresh } from '@/components/documents/use-file-refresh';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { NoRecordsState, RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { fileAiQueryOptions } from '@/lib/document-ai-api';
@@ -74,23 +65,14 @@ export const Route = createFileRoute('/_authed/review/$fileId')({
       context.queryClient.query(checklistQueryOptions(params.fileId)),
     ]);
   },
-  pendingComponent: ReviewSkeleton,
+  pendingComponent: ReviewLoading,
   errorComponent: ReviewError,
   component: ReviewFileScreen,
 });
 
-function ReviewSkeleton() {
+function ReviewLoading() {
   return (
-    <Page crumbs={loadingCrumbs} width="wide">
-      <HeaderSkeleton />
-      <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
-        <ListSkeleton rows={6} label="Loading the file" />
-        <div className="grid content-start gap-4" aria-hidden="true">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-64 rounded-lg" />
-        </div>
-      </div>
-    </Page>
+    <PageLoading crumbs={loadingCrumbs} label="Loading the file" width="wide" />
   );
 }
 

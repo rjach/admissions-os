@@ -87,7 +87,9 @@ WEB_ONLY_RULES = [
     (r"from\s+['\"](axios|moment|lodash|date-fns|dayjs|@mui/[^'\"]+|antd|styled-components|@emotion/[^'\"]+|redux|zustand|jotai|swr)['\"]", "This package is not allowed. See .claude/rules/dependencies.md."),
 ]
 
-WEB_FETCH_ALLOWED = ("apps/web/src/lib/api-client.ts",)
+# The service worker runs outside the page and re-fetches only the app's own static files;
+# it skips /api/ entirely, so apiRequest does not apply to it.
+WEB_FETCH_ALLOWED = ("apps/web/src/lib/api-client.ts", "packages/ui/vite/service-worker.js")
 
 
 def is_test_file(relative: str) -> bool:

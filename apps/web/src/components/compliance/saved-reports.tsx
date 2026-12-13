@@ -16,10 +16,11 @@ import {
   FormMessage,
   formatIsoDate,
   Input,
-  ListSkeleton,
+  ListLoading,
   Section,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, MoreHorizontal, Send } from 'lucide-react';
@@ -67,7 +68,7 @@ export function SavedReports() {
       description="A saved report keeps its figures as they were when saved."
     >
       {reports.isPending ? (
-        <ListSkeleton rows={3} label="Loading saved reports" />
+        <ListLoading rows={3} label="Loading saved reports" />
       ) : reports.isError ? (
         <ErrorState error={reports.error} onRetry={() => void reports.refetch()} />
       ) : reports.data.pages[0]?.items.length === 0 ? (
@@ -136,7 +137,11 @@ function MarkSubmittedDialog({ report, onClose }: { report: SavedReport; onClose
   const queryClient = useQueryClient();
   const [submittedOn, setSubmittedOn] = useState(todayIso());
   const [reference, setReference] = useState('');
-  const [errors, setErrors] = useState<{ submittedOn?: string; reference?: string }>({});
+  const [errors, setErrors] = useLiveErrors<{ submittedOn?: string; reference?: string }>(
+    {},
+    errorsNow,
+    [submittedOn, reference],
+  );
   const mark = useMutation({
     mutationFn: () =>
       markReportSubmitted(report.id, { submittedOn, submissionReference: reference.trim() }),
@@ -147,14 +152,20 @@ function MarkSubmittedDialog({ report, onClose }: { report: SavedReport; onClose
     },
   });
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): { submittedOn?: string; reference?: string } {
     const next: { submittedOn?: string; reference?: string } = {};
     if (!submittedOn || submittedOn > todayIso())
       next.submittedOn = 'Choose the day it was submitted.';
     const trimmed = reference.trim();
     if (!trimmed) next.reference = 'Write the reference the ministry gave, or the letter number.';
     else if (trimmed.length > REFERENCE_MAX) next.reference = 'Keep the reference shorter.';
+    return next;
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length === 0) mark.mutate();
   }

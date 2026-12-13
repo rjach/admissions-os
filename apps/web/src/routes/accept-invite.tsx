@@ -3,7 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { FIELD_EXAMPLES, Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
+import {
+  FIELD_EXAMPLES,
+  Button,
+  EmptyState,
+  Field,
+  FormMessage,
+  Input,
+  useLiveErrors,
+} from '@aos/ui';
 import { NotFoundIllustration } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
 import { acceptInviteAsCurrentUser, acceptInviteAsNewUser } from '@/lib/auth-actions';
@@ -86,7 +94,11 @@ function AcceptAsNewUser({ token }: { token: string }) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<NewUserErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<NewUserErrors>({}, errorsNow, [
+    name,
+    password,
+    confirmation,
+  ]);
 
   const accept = useMutation({
     mutationFn: () => acceptInviteAsNewUser({ token, name, password }),
@@ -100,9 +112,14 @@ function AcceptAsNewUser({ token }: { token: string }) {
     void navigate({ to: '/sign-in' });
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): NewUserErrors {
+    return validateNewUser(name, password, confirmation);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validateNewUser(name, password, confirmation);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (errors.name || errors.password || errors.confirmation) return;
     accept.mutate();

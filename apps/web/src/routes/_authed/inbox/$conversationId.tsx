@@ -2,7 +2,7 @@ import { can } from '@aos/shared';
 import { buttonVariants } from '@aos/ui';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { ConversationThread } from '@/components/inbox/conversation-thread';
-import { ThreadSkeleton } from '@/components/inbox/inbox-skeletons';
+import { ThreadLoading } from '@/components/inbox/inbox-loading';
 import { ErrorState, NoAccessState, RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_authed/inbox/$conversationId')({
       .catch(ignorePrefetchFailure);
     await context.queryClient.query(conversationQueryOptions(params.conversationId));
   },
-  pendingComponent: ThreadSkeleton,
+  pendingComponent: ThreadLoading,
   errorComponent: ThreadError,
   component: ThreadScreen,
 });

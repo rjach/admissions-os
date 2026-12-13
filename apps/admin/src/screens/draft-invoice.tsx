@@ -7,14 +7,14 @@ import {
   DescriptionList,
   Field,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
-  Skeleton,
   Switch,
   toast,
   todayIso,
+  LoadingState,
 } from '@aos/ui';
 import {
   MAX_PLATFORM_INVOICE_LINES,
@@ -98,11 +98,7 @@ function DraftTotals({ lines, planLine }: { lines: readonly LineDraft[]; planLin
     ? 'The plan line is priced when the draft is saved and is not in these figures.'
     : null;
   if (vat.isPending) {
-    return (
-      <div role="status" aria-label="Loading the VAT rate" className="p-4 sm:p-5">
-        <Skeleton className="h-16 w-full" />
-      </div>
-    );
+    return <LoadingState size="sm" label="Loading the VAT rate" className="min-h-24 p-4 sm:p-5" />;
   }
   if (vat.isError) {
     return (
@@ -398,7 +394,7 @@ export function DraftInvoiceScreen({ organisationId }: { organisationId: string 
   if (tenant.isPending || billing.isPending) {
     return (
       <Page crumbs={crumbs} width="narrow">
-        <ListSkeleton rows={5} label="Loading invoice form" />
+        <ListLoading rows={5} label="Loading invoice form" />
       </Page>
     );
   }

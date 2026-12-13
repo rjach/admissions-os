@@ -14,6 +14,7 @@ import {
   Input,
   SegmentedControl,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -86,7 +87,11 @@ export function RecordConsentDialog({
   const [ticks, setTicks] = useState<Tick[]>([]);
   const [givenBy, setGivenBy] = useState<Giver>('student');
   const [guardianName, setGuardianName] = useState('');
-  const [errors, setErrors] = useState<ConsentErrors>({});
+  const [errors, setErrors] = useLiveErrors<ConsentErrors>({}, errorsNow, [
+    ticks,
+    givenBy,
+    guardianName,
+  ]);
   const record = useMutation({
     mutationFn: () =>
       recordPaperConsent(studentId, {
@@ -113,8 +118,8 @@ export function RecordConsentDialog({
     },
   });
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ConsentErrors {
     const next: ConsentErrors = {};
     if (!ticks.includes('service') || !ticks.includes('abroad')) {
       next.ticks =
@@ -123,6 +128,12 @@ export function RecordConsentDialog({
     if (givenBy === 'guardian' && !PersonNameSchema.safeParse(guardianName).success) {
       next.guardianName = 'Write the guardian’s name as it is on the form.';
     }
+    return next;
+  }
+
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = errorsNow();
     setErrors(next);
     if (next.ticks || next.guardianName) return;
     record.mutate();

@@ -106,7 +106,7 @@ describe('/fees invoices', () => {
     expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
   });
 
-  it('shows a skeleton while the invoices load', async () => {
+  it('shows the loading state while the invoices load', async () => {
     fakeApi(routes({ 'GET /invoices': 'never' }));
     renderApp('/fees');
     expect(

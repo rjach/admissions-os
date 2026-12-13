@@ -8,10 +8,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  ListSkeleton,
   Page,
   PageHeader,
-  Skeleton,
   TabBar,
   TabBarItem,
 } from '@aos/ui';
@@ -19,7 +17,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import { MoreHorizontal, PencilLine, UserCog } from 'lucide-react';
 import { useState } from 'react';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { useBranchNames } from '@/components/pickers';
 import { StageMenu } from '@/components/stage-menu';
 import { RecordNotFoundState } from '@/components/states';
@@ -79,23 +77,13 @@ export const Route = createFileRoute('/_authed/students/$studentId')({
     void context.queryClient.query(branchPickerQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.query(studentQueryOptions(params.studentId));
   },
-  pendingComponent: StudentSkeleton,
+  pendingComponent: StudentLoading,
   errorComponent: StudentError,
   component: StudentLayout,
 });
 
-function StudentSkeleton() {
-  return (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <div className="mb-6 flex gap-5 border-b pb-3" aria-hidden="true">
-        {TABS.map((tab) => (
-          <Skeleton key={tab.to} className="h-4 w-16" />
-        ))}
-      </div>
-      <ListSkeleton rows={4} label="Loading the student" />
-    </Page>
-  );
+function StudentLoading() {
+  return <PageLoading crumbs={loadingCrumbs} label="Loading the student" />;
 }
 
 function StudentError({ error }: { error: unknown }) {

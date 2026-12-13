@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
   Field,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   toast,
@@ -108,7 +108,7 @@ function InviteDialog({
               </DialogDescription>
             </DialogHeader>
             {invite.data.inviteUrl ? (
-              <CopyOnce label={`Admin invite for ${email}`} value={invite.data.inviteUrl} />
+              <CopyOnce label="Admin invite link" recipient={email} value={invite.data.inviteUrl} />
             ) : null}
             <DialogFooter>
               <Button variant="secondary" onClick={() => handleOpenChange(false)}>
@@ -305,7 +305,7 @@ export function StaffScreen({ startInvite = false }: { startInvite?: boolean }) 
         actions={inviteButton}
       />
       {staff.isPending ? (
-        <ListSkeleton label="Loading admin users" />
+        <ListLoading label="Loading admin users" />
       ) : staff.isError ? (
         <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
       ) : items.length === 0 ? (

@@ -27,7 +27,7 @@ import {
   RemoveQualificationDialog,
   type Qualification,
 } from '@/components/compliance/qualification-dialog';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { useBranchNames } from '@/components/pickers';
 import { RecordList, ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
@@ -52,7 +52,7 @@ export const Route = createFileRoute('/_authed/compliance/staff')({
     if (!can(context.session.role, 'staff_register.read')) return;
     await context.queryClient.infiniteQuery(staffRegisterQueryOptions);
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading the staff register" />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading the staff register" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: StaffScreen,
 });

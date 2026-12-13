@@ -2,7 +2,7 @@ import { can } from '@aos/shared';
 import { Page, PageHeader, Section } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import {
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_authed/tools/noc')({
     await context.queryClient.query(toolReferenceQueryOptions());
   },
   pendingComponent: () => (
-    <ListPageSkeleton crumbs={toolCrumbs('NOC checklist')} label="Loading the NOC checklist" />
+    <PageLoading crumbs={toolCrumbs('NOC checklist')} label="Loading the NOC checklist" />
   ),
   errorComponent: ({ error }) => (
     <PageError crumbs={toolCrumbs('NOC checklist')} error={error} width="narrow" />
@@ -37,7 +37,7 @@ function NocScreen() {
   const allowed = can(role, 'tool.read');
   const { data } = useQuery({ ...toolReferenceQueryOptions(), enabled: allowed });
   if (!allowed) return <PageNoAccess crumbs={crumbs} />;
-  if (!data) return <ListPageSkeleton crumbs={crumbs} label="Loading the NOC checklist" />;
+  if (!data) return <PageLoading crumbs={crumbs} label="Loading the NOC checklist" />;
   const { noc } = data;
   return (
     <Page crumbs={crumbs} width="narrow">

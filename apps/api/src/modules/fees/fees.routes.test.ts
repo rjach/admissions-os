@@ -1010,6 +1010,48 @@ describe('GET /students/:studentId/fees', () => {
     const response = await send(fake, 'finance', 'GET', `/students/${STUDENT}/fees`);
     expect(response.json()).toMatchObject({ refusalRefund: null });
   });
+
+  it('names each application by provider, course and intake, with its NOC state, and nothing more', async () => {
+    const fake = fakeWithMember();
+    ready(fake, 0);
+    const provider = '888888888888888888888888';
+    fake.tenant.application?.findMany?.mockResolvedValue([
+      {
+        id: '999999999999999999999991',
+        providerId: provider,
+        courseName: 'Bachelor of Synthetic Studies',
+        intake: '2027-02',
+        nocStatus: 'issued',
+      },
+      {
+        id: '999999999999999999999990',
+        providerId: provider,
+        courseName: 'Diploma of Synthetic Studies',
+        intake: '2026-07',
+        nocStatus: null,
+      },
+    ]);
+    fake.tenant.provider?.findMany?.mockResolvedValue([
+      { id: provider, name: 'Synthetic University' },
+    ]);
+    const response = await send(fake, 'finance', 'GET', `/students/${STUDENT}/fees`);
+    expect(response.json<{ applications: unknown[] }>().applications).toEqual([
+      {
+        id: '999999999999999999999991',
+        providerName: 'Synthetic University',
+        courseName: 'Bachelor of Synthetic Studies',
+        intake: '2027-02',
+        nocIssued: true,
+      },
+      {
+        id: '999999999999999999999990',
+        providerName: 'Synthetic University',
+        courseName: 'Diploma of Synthetic Studies',
+        intake: '2026-07',
+        nocIssued: false,
+      },
+    ]);
+  });
 });
 
 describe('GET /fees/owed-after-refusal', () => {

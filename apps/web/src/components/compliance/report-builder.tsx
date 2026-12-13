@@ -9,7 +9,7 @@ import {
   FormMessage,
   formatIsoDate,
   Input,
-  ListSkeleton,
+  ListLoading,
   SegmentedControl,
   Section,
   Select,
@@ -241,7 +241,7 @@ function Preview({
   onSave: () => void;
 }) {
   const preview = useQuery(reportPreviewQueryOptions(period));
-  if (preview.isPending) return <ListSkeleton rows={5} label="Loading the preview" />;
+  if (preview.isPending) return <ListLoading rows={5} label="Loading the preview" />;
   if (preview.isError) {
     if (preview.error instanceof ApiError && preview.error.code === 'conflict') {
       return (

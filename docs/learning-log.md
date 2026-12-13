@@ -27,6 +27,55 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-13: The apps can be added to a phone's home screen
+- **We believed:** the portal needs no install (`02-product-map.md`, portal rules), and nothing said the apps should work as home-screen apps.
+- **We learned:** the founder: "I want you to keep this as a PWA. If I am on a phone, then I should get a pop for Add to Home Screen ... maybe some initial times." Nothing has to be installed from a store; adding to the home screen is the person's choice.
+- **Source of correction:** founder
+- **Changed:** `installableApp` in `@aos/ui/vite` writes the manifest, icons and service worker for the staff app and the portal; `InstallPrompt` and `startInstallableApp` in `@aos/ui`; the count of closes is kept in the appearance preferences (`installPromptDismissals`); nginx serves the manifest with its type; `02-product-map.md`.
+- **Rule going forward:** the service worker stores only the app's own files (the page, `/assets/`, icons). It never stores an answer from `/api/` or another origin, because those hold students' data. Pages come from the network first, so a release reaches people on their next visit.
+
+### 2026-12-13: The logo was invisible in the portal's phone header
+- **We believed:** the logo mark could be inline SVG everywhere.
+- **We learned:** every inline copy shares the gradient's `id`. In the portal the first copy is in the desktop sidebar, hidden on a phone, and Chrome then paints the other copies without their tile: a white glyph on white. Found while checking the install card in the browser.
+- **Source of correction:** review
+- **Changed:** `LogoMark` in `@aos/ui` is an image, so each copy carries its own gradient.
+- **Rule going forward:** an SVG with a gradient or other `id` that appears more than once on a page is drawn as an image, or gives its ids per instance.
+
+### 2026-12-13: A field's message stays until the field is fixed, not until the next submit
+- **We believed:** field errors appear after the first submit and are worked out again on the next submit (`ui-craft`, Feedback). Most forms kept them in `useState`, so a fixed field kept its message.
+- **We learned:** the founder: "As soon as I take it, it should remove that error message from there. It should be that way not only when I click the CTA." Their example was the consent screen.
+- **Source of correction:** founder
+- **Changed:** `useLiveErrors` in `@aos/ui`. Every staff app and portal form with stored errors now uses it (51 files). The admin forms already worked their messages out from the values. A lint rule refuses `useState` for a variable named like an error. Tests: the hook, the portal consent screen and the remittance form.
+- **Rule going forward:** nothing shows before the first submit. After it, each message follows the values: it goes the moment its field is right and comes back if the field is emptied. A server refusal stays until a value changes.
+
+### 2026-12-13: Loading is shown with our own mark, not a spinner or grey blocks
+- **We believed:** a loading area shows grey skeleton blocks in the content's shape, and a pending button shows a spinning ring (`ui-craft`, Feedback and Never; `Skeleton`, `ListSkeleton` and `Spinner` in `@aos/ui`).
+- **We learned:** the founder asked us to "design own loading illustration animation and implement all the place wherever loading is there; even on button loading i need branded illustration loading animation".
+- **Source of correction:** founder
+- **Changed:** `@aos/ui` gains `Loader` (the logo's lowercase a drawing itself and its destination point landing) and `LoadingState`. `Spinner`, `Skeleton` and `ListSkeleton` are removed. Every loading state in the staff app, admin, portal and website now uses the mark.
+- **Rule going forward:** anything that waits shows `Loader`: in a button, in a field, or in `LoadingState` with a caption. A loading area keeps the size of what it stands for, so nothing jumps when the data arrives. The animation draws only with opacity and transform, and stops on the full mark when motion is reduced or off.
+
+### 2026-12-13: A scroll area inside a dialog left blank space to scroll into
+- **We believed:** a scroll area inside a dialog (`max-h-[55vh] overflow-y-auto`) keeps all of its content inside it.
+- **We learned:** the founder saw the build-checklist dialog as an empty white box in the QA evidence. An absolutely positioned child (the hidden native control behind a choice) is placed against the nearest positioned ancestor. The scroll area was not positioned, so the child sat against the dialog and stretched the dialog's own scroll height from 716 to 1441 pixels, all of it blank. Scrolling the dialog, by wheel or by a test, showed nothing but white.
+- **Source of correction:** founder
+- **Changed:** `DialogBody` in `@aos/ui` is the one scroll area for dialogs and is `relative`. The six dialogs that had their own scroll area use it. ESLint now fails a `className` that scrolls without `relative`.
+- **Rule going forward:** every scroll container is `relative` (or `DialogBody`), across both axes. This is the same mechanism as the 2026-12-07 overflow entry, so it is now a lint rule.
+
+### 2026-12-13: Long text widened the invite dialog, and an upload error covered the row's title
+- **We believed:** `truncate` and `min-w-0` on the link were enough to keep the invite card inside its dialog. An error message under the upload button would wrap within its column.
+- **We learned:** the founder saw the invite dialog scroll sideways, and an upload error lying over the document's name. A grid with no column template sizes its column to the widest unbreakable text, here the invitee's email. The error had no width limit, so the right-hand column took the row and squeezed the title to one word per line.
+- **Source of correction:** founder
+- **Changed:** `DialogContent` holds one `minmax(0,1fr)` column. `CopyOnce` wraps long names and the link. The upload outcome has a fixed width and wraps.
+- **Rule going forward:** an email, a URL or a message in a narrow column gets a width it cannot pass and breaks anywhere. Check with the longest real value, not the sample one.
+
+### 2026-12-13: Finance records remittances from the student's fees page
+- **We believed:** the remittance form belongs on the application page (QA B-015 left the choice open).
+- **We learned:** finance holds `remittance.record` but not `application.read`, so no screen let finance record one. The founder asked us to fix it. Following "finance sees money, not passports", the student's fees page now lists each application by provider, course and intake, with its remittances and the record button. Finance still cannot open the application.
+- **Source of correction:** founder
+- **Changed:** `StudentFeesSchema` (`applications`), `fee-views.service.ts`, `remittance-section.tsx`, `/fees/students/$studentId`.
+- **Rule going forward:** when the permission matrix grants an action, a screen that role can open must offer it. Check every role in the matrix row, not only the first.
+
 ### 2026-12-13: Our quiet text colours were below the contrast minimum
 - **We believed:** the colour tokens met WCAG AA; the theme file says fills keep white text at "about 4.5:1".
 - **We learned:** a contrast check added in the QA pass (B-018) measured every text node and placeholder against its real background. The faint text colour (placeholders, hints, sidebar labels) was 3.1 to 3.4:1, status badge text 3.5 to 3.9:1, five dark-mode button colours 3.9 to 4.5:1, and the website's footer line and dark buttons 4.3:1. Nobody had measured; the suite ran in light mode only.
@@ -326,6 +375,15 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-13: Founder asked for the apps to be added to a phone's home screen
+- See the entry of the same date under Entries and `02-product-map.md`.
+
+### 2026-12-13: Founder asked for field messages that clear as the field is fixed
+- See the entry of the same date under Entries and `.claude/skills/ui-craft` (Feedback).
+
+### 2026-12-13: Founder asked for a branded loading animation, and found three layout faults
+- See the four entries of the same date under Entries and `.claude/skills/ui-craft` (Feedback, Visual, Never).
 
 ### 2026-12-13: Founder asked for placeholders on every field
 - See the entry of the same date under Entries and `.claude/skills/ui-craft` (Controls).

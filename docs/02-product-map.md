@@ -134,7 +134,9 @@ Record scope as built for leads and students (6 December 2026, `packages/shared/
 | `/help` | Message the counsellor; raise a complaint | R1 |
 | `/privacy` | See my data, download it, request correction or deletion | R1 |
 
-Rules for the portal: no install; works at 360px on slow 3G; uploads resume; pages under 150KB of JavaScript where possible; Nepali and English; session expires after short idle time because phones are shared.
+Rules for the portal: nothing to install from a store, though a student may add it to the phone's home screen from the browser (see below); works at 360px on slow 3G; uploads resume; pages under 150KB of JavaScript where possible; Nepali and English; session expires after short idle time because phones are shared.
+
+**Add to home screen (both apps, R1).** The staff app and the portal can be added to a phone's home screen and open full screen, like an app. On a phone, a card offers it a few seconds after a signed-in page opens, until it has been closed three times; on Android it opens the browser's own install dialog, on an iPhone it says where Add to Home Screen is in Share. A service worker keeps only the app's own files, never an answer from the API, so offline the app opens and says to check the connection. The founder asked for this on 13 December 2026. The admin portal and the public site are not included.
 
 ## C. Sub-agent portal
 

@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   FormMessage,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
 } from '@aos/ui';
@@ -44,7 +44,7 @@ export const Route = createFileRoute('/_authed/settings/team')({
     void context.queryClient.query(branchPickerQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.infiniteQuery(membersQueryOptions);
   },
-  pendingComponent: TeamSkeleton,
+  pendingComponent: TeamLoading,
   errorComponent: TeamError,
   component: TeamScreen,
 });
@@ -64,10 +64,10 @@ const crumbs = (
   </>
 );
 
-function TeamSkeleton() {
+function TeamLoading() {
   return (
     <Page crumbs={crumbs}>
-      <ListSkeleton rows={3} label="Loading the team" />
+      <ListLoading rows={3} label="Loading the team" />
     </Page>
   );
 }

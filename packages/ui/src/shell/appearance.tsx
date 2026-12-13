@@ -258,7 +258,7 @@ export function AppearanceDialog() {
             Changes show straight away and are kept on this device.
           </DialogDescription>
         </DialogHeader>
-        <div className="divide-y overflow-y-auto px-6 py-5">
+        <div className="relative divide-y overflow-y-auto px-6 py-5">
           <Row
             label="Theme"
             description="Light, dark, or follow your device."

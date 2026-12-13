@@ -1,5 +1,5 @@
 import { can, type Role } from '@aos/shared';
-import { Button, ListSkeleton, Section } from '@aos/ui';
+import { Button, ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -33,7 +33,7 @@ export function RecordTasks({ subject, role }: { subject: TaskSubject; role: Rol
   return (
     <Section title="Open tasks" actions={rows.length > 0 ? addButton : null} card={false}>
       {tasks.isPending ? (
-        <ListSkeleton rows={2} label="Loading tasks" />
+        <ListLoading rows={2} label="Loading tasks" />
       ) : tasks.isError ? (
         <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} />
       ) : rows.length === 0 ? (

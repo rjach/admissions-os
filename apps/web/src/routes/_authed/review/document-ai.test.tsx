@@ -235,7 +235,7 @@ describe('what AI read from a document', () => {
     expect(screen.getByRole('button', { name: 'Approve document' })).toBeInTheDocument();
   });
 
-  it('shows a skeleton while what AI read is loading', async () => {
+  it('shows the loading state while what AI read is loading', async () => {
     fakeApi(routes({ [AI_VIEW]: 'never' }));
     renderApp(PATH);
     expect(await screen.findByRole('status', { name: 'Loading what AI read' })).toBeInTheDocument();

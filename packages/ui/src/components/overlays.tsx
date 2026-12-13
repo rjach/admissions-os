@@ -114,7 +114,7 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         className={cn(
           floatingSurface,
-          'motion-pop max-h-(--radix-dropdown-menu-content-available-height) min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto p-1',
+          'motion-pop relative max-h-(--radix-dropdown-menu-content-available-height) min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto p-1',
           className,
         )}
         {...props}
@@ -255,7 +255,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'bg-popover text-popover-foreground shadow-overlay fixed z-50 grid gap-5 overflow-y-auto p-6 outline-none',
+          'bg-popover text-popover-foreground shadow-overlay fixed z-50 grid grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto p-6 outline-none',
           'motion-dialog inset-x-0 bottom-0 max-h-[92dvh] rounded-t-xl pb-[max(1.5rem,env(safe-area-inset-bottom))]',
           'sm:inset-auto sm:top-[14vh] sm:left-1/2 sm:max-h-[calc(100dvh-20vh)] sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:rounded-xl sm:pb-6',
           className,
@@ -273,6 +273,25 @@ export function DialogContent({
         )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
+  );
+}
+
+/**
+ * The part of a long dialog that scrolls, between its header and its footer.
+ * It is `relative` so absolutely placed children, such as the hidden control
+ * behind a choice, stay inside it; otherwise they stretch the dialog and leave
+ * blank space to scroll into (learning log, 13 December 2026).
+ */
+export function DialogBody({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn(
+        'relative -mx-1 grid max-h-[50dvh] min-h-0 gap-4 overflow-y-auto px-1',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

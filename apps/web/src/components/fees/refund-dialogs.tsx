@@ -22,6 +22,7 @@ import {
   Textarea,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
@@ -130,7 +131,7 @@ export function RequestRefundDialog({ fees, onClose }: { fees: StudentFees; onCl
   const [amount, setAmount] = useState(owed > 0 ? minorToDecimalText(Math.min(owed, limit)) : '');
   const [reason, setReason] = useState<RefundReason | ''>(owed > 0 ? 'visa_refused' : '');
   const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<RequestErrors>({});
+  const [errors, setErrors] = useLiveErrors<RequestErrors>({}, errorsNow, [amount, reason, note]);
   const invoiceOptions = [
     { value: ANY_INVOICE, label: 'Not against one invoice' },
     ...fees.invoices
@@ -150,7 +151,8 @@ export function RequestRefundDialog({ fees, onClose }: { fees: StudentFees; onCl
     },
   });
 
-  function submit() {
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): RequestErrors {
     const parsed = parseMoneyToMinor(amount);
     const next: RequestErrors = {};
     if (!parsed.ok || parsed.minor <= 0) next.amount = 'Write the amount to refund.';
@@ -160,6 +162,12 @@ export function RequestRefundDialog({ fees, onClose }: { fees: StudentFees; onCl
     if (!reason) next.reason = 'Choose the reason.';
     const noteProblem = noteError(note, reason === 'other', 'Say why, since the reason is other.');
     if (noteProblem) next.note = noteProblem;
+    return next;
+  }
+
+  function submit() {
+    const parsed = parseMoneyToMinor(amount);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0 || !parsed.ok || !reason) return;
     request.mutate({
@@ -238,8 +246,8 @@ export function DecideRefundDialog({
 }) {
   const refresh = useFeeRefresh();
   const [note, setNote] = useState('');
-  const [error, setError] = useState<string | undefined>();
   const approving = decision === 'approved';
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [note]);
   const decide = useMutation({
     mutationFn: () =>
       decideRefund(refund.id, { decision, ...(note.trim() ? { note: note.trim() } : {}) }),
@@ -250,8 +258,13 @@ export function DecideRefundDialog({
     },
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    return noteError(note, !approving, 'Say why the refund is declined.');
+  }
+
   function submit() {
-    const problem = noteError(note, !approving, 'Say why the refund is declined.');
+    const problem = errorNow();
     setError(problem);
     if (!problem) decide.mutate();
   }
@@ -296,7 +309,7 @@ export function RecordRefundPaymentDialog({
 }) {
   const refresh = useFeeRefresh();
   const [payment, setPayment] = useState<PaymentDraft>(EMPTY_PAYMENT);
-  const [errors, setErrors] = useState<PaymentErrors>({});
+  const [errors, setErrors] = useLiveErrors<PaymentErrors>({}, errorsNow, [payment]);
   const pay = useMutation({
     mutationFn: (body: Parameters<typeof recordRefundPayment>[1]) =>
       recordRefundPayment(refund.id, body),
@@ -307,8 +320,13 @@ export function RecordRefundPaymentDialog({
     },
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): PaymentErrors {
+    return paymentErrorsOf(payment, todayIso());
+  }
+
   function submit() {
-    const next = paymentErrorsOf(payment, todayIso());
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0 || !payment.channel) return;
     pay.mutate({

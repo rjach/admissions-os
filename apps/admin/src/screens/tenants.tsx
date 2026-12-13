@@ -4,11 +4,11 @@ import {
   Button,
   Crumb,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
-  Spinner,
   useDebouncedValue,
+  Loader,
 } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -59,12 +59,12 @@ export function TenantsScreen({ canCreate }: { canCreate: boolean }) {
           onChange={(event) => setSearch(event.target.value)}
           leading={<Search />}
           trailing={
-            searching && tenants.data ? <Spinner className="text-faint-foreground mr-1.5" /> : null
+            searching && tenants.data ? <Loader className="text-faint-foreground mr-1.5" /> : null
           }
         />
       </div>
       {tenants.isPending ? (
-        <ListSkeleton label="Loading tenants" />
+        <ListLoading label="Loading tenants" />
       ) : tenants.isError ? (
         <ErrorState error={tenants.error} onRetry={() => void tenants.refetch()} />
       ) : items.length === 0 ? (

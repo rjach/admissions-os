@@ -1,8 +1,8 @@
 import { can } from '@aos/shared';
-import { buttonVariants, Page, PageHeader, Section, Skeleton } from '@aos/ui';
+import { buttonVariants, Page, PageHeader, Section } from '@aos/ui';
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
@@ -10,7 +10,6 @@ import { officesQueryOptions } from '@/lib/compliance-api';
 import { pageHead } from '@/lib/page-title';
 
 const crumbs = toolCrumbs('Licence renewals');
-const SKELETON_OFFICES = 2;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 function canSeeRenewals(role: Parameters<typeof can>[0]): boolean {
@@ -24,22 +23,13 @@ export const Route = createFileRoute('/_authed/tools/renewals')({
     if (!canSeeRenewals(context.session.role)) return;
     await context.queryClient.infiniteQuery(officesQueryOptions);
   },
-  pendingComponent: RenewalsSkeleton,
+  pendingComponent: RenewalsLoading,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="narrow" />,
   component: RenewalsScreen,
 });
 
-function RenewalsSkeleton() {
-  return (
-    <Page crumbs={crumbs} width="narrow">
-      <HeaderSkeleton />
-      <div className="grid gap-4" role="status" aria-label="Loading licence renewals">
-        {Array.from({ length: SKELETON_OFFICES }, (_, index) => (
-          <Skeleton key={index} className="h-32 rounded-lg" />
-        ))}
-      </div>
-    </Page>
-  );
+function RenewalsLoading() {
+  return <PageLoading crumbs={crumbs} label="Loading licence renewals" width="narrow" />;
 }
 
 function daysUntil(date: string): number {

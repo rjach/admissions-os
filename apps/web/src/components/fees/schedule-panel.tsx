@@ -25,11 +25,12 @@ import {
   FormMessage,
   formatIsoDate,
   Input,
-  ListSkeleton,
+  ListLoading,
   SegmentedControl,
   Switch,
   Textarea,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Globe, MoreHorizontal, PencilLine, Plus } from 'lucide-react';
@@ -89,7 +90,7 @@ export function SchedulePanel({ role }: { role: Role }) {
         </div>
       </div>
       {schedule.isPending ? (
-        <ListSkeleton rows={3} label="Loading the fee schedule" />
+        <ListLoading rows={3} label="Loading the fee schedule" />
       ) : schedule.isError ? (
         <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />
       ) : items.length === 0 ? (
@@ -260,7 +261,7 @@ function ScheduleItemDialog({
   const queryClient = useQueryClient();
   const vatId = useId();
   const [draft, setDraft] = useState<ItemDraft>(() => draftOf(item));
-  const [errors, setErrors] = useState<ItemErrors>({});
+  const [errors, setErrors] = useLiveErrors<ItemErrors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: (body: CreateFeeScheduleItemBody) => {
       if (!item) return createScheduleItem(body);
@@ -274,9 +275,14 @@ function ScheduleItemDialog({
   });
   const change = (next: Partial<ItemDraft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ItemErrors {
+    return itemErrorsOf(draft);
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = itemErrorsOf(draft);
+    const next = errorsNow();
     setErrors(next);
     const body = createBodyOf(draft);
     if (Object.keys(next).length > 0 || !body) return;
@@ -416,7 +422,7 @@ function PublicationDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {publication.isPending ? (
-          <ListSkeleton rows={3} label="Preparing the text" />
+          <ListLoading rows={3} label="Preparing the text" />
         ) : publication.isError ? (
           <ErrorState error={publication.error} onRetry={() => void publication.refetch()} />
         ) : publication.data.itemCount === 0 ? (
@@ -426,7 +432,7 @@ function PublicationDialog({ onClose }: { onClose: () => void }) {
           />
         ) : (
           <div className="grid gap-3">
-            <pre className="bg-muted max-h-80 overflow-auto rounded-md p-3 text-[13px] whitespace-pre-wrap">
+            <pre className="bg-muted relative max-h-80 overflow-auto rounded-md p-3 text-[13px] whitespace-pre-wrap">
               {publication.data.text}
             </pre>
             <p className="text-muted-foreground text-xs">

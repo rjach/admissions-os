@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   FormMessage,
-  Skeleton,
+  Loader,
   toast,
 } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -50,7 +50,14 @@ function connectionText(number: WhatsAppNumber): string {
 /** Where the number's template sync stands, in words. */
 function TemplateSyncLine({ channelAccountId }: { channelAccountId: string }) {
   const sync = useQuery(templateSyncQueryOptions(channelAccountId));
-  if (sync.isPending) return <Skeleton className="h-3.5 w-40" aria-hidden="true" />;
+  if (sync.isPending) {
+    return (
+      <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[13px]">
+        <Loader className="size-3.5" />
+        Loading the template status
+      </span>
+    );
+  }
   if (sync.isError) {
     return <span className="text-[13px]">Could not load the template status.</span>;
   }

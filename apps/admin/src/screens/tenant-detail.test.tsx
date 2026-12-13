@@ -17,7 +17,7 @@ const detailKey = `GET /admin/tenants/${ORG_ID}`;
 const signedIn = { 'GET /admin/auth/session': { body: ownerSession } };
 
 describe('tenant detail screen', () => {
-  it('shows a skeleton while the tenant loads', async () => {
+  it('shows the loading state while the tenant loads', async () => {
     renderApp(path, { ...signedIn, [detailKey]: NEVER });
     expect(await screen.findByLabelText('Loading tenant')).toBeInTheDocument();
   });

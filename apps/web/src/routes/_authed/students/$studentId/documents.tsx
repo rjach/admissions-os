@@ -1,5 +1,5 @@
 import { can, type Checklist, type ChecklistItemView, type Role } from '@aos/shared';
-import { Button, buttonVariants, ListSkeleton, Section, Skeleton } from '@aos/ui';
+import { Button, buttonVariants, ListLoading, Section } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ListPlus, RefreshCw, SearchCheck, UserPen } from 'lucide-react';
@@ -7,7 +7,7 @@ import { lazy, Suspense, useState } from 'react';
 import { addableDocuments, AddItemDialog } from '@/components/documents/add-item-dialog';
 import { ChecklistItemRow, type ItemDialog } from '@/components/documents/checklist-item-row';
 import { groupChecklist } from '@/components/documents/checklist-groups';
-import { AiRegionSkeleton } from '@/components/documents/ai-parts';
+import { AiRegionLoading } from '@/components/documents/ai-parts';
 import { ChecklistSummary } from '@/components/documents/checklist-summary';
 import { NotApplicableDialog, ReopenDialog } from '@/components/documents/item-dialogs';
 import { useFileRefresh } from '@/components/documents/use-file-refresh';
@@ -45,23 +45,13 @@ export const Route = createFileRoute('/_authed/students/$studentId/documents')({
     }
     await context.queryClient.query(checklistQueryOptions(params.studentId));
   },
-  pendingComponent: DocumentsSkeleton,
+  pendingComponent: DocumentsLoading,
   errorComponent: ({ error, reset }) => <ErrorState error={error} onRetry={reset} />,
   component: DocumentsTab,
 });
 
-function DocumentsSkeleton() {
-  return (
-    <div>
-      <div className="mb-6 flex flex-wrap gap-3" aria-hidden="true">
-        <Skeleton className="h-5 w-40 rounded-full" />
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-4 w-56" />
-      </div>
-      <Skeleton className="mb-3 h-4 w-32" />
-      <ListSkeleton rows={5} label="Loading the checklist" />
-    </div>
-  );
+function DocumentsLoading() {
+  return <ListLoading rows={6} label="Loading the checklist" />;
 }
 
 function DocumentsTab() {
@@ -213,7 +203,7 @@ function ChecklistBody({
         </div>
       )}
       <div className="mt-8">
-        <Suspense fallback={<AiRegionSkeleton label="Loading the findings" />}>
+        <Suspense fallback={<AiRegionLoading label="Loading the findings" />}>
           <FindingsPanel studentId={studentId} role={role} />
         </Suspense>
       </div>

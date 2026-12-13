@@ -137,7 +137,7 @@ describe('/compliance/staff', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the register loads', async () => {
+  it('shows the loading state while the register loads', async () => {
     fakeApi(routes({ 'GET /compliance/staff': 'never' }));
     renderApp('/compliance/staff');
     expect(

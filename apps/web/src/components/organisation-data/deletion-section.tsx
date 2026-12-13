@@ -1,5 +1,14 @@
 import { ORGANISATION_DATA_REQUEST_DUE_DAYS } from '@aos/shared';
-import { Button, ConfirmDialog, Field, FormMessage, Input, Section, toast } from '@aos/ui';
+import {
+  Button,
+  ConfirmDialog,
+  Field,
+  FormMessage,
+  Input,
+  Section,
+  toast,
+  useLiveErrors,
+} from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -36,7 +45,9 @@ function DeletionDialog({
 }) {
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState('');
-  const [nameError, setNameError] = useState<string>();
+  const [nameError, setNameError] = useLiveErrors<string | undefined>(undefined, nameErrorNow, [
+    typed,
+  ]);
   const request = useMutation({
     mutationFn: () => requestOrganisationDeletion(typed.trim()),
     onSuccess: async () => {
@@ -49,12 +60,17 @@ function DeletionDialog({
     },
   });
 
+  /** The check on what is on screen now. */
+  function nameErrorNow(): string | undefined {
+    if (typed.trim() !== organisationName.trim())
+      return `Type ${organisationName} exactly, to show you mean it.`;
+    return undefined;
+  }
+
   function confirm() {
-    if (typed.trim() !== organisationName.trim()) {
-      setNameError(`Type ${organisationName} exactly, to show you mean it.`);
-      return;
-    }
-    setNameError(undefined);
+    const next = nameErrorNow();
+    setNameError(next);
+    if (next) return;
     request.mutate();
   }
 
@@ -94,7 +110,7 @@ function DeletionDialog({
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);
-              // The message was about the name as it was; it no longer applies.
+              // A half-typed name is not a mistake yet: the message waits for the next try.
               setNameError(undefined);
             }}
           />

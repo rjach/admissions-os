@@ -108,7 +108,7 @@ describe('/compliance/grievances', () => {
     expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
   });
 
-  it('shows a skeleton while the complaints load', async () => {
+  it('shows the loading state while the complaints load', async () => {
     fakeApi(routes({ 'GET /grievances': 'never' }));
     renderApp('/compliance/grievances');
     expect(
@@ -358,7 +358,7 @@ describe('/compliance/grievances/[id]', () => {
     expect(illustrationIn(stateOf(heading))).not.toBeNull();
   });
 
-  it('shows a skeleton while the complaint loads', async () => {
+  it('shows the loading state while the complaint loads', async () => {
     fakeApi(routes({ [DETAIL]: 'never' }));
     renderApp(`/compliance/grievances/${GRIEVANCE_ID}`);
     expect(

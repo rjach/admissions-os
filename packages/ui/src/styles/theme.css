@@ -299,17 +299,6 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-
-  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
-  @keyframes skeleton {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.55;
-    }
-  }
 }
 
 @layer base {
@@ -359,6 +348,115 @@
   :root:not([data-motion='full']) *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Loading: the logo's a draws itself, then its destination point lands ---------- */
+
+/*
+ * One cycle: the bowl draws anticlockwise from where the stem meets it, the stem
+ * follows downwards, the point hops up from the top of the stem and settles, the
+ * mark holds, then fades and starts again. pathLength="100" on the shapes makes
+ * the dash lengths independent of size. Only opacity, transform and the dash
+ * offset move. With no animation the mark is whole.
+ */
+.aos-loader {
+  --aos-loader-cycle: 1.8s;
+}
+.aos-loader .aos-loader-bowl,
+.aos-loader .aos-loader-stem {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+.aos-loader .aos-loader-bowl {
+  transform-box: fill-box;
+  transform-origin: center;
+  /* Mirrored so the stroke runs anticlockwise from three o'clock, as the letter is written. */
+  transform: scaleY(-1);
+  animation: aos-loader-bowl var(--aos-loader-cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.aos-loader .aos-loader-stem {
+  animation: aos-loader-stem var(--aos-loader-cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.aos-loader .aos-loader-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aos-loader-dot var(--aos-loader-cycle) var(--ease-out-soft) infinite;
+}
+.aos-loader .aos-loader-glyph {
+  animation: aos-loader-glyph var(--aos-loader-cycle) linear infinite;
+}
+@keyframes aos-loader-bowl {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  38%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes aos-loader-stem {
+  0%,
+  28% {
+    stroke-dashoffset: 100;
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes aos-loader-dot {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translate(-4.3px, 4.5px) scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-1.4px, -1.6px) scale(0.85);
+  }
+  70% {
+    transform: translate(0, 0) scale(1.18);
+  }
+  78%,
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+@keyframes aos-loader-glyph {
+  0%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes aos-loader-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Motion reduced: the whole mark stands still and only the point breathes, slowly. */
+[data-motion='reduced'] .aos-loader *,
+[data-motion='off'] .aos-loader * {
+  animation: none !important;
+}
+[data-motion='reduced'] .aos-loader .aos-loader-dot {
+  animation: aos-loader-breathe 2.4s ease-in-out infinite !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .aos-loader * {
+    animation: none !important;
+  }
+  :root:not([data-motion='full'], [data-motion='off']) .aos-loader .aos-loader-dot {
+    animation: aos-loader-breathe 2.4s ease-in-out infinite !important;
   }
 }
 

@@ -1,4 +1,4 @@
-import { Button, DescriptionList, ListSkeleton, Section, Skeleton } from '@aos/ui';
+import { Button, DescriptionList, ListLoading, Section, LoadingState } from '@aos/ui';
 import type { AdminTenantBilling } from '@aos/shared';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -72,7 +72,7 @@ function TenantInvoices({
         {items.length ? newInvoice : null}
       </div>
       {invoices.isPending ? (
-        <ListSkeleton rows={3} label="Loading invoices" />
+        <ListLoading rows={3} label="Loading invoices" />
       ) : invoices.isError ? (
         <ErrorState error={invoices.error} onRetry={() => void invoices.refetch()} />
       ) : items.length === 0 ? (
@@ -103,10 +103,7 @@ function BillingBody({
   const billing = useQuery(tenantBillingQuery(organisationId));
   if (billing.isPending) {
     return (
-      <div role="status" aria-label="Loading billing" className="grid gap-8">
-        <Skeleton className="h-40 w-full rounded-lg" />
-        <Skeleton className="h-32 w-full rounded-lg" />
-      </div>
+      <LoadingState label="Loading billing" className="bg-card shadow-raised min-h-80 rounded-lg" />
     );
   }
   if (billing.isError) {

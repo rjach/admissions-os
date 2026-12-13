@@ -1,9 +1,26 @@
 import { cn } from '../lib/cn';
-import LogoMarkSvg from './logo-mark.svg?react';
+import logoMarkUrl from './logo-mark.svg';
 
-/** The mark alone: the tile with the lowercase a and its destination point. */
+const MARK_SIZE = 24;
+
+/**
+ * The mark alone: the tile with the lowercase a and its destination point.
+ *
+ * An image, not inline SVG: inline, every copy shares the gradient's id, and when the first
+ * copy sits in a hidden element (the portal's desktop sidebar on a phone) Chrome paints the
+ * others without their tile, a white glyph on white.
+ */
 export function LogoMark({ className }: { className?: string }) {
-  return <LogoMarkSvg aria-hidden="true" className={cn('size-6 shrink-0', className)} />;
+  return (
+    <img
+      src={logoMarkUrl}
+      alt=""
+      aria-hidden="true"
+      width={MARK_SIZE}
+      height={MARK_SIZE}
+      className={cn('size-6 shrink-0', className)}
+    />
+  );
 }
 
 /**

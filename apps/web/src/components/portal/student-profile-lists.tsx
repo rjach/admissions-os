@@ -1,5 +1,5 @@
 import { type StaffStudentProfile } from '@aos/shared';
-import { Button, formatIsoDate, ListSkeleton, Section } from '@aos/ui';
+import { Button, formatIsoDate, ListLoading, Section } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
@@ -180,7 +180,7 @@ export function StudentProfileLists({
       card={profile.isSuccess && profile.data.updatedAt !== null}
     >
       {profile.isPending ? (
-        <ListSkeleton rows={6} label="Loading what the student wrote" />
+        <ListLoading rows={6} label="Loading what the student wrote" />
       ) : profile.isError ? (
         <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
       ) : profile.data.updatedAt === null ? (

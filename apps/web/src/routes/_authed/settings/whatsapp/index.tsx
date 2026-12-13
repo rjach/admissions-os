@@ -4,7 +4,7 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { ComingLaterState, NoRecordsState } from '@/components/states';
 import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
 import { ConnectWhatsAppDialog } from '@/components/whatsapp/connect-dialog';
@@ -34,7 +34,7 @@ export const Route = createFileRoute('/_authed/settings/whatsapp/')({
     if (!can(context.session.role, 'whatsapp.read')) return;
     await context.queryClient.query(whatsAppSettingsQueryOptions());
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading WhatsApp settings" />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading WhatsApp settings" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: WhatsAppSettingsScreen,
 });

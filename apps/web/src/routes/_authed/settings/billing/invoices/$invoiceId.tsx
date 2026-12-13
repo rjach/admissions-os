@@ -2,10 +2,9 @@ import { can } from '@aos/shared';
 import { buttonVariants, Crumb, Page, PageHeader } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { BillingInvoiceSkeleton } from '@/components/billing/billing-skeleton';
 import { PlatformInvoice } from '@/components/billing/platform-invoice';
 import { PrintButton } from '@/components/fees/printable';
-import { PageError, PageNoAccess } from '@/components/page-states';
+import { PageError, PageNoAccess, PageLoading } from '@/components/page-states';
 import { RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { billingInvoiceQueryOptions } from '@/lib/billing-api';
@@ -35,7 +34,7 @@ export const Route = createFileRoute('/_authed/settings/billing/invoices/$invoic
     if (!can(context.session.role, 'billing.read')) return;
     await context.queryClient.query(billingInvoiceQueryOptions(params.invoiceId));
   },
-  pendingComponent: () => <BillingInvoiceSkeleton crumbs={loadingCrumbs} />,
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the invoice" />,
   errorComponent: BillingInvoiceError,
   component: BillingInvoiceScreen,
 });

@@ -4,7 +4,7 @@ import {
   DatePicker,
   Field,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   SegmentedControl,
@@ -293,7 +293,7 @@ export function ChangePlanScreen({
   if (tenant.isPending || plans.isPending) {
     return (
       <Page crumbs={crumbs} width="narrow">
-        <ListSkeleton rows={6} label="Loading plan" />
+        <ListLoading rows={6} label="Loading plan" />
       </Page>
     );
   }

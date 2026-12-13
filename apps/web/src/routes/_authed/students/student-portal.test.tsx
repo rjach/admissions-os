@@ -44,7 +44,7 @@ function routes(overrides: Record<string, unknown> = {}, session = OWNER_SESSION
 }
 
 describe('student portal tab', () => {
-  it('shows a skeleton while the portal status loads', async () => {
+  it('shows the loading state while the portal status loads', async () => {
     fakeApi(routes({ [STATUS]: 'never' }));
     renderApp(`${PATH}/portal`);
     expect(

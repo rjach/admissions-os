@@ -1,5 +1,13 @@
 import { NoteTextSchema, type WRITABLE_NOTE_KINDS } from '@aos/shared';
-import { Button, Field, FormMessage, SegmentedControl, Textarea, toast } from '@aos/ui';
+import {
+  Button,
+  Field,
+  FormMessage,
+  SegmentedControl,
+  Textarea,
+  toast,
+  useLiveErrors,
+} from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { studentKeys } from '@/lib/students-api';
@@ -26,7 +34,7 @@ export function AddNoteForm({ studentId }: { studentId: string }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<WritableKind>('note');
   const [text, setText] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [text]);
   const add = useMutation({
     mutationFn: () => addStudentNote(studentId, { kind, text }),
     onSuccess: async () => {
@@ -37,13 +45,17 @@ export function AddNoteForm({ studentId }: { studentId: string }) {
     },
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (!NoteTextSchema.safeParse(text).success) return 'Write the note first.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!NoteTextSchema.safeParse(text).success) {
-      setError('Write the note first.');
-      return;
-    }
-    setError(undefined);
+    const next = errorNow();
+    setError(next);
+    if (next) return;
     add.mutate();
   }
 
