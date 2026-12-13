@@ -58,6 +58,8 @@ export { cn } from './lib/cn';
 export { modifierKeyLabel } from './lib/platform';
 export { useDebouncedValue } from './lib/use-debounced-value';
 export { useLiveErrors } from './lib/use-live-errors';
+export { InstallPrompt, type InstallPromptText } from './installable/install-prompt';
+export { startInstallableApp } from './installable/installable';
 export { transitions } from './motion';
 export { usePreferences } from './preferences/store';
 export { AppearanceDialog } from './shell/appearance';

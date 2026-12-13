@@ -1,4 +1,4 @@
-import { cn, LogoMark, SkipLink } from '@aos/ui';
+import { cn, InstallPrompt, LogoMark, SkipLink, type InstallPromptText } from '@aos/ui';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -75,6 +75,18 @@ const tabLinkClass = cn(
   '[&_svg]:size-5',
 );
 
+/** The install card's words, read when the frame renders. */
+function installText(): InstallPromptText {
+  return {
+    title: t('install.title'),
+    description: t('install.description'),
+    shareSteps: t('install.shareSteps'),
+    install: t('install.action'),
+    installing: t('install.pending'),
+    notNow: t('install.notNow'),
+  };
+}
+
 /**
  * The signed-in frame. On a phone: the organisation's name at the top, the
  * page, and a tab bar at the bottom within thumb reach. On a wider screen: a
@@ -148,6 +160,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
           ))}
         </ul>
       </nav>
+      <InstallPrompt
+        text={installText()}
+        // Above the tab bar, which sits at the bottom of the screen on a phone.
+        className="bottom-[calc(4.5rem+env(safe-area-inset-bottom))] pb-3"
+      />
     </div>
   );
 }

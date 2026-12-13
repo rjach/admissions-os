@@ -403,4 +403,9 @@ export default tseslint.config(
     files: ['packages/ui/vite/appearance-boot.js'],
     languageOptions: { globals: globals.browser },
   },
+  {
+    // Runs as the apps' service worker, served by installableApp beside it.
+    files: ['packages/ui/vite/service-worker.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
 );

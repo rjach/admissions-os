@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { appearanceBoot } from '@aos/ui/vite';
+import { appearanceBoot, installableApp } from '@aos/ui/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -40,6 +40,12 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     // Applies the saved theme (or the phone's light or dark setting) before first paint.
     appearanceBoot(),
+    // A student can add the portal to their phone's home screen (founder, 13 December 2026).
+    installableApp({
+      name: 'Student portal',
+      shortName: 'Student portal',
+      description: 'Your documents, agreement, payments and messages with your consultancy.',
+    }),
     // Files in src/icons and src/illustrations become components at build time.
     svgr(),
   ],
