@@ -386,7 +386,11 @@ function RequestForm({
             hint={t('privacy.request.details.hint')}
             error={errors.details}
           >
-            <Textarea value={details} onChange={(event) => setDetails(event.target.value)} />
+            <Textarea
+              placeholder={t('privacy.request.details.placeholder')}
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+            />
           </Field>
           <FormError
             error={send.error}

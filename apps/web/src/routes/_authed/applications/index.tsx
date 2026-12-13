@@ -14,6 +14,7 @@ import { NoRecordsState } from '@/components/states';
 import { applicationStagesQueryOptions, type BoardFilters } from '@/lib/applications-api';
 import { DESTINATION_LABELS } from '@/lib/labels';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Applications</Crumb>;
 
@@ -23,6 +24,7 @@ const SKELETON_COLUMNS = 4;
 
 /** `/applications`: every application the person may see, by stage, with stage names from the pack. */
 export const Route = createFileRoute('/_authed/applications/')({
+  head: () => pageHead('Applications'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

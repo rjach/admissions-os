@@ -194,6 +194,7 @@ function Decision({
         title={`Return ${item.nameEn}?`}
         description="The student sees your reason and is asked for a new file. If the file was approved, the approval is withdrawn."
         label="Reason the student reads"
+        placeholder="What is wrong, and what to send instead"
         hint="Say what is missing or what differs, and what to send instead. For example: the last page is cut off; please scan all pages."
         confirmLabel="Return document"
         pendingLabel="Returning"

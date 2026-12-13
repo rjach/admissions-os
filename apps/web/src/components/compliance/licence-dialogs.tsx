@@ -1,5 +1,6 @@
 import { DEPOSIT_FORMS, type DepositForm } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   addDays,
   Button,
   DatePicker,
@@ -251,6 +252,7 @@ export function LicenceDialog({
     >
       <Field label="Licence number" hint="As written on the licence." error={errors.number}>
         <Input
+          placeholder="Number on the licence"
           autoComplete="off"
           spellCheck={false}
           value={draft.number}
@@ -259,6 +261,7 @@ export function LicenceDialog({
       </Field>
       <Field label="Issuing body" hint="As written on the licence." error={errors.issuingBody}>
         <Input
+          placeholder="Name of the issuing office"
           autoComplete="off"
           value={draft.issuingBody}
           onChange={(event) => set({ issuingBody: event.target.value })}
@@ -421,6 +424,7 @@ export function DepositDialog({
       </Field>
       <Field label="Bank" error={errors.bank}>
         <Input
+          placeholder="Name of the bank"
           autoComplete="off"
           value={draft.bank}
           onChange={(event) => set({ bank: event.target.value })}
@@ -428,6 +432,7 @@ export function DepositDialog({
       </Field>
       <Field label="Reference" hint="As printed by the bank." error={errors.reference}>
         <Input
+          placeholder="Reference from the bank"
           autoComplete="off"
           spellCheck={false}
           value={draft.reference}
@@ -436,6 +441,7 @@ export function DepositDialog({
       </Field>
       <Field label="Amount (NPR)" error={errors.amount}>
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"

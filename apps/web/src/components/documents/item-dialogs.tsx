@@ -32,6 +32,7 @@ export function NotApplicableDialog({
       title={`Mark ${item.nameEn} not applicable?`}
       description="It no longer counts against the file. The reason is kept with the checklist, and you can ask for the document again later."
       label="Why it does not apply"
+      placeholder="Why this document is not needed"
       hint="For example: the student has never worked, so there is no employment letter to give."
       confirmLabel="Mark not applicable"
       pendingLabel="Marking"

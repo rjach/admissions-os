@@ -1,5 +1,5 @@
 import { can } from '@aos/shared';
-import { DatePicker, Page, PageHeader, Section, Select } from '@aos/ui';
+import { DatePicker, Input, Page, PageHeader, Section, Select } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -8,8 +8,10 @@ import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import { FeeSection, PackNotice, SourcesSection } from '@/components/tools/tool-parts';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
 import { formatMoney } from '@/lib/money';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/student-visa')({
+  head: () => pageHead('Student visa checker', 'Tools'),
   component: StudentVisaScreen,
 });
 
@@ -122,9 +124,11 @@ function StudentVisaScreen() {
                 <>
                   <label className="text-sm">
                     Partners
-                    <input
-                      className="mt-1 w-full rounded-md border p-2"
+                    <Input
+                      className="mt-1"
                       type="number"
+                      inputMode="numeric"
+                      placeholder="0"
                       min="0"
                       max="20"
                       value={partners}
@@ -137,9 +141,11 @@ function StudentVisaScreen() {
                   </label>
                   <label className="text-sm">
                     Children
-                    <input
-                      className="mt-1 w-full rounded-md border p-2"
+                    <Input
+                      className="mt-1"
                       type="number"
+                      inputMode="numeric"
+                      placeholder="0"
                       min="0"
                       max="20"
                       value={children}

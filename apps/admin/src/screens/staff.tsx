@@ -1,4 +1,5 @@
 import {
+  FIELD_EXAMPLES,
   Avatar,
   Badge,
   Button,
@@ -126,6 +127,7 @@ function InviteDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Name" error={checked && !name.trim() ? 'Enter their name' : undefined}>
                 <Input
+                  placeholder={FIELD_EXAMPLES.personName}
                   autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -140,6 +142,7 @@ function InviteDialog({
                 }
               >
                 <Input
+                  placeholder={FIELD_EXAMPLES.email}
                   type="email"
                   autoComplete="off"
                   value={email}

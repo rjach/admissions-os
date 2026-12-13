@@ -26,6 +26,7 @@ The same comment twice means step 2 was skipped.
 - Lists are one raised card with dividers, not a stack of bordered boxes.
 
 **Controls**
+- Every text field has a placeholder: an example in the expected form (`FIELD_EXAMPLES` in `@aos/ui` for email, phone, codes, amounts and names) or a short prompt of what to write. It never repeats the label or the hint, and it never stands in for the label. ESLint fails an `Input` or `Textarea` without one.
 - Pick, do not type: a person, tenant, plan, role, action or date is chosen from a `Select`, `Combobox` or `DatePicker`, with names and descriptions. A raw ID is never asked for and never shown as the main label.
 - Two to four choices: `SegmentedControl`. On or off: `Switch`. Several of a set: `CheckboxGroup` with a description per option.
 - Dates have presets ("In 30 days") and a minimum when the past makes no sense.
@@ -41,6 +42,7 @@ The same comment twice means step 2 was skipped.
 
 **Visual**
 - Tokens only (`bg-card`, `text-muted-foreground`, `bg-primary-soft`). Check light and dark, and at least two accents.
+- Text, placeholders included, reaches 4.5:1 contrast (3:1 for large text) on what is behind it, in light and dark and every accent. Text in the accent colour uses `text-primary-ink`, never `text-primary`.
 - Type: 13px body in dense UI, 22px page titles with tight tracking, `tabular` for numbers and dates.
 - Spacing on a 4px grid. Group with space first, then a divider, then a card. Never all three.
 - Motion: short (150 to 250 ms), opacity and transform only, through `transitions` in `@aos/ui`. It must respect the motion preference.
@@ -53,6 +55,8 @@ The same comment twice means step 2 was skipped.
 ## Never
 
 - A native `<select>`, date input, checkbox or radio.
+- A text field with no placeholder, or a placeholder that is the only label.
+- A raw `<input>` or `<textarea>` in an app. Use `Input` or `Textarea` from `@aos/ui` (ESLint enforces; file pickers excepted).
 - A field that asks for an ID, a code the system already knows, or anything a list could offer.
 - A top navigation bar, or a second way to reach a place that adds nothing.
 - Sign-out, deactivation, deletion or anything irreversible on one click.

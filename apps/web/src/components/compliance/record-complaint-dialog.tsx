@@ -1,5 +1,6 @@
 import { SearchTextSchema, STAFF_GRIEVANCE_CHANNELS } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Combobox,
   DatePicker,
@@ -227,6 +228,7 @@ export function RecordComplaintDialog({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Name" error={errors.name}>
                   <Input
+                    placeholder={FIELD_EXAMPLES.personName}
                     autoComplete="off"
                     value={draft.name}
                     onChange={(event) => set({ name: event.target.value })}
@@ -234,6 +236,7 @@ export function RecordComplaintDialog({
                 </Field>
                 <Field label="Phone or email" error={errors.contact}>
                   <Input
+                    placeholder="Phone number or email address"
                     autoComplete="off"
                     value={draft.contact}
                     onChange={(event) => set({ contact: event.target.value })}
@@ -243,6 +246,7 @@ export function RecordComplaintDialog({
             )}
             <Field label="What the complaint is about" error={errors.summary}>
               <Textarea
+                placeholder="What happened, in their words"
                 value={draft.summary}
                 onChange={(event) => set({ summary: event.target.value })}
               />

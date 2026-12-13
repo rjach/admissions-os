@@ -104,6 +104,7 @@ export function FileApproval({
         title="Withdraw the file approval?"
         description="The file goes back to review. A move to a stage that needs file approval is refused until someone approves it again."
         label="Why the approval is withdrawn"
+        placeholder="What changed since the approval"
         hint="For example: the bank statement is older than the provider accepts."
         confirmLabel="Withdraw approval"
         pendingLabel="Withdrawing"

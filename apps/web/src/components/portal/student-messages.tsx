@@ -50,6 +50,7 @@ function ReplyForm({ studentId }: { studentId: string }) {
         error={error}
       >
         <Textarea
+          placeholder="Write your message"
           value={text}
           maxLength={PORTAL_TEXT_MAX_LENGTH}
           onChange={(event) => setText(event.target.value)}

@@ -1,4 +1,5 @@
 import {
+  FIELD_EXAMPLES,
   addDays,
   Button,
   CopyOnce,
@@ -239,6 +240,7 @@ export function CreateTenantScreen() {
             </Field>
             <Field label="First branch" error={error('branchName')}>
               <Input
+                placeholder="For example: Head office"
                 value={draft.branchName}
                 onChange={(event) => set('branchName')(event.target.value)}
               />
@@ -293,6 +295,7 @@ export function CreateTenantScreen() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Owner's name" error={error('ownerName')}>
               <Input
+                placeholder={FIELD_EXAMPLES.personName}
                 autoComplete="off"
                 value={draft.ownerName}
                 onChange={(event) => set('ownerName')(event.target.value)}
@@ -300,6 +303,7 @@ export function CreateTenantScreen() {
             </Field>
             <Field label="Owner's email" error={error('ownerEmail')}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={draft.ownerEmail}

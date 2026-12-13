@@ -13,6 +13,7 @@ import {
   organisationDataRequestsQueryOptions,
   retentionScheduleQueryOptions,
 } from '@/lib/security-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -27,6 +28,7 @@ const crumbs = (
  * and the deletion request stay open while the organisation is suspended.
  */
 export const Route = createFileRoute('/_authed/settings/data')({
+  head: () => pageHead('Data', 'Settings'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     const { role } = context.session;

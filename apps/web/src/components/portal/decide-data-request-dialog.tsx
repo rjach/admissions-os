@@ -115,6 +115,7 @@ export function DecideDataRequestDialog({
           />
           <Field label="Note to the student" hint={NOTE_HINTS[decision]} error={noteError}>
             <Textarea
+              placeholder="Write a short note the student reads"
               value={note}
               maxLength={PORTAL_TEXT_MAX_LENGTH}
               onChange={(event) => setNote(event.target.value)}

@@ -52,6 +52,7 @@ export function VoidDialog({ target, onClose }: { target: VoidTarget; onClose: (
       title={`Void ${target.number}?`}
       description={text.description}
       label="Reason"
+      placeholder="What went wrong"
       hint="Kept with the record and shown on it. Say what went wrong, such as a wrong amount."
       confirmLabel={text.confirm}
       pendingLabel="Voiding"

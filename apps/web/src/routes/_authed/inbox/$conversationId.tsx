@@ -11,12 +11,14 @@ import {
   inboxFiltersOf,
 } from '@/lib/inbox-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 /**
  * `/inbox/:conversationId`: one conversation, beside the list on a wide
  * screen. Reading it marks it read only once it is open, never in the loader.
  */
 export const Route = createFileRoute('/_authed/inbox/$conversationId')({
+  head: () => pageHead('Conversation', 'Inbox'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'inbox.read')) return;

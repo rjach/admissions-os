@@ -65,6 +65,7 @@ function CourseFields({
     <>
       <Field label="Course" error={errors.courseName}>
         <Input
+          placeholder="For example: Bachelor of Information Technology"
           autoComplete="off"
           value={courseName}
           onChange={(event) => onChange({ courseName: event.target.value })}
@@ -77,6 +78,7 @@ function CourseFields({
           error={errors.courseCode}
         >
           <Input
+            placeholder="For example: BIT01"
             autoComplete="off"
             value={courseCode}
             onChange={(event) => onChange({ courseCode: event.target.value })}
@@ -299,6 +301,7 @@ export function EditApplicationDialog({
               error={errors.reference}
             >
               <Input
+                placeholder="ID from the provider’s portal"
                 autoComplete="off"
                 value={reference}
                 onChange={(event) => setReference(event.target.value)}

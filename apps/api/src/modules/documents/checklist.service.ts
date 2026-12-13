@@ -590,7 +590,15 @@ export async function moveItem(
   },
 ): Promise<void> {
   const moved = await db.checklistItem.updateMany({
-    where: { id: item.id, status: item.status, currentDocumentId: item.currentDocumentId },
+    where: {
+      id: item.id,
+      status: item.status,
+      // An item never uploaded has no currentDocumentId field at all, and `null` alone does not
+      // match an absent field on MongoDB (backend.md, "Database").
+      ...(item.currentDocumentId === null
+        ? { OR: [{ currentDocumentId: { isSet: false } }, { currentDocumentId: null }] }
+        : { currentDocumentId: item.currentDocumentId }),
+    },
     data,
   });
   if (moved.count !== 1) throw changedMeanwhile('document', item.id);

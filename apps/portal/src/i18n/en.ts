@@ -142,6 +142,7 @@ export const en = {
   'consent.givenBy.student': 'Me, the student (I am 18 or older)',
   'consent.givenBy.guardian': 'My parent or guardian',
   'consent.guardianName.label': 'Parent or guardian’s full name',
+  'consent.guardianName.placeholder': 'First and last name',
   'consent.guardianName.required': 'Enter the full name of the parent or guardian.',
   'consent.guardianRequired':
     'Your consultancy has recorded that you are under 18. A parent or guardian must give this consent. Choose “My parent or guardian” and enter their full name.',
@@ -319,6 +320,8 @@ export const en = {
   'documents.error.cancelled': 'The upload was cancelled.',
   'documents.error.refused':
     'Storage refused the file. Try again; if it keeps happening, tell your counsellor.',
+  'documents.error.unreadable':
+    'This file could not be stored. Check that it opens on your phone, then save or scan it again and upload the new copy.',
   'documents.error.network': 'The upload stopped. Check your connection and try again.',
   'documents.error.notAllowed':
     'This document does not take an upload now. The list has been refreshed.',
@@ -350,6 +353,7 @@ export const en = {
   'agreement.sign.description':
     'Type your full name and tick the box to sign. Your consultancy records this as your signature.',
   'agreement.sign.name': 'Your full name',
+  'agreement.sign.placeholder': 'First and last name',
   'agreement.sign.read': 'I have read the whole agreement.',
   'agreement.sign.submit': 'Sign agreement',
   'agreement.sign.pending': 'Signing',
@@ -428,6 +432,7 @@ export const en = {
   'help.consultancy': 'Your consultancy',
   'help.thread': 'Conversation with your consultancy',
   'help.compose.label': 'Message to your counsellor',
+  'help.compose.placeholder': 'Write your question',
   'help.compose.submit': 'Send',
   'help.compose.pending': 'Sending',
   'help.compose.sent': 'Message sent.',
@@ -435,6 +440,7 @@ export const en = {
   'help.complaint.description':
     'If you are unhappy with the service, tell the consultancy here. It goes to their complaints record, which the owner reviews.',
   'help.complaint.label': 'What went wrong',
+  'help.complaint.placeholder': 'What happened, and when',
   'help.complaint.submit': 'Send complaint',
   'help.complaint.confirm.title': 'Send this complaint?',
   'help.complaint.confirm.description':
@@ -505,6 +511,7 @@ export const en = {
   'privacy.request.kind.deletion': 'Delete my information',
   'privacy.request.kind.required': 'Choose what you want.',
   'privacy.request.details': 'Details',
+  'privacy.request.details.placeholder': 'What is wrong, or what to delete',
   'privacy.request.details.hint': 'Say what is wrong and what it should be, or what to delete.',
   'privacy.request.submit': 'Send request',
   'privacy.request.pending': 'Sending',

@@ -15,6 +15,7 @@ import {
 } from '@/lib/fees-labels';
 import { formatDate } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
+import { pageHead } from '@/lib/page-title';
 
 const feesCrumb = (
   <Crumb>
@@ -32,6 +33,7 @@ const HEAD = 'text-muted-foreground px-3 py-2 text-right text-xs font-medium';
 
 /** `/fees/invoices/[id]`: one invoice as it prints, with its lines, VAT, totals and payments. */
 export const Route = createFileRoute('/_authed/fees/invoices/$invoiceId')({
+  head: () => pageHead('Invoice', 'Fees'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

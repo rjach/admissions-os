@@ -43,6 +43,7 @@ import { leadNotesQueryOptions, leadQueryOptions } from '@/lib/leads-api';
 import { changeLeadStage } from '@/lib/leads-actions';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const leadsCrumb = (
   <Crumb>
@@ -57,6 +58,7 @@ const loadingCrumbs = (
 );
 
 export const Route = createFileRoute('/_authed/leads/$leadId')({
+  head: () => pageHead('Lead'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

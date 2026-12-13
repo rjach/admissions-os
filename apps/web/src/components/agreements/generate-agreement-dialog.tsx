@@ -27,18 +27,21 @@ import { failureSentence } from '@/lib/restricted-errors';
 const PER_STUDENT_PARTS = [
   {
     key: 'services',
+    example: 'One service per line',
     placeholder: 'agreement.services',
     label: 'Services for this student',
     hint: 'What your consultancy will do for this student, as agreed with them.',
   },
   {
     key: 'fees',
+    example: 'One fee per line: name, amount and due date',
     placeholder: 'agreement.fees',
     label: 'Fees for this student',
     hint: 'Each fee, its amount and when it is due, as on your published fee schedule.',
   },
   {
     key: 'institutions',
+    example: 'One institution and course per line',
     placeholder: 'agreement.institutions',
     label: 'Institutions',
     hint: 'The institutions and courses you will apply to on the student’s behalf.',
@@ -178,6 +181,7 @@ export function GenerateAgreementDialog({
               {usedParts.map((part) => (
                 <Field key={part.key} label={part.label} hint={part.hint} error={errors[part.key]}>
                   <Textarea
+                    placeholder={part.example}
                     value={parts[part.key]}
                     onChange={(event) => {
                       const value = event.target.value;

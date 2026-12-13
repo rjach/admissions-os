@@ -35,6 +35,7 @@ import {
 } from '@/lib/fees-labels';
 import { formatMoney } from '@/lib/money';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Fees</Crumb>;
 
@@ -77,6 +78,7 @@ function statusIn<Code extends string>(codes: readonly Code[], value?: string): 
 
 /** `/fees`: invoices, receipts, refunds, refunds owed after a refusal, and the fee schedule. */
 export const Route = createFileRoute('/_authed/fees/')({
+  head: () => pageHead('Fees'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

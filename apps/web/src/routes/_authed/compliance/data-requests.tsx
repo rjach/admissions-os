@@ -12,6 +12,7 @@ import { optionsOf } from '@/lib/labels';
 import { dataRequestListQueryOptions, dataRequestStatusIn } from '@/lib/portal-api';
 import { DATA_REQUEST_DECISION_NOTE, DATA_REQUEST_STATUS_LABELS } from '@/lib/portal-labels';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -33,6 +34,7 @@ const DATA_REQUEST_SEARCH = { status: z.string().check(z.regex(/^[a-z_]{1,20}$/)
  * from the portal, for the owner to decide. Deciding deletes nothing.
  */
 export const Route = createFileRoute('/_authed/compliance/data-requests')({
+  head: () => pageHead('Data requests', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>): { status?: string } =>
     pickValidSearch(DATA_REQUEST_SEARCH, raw),

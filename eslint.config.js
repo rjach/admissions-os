@@ -302,6 +302,20 @@ export default tseslint.config(
           message:
             'No native date, checkbox or radio input. Use DatePicker, Checkbox, CheckboxGroup, Switch or SegmentedControl from @aos/ui.',
         },
+        {
+          // Founder, 13 December 2026: every text field shows a placeholder (ui-craft, Controls).
+          selector:
+            'JSXOpeningElement[name.name=/^(Input|Textarea)$/]:not(:has(JSXAttribute[name.name="placeholder"])):not(:has(JSXSpreadAttribute)):not(:has(JSXAttribute[name.name="type"][value.value=/^(hidden|file)$/])):not(:has(JSXAttribute[name.name="readOnly"]))',
+          message:
+            'A text field needs a placeholder: an example in the expected form, or a short prompt of what to write. Never the label again (ui-craft skill).',
+        },
+        {
+          // A raw field skips the placeholder rule above and the shared look (QA B-013, 13 December 2026).
+          // File pickers stay native; the design system's own Input and Textarea pass their props by spread.
+          selector:
+            'JSXOpeningElement[name.name=/^(input|textarea)$/]:not(:has(JSXAttribute[name.name="type"][value.value="file"])):not(:has(JSXSpreadAttribute))',
+          message: 'Use Input or Textarea from @aos/ui, not a raw <input> or <textarea>.',
+        },
       ],
     },
   },

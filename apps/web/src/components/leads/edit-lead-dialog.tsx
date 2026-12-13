@@ -7,6 +7,7 @@ import {
   type UpdateLeadBody,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Dialog,
   DialogContent,
@@ -117,6 +118,7 @@ export function EditLeadDialog({ lead, onClose }: { lead: Lead; onClose: () => v
           <div className="grid gap-4">
             <Field label="Full name" error={fieldErrors.fullName}>
               <Input
+                placeholder={FIELD_EXAMPLES.personName}
                 autoComplete="off"
                 value={details.fullName}
                 onChange={(event) => set('fullName', event.target.value)}
@@ -124,6 +126,7 @@ export function EditLeadDialog({ lead, onClose }: { lead: Lead; onClose: () => v
             </Field>
             <Field label="Phone" error={fieldErrors.phone}>
               <Input
+                placeholder={FIELD_EXAMPLES.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
@@ -133,6 +136,7 @@ export function EditLeadDialog({ lead, onClose }: { lead: Lead; onClose: () => v
             </Field>
             <Field label="Email" aside="Optional" error={fieldErrors.email}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={details.email}

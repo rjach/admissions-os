@@ -4,8 +4,10 @@ import { startLoading } from '@/lib/query-client';
 import { NoAccessState } from '@/components/states';
 import { plansQuery, tenantQuery } from '@/lib/admin-api';
 import { ChangePlanScreen } from '@/screens/change-plan';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_admin/tenants/$organisationId/plan')({
+  head: () => pageHead('Change plan', 'Tenant'),
   loader: ({ context, params }) => {
     startLoading(context.queryClient.query(tenantQuery(params.organisationId)));
     startLoading(context.queryClient.query(plansQuery));

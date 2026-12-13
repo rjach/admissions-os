@@ -8,8 +8,12 @@ import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import { PackNotice, SourcesSection } from '@/components/tools/tool-parts';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
 import { providerListQueryOptions } from '@/lib/providers-api';
+import { pageHead } from '@/lib/page-title';
 
-export const Route = createFileRoute('/_authed/tools/english')({ component: EnglishScreen });
+export const Route = createFileRoute('/_authed/tools/english')({
+  head: () => pageHead('English requirement', 'Tools'),
+  component: EnglishScreen,
+});
 
 function EnglishScreen() {
   const role = Route.useRouteContext({ select: (context) => context.session.role });

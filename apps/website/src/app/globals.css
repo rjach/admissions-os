@@ -20,7 +20,8 @@
   --sheet-under: oklch(0.985 0.002 264);
   --fg: oklch(0.205 0.006 264);
   --fg-2: oklch(0.42 0.01 264);
-  --fg-3: oklch(0.54 0.01 264);
+  /* 4.5:1 or more on paper, desk and the footer's sunk desk (WCAG 1.4.3). Was 0.54, 4.3:1 on the footer (QA B-018). */
+  --fg-3: oklch(0.52 0.01 264);
   --fg-faint: oklch(0.66 0.008 264);
   --line: oklch(0.2 0.01 264 / 0.1);
   --line-strong: oklch(0.2 0.01 264 / 0.2);
@@ -116,8 +117,9 @@
     --line-strong: oklch(1 0 0 / 0.2);
     --edge: oklch(0.11 0.004 264);
 
-    --primary: oklch(0.585 0.19 274);
-    --primary-hover: oklch(0.62 0.185 274);
+    /* Button text stays at 4.5:1 or more, hover included (WCAG 1.4.3; QA B-018). Was 0.585 and 0.62. */
+    --primary: oklch(0.555 0.19 274);
+    --primary-hover: oklch(0.57 0.185 274);
     --primary-edge: oklch(0.4 0.17 274);
     --primary-soft: oklch(0.585 0.19 274 / 0.18);
     --ink: oklch(0.78 0.12 274);
@@ -170,8 +172,9 @@
   --line-strong: oklch(1 0 0 / 0.2);
   --edge: oklch(0.11 0.004 264);
 
-  --primary: oklch(0.585 0.19 274);
-  --primary-hover: oklch(0.62 0.185 274);
+  /* Button text stays at 4.5:1 or more, hover included (WCAG 1.4.3; QA B-018). Was 0.585 and 0.62. */
+  --primary: oklch(0.555 0.19 274);
+  --primary-hover: oklch(0.57 0.185 274);
   --primary-edge: oklch(0.4 0.17 274);
   --primary-soft: oklch(0.585 0.19 274 / 0.18);
   --ink: oklch(0.78 0.12 274);
@@ -1150,6 +1153,8 @@ a.card:hover::after {
   margin-top: 6px;
   display: inline-flex;
   align-items: center;
+  /* WCAG 2.5.8: a standalone link is at least 24px tall, so a thumb can hit it at 360px. */
+  min-height: 24px;
   gap: 6px;
   width: fit-content;
   font-size: 0.9063rem;

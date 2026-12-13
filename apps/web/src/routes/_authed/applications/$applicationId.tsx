@@ -59,6 +59,7 @@ import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { openVisaCase } from '@/lib/visa-actions';
 import { visaKeys } from '@/lib/visa-api';
 import { visaFailureMessage } from '@/lib/visa-errors';
+import { pageHead } from '@/lib/page-title';
 
 const applicationsCrumb = (
   <Crumb>
@@ -77,6 +78,7 @@ const LINK_CLASS = 'text-primary-ink hover:underline';
 
 /** `/applications/[id]`: one application, its stage, what blocks submitting, and its history. */
 export const Route = createFileRoute('/_authed/applications/$applicationId')({
+  head: () => pageHead('Application'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

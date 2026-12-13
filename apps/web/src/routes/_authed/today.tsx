@@ -12,11 +12,13 @@ import { TaskRow } from '@/components/tasks/task-row';
 import { describeDue } from '@/lib/format';
 import { todayQueryOptions } from '@/lib/home-api';
 import { STUDENT_STAGE_LABELS, STUDENT_STAGE_TONES } from '@/lib/labels';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Today</Crumb>;
 const DUE_TONES = { overdue: 'danger', today: 'warning', later: 'neutral' } as const;
 
 export const Route = createFileRoute('/_authed/today')({
+  head: () => pageHead('Today'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

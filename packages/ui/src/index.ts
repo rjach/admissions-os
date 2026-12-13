@@ -59,13 +59,24 @@ export { transitions } from './motion';
 export { usePreferences } from './preferences/store';
 export { AppearanceDialog } from './shell/appearance';
 export { AuthLayout } from './shell/auth-layout';
+export { documentTitle } from './shell/document-title';
+export { FIELD_EXAMPLES } from './components/field-examples';
 export {
   CommandMenu,
   ShortcutsDialog,
   type CommandAction,
   type CommandSection,
 } from './shell/command-menu';
-export { AppFrame, Crumb, DescriptionList, Page, PageHeader, Section, UiRoot } from './shell/frame';
+export {
+  AppFrame,
+  Crumb,
+  DescriptionList,
+  Page,
+  PageHeader,
+  Section,
+  SkipLink,
+  UiRoot,
+} from './shell/frame';
 export { useShell } from './shell/shell-context';
 export {
   Sidebar,

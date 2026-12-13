@@ -88,6 +88,7 @@ function TextComposer({ conversation, draft }: { conversation: Conversation; dra
     <form noValidate onSubmit={handleSubmit} className="grid gap-3">
       <Field label="Reply" hint={windowText(conversation)} error={error}>
         <Textarea
+          placeholder="Write your reply"
           value={text}
           maxLength={MAX_WHATSAPP_TEXT_LENGTH}
           onChange={(event) => setText(event.target.value)}

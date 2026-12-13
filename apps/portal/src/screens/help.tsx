@@ -87,7 +87,11 @@ function Compose() {
   return (
     <form noValidate onSubmit={submit} className="grid gap-3">
       <Field label={t('help.compose.label')} error={problem}>
-        <Textarea value={body} onChange={(event) => setBody(event.target.value)} />
+        <Textarea
+          placeholder={t('help.compose.placeholder')}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+        />
       </Field>
       <FormError
         error={send.error}
@@ -128,7 +132,11 @@ function Complaint() {
     <PortalSection title={t('help.complaint.title')} description={t('help.complaint.description')}>
       <form noValidate onSubmit={submit} className="grid gap-3 p-4">
         <Field label={t('help.complaint.label')} error={problem}>
-          <Textarea value={summary} onChange={(event) => setSummary(event.target.value)} />
+          <Textarea
+            placeholder={t('help.complaint.placeholder')}
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+          />
         </Field>
         {raise.data && summary === '' ? (
           <FormMessage tone="success">

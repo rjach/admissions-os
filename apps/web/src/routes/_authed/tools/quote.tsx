@@ -1,5 +1,6 @@
 import { can, FEE_CURRENCY, type ToolReference } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   CheckboxGroup,
   Field,
   formatIsoDate,
@@ -24,8 +25,10 @@ import { formatMoney } from '@/lib/money';
 import { NOC_PORTAL, VISA_FEES_PAGE } from '@/lib/official-links';
 import { quoteFeeLines, readCost, type QuoteCost } from '@/lib/quote';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/quote')({
+  head: () => pageHead('Quote builder', 'Tools'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'fee.read')) return;
@@ -169,6 +172,7 @@ function QuoteScreen() {
         <div className="grid gap-8 print:hidden">
           <Field label="Name on the quote" aside="Optional" hint="Printed on the quote only.">
             <Input
+              placeholder={FIELD_EXAMPLES.personName}
               autoComplete="off"
               maxLength={120}
               value={forName}
@@ -224,6 +228,7 @@ function QuoteScreen() {
                     error={'error' in cost.reading ? cost.reading.error : undefined}
                   >
                     <Input
+                      placeholder={FIELD_EXAMPLES.amount}
                       inputMode="decimal"
                       autoComplete="off"
                       className="tabular"
