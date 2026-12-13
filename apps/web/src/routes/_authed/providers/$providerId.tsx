@@ -43,6 +43,7 @@ import { PROVIDER_CHANNEL_LABELS, REGISTRATION_STATUS_LABELS } from '@/lib/appli
 import { formatDateTime } from '@/lib/format';
 import { DESTINATION_LABELS } from '@/lib/labels';
 import { providerQueryOptions, registrationChecksQueryOptions } from '@/lib/providers-api';
+import { pageHead } from '@/lib/page-title';
 
 const providersCrumb = (
   <Crumb>
@@ -61,6 +62,7 @@ const LINK_CLASS = 'text-primary-ink inline-flex items-center gap-1 hover:underl
 
 /** `/providers/[id]`: one provider, whether it can take applications, and why not. */
 export const Route = createFileRoute('/_authed/providers/$providerId')({
+  head: () => pageHead('Provider'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

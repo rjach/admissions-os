@@ -73,6 +73,22 @@ describe('student documents tab', () => {
     expect(screen.getByRole('button', { name: 'Build the checklist' })).toBeInTheDocument();
   });
 
+  it('asks for the destination before the facts when the student has none', async () => {
+    fakeApi(
+      routes({
+        [`GET ${STUDENT_PATH}`]: ok({ ...STUDENT, destinationCountry: null }),
+        [CHECKLIST]: ok(NO_CHECKLIST),
+      }),
+    );
+    renderApp(PATH);
+    await screen.findByRole('heading', { name: 'Record the destination first' });
+    expect(screen.queryByRole('button', { name: 'Build the checklist' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the profile' })).toHaveAttribute(
+      'href',
+      `${STUDENT_PATH}/profile`,
+    );
+  });
+
   it('builds the checklist from the facts chosen, leaving the rest not recorded', async () => {
     const api = fakeApi(
       routes({

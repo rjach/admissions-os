@@ -7,6 +7,7 @@ import {
   type StudentFees,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Dialog,
   DialogContent,
@@ -204,6 +205,7 @@ export function RequestRefundDialog({ fees, onClose }: { fees: StudentFees; onCl
         error={errors.amount}
       >
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"
@@ -212,7 +214,11 @@ export function RequestRefundDialog({ fees, onClose }: { fees: StudentFees; onCl
         />
       </Field>
       <Field label="Note" aside={reason === 'other' ? undefined : 'Optional'} error={errors.note}>
-        <Textarea value={note} onChange={(event) => setNote(event.target.value)} />
+        <Textarea
+          placeholder="Anything colleagues should know"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </Field>
     </RefundForm>
   );
@@ -270,7 +276,11 @@ export function DecideRefundDialog({
       onClose={onClose}
     >
       <Field label="Note" aside={approving ? 'Optional' : undefined} error={error}>
-        <Textarea value={note} onChange={(event) => setNote(event.target.value)} />
+        <Textarea
+          placeholder="Anything colleagues should know"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </Field>
     </RefundForm>
   );

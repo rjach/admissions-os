@@ -1,5 +1,6 @@
 import { EmailSchema, PersonNameSchema } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   CopyOnce,
   Dialog,
@@ -124,6 +125,7 @@ export function InviteMemberDialog({
             <div className="grid gap-4">
               <Field label="Full name" error={fieldErrors.name}>
                 <Input
+                  placeholder={FIELD_EXAMPLES.personName}
                   autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -131,6 +133,7 @@ export function InviteMemberDialog({
               </Field>
               <Field label="Email" error={fieldErrors.email}>
                 <Input
+                  placeholder={FIELD_EXAMPLES.email}
                   type="email"
                   autoComplete="off"
                   value={email}

@@ -84,7 +84,7 @@ export function PageError({
   const router = useRouter();
   return (
     <Page crumbs={crumbs} {...(width ? { width } : {})}>
-      <ErrorState error={error} onRetry={() => void router.invalidate()} />
+      <ErrorState error={error} onRetry={() => void router.invalidate()} headingLevel={1} />
     </Page>
   );
 }
@@ -93,7 +93,7 @@ export function PageError({
 export function PageNoAccess({ crumbs }: { crumbs: ReactNode }) {
   return (
     <Page crumbs={crumbs}>
-      <NoAccessState />
+      <NoAccessState headingLevel={1} />
     </Page>
   );
 }

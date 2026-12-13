@@ -130,6 +130,7 @@ export function NewTaskDialog({
           <div className="grid gap-4">
             <Field label="What needs doing" error={fieldErrors.title}>
               <Input
+                placeholder="For example: call about the bank statement"
                 autoComplete="off"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}

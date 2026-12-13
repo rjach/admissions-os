@@ -29,6 +29,7 @@ import { PACK_FIELD_LABELS } from '@/lib/application-labels';
 import { applicationPackQueryOptions } from '@/lib/applications-api';
 import { ITEM_STATUS_LABELS } from '@/lib/document-labels';
 import { formatIntake } from '@/lib/format';
+import { pageHead } from '@/lib/page-title';
 
 const applicationsCrumb = (
   <Crumb>
@@ -65,6 +66,7 @@ type PackDocument = ApplicationPack['documents'][number];
  * portal, fills it or submits it.
  */
 export const Route = createFileRoute('/_authed/applications/$applicationId_/pack')({
+  head: () => pageHead('Application pack'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

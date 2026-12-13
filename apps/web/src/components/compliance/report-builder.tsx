@@ -1,5 +1,6 @@
 import { daysFromTo, MAX_REPORT_PERIOD_DAYS, type ReportContent } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   addDays,
   Button,
   DatePicker,
@@ -328,6 +329,7 @@ function IncomeRow({
       </Field>
       <Field label={`Received, line ${String(number)}`}>
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"
@@ -337,6 +339,7 @@ function IncomeRow({
       </Field>
       <Field label={`Still owed, line ${String(number)}`}>
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"

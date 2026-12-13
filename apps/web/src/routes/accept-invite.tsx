@@ -3,13 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
-import { Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
 import { NotFoundIllustration } from '@/illustrations';
 import { ApiError } from '@/lib/api-client';
 import { acceptInviteAsCurrentUser, acceptInviteAsNewUser } from '@/lib/auth-actions';
 import { forgetHeldInviteToken, holdInviteToken, peekHeldInviteToken } from '@/lib/held-invite';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/accept-invite')({
+  head: () => pageHead('Accept invite'),
   component: AcceptInviteScreen,
 });
 
@@ -145,6 +147,7 @@ function AcceptAsNewUser({ token }: { token: string }) {
         ) : null}
         <Field label="Full name" error={fieldErrors.name}>
           <Input
+            placeholder={FIELD_EXAMPLES.personName}
             autoComplete="name"
             autoFocus
             value={name}
@@ -157,6 +160,7 @@ function AcceptAsNewUser({ token }: { token: string }) {
           error={passwordError}
         >
           <Input
+            placeholder="A short sentence works well"
             type="password"
             autoComplete="new-password"
             value={password}
@@ -165,6 +169,7 @@ function AcceptAsNewUser({ token }: { token: string }) {
         </Field>
         <Field label="Confirm password" error={fieldErrors.confirmation}>
           <Input
+            placeholder="Type the same password again"
             type="password"
             autoComplete="new-password"
             value={confirmation}

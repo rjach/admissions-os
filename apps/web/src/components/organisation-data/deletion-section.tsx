@@ -88,6 +88,7 @@ function DeletionDialog({
           error={nameError}
         >
           <Input
+            placeholder={organisationName}
             autoComplete="off"
             spellCheck={false}
             value={typed}

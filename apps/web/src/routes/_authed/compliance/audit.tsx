@@ -15,6 +15,7 @@ import { complianceFailureMessage } from '@/lib/compliance-errors';
 import { auditActionLabel, auditRecordTypeLabel, supportRouteOf } from '@/lib/compliance-labels';
 import { formatDateTime } from '@/lib/format';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -57,6 +58,7 @@ function filterOf(search: Record<string, unknown>): AuditFilter {
 
 /** `/compliance/audit`: the organisation's audit log, filtered and exported. Owner only. */
 export const Route = createFileRoute('/_authed/compliance/audit')({
+  head: () => pageHead('Audit log', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>): AuditFilter => pickValidSearch(AUDIT_SEARCH, raw),
   loaderDeps: ({ search }) => search,

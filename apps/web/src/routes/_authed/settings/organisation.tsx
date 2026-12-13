@@ -25,6 +25,7 @@ import { ApiError } from '@/lib/api-client';
 import { organisationKeys, organisationQueryOptions } from '@/lib/organisation-api';
 import { updateOrganisation } from '@/lib/organisation-actions';
 import { failureSentence } from '@/lib/restricted-errors';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -34,6 +35,7 @@ const crumbs = (
 );
 
 export const Route = createFileRoute('/_authed/settings/organisation')({
+  head: () => pageHead('Organisation', 'Settings'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -183,6 +185,7 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
       </Field>
       <Field label="Legal name" hint="Exactly as registered." error={fieldErrors.legalName}>
         <Input
+          placeholder="Name as registered"
           autoComplete="organization"
           value={legalName}
           onChange={(event) => setLegalName(event.target.value)}
@@ -194,6 +197,7 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
         error={fieldErrors.licenceNumber}
       >
         <Input
+          placeholder="Number on your licence"
           autoComplete="off"
           spellCheck={false}
           value={licenceNumber}
@@ -202,6 +206,7 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
       </Field>
       <Field label="VAT number (PAN)" hint={VAT_HINT} error={fieldErrors.vatNumber}>
         <Input
+          placeholder="Number on your PAN certificate"
           autoComplete="off"
           spellCheck={false}
           value={vatNumber}
@@ -214,6 +219,7 @@ function OrganisationForm({ organisation }: { organisation: OrganisationSettings
         error={fieldErrors.paymentInstructions}
       >
         <Textarea
+          placeholder="Bank, account name and number, and the reference to use"
           rows={5}
           value={paymentInstructions}
           onChange={(event) => setPaymentInstructions(event.target.value)}

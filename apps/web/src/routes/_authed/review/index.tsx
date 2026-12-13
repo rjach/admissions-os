@@ -14,6 +14,7 @@ import { directoryQueryOptions } from '@/lib/members-api';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Review</Crumb>;
 
@@ -44,6 +45,7 @@ const STATE_OPTIONS = Object.values(QUEUED_STATES).map((state) => ({
 
 /** `/review`: the files waiting for a reviewer or for file approval, longest wait first. */
 export const Route = createFileRoute('/_authed/review/')({
+  head: () => pageHead('Review'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

@@ -29,6 +29,7 @@ import {
   ITEM_STATUS_LABELS,
 } from '@/lib/document-labels';
 import { studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 const reviewCrumb = (
   <Crumb>
@@ -52,6 +53,7 @@ const FILE_SEARCH = z.object({ item: z.optional(ObjectIdSchema) });
  * file ID is the student ID.
  */
 export const Route = createFileRoute('/_authed/review/$fileId')({
+  head: () => pageHead('File review', 'Review'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

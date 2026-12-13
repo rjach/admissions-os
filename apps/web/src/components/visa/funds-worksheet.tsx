@@ -12,6 +12,7 @@ import {
   type VisaStage,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Badge,
   Button,
   Combobox,
@@ -367,6 +368,7 @@ function Required({
           control={
             <Field label="Children" error={errors.childCount} className="w-32">
               <Input
+                placeholder="0"
                 inputMode="numeric"
                 autoComplete="off"
                 disabled={readOnly}
@@ -472,6 +474,7 @@ function MoneyField({
   return (
     <Field label={label} error={error} className="max-w-56">
       <Input
+        placeholder={FIELD_EXAMPLES.amount}
         inputMode="decimal"
         autoComplete="off"
         className="tabular"
@@ -549,6 +552,7 @@ function EvidenceLines({
             </Field>
             <Field label={`Amount ${String(number)}`} error={lineErrors.amount}>
               <Input
+                placeholder={FIELD_EXAMPLES.amount}
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"
@@ -612,6 +616,7 @@ function RateFields({
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field label="NPR for 1 AUD" error={errors.rate}>
           <Input
+            placeholder="Rate from your bank"
             inputMode="decimal"
             autoComplete="off"
             className="tabular"

@@ -1,5 +1,5 @@
 import { EmailSchema } from '@aos/shared';
-import { Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, EmptyState, Field, FormMessage, Input } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -129,6 +129,7 @@ function SignInSteps({ organisationId, notice }: { organisationId: string; notic
           error={emailError ? t('signIn.email.invalid') : undefined}
         >
           <Input
+            placeholder={FIELD_EXAMPLES.email}
             type="email"
             autoComplete="email"
             inputMode="email"

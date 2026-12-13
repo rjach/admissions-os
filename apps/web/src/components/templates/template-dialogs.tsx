@@ -176,6 +176,7 @@ export function NewTemplateDialog({ onClose }: { onClose: () => void }) {
             </div>
             <Field label="Name" error={errors.name}>
               <Input
+                placeholder="For example: Welcome message"
                 autoComplete="off"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -274,6 +275,7 @@ export function RenameTemplateDialog({
           </DialogHeader>
           <Field label="Name" error={error}>
             <Input
+              placeholder="For example: Welcome message"
               autoComplete="off"
               value={name}
               onChange={(event) => setName(event.target.value)}

@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react';
 import { PageNoAccess } from '@/components/page-states';
 import { ConnectCallback, readConnectReturn } from '@/components/whatsapp/connect-callback';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -18,6 +19,7 @@ const crumbs = (
  * raw address, the address is replaced without it, and it is never logged.
  */
 export const Route = createFileRoute('/_authed/settings/whatsapp/callback')({
+  head: () => pageHead('WhatsApp', 'Settings'),
   component: ConnectCallbackScreen,
 });
 

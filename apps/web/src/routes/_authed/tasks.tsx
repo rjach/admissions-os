@@ -16,6 +16,7 @@ import { directoryQueryOptions } from '@/lib/members-api';
 import { pickValidSearch } from '@/lib/search-params';
 import { taskListQueryOptions, type TaskFilters } from '@/lib/tasks-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Tasks</Crumb>;
 
@@ -32,6 +33,7 @@ function filtersOf(search: {
 }
 
 export const Route = createFileRoute('/_authed/tasks')({
+  head: () => pageHead('Tasks'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

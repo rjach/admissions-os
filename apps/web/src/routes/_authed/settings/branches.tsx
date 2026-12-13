@@ -21,6 +21,7 @@ import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-sta
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
 import { branchListQueryOptions } from '@/lib/organisation-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -30,6 +31,7 @@ const crumbs = (
 );
 
 export const Route = createFileRoute('/_authed/settings/branches')({
+  head: () => pageHead('Branches', 'Settings'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

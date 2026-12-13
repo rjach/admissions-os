@@ -31,6 +31,7 @@ import { PLACEHOLDER_LABELS, TEMPLATE_KIND_LABELS } from '@/lib/document-labels'
 import { formatDateTime } from '@/lib/format';
 import { LANGUAGE_LABELS } from '@/lib/labels';
 import { templateQueryOptions, templateVersionsQueryOptions } from '@/lib/templates-api';
+import { pageHead } from '@/lib/page-title';
 
 const templatesCrumb = (
   <Crumb>
@@ -46,6 +47,7 @@ const loadingCrumbs = (
 
 /** `/templates/[id]`: one template's current text, its placeholders and its versions. */
 export const Route = createFileRoute('/_authed/templates/$templateId')({
+  head: () => pageHead('Template'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

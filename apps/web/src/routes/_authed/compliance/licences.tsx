@@ -10,6 +10,7 @@ import { ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
 import { depositRequirementQueryOptions, officesQueryOptions } from '@/lib/compliance-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -22,6 +23,7 @@ const crumbs = (
 
 /** `/compliance/licences`: each office's licence and security deposit, with history and files. */
 export const Route = createFileRoute('/_authed/compliance/licences')({
+  head: () => pageHead('Licences and deposits', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'compliance.read')) return;

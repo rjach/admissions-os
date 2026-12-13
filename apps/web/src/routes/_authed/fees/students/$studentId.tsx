@@ -12,6 +12,7 @@ import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-state
 import { RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
 import { studentFeesQueryOptions } from '@/lib/fees-api';
+import { pageHead } from '@/lib/page-title';
 
 const feesCrumb = (
   <Crumb>
@@ -30,6 +31,7 @@ const loadingCrumbs = (
  * reaches students only here: the name and fee records, never the student record.
  */
 export const Route = createFileRoute('/_authed/fees/students/$studentId')({
+  head: () => pageHead('Student fees', 'Fees'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],

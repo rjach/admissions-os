@@ -2,6 +2,7 @@ import {
   Avatar,
   Badge,
   Button,
+  cn,
   Combobox,
   Crumb,
   ListSkeleton,
@@ -25,6 +26,10 @@ const ACTION_OPTIONS: ComboboxOption[] = Object.entries(AUDIT_ACTION_LABELS).map
 );
 
 /** A code typed by hand: lower case, words joined by dots and underscores. */
+// An action code is one long word. It breaks anywhere rather than push the row past a 360 px screen.
+const ACTION_CODE_WRAP =
+  'h-auto min-h-5 max-w-full shrink rounded-md py-0.5 whitespace-normal wrap-anywhere';
+
 const normaliseActionCode = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '_');
 
 /** Events grouped under the day they happened, newest day first, as the API sends them. */
@@ -109,9 +114,9 @@ export function AuditScreen() {
           }
         />
       ) : (
-        <div className="grid gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {byDay(items).map(([day, events]) => (
-            <section key={day} aria-label={day} className="grid gap-2">
+            <section key={day} aria-label={day} className="grid grid-cols-1 gap-2">
               <h2 className="text-muted-foreground text-xs font-medium">{day}</h2>
               <ol className="bg-card shadow-raised divide-y rounded-lg">
                 {events.map((event) => {
@@ -128,9 +133,14 @@ export function AuditScreen() {
                             </span>
                           </p>
                           {WARNING_ACTIONS.has(event.action) ? (
-                            <Badge tone="warning">{event.action}</Badge>
+                            <Badge tone="warning" className={ACTION_CODE_WRAP}>
+                              {event.action}
+                            </Badge>
                           ) : (
-                            <Badge tone="outline" className="font-mono text-[11px]">
+                            <Badge
+                              tone="outline"
+                              className={cn('font-mono text-[11px]', ACTION_CODE_WRAP)}
+                            >
                               {event.action}
                             </Badge>
                           )}

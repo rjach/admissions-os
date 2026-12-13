@@ -289,6 +289,7 @@ function RecordFields({
         <>
           <Field label="CoE number" error={errors.coeNumber}>
             <Input
+              placeholder="Number on the CoE"
               autoComplete="off"
               value={draft.coeNumber}
               onChange={(event) => onChange({ coeNumber: event.target.value })}
@@ -311,6 +312,7 @@ function RecordFields({
         <>
           <Field label="Insurer" error={errors.oshcProvider}>
             <Input
+              placeholder="Name of the insurer"
               autoComplete="off"
               value={draft.oshcProvider}
               onChange={(event) => onChange({ oshcProvider: event.target.value })}
@@ -345,6 +347,7 @@ function RecordFields({
             error={errors.healthReference}
           >
             <Input
+              placeholder="Reference from the clinic"
               autoComplete="off"
               value={draft.healthReference}
               onChange={(event) => onChange({ healthReference: event.target.value })}

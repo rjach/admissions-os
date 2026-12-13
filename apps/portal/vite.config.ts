@@ -27,7 +27,10 @@ export default defineConfig(({ mode }) => ({
         defaultBehavior: [
           ['loader'],
           ['component'],
-          ['pendingComponent'],
+          // Not `pendingComponent`: it is what shows while a split chunk or a slow loader is on the way, so it
+          // must already be loaded. Split, it mounts through TanStack's `Lazy`, which calls React's use() only
+          // until its chunk arrives, and React logs that as an error (QA B-014). TanStack's own default does not
+          // split it either.
           ['errorComponent'],
           ['notFoundComponent'],
         ],

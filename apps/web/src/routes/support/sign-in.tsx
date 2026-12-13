@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api-client';
 import { signOut } from '@/lib/auth-api';
 import { parseSupportCode, startSupportSession } from '@/lib/auth-actions';
 import { sessionKeys, sessionQueryOptions } from '@/lib/session';
+import { pageHead } from '@/lib/page-title';
 
 interface SupportSignInSearch {
   /** Set when a support session ended and the app brought the person back here. */
@@ -19,6 +20,7 @@ interface SupportSignInSearch {
  * approval. Not linked from the ordinary sign-in screen.
  */
 export const Route = createFileRoute('/support/sign-in')({
+  head: () => pageHead('Support sign-in'),
   validateSearch: (raw: Record<string, unknown>): SupportSignInSearch =>
     raw.ended === true ? { ended: true } : {},
   component: SupportSignInScreen,

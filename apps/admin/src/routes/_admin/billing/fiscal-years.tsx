@@ -4,8 +4,10 @@ import { NoAccessState } from '@/components/states';
 import { fiscalYearsQuery } from '@/lib/billing-api';
 import { startLoading } from '@/lib/query-client';
 import { FiscalYearsScreen } from '@/screens/fiscal-years';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_admin/billing/fiscal-years')({
+  head: () => pageHead('Fiscal years'),
   loader: ({ context }) => {
     if (!canAdmin(context.session.staff.roles, 'billing.read')) return;
     startLoading(context.queryClient.query(fiscalYearsQuery));
