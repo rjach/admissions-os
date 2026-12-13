@@ -149,9 +149,11 @@ export function PortalAccess({
           <p className="text-muted-foreground text-[13px] leading-snug">
             {invite.data.inviteUrl
               ? `The link works once, until ${formatDateTime(invite.data.expiresAt)}. ${SEND_IT_YOURSELF}`
-              : invite.data.emailStatus === 'accepted'
-                ? 'The portal invitation email was accepted for delivery. If it does not arrive, send a new invitation.'
-                : 'Email delivery could not be confirmed. Send a new invitation to try again.'}
+              : invite.data.emailStatus === 'queued'
+                ? 'The portal invitation is queued for email delivery. If it does not arrive, send a new invitation.'
+                : invite.data.emailStatus === 'accepted'
+                  ? 'The portal invitation email was accepted for delivery. If it does not arrive, send a new invitation.'
+                  : 'Email delivery could not be confirmed. Send a new invitation to try again.'}
           </p>
         </div>
       ) : null}

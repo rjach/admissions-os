@@ -32,6 +32,7 @@ export function fakeDatabase() {
     // Support requests waiting for the owner, counted on the owner's session read.
     supportAccessRequest: fakeModel('count'),
     auditEvent: fakeModel('create'),
+    emailOutbox: fakeModel('create', 'findUnique', 'findMany', 'updateMany', 'deleteMany'),
     $transaction: vi.fn(),
   };
   tenant.$transaction.mockImplementation((work: (transaction: unknown) => Promise<unknown>) =>

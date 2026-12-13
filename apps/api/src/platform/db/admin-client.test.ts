@@ -56,6 +56,15 @@ describe('the admin client allow-list', () => {
     ).not.toThrow();
   });
 
+  it('keeps encrypted email contents out of the admin handlers client', () => {
+    expect(() =>
+      assertAdminCall('PlatformEmailOutbox', 'findFirst', {
+        where: { status: 'queued' },
+        select: { payloadSealed: true },
+      }),
+    ).toThrow('the select names payloadSealed');
+  });
+
   it('lists only models that exist in the schema', () => {
     for (const model of Object.keys(ADMIN_MODEL_OPERATIONS)) expect(allModels).toContain(model);
     for (const model of Object.keys(ADMIN_AUTH_MODEL_OPERATIONS)) {

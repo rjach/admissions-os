@@ -9,7 +9,7 @@ import {
   StaffParamsSchema,
 } from '@aos/shared';
 import { STAFF_AUDIT_ACTIONS, type AdminAccounts } from '../../platform/admin-auth/admin-accounts';
-import { staffInviteEmail, type EmailSender } from '../../platform/email/resend-email';
+import type { EmailSender } from '../../platform/email/resend-email';
 import { AppError } from '../../platform/errors';
 import { adminRoute } from '../../platform/http/admin-route';
 import type { RegisteredRoute } from '../../platform/http/route';
@@ -56,15 +56,14 @@ export function adminStaffRoutes({
     output: InviteStaffResultSchema,
     audit: { action: STAFF_AUDIT_ACTIONS.invite, target: staffTarget, recordedWithChange: true },
     onCommitted: emailSender
-      ? async ({ body, result }) => {
+      ? async ({ result }) => {
           const invite = result as {
             inviteUrl?: string;
-            emailStatus?: 'accepted' | 'rejected' | 'unknown';
+            emailStatus?: 'queued' | 'accepted' | 'rejected' | 'unknown';
           };
-          const url = invite.inviteUrl;
           invite.inviteUrl = undefined;
-          invite.emailStatus = 'unknown';
-          if (url) invite.emailStatus = await emailSender.send(staffInviteEmail(body.email, url));
+          invite.emailStatus = 'queued';
+          return Promise.resolve();
         }
       : undefined,
     handler: async ({ actor, body, requestId }) => {

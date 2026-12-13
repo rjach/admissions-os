@@ -104,7 +104,7 @@ export const InviteStaffBodySchema = z.strictObject({
 export const InviteStaffResultSchema = z.object({
   staffId: z.string(),
   inviteUrl: z.optional(z.string()),
-  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
+  emailStatus: z.optional(z.enum(['queued', 'accepted', 'rejected', 'unknown'])),
 });
 
 export const ChangeStaffRolesBodySchema = z.strictObject({
@@ -293,7 +293,7 @@ export const OrganisationStatusChangeResultSchema = z.object({
 export const CreateTenantResultSchema = z.object({
   organisationId: z.string(),
   inviteUrl: z.optional(z.string()),
-  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
+  emailStatus: z.optional(z.enum(['queued', 'accepted', 'rejected', 'unknown'])),
 });
 
 // ---------- Feature flags ----------

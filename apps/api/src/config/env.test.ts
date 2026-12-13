@@ -290,6 +290,7 @@ describe('loadEnv', () => {
         PORTAL_CODE_DELIVERY: 'resend',
         RESEND_API_KEY: 're_synthetic',
         RESEND_FROM: 'codes@synthetic.invalid',
+        RESEND_WEBHOOK_SECRET: 'whsec_synthetic',
       }).PORTAL_CODE_DELIVERY,
     ).toBe('resend');
     expect(() =>
@@ -300,6 +301,24 @@ describe('loadEnv', () => {
         RESEND_FROM: 'codes@synthetic.invalid',
       }),
     ).toThrow(/production only/);
+  });
+
+  it('requires signed delivery reconciliation when production email is configured', () => {
+    expect(() =>
+      loadEnv({
+        ...production,
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+      }),
+    ).toThrow(/RESEND_WEBHOOK_SECRET/);
+    expect(
+      loadEnv({
+        ...production,
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+        RESEND_WEBHOOK_SECRET: 'whsec_synthetic',
+      }).RESEND_WEBHOOK_SECRET,
+    ).toBe('whsec_synthetic');
   });
 
   it('refuses a portal origin that is not a URL', () => {

@@ -1,6 +1,8 @@
 import type { Role } from '@aos/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { EmailSender } from '../../platform/email/resend-email';
+import { randomBytes } from 'node:crypto';
+import { deriveFieldKey } from '../../platform/field-encryption';
 import { MAX_AUDITED_INVITE_FAILURES, parseInviteToken } from '../../platform/auth/invite-token';
 import { revokeSessionsInOrganisation } from '../../platform/auth/session';
 import { hashToken } from '../../platform/auth/tokens';
@@ -35,6 +37,7 @@ function setUp(email?: { sender?: EmailSender; required?: boolean }) {
     clock: () => NOW,
     webOrigin: TEST_WEB_ORIGIN,
     ...(email?.sender ? { emailSender: email.sender } : {}),
+    fieldKey: deriveFieldKey(randomBytes(32)),
     ...(email?.required ? { requireEmail: true } : {}),
     revokeMemberSessions: (userId, orgId) =>
       revokeSessionsInOrganisation(fake.db.global, userId, orgId, NOW),
@@ -125,8 +128,13 @@ describe('POST /members/invite', () => {
     newPerson(fake);
     const response = await invite(fake, actorWithRole('owner'));
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ memberId: MEMBER, emailStatus: 'accepted' });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: SYNTHETIC.email }));
+    expect(response.json()).toEqual({ memberId: MEMBER, emailStatus: 'queued' });
+    const createOutbox = fake.tenant.emailOutbox.create;
+    expect(createOutbox).toHaveBeenCalledOnce();
+    expect(createOutbox?.mock.calls[0]?.[0]).toMatchObject({
+      data: { orgId: ORG, status: 'queued' },
+    });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('refuses production-style invites before writing when email is unavailable', async () => {

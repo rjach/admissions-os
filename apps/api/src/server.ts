@@ -26,6 +26,9 @@ import {
   EmailNotAcceptedError,
 } from './platform/email/resend-email';
 import { createAdminSignInAlert } from './platform/email/admin-sign-in-alert';
+import { createEmailOutboxDispatcher } from './platform/email/email-outbox-dispatcher';
+import { enqueuePortalCodeEmail } from './platform/email/email-outbox';
+import { enqueueTenantEmail } from './platform/email/email-outbox';
 import { createScanner } from './platform/storage/clamav';
 import {
   createCloudinaryStorage,
@@ -91,6 +94,7 @@ async function main(): Promise<void> {
   );
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
+  const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
   const checkPasswordBreached = createBreachCheck({
     enabled: env.PASSWORD_BREACH_CHECK === 'on',
@@ -103,11 +107,12 @@ async function main(): Promise<void> {
         adminAuth: db.adminAuth,
         clock,
         encryptionKey: env.AUTH_ENCRYPTION_KEY,
+        ...(emailSender ? { emailOutboxKey: fieldKey } : {}),
         checkPasswordBreached,
         adminOrigin,
         ...(emailSender
           ? {
-              onSuccessfulSignIn: createAdminSignInAlert(db, emailSender),
+              onSuccessfulSignIn: createAdminSignInAlert(fieldKey),
               onSignInAlertFailure: (error: unknown) =>
                 void reportError(logger, error, { route: 'email:admin-sign-in' }),
             }
@@ -147,7 +152,6 @@ async function main(): Promise<void> {
   // Required in production (config/env.ts); synthetic values elsewhere.
   const invoicing = platformInvoicingFrom(env);
   logger.info({ platformInvoicingApproved: invoicing.approved }, 'our invoicing configured');
-  const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const jobRunner = createJobRunner(
     {
       db,
@@ -165,8 +169,11 @@ async function main(): Promise<void> {
           logger,
           ...(emailSender
             ? {
-                onReminder: async ({ assigneeMemberId, reminder }) => {
-                  const member = await db.tenant.membership.findUnique({
+                enqueueReminderInTransaction: async (
+                  transaction,
+                  { orgId, assigneeMemberId, reminder },
+                ) => {
+                  const member = await transaction.membership.findUnique({
                     where: { id: assigneeMemberId },
                     select: { userId: true },
                   });
@@ -176,12 +183,12 @@ async function main(): Promise<void> {
                     select: { email: true },
                   });
                   if (!user) return;
-                  const status = await emailSender.send(
+                  await enqueueTenantEmail(
+                    transaction,
+                    fieldKey,
+                    orgId,
                     complianceReminderEmail(user.email, reminder),
                   );
-                  if (status !== 'accepted') {
-                    logger.warn({ alert: 'compliance_reminder' }, 'compliance email not accepted');
-                  }
                 },
               }
             : {}),
@@ -205,6 +212,7 @@ async function main(): Promise<void> {
   const routes = createRoutes({
     db,
     ...(emailSender ? { emailSender } : {}),
+    ...(env.RESEND_WEBHOOK_SECRET ? { resendWebhookSecret: env.RESEND_WEBHOOK_SECRET } : {}),
     requireEmail: env.NODE_ENV === 'production',
     storage,
     scan,
@@ -232,6 +240,12 @@ async function main(): Promise<void> {
       deliverSignInCodeInBackground: env.PORTAL_CODE_DELIVERY === 'resend',
       onCodeDeliveryFailure: (error) =>
         void reportError(logger, error, { route: 'portal:code-delivery' }),
+      ...(env.PORTAL_CODE_DELIVERY === 'resend'
+        ? {
+            enqueueCodeInTransaction: (transaction, message) =>
+              enqueuePortalCodeEmail(transaction, fieldKey, message),
+          }
+        : {}),
     },
   });
   const app = await buildApp({
@@ -253,12 +267,16 @@ async function main(): Promise<void> {
     reportError,
   });
 
+  const emailOutbox = emailSender
+    ? createEmailOutboxDispatcher({ db, fieldKey, sender: emailSender, logger, clock })
+    : undefined;
+
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight and let running jobs finish (or give back their
     // leases) before exiting, so a deploy never cuts a write in half.
     process.once(signal, () => {
       logger.info({ signal }, 'shutting down');
-      void Promise.all([app.close(), jobRunner.stop()])
+      void Promise.all([app.close(), jobRunner.stop(), emailOutbox?.stop()])
         .then(() => db.disconnect())
         .then(() => process.exit(0));
     });
@@ -267,6 +285,7 @@ async function main(): Promise<void> {
   await app.listen({ port: env.PORT, host: env.HOST });
   if (env.JOB_WORKERS === 'on') jobRunner.start();
   else logger.warn({ jobWorkers: 'off' }, 'background jobs are not run by this process');
+  emailOutbox?.start();
 }
 
 main().catch((error: unknown) => {

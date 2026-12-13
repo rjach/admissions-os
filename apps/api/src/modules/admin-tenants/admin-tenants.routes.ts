@@ -11,6 +11,8 @@ import {
 } from '@aos/shared';
 import type { Clock } from '../../platform/auth/session';
 import { staffInviteEmail, type EmailSender } from '../../platform/email/resend-email';
+import { enqueuePlatformEmail } from '../../platform/email/email-outbox';
+import type { FieldKey } from '../../platform/field-encryption';
 import { AppError } from '../../platform/errors';
 import { adminRoute } from '../../platform/http/admin-route';
 import type { RegisteredRoute } from '../../platform/http/route';
@@ -32,6 +34,7 @@ export interface AdminTenantDependencies {
   provisionNewTenant: ProvisionNewTenant;
   reissueOwnerInvite: ReissueOwnerInvite;
   emailSender?: EmailSender;
+  fieldKey?: FieldKey;
   requireEmail?: boolean;
 }
 
@@ -58,7 +61,8 @@ const organisationCopy = (result: StatusChange) => ({
  * @returns The routes, for routes.ts
  */
 export function adminTenantRoutes(dependencies: AdminTenantDependencies): RegisteredRoute[] {
-  const { clock, provisionNewTenant, reissueOwnerInvite, emailSender, requireEmail } = dependencies;
+  const { clock, provisionNewTenant, reissueOwnerInvite, emailSender, requireEmail, fieldKey } =
+    dependencies;
 
   const listRoute = adminRoute({
     method: 'GET',
@@ -93,17 +97,19 @@ export function adminTenantRoutes(dependencies: AdminTenantDependencies): Regist
         resourceId: result.organisationId,
       }),
     },
-    onCommitted: emailSender
-      ? async ({ body, result }) => {
+    onInTransaction: emailSender
+      ? async ({ db, body, result }) => {
           const created = result as {
             inviteUrl?: string;
-            emailStatus?: 'accepted' | 'rejected' | 'unknown';
+            emailStatus?: 'queued' | 'accepted' | 'rejected' | 'unknown';
           };
           const url = created.inviteUrl;
-          created.inviteUrl = undefined;
-          created.emailStatus = 'unknown';
-          if (url)
-            created.emailStatus = await emailSender.send(staffInviteEmail(body.ownerEmail, url));
+          if (url) {
+            if (!fieldKey) throw new Error('Email outbox encryption is not configured.');
+            await enqueuePlatformEmail(db, fieldKey, staffInviteEmail(body.ownerEmail, url));
+            created.inviteUrl = undefined;
+            created.emailStatus = 'queued';
+          }
         }
       : undefined,
     handler: ({ db, body, actor, requestId }) => {
@@ -126,17 +132,12 @@ export function adminTenantRoutes(dependencies: AdminTenantDependencies): Regist
     input: { params: OrganisationParamsSchema, body: ReasonOnlyBodySchema },
     output: CreateTenantResultSchema,
     audit: { action: 'tenant.owner_invite_reissue', target: organisationTarget },
-    onCommitted: emailSender
+    onInTransaction: emailSender
       ? async ({ result }) => {
-          const invite = result as {
-            inviteUrl?: string;
-            email: string;
-            emailStatus?: 'accepted' | 'rejected' | 'unknown';
-          };
-          const url = invite.inviteUrl;
+          const invite = result as { inviteUrl?: string; emailStatus?: string };
           invite.inviteUrl = undefined;
-          invite.emailStatus = 'unknown';
-          if (url) invite.emailStatus = await emailSender.send(staffInviteEmail(invite.email, url));
+          invite.emailStatus = 'queued';
+          return Promise.resolve();
         }
       : undefined,
     handler: ({ params, requestId }) => {

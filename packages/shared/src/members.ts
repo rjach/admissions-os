@@ -41,7 +41,7 @@ export const InviteMemberBodySchema = z.strictObject({
 export const InviteMemberResultSchema = z.object({
   memberId: z.string(),
   inviteUrl: z.optional(z.string()),
-  emailStatus: z.optional(z.enum(['accepted', 'rejected', 'unknown'])),
+  emailStatus: z.optional(z.enum(['queued', 'accepted', 'rejected', 'unknown'])),
 });
 
 export const ChangeMemberRoleBodySchema = z.strictObject({ role: z.enum(ASSIGNABLE_ROLES) });

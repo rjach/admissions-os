@@ -24,6 +24,11 @@ export interface TransactionalEmail {
 
 export interface EmailSender {
   send(message: TransactionalEmail): Promise<EmailAcceptance>;
+  /** Provider message ID enables delivery-state reconciliation; fakes may omit it. */
+  sendWithReceipt?(message: TransactionalEmail): Promise<{
+    status: EmailAcceptance;
+    providerEmailId?: string;
+  }>;
 }
 
 export function createResendEmailSender(options: {
@@ -40,39 +45,51 @@ export function createResendEmailSender(options: {
     options.onNotAccepted?.(status);
     return status;
   };
-  return {
-    send: async (message) => {
-      const headers = {
-        authorization: `Bearer ${options.apiKey}`,
-        'content-type': 'application/json',
-        'Idempotency-Key': `aos/${createHmac('sha256', options.apiKey).update(message.deliveryKey).digest('hex')}`,
-      };
-      const body = JSON.stringify({
-        from: options.from,
-        to: [message.to],
-        subject: message.subject,
-        text: message.text,
-      });
-      let uncertain = false;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          const response = await options.fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers,
-            body,
-            signal: AbortSignal.timeout(5000),
-          });
-          if (response.ok) return 'accepted';
-          // 409: the same key is still in flight, so the first request may yet send.
-          if (response.status === 409 || response.status >= 500) uncertain = true;
-          else if (response.status !== 429) return notAccepted('rejected');
-          else if (attempt === 0) await wait(RATE_LIMIT_PAUSE_MS);
-        } catch {
-          uncertain = true;
+  const sendWithReceipt = async (message: TransactionalEmail) => {
+    const headers = {
+      authorization: `Bearer ${options.apiKey}`,
+      'content-type': 'application/json',
+      'Idempotency-Key': `aos/${createHmac('sha256', options.apiKey).update(message.deliveryKey).digest('hex')}`,
+    };
+    const body = JSON.stringify({
+      from: options.from,
+      to: [message.to],
+      subject: message.subject,
+      text: message.text,
+    });
+    let uncertain = false;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await options.fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers,
+          body,
+          signal: AbortSignal.timeout(5000),
+        });
+        if (response.ok) {
+          const result: unknown = await response.json().catch(() => null);
+          const providerEmailId =
+            typeof result === 'object' &&
+            result !== null &&
+            'id' in result &&
+            typeof result.id === 'string'
+              ? result.id
+              : undefined;
+          return { status: 'accepted' as const, ...(providerEmailId ? { providerEmailId } : {}) };
         }
+        // 409: the same key is still in flight, so the first request may yet send.
+        if (response.status === 409 || response.status >= 500) uncertain = true;
+        else if (response.status !== 429) return { status: notAccepted('rejected') };
+        else if (attempt === 0) await wait(RATE_LIMIT_PAUSE_MS);
+      } catch {
+        uncertain = true;
       }
-      return notAccepted(uncertain ? 'unknown' : 'rejected');
-    },
+    }
+    return { status: notAccepted(uncertain ? 'unknown' : 'rejected') };
+  };
+  return {
+    sendWithReceipt,
+    send: async (message) => (await sendWithReceipt(message)).status,
   };
 }
 
@@ -99,11 +116,12 @@ export function adminSignInAlertEmail(
   staffId: string,
   at: Date,
   requestId: string,
+  context: { clientAddress: string; userAgent: string },
 ): TransactionalEmail {
   return {
     to,
     subject: 'Admissions OS admin sign-in alert',
-    text: `An Admissions OS administrator completed two-factor sign-in at ${at.toISOString()}. Staff ID: ${staffId}. If this was unexpected, review platform audit events and revoke the account's sessions.`,
+    text: `An Admissions OS administrator completed two-factor sign-in at ${at.toISOString()}. Staff ID: ${staffId}. Client address: ${context.clientAddress}. Device: ${context.userAgent}. If this was unexpected, review platform audit events and revoke the account's sessions.`,
     deliveryKey: `admin-sign-in:${requestId}:${to}`,
   };
 }

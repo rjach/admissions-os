@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { parse, type $ZodType } from 'zod/v4/core';
 import { runWithContext, type Actor } from '../context';
 import type { TenantTransaction } from '../db/database';
+import type { AdminTransaction } from '../db/admin-client';
 import { AppError } from '../errors';
 import { systemActor } from '../jobs/system-actor';
 import { parseInput, type RegisteredRoute } from './route';
@@ -95,6 +96,20 @@ interface WebhookHandshakeDefinition<TQuery, TOutput> {
   handler: (context: { query: TQuery; requestId: string }) => Promise<TOutput>;
 }
 
+interface SignedPlatformWebhookDefinition<TOutput> {
+  url: string;
+  bodyLimitBytes: number;
+  rateLimit: RouteRateLimit;
+  verifySignature: (rawBody: Buffer, header: (name: string) => string | undefined) => boolean;
+  output: Schema<TOutput>;
+  handler: (context: {
+    rawBody: Buffer;
+    db: AdminTransaction;
+    requestId: string;
+    header: (name: string) => string | undefined;
+  }) => Promise<TOutput>;
+}
+
 function assertWebhookPath(method: string, url: string): void {
   if (!url.startsWith(`${WEBHOOK_PATH_PREFIX}/`)) {
     throw new Error(`Webhook route ${method} ${url} must live under ${WEBHOOK_PATH_PREFIX}/.`);
@@ -178,6 +193,49 @@ export function signedWebhookRoute<TOutput>(
                 db: transaction,
                 requestId: request.id,
                 log: request.log,
+              }),
+            ),
+          );
+          return parse(definition.output, output);
+        },
+      });
+      done();
+    });
+  };
+}
+
+/** A signature-verified platform webhook with narrowly allow-listed admin data access. */
+export function signedPlatformWebhookRoute<TOutput>(
+  definition: SignedPlatformWebhookDefinition<TOutput>,
+): RegisteredRoute {
+  assertWebhookPath('POST', definition.url);
+  return (app, { db }) => {
+    void app.register((scoped, _options, done) => {
+      scoped.removeAllContentTypeParsers();
+      scoped.addContentTypeParser(
+        '*',
+        { parseAs: 'buffer', bodyLimit: definition.bodyLimitBytes },
+        (_request, body, parsed) => parsed(null, body),
+      );
+      scoped.route({
+        method: 'POST',
+        url: definition.url,
+        bodyLimit: definition.bodyLimitBytes,
+        config: { aosWebhook: true, rateLimit: definition.rateLimit },
+        handler: async (request) => {
+          const rawBody = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+          if (!definition.verifySignature(rawBody, headerReader(request))) {
+            throw new AppError('unauthenticated', 'The request signature is not valid', {
+              logContext: { reason: 'webhook_signature_invalid' },
+            });
+          }
+          const output = await runWithContext({ requestId: request.id }, () =>
+            db.admin.$transaction((transaction) =>
+              definition.handler({
+                rawBody,
+                db: transaction,
+                requestId: request.id,
+                header: headerReader(request),
               }),
             ),
           );

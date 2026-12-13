@@ -100,9 +100,11 @@ export function InviteMemberDialog({
               <DialogDescription>
                 {invite.data.inviteUrl
                   ? 'Send the link yourself. Inviting them again replaces the old link.'
-                  : invite.data.emailStatus === 'accepted'
-                    ? 'The invitation email was accepted for delivery. If it does not arrive, invite them again.'
-                    : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
+                  : invite.data.emailStatus === 'queued'
+                    ? 'Their invitation is queued for email delivery. If it does not arrive, invite them again.'
+                    : invite.data.emailStatus === 'accepted'
+                      ? 'The invitation email was accepted for delivery. If it does not arrive, invite them again.'
+                      : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
               </DialogDescription>
             </DialogHeader>
             {invite.data.inviteUrl ? (

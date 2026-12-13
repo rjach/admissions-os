@@ -163,7 +163,7 @@ export async function startPendingAdminSession(
  * two-factor is worth nothing after it.
  */
 export async function completeAdminTwoFactor(
-  adminAuth: AdminAuthDb,
+  adminAuth: Pick<AdminAuthDb, 'platformSession'> | Pick<AdminAuthTransaction, 'platformSession'>,
   sessionId: string,
   now: Date,
 ): Promise<{ token: string; expiresAt: Date }> {

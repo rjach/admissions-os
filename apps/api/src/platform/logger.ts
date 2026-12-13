@@ -16,6 +16,11 @@ const SENSITIVE_FIELDS = [
   'passwordHash',
   'token',
   'tokenHash',
+  'payloadSealed',
+  'deliveryKey',
+  'claimId',
+  'clientAddress',
+  'userAgent',
   // Support sessions (Release 1, area 11).
   'handoffCodeHash',
   'inviteTokenHash',

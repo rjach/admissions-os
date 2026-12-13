@@ -75,14 +75,15 @@ describe('the daily compliance run', () => {
   const run = (context: JobContext<JobPayload<'organisationId'>>) =>
     asJob(context as JobContext<unknown>, () => runComplianceDaily(context));
 
-  it('notifies only after a committed reminder and does not send it on a failed transaction', async () => {
+  it('queues notification with the reminder transaction and rolls both back on failure', async () => {
     const success = setUp([{ id: LICENCE, expiresOn: '2027-01-06' }]);
     const notify = vi.fn(() => Promise.resolve());
     await asJob(success.context as JobContext<unknown>, () =>
-      runComplianceDaily(success.context, { onReminder: notify }),
+      runComplianceDaily(success.context, { enqueueReminderInTransaction: notify }),
     );
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({ orgId: ORG, assigneeMemberId: ME }),
     );
 
@@ -90,7 +91,7 @@ describe('the daily compliance run', () => {
     failure.fake.tenant.task?.create?.mockRejectedValueOnce(new Error('synthetic write failure'));
     await expect(
       asJob(failure.context as JobContext<unknown>, () =>
-        runComplianceDaily(failure.context, { onReminder: notify }),
+        runComplianceDaily(failure.context, { enqueueReminderInTransaction: notify }),
       ),
     ).rejects.toThrow('synthetic write failure');
     expect(notify).toHaveBeenCalledOnce();
