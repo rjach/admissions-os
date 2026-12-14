@@ -220,7 +220,10 @@ export function DescriptionList({
   return (
     <dl className="divide-y">
       {items.map((item) => (
-        <div key={item.label} className="grid grid-cols-[minmax(8rem,40%)_1fr] gap-4 px-4 py-2.5">
+        <div
+          key={item.label}
+          className="grid grid-cols-[minmax(8rem,40%)_minmax(0,1fr)] gap-4 px-4 py-2.5"
+        >
           <dt className="text-muted-foreground text-[13px]">{item.label}</dt>
           <dd className="min-w-0 text-[13px] font-medium wrap-anywhere">{item.value}</dd>
         </div>

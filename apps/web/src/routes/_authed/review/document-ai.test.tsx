@@ -222,6 +222,62 @@ describe('what AI read from a document', () => {
     expect(await screen.findByText(/Reading requested/)).toBeInTheDocument();
   });
 
+  function unreadPassport(reading: Record<string, unknown> | null) {
+    return fileAiViewOf({
+      aiReading: { available: true, reason: null },
+      documents: [
+        {
+          documentId: DOCUMENT_ID,
+          checklistItemId: 'x',
+          documentType: 'np.passport',
+          nameEn: 'Synthetic passport',
+          readable: true,
+          extraction: null,
+          reading,
+        },
+      ],
+    });
+  }
+
+  it('shows a reading that is waiting, then the fields as soon as it is saved, without a reload', async () => {
+    const api = fakeApi(
+      routes({ [AI_VIEW]: ok(unreadPassport({ status: 'queued', failure: null })) }),
+    );
+    renderApp(PATH);
+    const section = await readingSection();
+    expect(
+      await within(section).findByRole('status', { name: 'AI is reading this document' }),
+    ).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: /Read with AI/ })).not.toBeInTheDocument();
+
+    api.answer(AI_VIEW, ok(fileAiViewOf({ aiReading: { available: true, reason: null } })));
+    expect(
+      await within(section).findByRole('list', { name: 'Fields read by AI' }, { timeout: 10_000 }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['ai_did_not_answer', /did not answer in time/],
+    ['budget_used', /allowance for this month is used/],
+    ['answer_not_usable', /could not give a usable reading/],
+  ])(
+    'says why a reading did not finish (%s) and offers to read again',
+    async (failure, sentence) => {
+      fakeApi(routes({ [AI_VIEW]: ok(unreadPassport({ status: 'failed', failure })) }));
+      renderApp(PATH);
+      const section = await readingSection();
+      const heading = await within(section).findByRole('heading', {
+        name: 'AI could not read this document',
+      });
+      expect(illustrationIn(heading.closest('[role="status"]'))).not.toBeNull();
+      expect(within(section).getByText(sentence)).toBeInTheDocument();
+      expect(
+        within(section).getByRole('button', { name: 'Read again with AI' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Approve document' })).toBeInTheDocument();
+    },
+  );
+
   it('keeps the review working when what AI read cannot be loaded', async () => {
     fakeApi(routes({ [AI_VIEW]: apiError('internal') }));
     renderApp(PATH);

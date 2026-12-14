@@ -332,6 +332,13 @@ export default tseslint.config(
           message:
             'A scroll container must be positioned: add `relative`, or use DialogBody inside a dialog (ui-craft skill).',
         },
+        {
+          // Founder, 14 December 2026: a long document name printed over the review pane. A `1fr` track is
+          // minmax(auto, 1fr): text that does not wrap widens it past its share. minmax(0,1fr) lets it truncate.
+          selector: 'Literal[value=/grid-cols-\\[([^\\]]*_)?1fr/]',
+          message:
+            'Write a grid track as minmax(0,1fr), not 1fr, so a long name cannot widen its column (ui-craft skill).',
+        },
       ],
     },
   },

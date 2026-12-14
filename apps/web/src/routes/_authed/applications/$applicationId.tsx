@@ -201,7 +201,7 @@ function ApplicationBody({ role }: { role: Role }) {
           <ProviderGateList gates={application.providerGates} providerId={refs.providerId} />
         </div>
       ) : null}
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Section title="Details">
           <DescriptionList items={detailsOf(application)} />
         </Section>

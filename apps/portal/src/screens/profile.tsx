@@ -144,7 +144,10 @@ function ContactBlock({ contact }: { contact: PortalProfile['contact'] }) {
     <PortalSection title={t('profile.contact')} description={t('profile.contact.note')}>
       <dl className="divide-y">
         {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[minmax(7rem,40%)_1fr] gap-3 px-4 py-2.5">
+          <div
+            key={label}
+            className="grid grid-cols-[minmax(7rem,40%)_minmax(0,1fr)] gap-3 px-4 py-2.5"
+          >
             <dt className="text-muted-foreground text-[13px]">{label}</dt>
             <dd className="min-w-0 text-[13px] font-medium break-words">{value}</dd>
           </div>

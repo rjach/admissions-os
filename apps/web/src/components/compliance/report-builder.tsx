@@ -318,7 +318,7 @@ function IncomeRow({
   onRemove: () => void;
 }) {
   return (
-    <li className="grid gap-3 px-4 py-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+    <li className="grid gap-3 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
       <Field label={`Currency, line ${String(number)}`}>
         <Select<IncomeCurrency>
           value={line.currency}

@@ -14,7 +14,7 @@ const DEVELOPMENT_PROXY_HOPS = 1;
 // Model IDs from the claude-api skill's model table (cached 2026-11-03), read 6 December 2026.
 // The smallest model that passes a purpose's evaluation is chosen per purpose; these are the defaults.
 const DEFAULT_AI_MODEL_FAST = 'claude-haiku-5-5';
-const DEFAULT_AI_MODEL_STRONG = 'claude-opus-5-5';
+const DEFAULT_AI_MODEL_STRONG = 'claude-sonnet-5-5';
 
 /** A comma-separated list, as written in an env file, read as trimmed non-empty items. */
 const CommaListSchema = z

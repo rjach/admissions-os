@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { INBOX_REPLY_DECLINE_REASONS, PREFERRED_LANGUAGES } from '@aos/shared';
-import { INBOX_REPLY_SUGGESTION_PROMPT_V1 } from './prompts/inbox-reply-suggestion.v1';
-import { INBOX_SUMMARY_PROMPT_V1 } from './prompts/inbox-summary.v1';
+import { INBOX_REPLY_SUGGESTION_PROMPT_V2 } from './prompts/inbox-reply-suggestion.v2';
+import { INBOX_SUMMARY_PROMPT_V2 } from './prompts/inbox-summary.v2';
 import { definePurpose } from './purpose';
 
 /**
@@ -120,7 +120,7 @@ export const INBOX_REPLY_SUGGESTION = definePurpose({
   subject: 'student',
   tier: 'fast',
   effort: 'low',
-  prompt: INBOX_REPLY_SUGGESTION_PROMPT_V1,
+  prompt: INBOX_REPLY_SUGGESTION_PROMPT_V2,
   input: InboxReplyInputSchema,
   fields: {
     transcript: { kind: 'message', dataClass: 'personal' },
@@ -167,7 +167,7 @@ export const INBOX_SUMMARY = definePurpose({
   subject: 'student',
   tier: 'fast',
   effort: 'low',
-  prompt: INBOX_SUMMARY_PROMPT_V1,
+  prompt: INBOX_SUMMARY_PROMPT_V2,
   input: InboxSummaryInputSchema,
   fields: { transcript: { kind: 'message', dataClass: 'personal' } },
   output: InboxSummaryOutputSchema,

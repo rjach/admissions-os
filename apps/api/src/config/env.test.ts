@@ -388,7 +388,7 @@ describe('loadAiEnv', () => {
   it('reads the AI settings without the server settings', () => {
     expect(loadAiEnv({})).toEqual({
       AI_MODEL_FAST: 'claude-haiku-5-5',
-      AI_MODEL_STRONG: 'claude-opus-5-5',
+      AI_MODEL_STRONG: 'claude-sonnet-5-5',
       AI_DISABLED_PURPOSES: [],
     });
   });

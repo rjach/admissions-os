@@ -198,7 +198,7 @@ function FieldRow({ field, studentId, role }: { field: PackField; studentId: str
   const sensitive = sensitiveFieldOf(field.key);
   const value = copyableValue(field);
   return (
-    <RecordRow className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:items-center">
+    <RecordRow className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center">
       <span className="text-muted-foreground text-[13px]">{label}</span>
       {sensitive ? (
         <span className="text-[13px] font-medium">

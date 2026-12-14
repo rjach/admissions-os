@@ -9,7 +9,7 @@ import {
   READABLE_DOCUMENT_TYPES,
 } from '@aos/shared';
 import { z } from 'zod';
-import { DOCUMENT_CONSISTENCY_PROMPT_V1 } from './prompts/document-consistency.v1';
+import { DOCUMENT_CONSISTENCY_PROMPT_V2 } from './prompts/document-consistency.v2';
 import { DOCUMENT_EXTRACT_PROMPT_V1 } from './prompts/document-extract.v1';
 import { definePurpose } from './purpose';
 
@@ -222,7 +222,7 @@ export const DOCUMENT_CONSISTENCY = definePurpose({
   subject: 'student',
   tier: 'fast',
   effort: 'low',
-  prompt: DOCUMENT_CONSISTENCY_PROMPT_V1,
+  prompt: DOCUMENT_CONSISTENCY_PROMPT_V2,
   input: DocumentConsistencyInputSchema,
   fields: { namePairs: { kind: 'document_text', dataClass: 'personal' } },
   output: DocumentConsistencyOutputSchema,

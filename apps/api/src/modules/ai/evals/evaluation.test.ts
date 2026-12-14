@@ -137,7 +137,7 @@ describe('runEvaluation', () => {
     expect(report.results.filter((result) => !result.passed)).toEqual([]);
     expect(report).toMatchObject({
       purposeId: 'rules.refusal_probe',
-      promptVersion: '2',
+      promptVersion: String(RULES_REFUSAL_PROBE.prompt.version),
       model: 'claude-haiku-5-5',
       ranAt: '2026-12-06T10:00:00.000Z',
       total: 19,

@@ -121,7 +121,7 @@ function TemplateBody({ role }: { role: Role }) {
           lines, and have your lawyer approve agreement text before you use it.
         </p>
       ) : null}
-      <div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Section title="Text" description="As it reads before the placeholders are filled.">
           {/* Plain text, never markup: a template is shown exactly as written. */}
           <pre className="relative overflow-x-auto p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap">

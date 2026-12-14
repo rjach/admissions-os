@@ -450,7 +450,7 @@ function RequiredRow({
   control?: ReactNode;
 }) {
   return (
-    <li className="grid gap-2 px-3 py-2.5 sm:grid-cols-[1fr_auto] sm:items-start">
+    <li className="grid gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
       <div className="grid min-w-0 gap-1">
         <span className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-[13px] font-medium">{label}</span>
@@ -535,7 +535,7 @@ function EvidenceLines({
         return (
           <li
             key={line.key}
-            className="grid gap-3 px-3 py-3 sm:grid-cols-[1fr_10rem_auto_auto] sm:items-start"
+            className="grid gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto_auto] sm:items-start"
           >
             <Field label={`Document ${String(number)}`} error={lineErrors.document}>
               <Combobox

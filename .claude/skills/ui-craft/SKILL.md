@@ -50,6 +50,7 @@ The same comment twice means step 2 was skipped.
 - Responsive from 360px: dialogs become bottom sheets, row details wrap below the name, touch targets reach 44px.
 - Every scroll container is `relative`, so `sr-only` text and other absolute children are clipped by it instead of widening the page or leaving blank space to scroll into. A scroll area inside a dialog is `DialogBody`. ESLint fails a scrolling `className` without `relative`. Check 360px with records on screen, not only the empty state.
 - An email, URL or message in a narrow column has a width it cannot pass and breaks anywhere (`[overflow-wrap:anywhere]`). Check with the longest real value, not the sample one.
+- A grid track that holds text is `minmax(0,1fr)`, never a bare `1fr`, and a list of truncated names sits in `grid-cols-1` grids: otherwise a long name widens its column and prints over the next one (founder, 14 December 2026). ESLint fails a bare `1fr` track. Check with the longest name the list can hold.
 
 **Preferences**
 - Mode (system, light, dark), accent, font, text size, density, corners, sidebar and motion live in the appearance dialog and the command menu. A new visual option goes there, not in a page.

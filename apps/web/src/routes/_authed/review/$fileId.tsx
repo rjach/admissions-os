@@ -160,7 +160,7 @@ function ReviewFileBody({ role }: { role: Role }) {
           }
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <ItemNavigator items={items} chosenId={chosen?.id} />
           {chosen ? (
             <ItemReview
@@ -197,11 +197,11 @@ function ItemNavigator({
   }, [chosenId]);
 
   return (
-    <nav aria-label="Documents in this file" data-review-nav className="grid content-start gap-5">
+    <nav aria-label="Documents in this file" data-review-nav className="grid min-w-0 grid-cols-1 content-start gap-5">
       {groupChecklist(items).map((group) => (
-        <div key={group.id} className="grid gap-1.5">
+        <div key={group.id} className="grid grid-cols-1 gap-1.5">
           <h2 className="text-muted-foreground px-2 text-xs font-medium">{group.title}</h2>
-          <ul className="grid gap-0.5">
+          <ul className="grid grid-cols-1 gap-0.5">
             {group.items.map((item) => (
               <li key={item.id}>
                 <Link

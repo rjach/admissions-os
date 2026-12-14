@@ -172,7 +172,7 @@ function GrievanceBody({ role }: { role: Role }) {
           ) : null
         }
       />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid content-start gap-8">
           <Section title="What the complaint is about">
             <p className="px-4 py-3 text-[13px] leading-relaxed break-words whitespace-pre-wrap">
