@@ -1,4 +1,4 @@
-# The free test setup only (render.test.yaml). Never for real student data.
+# The free test setup only (render.yaml). Never for real student data.
 # Render's free plan has no private services, so each test service runs one
 # app's nginx and its own copy of the API in the same container. The API
 # listens on 127.0.0.1 and has no public address, as in production.
