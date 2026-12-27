@@ -1,0 +1,168 @@
+# A free test copy on Render, apart from production (render.yaml).
+#
+# TEST ONLY. Made-up data only: never a real student, passport or bank record.
+#   - Free services sleep after 15 minutes and take about a minute to wake.
+#   - There is no virus scanner, so every upload stays in quarantine and cannot
+#     be opened. That is deliberate: an unscanned file is never released.
+#   - Use a database and keys of its own, never the production ones.
+#
+# In Render: New > Blueprint, and set Blueprint Path to render.test.yaml.
+# Secrets are typed once, for aos-test-web. The other two copy them from it.
+# If Render gives a service a different address from the ones below, correct
+# the three *_ORIGIN values here and sync the Blueprint again.
+
+services:
+  - type: web
+    name: aos-test-web
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./config/render-test/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: APP_NAME
+        value: web
+      - key: PORT
+        value: '8080'
+      - key: WEB_ORIGIN
+        value: https://aos-test-web.onrender.com
+      - key: ADMIN_ORIGIN
+        value: https://aos-test-admin.onrender.com
+      - key: PORTAL_ORIGIN
+        value: https://aos-test-portal.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_ENCRYPTION_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: COOKIE_SECRET
+        generateValue: true
+      # Background jobs run in one copy of the API only.
+      - key: JOB_WORKERS
+        value: 'on'
+      - key: TRUST_PROXY_HOPS
+        value: '2'
+      # Required to start, but nothing listens there: scans fail and uploads stay in quarantine.
+      - key: CLAMAV_HOST
+        value: 127.0.0.1
+      - key: CLAMAV_PORT
+        value: '3310'
+
+  - type: web
+    name: aos-test-admin
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./config/render-test/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: APP_NAME
+        value: admin
+      - key: PORT
+        value: '8081'
+      - key: WEB_ORIGIN
+        value: https://aos-test-web.onrender.com
+      - key: ADMIN_ORIGIN
+        value: https://aos-test-admin.onrender.com
+      - key: PORTAL_ORIGIN
+        value: https://aos-test-portal.onrender.com
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: DATABASE_URL
+      - key: AUTH_ENCRYPTION_KEY
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: AUTH_ENCRYPTION_KEY
+      - key: CLOUDINARY_CLOUD_NAME
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: CLOUDINARY_CLOUD_NAME
+      - key: CLOUDINARY_API_KEY
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: CLOUDINARY_API_KEY
+      - key: CLOUDINARY_API_SECRET
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: CLOUDINARY_API_SECRET
+      - key: COOKIE_SECRET
+        generateValue: true
+      - key: JOB_WORKERS
+        value: 'off'
+      - key: TRUST_PROXY_HOPS
+        value: '2'
+      - key: CLAMAV_HOST
+        value: 127.0.0.1
+      - key: CLAMAV_PORT
+        value: '3310'
+
+  - type: web
+    name: aos-test-portal
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./config/render-test/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: APP_NAME
+        value: portal
+      - key: PORT
+        value: '8080'
+      - key: WEB_ORIGIN
+        value: https://aos-test-web.onrender.com
+      - key: ADMIN_ORIGIN
+        value: https://aos-test-admin.onrender.com
+      - key: PORTAL_ORIGIN
+        value: https://aos-test-portal.onrender.com
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: DATABASE_URL
+      - key: AUTH_ENCRYPTION_KEY
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: AUTH_ENCRYPTION_KEY
+      - key: CLOUDINARY_CLOUD_NAME
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: CLOUDINARY_CLOUD_NAME
+      - key: CLOUDINARY_API_KEY
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: CLOUDINARY_API_KEY
+      - key: CLOUDINARY_API_SECRET
+        fromService:
+          type: web
+          name: aos-test-web
+          envVarKey: CLOUDINARY_API_SECRET
+      - key: COOKIE_SECRET
+        generateValue: true
+      - key: JOB_WORKERS
+        value: 'off'
+      - key: TRUST_PROXY_HOPS
+        value: '2'
+      - key: CLAMAV_HOST
+        value: 127.0.0.1
+      - key: CLAMAV_PORT
+        value: '3310'
