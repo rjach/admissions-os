@@ -303,6 +303,43 @@ export default tseslint.config(
           message:
             'No native date, checkbox or radio input. Use DatePicker, Checkbox, CheckboxGroup, Switch or SegmentedControl from @aos/ui.',
         },
+        {
+          // Founder, 13 December 2026: every text field shows a placeholder (ui-craft, Controls).
+          selector:
+            'JSXOpeningElement[name.name=/^(Input|Textarea)$/]:not(:has(JSXAttribute[name.name="placeholder"])):not(:has(JSXSpreadAttribute)):not(:has(JSXAttribute[name.name="type"][value.value=/^(hidden|file)$/])):not(:has(JSXAttribute[name.name="readOnly"]))',
+          message:
+            'A text field needs a placeholder: an example in the expected form, or a short prompt of what to write. Never the label again (ui-craft skill).',
+        },
+        {
+          // Founder, 13 December 2026: a field's message goes away the moment the field is fixed,
+          // not on the next submit. Errors kept in state go stale; useLiveErrors works them out again.
+          selector:
+            'VariableDeclarator[id.type="ArrayPattern"][id.elements.0.name=/^(?!show)(error|errors|\\w+Error|\\w+Errors)$/][init.callee.name="useState"]',
+          message:
+            'Keep field errors with useLiveErrors from @aos/ui, not useState, so a message clears as soon as its field is fixed (ui-craft skill).',
+        },
+        {
+          // A raw field skips the placeholder rule above and the shared look (QA B-013, 13 December 2026).
+          // File pickers stay native; the design system's own Input and Textarea pass their props by spread.
+          selector:
+            'JSXOpeningElement[name.name=/^(input|textarea)$/]:not(:has(JSXAttribute[name.name="type"][value.value="file"])):not(:has(JSXSpreadAttribute))',
+          message: 'Use Input or Textarea from @aos/ui, not a raw <input> or <textarea>.',
+        },
+        {
+          // An unpositioned scroll area lets absolute children (sr-only text, the hidden control behind a
+          // choice) escape it, widening the page or leaving blank space to scroll into (learning log, 13 December 2026).
+          selector:
+            ':matches(JSXAttribute[name.name="className"] > Literal, CallExpression[callee.name="cn"] > Literal)[value=/overflow(-[xy])?-(auto|scroll)/]:not([value=/(^|\\s)(relative|absolute|fixed|sticky)(\\s|$)/])',
+          message:
+            'A scroll container must be positioned: add `relative`, or use DialogBody inside a dialog (ui-craft skill).',
+        },
+        {
+          // Founder, 14 December 2026: a long document name printed over the review pane. A `1fr` track is
+          // minmax(auto, 1fr): text that does not wrap widens it past its share. minmax(0,1fr) lets it truncate.
+          selector: 'Literal[value=/grid-cols-\\[([^\\]]*_)?1fr/]',
+          message:
+            'Write a grid track as minmax(0,1fr), not 1fr, so a long name cannot widen its column (ui-craft skill).',
+        },
       ],
     },
   },
@@ -373,5 +410,10 @@ export default tseslint.config(
     // Runs in the page before first paint, served by the Vite plugin beside it.
     files: ['packages/ui/vite/appearance-boot.js'],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // Runs as the apps' service worker, served by installableApp beside it.
+    files: ['packages/ui/vite/service-worker.js'],
+    languageOptions: { globals: globals.serviceworker },
   },
 );

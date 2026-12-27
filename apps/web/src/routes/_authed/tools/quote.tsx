@@ -1,5 +1,6 @@
 import { can, FEE_CURRENCY, type ToolReference } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   CheckboxGroup,
   Field,
   formatIsoDate,
@@ -15,7 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PrintButton } from '@/components/fees/printable';
-import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { NoRecordsState } from '@/components/states';
 import { QuoteDocument } from '@/components/tools/quote-document';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
@@ -24,8 +25,10 @@ import { formatMoney } from '@/lib/money';
 import { NOC_PORTAL, VISA_FEES_PAGE } from '@/lib/official-links';
 import { quoteFeeLines, readCost, type QuoteCost } from '@/lib/quote';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/quote')({
+  head: () => pageHead('Quote builder', 'Tools'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'fee.read')) return;
@@ -36,7 +39,11 @@ export const Route = createFileRoute('/_authed/tools/quote')({
     ]);
   },
   pendingComponent: () => (
-    <FormPageSkeleton crumbs={toolCrumbs('Quote builder')} label="Loading the quote builder" />
+    <PageLoading
+      crumbs={toolCrumbs('Quote builder')}
+      label="Loading the quote builder"
+      width="narrow"
+    />
   ),
   errorComponent: ({ error }) => (
     <PageError crumbs={toolCrumbs('Quote builder')} error={error} width="narrow" />
@@ -120,7 +127,7 @@ function QuoteScreen() {
 
   if (!allowed) return <PageNoAccess crumbs={crumbs} />;
   if (!schedule.data || !vatTerms.data || !reference.data) {
-    return <FormPageSkeleton crumbs={crumbs} label="Loading the quote builder" />;
+    return <PageLoading crumbs={crumbs} label="Loading the quote builder" width="narrow" />;
   }
 
   const items = schedule.data.items;
@@ -169,6 +176,7 @@ function QuoteScreen() {
         <div className="grid gap-8 print:hidden">
           <Field label="Name on the quote" aside="Optional" hint="Printed on the quote only.">
             <Input
+              placeholder={FIELD_EXAMPLES.personName}
               autoComplete="off"
               maxLength={120}
               value={forName}
@@ -218,12 +226,16 @@ function QuoteScreen() {
           >
             <div className="grid gap-5 p-4">
               {typedReadings.map((cost) => (
-                <div key={cost.id} className="grid items-start gap-3 sm:grid-cols-[1fr_9rem]">
+                <div
+                  key={cost.id}
+                  className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]"
+                >
                   <Field
                     label={cost.label}
                     error={'error' in cost.reading ? cost.reading.error : undefined}
                   >
                     <Input
+                      placeholder={FIELD_EXAMPLES.amount}
                       inputMode="decimal"
                       autoComplete="off"
                       className="tabular"

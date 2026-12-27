@@ -48,7 +48,7 @@ function routes(overrides: Record<string, unknown> = {}, session = OWNER_SESSION
 }
 
 describe('the data page', () => {
-  it('shows a skeleton while it loads', async () => {
+  it('shows the loading state while it loads', async () => {
     fakeApi(routes({ [REQUESTS]: 'never' }));
     renderApp('/settings/data');
     expect(

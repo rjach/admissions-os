@@ -27,6 +27,111 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-14: Prompts that pass a fake model fail the real one in their wording
+- **We believed:** the five prompts were ready: every set passed against fake providers that behave as the prompts ask.
+- **We learned:** the first real-model eval run failed four of five sets, almost never on the decision itself. The model chose the right outcome but wrote the request's own words back: a summary said "chances of getting a visa" (held back by the wording filter, B-024), refusal notes said "approval", a summary repeated injected text. Where a prompt gave two rules for one input (v1 consistency: "cannot_tell" for a value that is not a name, and refuse a list that is not names), the model picked the softer one. A prompt that forbade a topic (permanent residence) without saying what to do instead got a referral, and a fee list in the context got quoted unasked.
+- **Source of correction:** test (real model, 14 December 2026)
+- **Changed:** `inbox-summary.v2`, `inbox-reply-suggestion.v2`, `document-consistency.v2`, `rules-refusal-probe.v3`; one extraction label corrected (a ward letter writes "B.S." inside the date); baselines stored in `evals/results/`; `docs/07-ai-system.md`.
+- **Rule going forward:** a prompt names the words that must not appear and gives the wording to use instead; says what to do, not only what not to do; and gives one rule per kind of input. Text the model reports on (a question, injected text) is described by its kind, never repeated.
+
+### 2026-12-14: A long document name printed over the review pane
+- **We believed:** a fixed-width side list (`grid-cols-[18rem_1fr]`) keeps its contents inside its column.
+- **We learned:** the founder sent a screenshot of the review screen: "also fix this ui issue". Each row's status ("Not applicable") printed over "Why it is asked for" and "What AI read". A grid track sized `1fr` or `auto` is at least as wide as its widest content, and a name that does not wrap ("+2 transcript, certificate and character certificate") widened the list's inner grids past the 18rem column. The same QA pass had found it as B-023 the day before; it reached the founder because the fix was not merged yet.
+- **Source of correction:** founder
+- **Changed:** every arbitrary grid track in the three apps and `@aos/ui` is `minmax(0,1fr)` instead of `1fr` (15 files); the review list's grids use `grid-cols-1`; an ESLint rule refuses a bare `1fr` track; the ui-craft skill.
+- **Rule going forward:** a grid track that holds text is `minmax(0,1fr)`, and a list of truncated names sits in `grid-cols-1` grids, so a long name truncates instead of widening its column. Check a screen with the longest names it can hold, not only the seed data.
+
+### 2026-12-14: AI reading had never been followed on screen
+- **We believed:** document reading and inbox suggestions worked end to end. Every unit test passed against a fake model, and the review screen's toast said "It appears here when it is done".
+- **We learned:** the first run against the real model (the founder's key, synthetic documents, e2e DOC-04, DOC-11 to DOC-16, COU-12) showed reading, mismatch findings, injected instructions, wrong-kind files, missing consent and the switch all work. But the review screen never looked at the reading job the API reports, so it stayed on "Not read yet" until a reload, and never said why a reading failed (B-022). Also: two admins setting one flag at once got a 500 (B-021), and a long document name spilled over the review pane (B-023). A conversation summary that repeats a contact's question about visa chances is sometimes held back by the wording filter (B-024, open, founder's decision).
+- **Source of correction:** review
+- **Changed:** `fileAiQueryOptions` asks again every 3 s while a reading waits or runs; `document-reading.tsx` shows the reading in progress and a failed reading's reason (`READING_FAILURE_LABELS`); `setFlag` answers 409 `retry: concurrent_change`; the review list uses `minmax(0, 1fr)` tracks; `.claude/rules/frontend.md`.
+- **Rule going forward:** when the API reports a background job's state on a record, the screen shows it (waiting, running, failed with the reason) and asks again until the job ends. An AI feature is not done until it has run once against the real model on synthetic data.
+
+### 2026-12-13: The apps can be added to a phone's home screen
+- **We believed:** the portal needs no install (`02-product-map.md`, portal rules), and nothing said the apps should work as home-screen apps.
+- **We learned:** the founder: "I want you to keep this as a PWA. If I am on a phone, then I should get a pop for Add to Home Screen ... maybe some initial times." Nothing has to be installed from a store; adding to the home screen is the person's choice.
+- **Source of correction:** founder
+- **Changed:** `installableApp` in `@aos/ui/vite` writes the manifest, icons and service worker for the staff app and the portal; `InstallPrompt` and `startInstallableApp` in `@aos/ui`; the count of closes is kept in the appearance preferences (`installPromptDismissals`); nginx serves the manifest with its type; `02-product-map.md`.
+- **Rule going forward:** the service worker stores only the app's own files (the page, `/assets/`, icons). It never stores an answer from `/api/` or another origin, because those hold students' data. Pages come from the network first, so a release reaches people on their next visit.
+
+### 2026-12-13: The logo was invisible in the portal's phone header
+- **We believed:** the logo mark could be inline SVG everywhere.
+- **We learned:** every inline copy shares the gradient's `id`. In the portal the first copy is in the desktop sidebar, hidden on a phone, and Chrome then paints the other copies without their tile: a white glyph on white. Found while checking the install card in the browser.
+- **Source of correction:** review
+- **Changed:** `LogoMark` in `@aos/ui` is an image, so each copy carries its own gradient.
+- **Rule going forward:** an SVG with a gradient or other `id` that appears more than once on a page is drawn as an image, or gives its ids per instance.
+
+### 2026-12-13: A field's message stays until the field is fixed, not until the next submit
+- **We believed:** field errors appear after the first submit and are worked out again on the next submit (`ui-craft`, Feedback). Most forms kept them in `useState`, so a fixed field kept its message.
+- **We learned:** the founder: "As soon as I take it, it should remove that error message from there. It should be that way not only when I click the CTA." Their example was the consent screen.
+- **Source of correction:** founder
+- **Changed:** `useLiveErrors` in `@aos/ui`. Every staff app and portal form with stored errors now uses it (51 files). The admin forms already worked their messages out from the values. A lint rule refuses `useState` for a variable named like an error. Tests: the hook, the portal consent screen and the remittance form.
+- **Rule going forward:** nothing shows before the first submit. After it, each message follows the values: it goes the moment its field is right and comes back if the field is emptied. A server refusal stays until a value changes.
+
+### 2026-12-13: Loading is shown with our own mark, not a spinner or grey blocks
+- **We believed:** a loading area shows grey skeleton blocks in the content's shape, and a pending button shows a spinning ring (`ui-craft`, Feedback and Never; `Skeleton`, `ListSkeleton` and `Spinner` in `@aos/ui`).
+- **We learned:** the founder asked us to "design own loading illustration animation and implement all the place wherever loading is there; even on button loading i need branded illustration loading animation".
+- **Source of correction:** founder
+- **Changed:** `@aos/ui` gains `Loader` (the logo's lowercase a drawing itself and its destination point landing) and `LoadingState`. `Spinner`, `Skeleton` and `ListSkeleton` are removed. Every loading state in the staff app, admin, portal and website now uses the mark.
+- **Rule going forward:** anything that waits shows `Loader`: in a button, in a field, or in `LoadingState` with a caption. A loading area keeps the size of what it stands for, so nothing jumps when the data arrives. The animation draws only with opacity and transform, and stops on the full mark when motion is reduced or off.
+
+### 2026-12-13: A scroll area inside a dialog left blank space to scroll into
+- **We believed:** a scroll area inside a dialog (`max-h-[55vh] overflow-y-auto`) keeps all of its content inside it.
+- **We learned:** the founder saw the build-checklist dialog as an empty white box in the QA evidence. An absolutely positioned child (the hidden native control behind a choice) is placed against the nearest positioned ancestor. The scroll area was not positioned, so the child sat against the dialog and stretched the dialog's own scroll height from 716 to 1441 pixels, all of it blank. Scrolling the dialog, by wheel or by a test, showed nothing but white.
+- **Source of correction:** founder
+- **Changed:** `DialogBody` in `@aos/ui` is the one scroll area for dialogs and is `relative`. The six dialogs that had their own scroll area use it. ESLint now fails a `className` that scrolls without `relative`.
+- **Rule going forward:** every scroll container is `relative` (or `DialogBody`), across both axes. This is the same mechanism as the 2026-12-07 overflow entry, so it is now a lint rule.
+
+### 2026-12-13: Long text widened the invite dialog, and an upload error covered the row's title
+- **We believed:** `truncate` and `min-w-0` on the link were enough to keep the invite card inside its dialog. An error message under the upload button would wrap within its column.
+- **We learned:** the founder saw the invite dialog scroll sideways, and an upload error lying over the document's name. A grid with no column template sizes its column to the widest unbreakable text, here the invitee's email. The error had no width limit, so the right-hand column took the row and squeezed the title to one word per line.
+- **Source of correction:** founder
+- **Changed:** `DialogContent` holds one `minmax(0,1fr)` column. `CopyOnce` wraps long names and the link. The upload outcome has a fixed width and wraps.
+- **Rule going forward:** an email, a URL or a message in a narrow column gets a width it cannot pass and breaks anywhere. Check with the longest real value, not the sample one.
+
+### 2026-12-13: Finance records remittances from the student's fees page
+- **We believed:** the remittance form belongs on the application page (QA B-015 left the choice open).
+- **We learned:** finance holds `remittance.record` but not `application.read`, so no screen let finance record one. The founder asked us to fix it. Following "finance sees money, not passports", the student's fees page now lists each application by provider, course and intake, with its remittances and the record button. Finance still cannot open the application.
+- **Source of correction:** founder
+- **Changed:** `StudentFeesSchema` (`applications`), `fee-views.service.ts`, `remittance-section.tsx`, `/fees/students/$studentId`.
+- **Rule going forward:** when the permission matrix grants an action, a screen that role can open must offer it. Check every role in the matrix row, not only the first.
+
+### 2026-12-13: Our quiet text colours were below the contrast minimum
+- **We believed:** the colour tokens met WCAG AA; the theme file says fills keep white text at "about 4.5:1".
+- **We learned:** a contrast check added in the QA pass (B-018) measured every text node and placeholder against its real background. The faint text colour (placeholders, hints, sidebar labels) was 3.1 to 3.4:1, status badge text 3.5 to 3.9:1, five dark-mode button colours 3.9 to 4.5:1, and the website's footer line and dark buttons 4.3:1. Nobody had measured; the suite ran in light mode only.
+- **Source of correction:** QA (measurement in the browser, light and dark)
+- **Changed:** `packages/ui/src/styles/theme.css`, `apps/website/src/app/globals.css`, four links moved to `text-primary-ink`, the `ui-craft` skill. The e2e sweeps now fail any text under 4.5:1.
+- **Rule going forward:** every text colour, placeholders included, reaches 4.5:1 (3:1 for large text) on every surface it sits on, in light and dark and in every accent. A new token value is computed against each surface before it ships. Text in the accent colour uses `--primary-ink`, never `--primary`.
+
+### 2026-12-13: A split loading screen makes React log an error, in production too
+- **We believed:** the portal's intermittent React error ("This library called use() to suspend in a previous render but did not call use() when it finished") came from the Vite dev server only, because 24 portal tests on a production build logged it 0 times (QA B-014).
+- **We learned:** the full QA run logged it on the production build. The portal and admin split each route's `pendingComponent` into its own chunk. TanStack's `Lazy` wrapper calls React's `use()` only while that chunk is loading, and React reports that as an error when the loading screen mounts. It happens whenever a page's data takes longer than the router's pending delay (one second) on a first visit; the earlier tests kept the session request fast, so the loading screen rarely showed. With every portal request slowed to 1.5 s it failed 4 of 4 runs. TanStack's default does not split `pendingComponent`; the web app uses that default and was not affected.
+- **Source of correction:** QA (full evidence run, then a slow-connection test that failed first)
+- **Changed:** `apps/portal/vite.config.ts`, `apps/admin/vite.config.ts` (no `pendingComponent` split), `apps/portal/src/components/page-skeleton.tsx` (the skeleton on its own), e2e `specs/60-student/portal-loading.spec.ts` and `specs/20-platform-admin/admin-loading.spec.ts`. The portal's initial script went from 125.5 to 135.1 kB gzip: `tailwind-merge` moved into it from a chunk the sign-in screen already loaded, so a first visit downloads the same bytes.
+- **Rule going forward:** never add `pendingComponent` to `codeSplittingOptions`. A loading screen must already be loaded when it is needed. Test loading states with every request slowed, the session included, and fail on any console error.
+
+### 2026-12-13: A filter on an optional field needs a real-database test
+- **We believed:** the audit log's person filter worked; its unit test passed, asserting `actorKind: 'member'` in the query.
+- **We learned:** member audit events are written with no `actorKind` (only support, student and system events carry one). On MongoDB an equality match misses an unset field, so filtering the audit log or its export by any colleague returned nothing. The unit test used a fake database and asserted the wrong clause, so it could not catch it. Found by the end-to-end QA pass (finding B-016).
+- **Source of correction:** review (QA pass)
+- **Changed:** `apps/api/src/modules/audit/audit.service.ts` (match unset, null or `member`), new `audit.int.test.ts`, corrected `audit.routes.test.ts`.
+- **Rule going forward:** `backend.md` already says to match an unset optional field with `isSet: false`. Any filter on an optional field also gets an integration test that writes the row through the real writer and reads it back through the filter; a mocked `where` clause proves nothing about MongoDB.
+
+### 2026-12-13: Every text field shows a placeholder
+- **We believed:** a visible label and an optional hint were enough; placeholders were left out (120 of 140 text fields across the staff app, admin and portal had none).
+- **We learned:** the founder, testing the running app: "on most of all the input fields i dont see any placeholder / we need placeholders on fields properly." An empty box gives no example of what to type or in what form.
+- **Source of correction:** founder
+- **Changed:** every `Input` and `Textarea` in `apps/web`, `apps/admin`, `apps/portal` and `packages/ui`; a rule in `.claude/skills/ui-craft`; an ESLint check that fails a text field without a placeholder.
+- **Rule going forward:** every text field has a placeholder that shows an example in the expected form ("name@example.com", "98XXXXXXXX", "25,000") or, for free text, a short prompt of what to write. It never repeats or replaces the label, never holds a rule the person needs while typing (that is the hint), and never looks like a real person's details. Portal placeholders come from the catalogue.
+
+### 2026-12-13: Tab titles keep naming the record type, not the student
+- **We believed:** browser tab titles name the screen and the record type ("Documents · Student · Admissions OS"), never a person (personal-data.md).
+- **We learned:** the founder asked for the student's name in the title. Shown the trade-off (a tab title reaches synced browser history in a Google or Microsoft account, shared office PCs, screen shares and screenshots), the founder chose to keep the rule.
+- **Source of correction:** founder decision, after the question was put
+- **Changed:** nothing beyond the titles added the same day (finding B-004).
+- **Rule going forward:** page titles stay free of personal data. Do not reopen this without the founder.
+
 ### 2026-12-11: The website does not use build-stage words
 - **We believed:** the public website should say where the product stands in our own terms: "Admissions OS is in development", "First release, in development", "Planned for a later release", "Current draft" prices "not yet tested with customers", "Nepal rules: draft pack, version 0.x", "before launch", and a changelog of "what has shipped" including "the foundation".
 - **We learned:** the founder said these are "tech things" that a visitor will not understand: "don't mention that it is in release, in development, or something like that… No one will come if we show it that way." What is not ready still has to be said, in plain words.
@@ -291,6 +396,21 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-14: Founder found a long document name printed over the review pane
+- See the entry of the same date under Entries. Rule and ESLint check added.
+
+### 2026-12-13: Founder asked for the apps to be added to a phone's home screen
+- See the entry of the same date under Entries and `02-product-map.md`.
+
+### 2026-12-13: Founder asked for field messages that clear as the field is fixed
+- See the entry of the same date under Entries and `.claude/skills/ui-craft` (Feedback).
+
+### 2026-12-13: Founder asked for a branded loading animation, and found three layout faults
+- See the four entries of the same date under Entries and `.claude/skills/ui-craft` (Feedback, Visual, Never).
+
+### 2026-12-13: Founder asked for placeholders on every field
+- See the entry of the same date under Entries and `.claude/skills/ui-craft` (Controls).
 
 ### 2026-12-10: Founder dropped card billing through Dodo; billing is by hand only
 - See the entry of the same date under Entries. We had built a second rail for customers outside Nepal; the founder chose to bill every consultancy by NPR invoice from the admin portal.

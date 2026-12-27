@@ -12,6 +12,7 @@ import {
   type VisaStage,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Badge,
   Button,
   Combobox,
@@ -26,6 +27,7 @@ import {
   toast,
   type ComboboxOption,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, EyeOff, Plus, Trash2, TriangleAlert } from 'lucide-react';
@@ -148,7 +150,7 @@ function WorksheetForm({
   const queryClient = useQueryClient();
   const today = todayIso();
   const [draft, setDraft] = useState<FundsDraft>(() => draftOf(worksheet.saved));
-  const [errors, setErrors] = useState<FundsDraftErrors>({});
+  const [errors, setErrors] = useLiveErrors<FundsDraftErrors>({}, errorsNow, [draft]);
   const [savedNow, setSavedNow] = useState(false);
   const nextKey = useRef(draft.evidence.length);
   const { figures } = worksheet.current;
@@ -172,8 +174,13 @@ function WorksheetForm({
       evidence: draft.evidence.map((line) => (line.key === key ? { ...line, ...next } : line)),
     });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): FundsDraftErrors {
+    return draftErrors(draft, today);
+  }
+
   function submit() {
-    const next = draftErrors(draft, today);
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     if (!bodyOf(draft)) {
@@ -367,6 +374,7 @@ function Required({
           control={
             <Field label="Children" error={errors.childCount} className="w-32">
               <Input
+                placeholder="0"
                 inputMode="numeric"
                 autoComplete="off"
                 disabled={readOnly}
@@ -442,7 +450,7 @@ function RequiredRow({
   control?: ReactNode;
 }) {
   return (
-    <li className="grid gap-2 px-3 py-2.5 sm:grid-cols-[1fr_auto] sm:items-start">
+    <li className="grid gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
       <div className="grid min-w-0 gap-1">
         <span className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-[13px] font-medium">{label}</span>
@@ -472,6 +480,7 @@ function MoneyField({
   return (
     <Field label={label} error={error} className="max-w-56">
       <Input
+        placeholder={FIELD_EXAMPLES.amount}
         inputMode="decimal"
         autoComplete="off"
         className="tabular"
@@ -526,7 +535,7 @@ function EvidenceLines({
         return (
           <li
             key={line.key}
-            className="grid gap-3 px-3 py-3 sm:grid-cols-[1fr_10rem_auto_auto] sm:items-start"
+            className="grid gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto_auto] sm:items-start"
           >
             <Field label={`Document ${String(number)}`} error={lineErrors.document}>
               <Combobox
@@ -549,6 +558,7 @@ function EvidenceLines({
             </Field>
             <Field label={`Amount ${String(number)}`} error={lineErrors.amount}>
               <Input
+                placeholder={FIELD_EXAMPLES.amount}
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"
@@ -612,6 +622,7 @@ function RateFields({
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field label="NPR for 1 AUD" error={errors.rate}>
           <Input
+            placeholder="Rate from your bank"
             inputMode="decimal"
             autoComplete="off"
             className="tabular"

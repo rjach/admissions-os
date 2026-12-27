@@ -38,3 +38,36 @@ export function Brand() {
     </>
   );
 }
+
+/**
+ * The mark's glyph at work, in the colour of the text around it: the bowl of
+ * the a draws itself, the stem follows and the point lands. Used in a pending
+ * button. The movement is `.loading-mark` in globals.css; with reduced motion
+ * it stands still.
+ */
+export function LoadingMark() {
+  return (
+    <svg viewBox="6.8 6.4 19.4 19.4" className="loading-mark" aria-hidden="true" fill="none">
+      <g className="loading-mark-glyph">
+        <circle
+          className="loading-mark-bowl"
+          cx="14"
+          cy="18.5"
+          r="5.2"
+          pathLength={100}
+          stroke="currentColor"
+          strokeWidth="2.6"
+        />
+        <path
+          className="loading-mark-stem"
+          d="M19.2 13.5V24"
+          pathLength={100}
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+        <circle className="loading-mark-dot" cx="23.5" cy="9" r="2.1" fill="currentColor" />
+      </g>
+    </svg>
+  );
+}

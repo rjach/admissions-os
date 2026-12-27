@@ -15,6 +15,7 @@ import {
   SegmentedControl,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -138,7 +139,7 @@ export function QualificationDialog({
 }) {
   const refresh = useStaffRefresh();
   const [draft, setDraft] = useState<Draft>(draftOf(qualification));
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useLiveErrors<Errors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: (body: QualificationBody) =>
       qualification
@@ -152,9 +153,14 @@ export function QualificationDialog({
   });
   const set = (next: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Errors {
+    return qualificationErrorsOf(draft, todayIso());
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = qualificationErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     save.mutate(bodyOf(draft));
@@ -188,6 +194,9 @@ export function QualificationDialog({
             )}
             <Field label={degree ? 'Degree' : 'Training'} error={errors.name}>
               <Input
+                placeholder={
+                  degree ? 'For example: Master of Education' : 'For example: Counsellor training'
+                }
                 autoComplete="off"
                 value={draft.name}
                 onChange={(event) => set({ name: event.target.value })}
@@ -195,6 +204,7 @@ export function QualificationDialog({
             </Field>
             <Field label={degree ? 'Institution' : 'Provider'} error={errors.from}>
               <Input
+                placeholder={degree ? 'University or college' : 'Who ran the training'}
                 autoComplete="off"
                 value={draft.from}
                 onChange={(event) => set({ from: event.target.value })}
@@ -203,6 +213,7 @@ export function QualificationDialog({
             {degree ? (
               <Field label="Year awarded" error={errors.year}>
                 <Input
+                  placeholder="2019"
                   inputMode="numeric"
                   autoComplete="off"
                   className="tabular"

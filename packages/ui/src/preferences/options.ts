@@ -14,6 +14,12 @@ export const RADII = ['sharp', 'default', 'round'] as const;
 export const TEXT_SIZES = ['small', 'default', 'large'] as const;
 export const SIDEBAR_STATES = ['expanded', 'collapsed'] as const;
 export const MOTIONS = ['system', 'full', 'reduced', 'off'] as const;
+/**
+ * How many times this device has closed the "add to home screen" card. At the last value it
+ * is not shown again. Kept here because it is a per-device choice about the interface, like
+ * the rest, and says nothing about the person (founder, 13 December 2026).
+ */
+export const INSTALL_PROMPT_DISMISSALS = [0, 1, 2, 3] as const;
 
 export type Mode = (typeof MODES)[number];
 export type Theme = (typeof THEMES)[number];
@@ -23,6 +29,7 @@ export type Radius = (typeof RADII)[number];
 export type TextSize = (typeof TEXT_SIZES)[number];
 export type SidebarState = (typeof SIDEBAR_STATES)[number];
 export type Motion = (typeof MOTIONS)[number];
+export type InstallPromptDismissals = (typeof INSTALL_PROMPT_DISMISSALS)[number];
 
 export interface Preferences {
   mode: Mode;
@@ -33,6 +40,7 @@ export interface Preferences {
   textSize: TextSize;
   sidebar: SidebarState;
   motion: Motion;
+  installPromptDismissals: InstallPromptDismissals;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -44,6 +52,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   textSize: 'default',
   sidebar: 'expanded',
   motion: 'system',
+  installPromptDismissals: 0,
 };
 
 const ALLOWED: { [Key in keyof Preferences]: readonly Preferences[Key][] } = {
@@ -55,6 +64,7 @@ const ALLOWED: { [Key in keyof Preferences]: readonly Preferences[Key][] } = {
   textSize: TEXT_SIZES,
   sidebar: SIDEBAR_STATES,
   motion: MOTIONS,
+  installPromptDismissals: INSTALL_PROMPT_DISMISSALS,
 };
 
 function pick<Key extends keyof Preferences>(
@@ -93,6 +103,7 @@ export function parsePreferences(raw: string | null): Preferences {
     textSize: pick(record, 'textSize'),
     sidebar: pick(record, 'sidebar'),
     motion: pick(record, 'motion'),
+    installPromptDismissals: pick(record, 'installPromptDismissals'),
   };
 }
 

@@ -1,5 +1,6 @@
-import { type Application, type RecordRemittanceBody } from '@aos/shared';
+import { type RecordRemittanceBody } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   DatePicker,
   Dialog,
@@ -12,11 +13,12 @@ import {
   FormMessage,
   formatIsoDate,
   Input,
-  ListSkeleton,
+  ListLoading,
   Section,
   SegmentedControl,
   todayIso,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Landmark } from 'lucide-react';
@@ -41,21 +43,28 @@ const TEXT_MAX_LENGTH = 100;
  * (`np.noc-before-payment`); the API refuses otherwise.
  */
 export function RemittanceSection({
-  application,
+  applicationId,
+  nocIssued,
   canRecord,
+  title = 'Remittances',
+  description = 'Payments the bank sent to the institution for this application.',
 }: {
-  application: Application;
+  applicationId: string;
+  /** Payment unlocks only once the NOC is issued (`np.noc-before-payment`). */
+  nocIssued: boolean;
   canRecord: boolean;
+  /** The fees page names the application here, since it lists several. */
+  title?: string;
+  description?: string;
 }) {
   const [recording, setRecording] = useState(false);
-  const nocIssued = application.noc?.status === 'issued';
-  const remittances = useInfiniteQuery(remittancesQueryOptions(application.id));
+  const remittances = useInfiniteQuery(remittancesQueryOptions(applicationId));
   const items = remittances.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <Section
-      title="Remittances"
-      description="Payments the bank sent to the institution for this application."
+      title={title}
+      description={description}
       actions={
         canRecord ? (
           <Button
@@ -75,7 +84,7 @@ export function RemittanceSection({
           <p className="text-muted-foreground text-[13px]">{NOC_NOT_ISSUED}</p>
         ) : null}
         {remittances.isPending ? (
-          <ListSkeleton rows={2} label="Loading remittances" />
+          <ListLoading rows={2} label="Loading remittances" />
         ) : remittances.isError ? (
           <ErrorState error={remittances.error} onRetry={() => void remittances.refetch()} />
         ) : items.length === 0 ? (
@@ -108,10 +117,7 @@ export function RemittanceSection({
         )}
       </div>
       {recording ? (
-        <RecordRemittanceDialog
-          applicationId={application.id}
-          onClose={() => setRecording(false)}
-        />
+        <RecordRemittanceDialog applicationId={applicationId} onClose={() => setRecording(false)} />
       ) : null}
     </Section>
   );
@@ -157,7 +163,7 @@ function RecordRemittanceDialog({
     amount: '',
     reference: '',
   });
-  const [errors, setErrors] = useState<RemittanceErrors>({});
+  const [errors, setErrors] = useLiveErrors<RemittanceErrors>({}, errorsNow, [draft]);
   const record = useMutation({
     mutationFn: (body: RecordRemittanceBody) => recordRemittance(applicationId, body),
     onSuccess: async () => {
@@ -169,9 +175,14 @@ function RecordRemittanceDialog({
   const change = (next: Partial<RemittanceDraft>) =>
     setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): RemittanceErrors {
+    return remittanceErrorsOf(draft, todayIso());
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = remittanceErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     const amount = parseMoneyToMinor(draft.amount);
     if (Object.keys(next).length > 0 || !amount.ok) return;
@@ -198,6 +209,7 @@ function RecordRemittanceDialog({
           <div className="grid gap-4">
             <Field label="Bank" hint="As named on its advice." error={errors.bank}>
               <Input
+                placeholder="Name of the sending bank"
                 value={draft.bank}
                 onChange={(event) => change({ bank: event.target.value })}
               />
@@ -219,6 +231,7 @@ function RecordRemittanceDialog({
             </Field>
             <Field label={`Amount (${draft.currency})`} error={errors.amount}>
               <Input
+                placeholder={FIELD_EXAMPLES.amount}
                 inputMode="decimal"
                 autoComplete="off"
                 className="tabular"
@@ -228,6 +241,7 @@ function RecordRemittanceDialog({
             </Field>
             <Field label="Reference" hint="From the bank’s advice." error={errors.reference}>
               <Input
+                placeholder="Reference on the advice"
                 autoComplete="off"
                 spellCheck={false}
                 value={draft.reference}

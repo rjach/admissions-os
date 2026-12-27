@@ -1,6 +1,6 @@
 import { Check, ChevronsUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Spinner } from '../components/button';
+import { Loader } from '../brand/loader';
 import { Avatar } from '../components/display';
 import {
   DropdownMenu,
@@ -79,7 +79,7 @@ export function WorkspaceSwitcher({
             <Avatar name={workspace.name} size="sm" shape="square" />
             <span className="truncate">{workspace.name}</span>
             <span className="ml-auto flex">
-              {switchingTo === workspace.id ? <Spinner /> : null}
+              {switchingTo === workspace.id ? <Loader /> : null}
               {workspace.id === current.id ? (
                 <Check role="img" aria-label="Current" className="text-foreground! size-3.5" />
               ) : null}

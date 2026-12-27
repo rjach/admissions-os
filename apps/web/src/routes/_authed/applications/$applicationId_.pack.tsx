@@ -4,23 +4,14 @@ import {
   type ApplicationPack,
   type Role,
 } from '@aos/shared';
-import {
-  Badge,
-  buttonVariants,
-  Crumb,
-  ListSkeleton,
-  Page,
-  PageHeader,
-  Section,
-  Skeleton,
-} from '@aos/ui';
+import { Badge, buttonVariants, Crumb, Page, PageHeader, Section } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { ProviderGateList } from '@/components/applications/application-refusal';
 import { CopyButton } from '@/components/copy-button';
 import { OpenDocumentButton } from '@/components/documents/open-document';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { SensitiveValue } from '@/components/students/sensitive-field';
 import { AllDoneState, NoRecordsState, RecordNotFoundState } from '@/components/states';
@@ -29,6 +20,7 @@ import { PACK_FIELD_LABELS } from '@/lib/application-labels';
 import { applicationPackQueryOptions } from '@/lib/applications-api';
 import { ITEM_STATUS_LABELS } from '@/lib/document-labels';
 import { formatIntake } from '@/lib/format';
+import { pageHead } from '@/lib/page-title';
 
 const applicationsCrumb = (
   <Crumb>
@@ -65,6 +57,7 @@ type PackDocument = ApplicationPack['documents'][number];
  * portal, fills it or submits it.
  */
 export const Route = createFileRoute('/_authed/applications/$applicationId_/pack')({
+  head: () => pageHead('Application pack'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -72,23 +65,14 @@ export const Route = createFileRoute('/_authed/applications/$applicationId_/pack
     if (!can(context.session.role, 'application.pack_read')) return;
     await context.queryClient.query(applicationPackQueryOptions(params.applicationId));
   },
-  pendingComponent: PackSkeleton,
+  pendingComponent: PackLoading,
   errorComponent: PackError,
   component: PackScreen,
 });
 
-function PackSkeleton() {
+function PackLoading() {
   const { applicationId } = Route.useParams();
-  return (
-    <Page crumbs={crumbsFor(applicationId)}>
-      <HeaderSkeleton />
-      <Skeleton className="mb-6 h-12 rounded-md" />
-      <div className="grid gap-8 lg:grid-cols-2">
-        <ListSkeleton rows={6} label="Loading the application pack" />
-        <ListSkeleton rows={4} label="Loading the documents" />
-      </div>
-    </Page>
-  );
+  return <PageLoading crumbs={crumbsFor(applicationId)} label="Loading the application pack" />;
 }
 
 function PackError({ error }: { error: unknown }) {
@@ -214,7 +198,7 @@ function FieldRow({ field, studentId, role }: { field: PackField; studentId: str
   const sensitive = sensitiveFieldOf(field.key);
   const value = copyableValue(field);
   return (
-    <RecordRow className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:items-center">
+    <RecordRow className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center">
       <span className="text-muted-foreground text-[13px]">{label}</span>
       {sensitive ? (
         <span className="text-[13px] font-medium">

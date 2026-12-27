@@ -1,5 +1,5 @@
 import type { PortalProfile } from '@aos/shared';
-import { Button, FormMessage } from '@aos/ui';
+import { Button, FormMessage, useLiveErrors } from '@aos/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { FormError, failedWith } from '@/components/form-error';
@@ -144,7 +144,10 @@ function ContactBlock({ contact }: { contact: PortalProfile['contact'] }) {
     <PortalSection title={t('profile.contact')} description={t('profile.contact.note')}>
       <dl className="divide-y">
         {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[minmax(7rem,40%)_1fr] gap-3 px-4 py-2.5">
+          <div
+            key={label}
+            className="grid grid-cols-[minmax(7rem,40%)_minmax(0,1fr)] gap-3 px-4 py-2.5"
+          >
             <dt className="text-muted-foreground text-[13px]">{label}</dt>
             <dd className="min-w-0 text-[13px] font-medium break-words">{value}</dd>
           </div>
@@ -169,13 +172,19 @@ function ProfileForm({
 }) {
   // The form's own draft, started from the saved profile and sent back whole on save.
   const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(profile));
-  const [errors, setErrors] = useState<Record<string, IssueWords>>({});
+  const [errors, setErrors] = useLiveErrors<Record<string, IssueWords>>({}, errorsNow, [draft]);
   const shownErrors = { ...serverIssues(error), ...errors };
+
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): Record<string, IssueWords> {
+    const check = checkDraft(draft);
+    return check.ok ? {} : check.errors;
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const check = checkDraft(draft);
-    setErrors(check.ok ? {} : check.errors);
+    setErrors(errorsNow());
     if (check.ok) onSave(check.body);
   }
 

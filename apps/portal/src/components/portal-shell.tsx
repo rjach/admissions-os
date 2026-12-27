@@ -1,4 +1,4 @@
-import { cn, LogoMark } from '@aos/ui';
+import { cn, InstallPrompt, LogoMark, SkipLink, type InstallPromptText } from '@aos/ui';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -75,6 +75,18 @@ const tabLinkClass = cn(
   '[&_svg]:size-5',
 );
 
+/** The install card's words, read when the frame renders. */
+function installText(): InstallPromptText {
+  return {
+    title: t('install.title'),
+    description: t('install.description'),
+    shareSteps: t('install.shareSteps'),
+    install: t('install.action'),
+    installing: t('install.pending'),
+    notNow: t('install.notNow'),
+  };
+}
+
 /**
  * The signed-in frame. On a phone: the organisation's name at the top, the
  * page, and a tab bar at the bottom within thumb reach. On a wider screen: a
@@ -94,12 +106,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="bg-frame flex min-h-dvh print:bg-transparent">
-      <a
-        href="#main"
-        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
-        {t('skip.toContent')}
-      </a>
+      <SkipLink>{t('skip.toContent')}</SkipLink>
       <aside className="hidden w-56 shrink-0 flex-col gap-4 p-3 md:flex print:hidden">
         <div className="flex h-10 items-center gap-2 px-1.5">
           <LogoMark />
@@ -153,6 +160,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
           ))}
         </ul>
       </nav>
+      <InstallPrompt
+        text={installText()}
+        // Above the tab bar, which sits at the bottom of the screen on a phone.
+        className="bottom-[calc(4.5rem+env(safe-area-inset-bottom))] pb-3"
+      />
     </div>
   );
 }

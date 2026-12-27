@@ -1,5 +1,5 @@
 import { type Conversation, type InboxSuggestion, type InboxSuggestionKind } from '@aos/shared';
-import { Button, EmptyState, FormMessage, Skeleton, todayIso } from '@aos/ui';
+import { Button, EmptyState, FormMessage, LoadingState, todayIso } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookCheck, Info, Sparkles, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -138,12 +138,7 @@ function SuggestionResult({
 
   let body;
   if (suggestion.isPending || data?.status === 'queued') {
-    body = (
-      <div role="status" aria-label="Preparing the suggestion" className="grid gap-2">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    );
+    body = <LoadingState size="sm" label="Preparing the suggestion" className="justify-start" />;
   } else if (suggestion.isError || data === undefined) {
     body = (
       <EmptyState

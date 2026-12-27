@@ -88,7 +88,7 @@ export function DateOfBirthField({
           <span>{label}</span>
         </Label>
       </legend>
-      <div className="grid grid-cols-[4.5rem_1fr_5.5rem] gap-2">
+      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] gap-2">
         <Select
           aria-label="Day"
           value={parts.day}

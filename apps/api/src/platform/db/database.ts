@@ -4,8 +4,10 @@ import { assertDirectoryCall } from './directory-scope';
 import {
   createAdminAuthClient,
   createAdminClient,
+  createEmailOutboxClient,
   type AdminAuthDb,
   type AdminDb,
+  type EmailOutboxDb,
 } from './admin-client';
 import {
   assertGlobalModel,
@@ -97,6 +99,8 @@ export interface Database {
   admin: AdminDb;
   /** Admin credentials and sessions, for platform/admin-auth only. */
   adminAuth: AdminAuthDb;
+  /** Sealed platform email payloads, for the background sender only. */
+  emailOutbox: EmailOutboxDb;
   directory: DirectoryDb;
   /** Resolves when the database answers. Used by the readiness check. */
   ping(): Promise<void>;
@@ -115,6 +119,7 @@ export function createDatabase(databaseUrl: string): Database {
     global: createGlobalClient(base),
     admin: createAdminClient(base),
     adminAuth: createAdminAuthClient(base),
+    emailOutbox: createEmailOutboxClient(base),
     directory: createDirectoryClient(base),
     ping: async () => {
       await base.$runCommandRaw({ ping: 1 });

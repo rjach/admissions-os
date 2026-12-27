@@ -1,5 +1,5 @@
 import { type ApplicationStage, type ApplicationStages } from '@aos/shared';
-import { Badge, Button, cn, Skeleton } from '@aos/ui';
+import { Badge, Button, cn, LoadingState } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ShowMore } from '@/components/record-list';
@@ -8,8 +8,6 @@ import { APPLICATION_STAGE_TONES } from '@/lib/application-labels';
 import { boardColumnQueryOptions, type BoardFilters } from '@/lib/applications-api';
 
 type Column = ApplicationStages['stages'][number];
-
-const CARD_SKELETONS = 2;
 
 /**
  * The applications board: one column per stage from the destination pack.
@@ -95,13 +93,7 @@ function ColumnCards({
 }) {
   const cards = useInfiniteQuery(boardColumnQueryOptions(stage, filters));
   if (cards.isPending) {
-    return (
-      <div role="status" aria-label={`Loading ${name}`} className="grid gap-1.5">
-        {Array.from({ length: CARD_SKELETONS }, (_, index) => (
-          <Skeleton key={index} className="h-16 rounded-md" />
-        ))}
-      </div>
-    );
+    return <LoadingState label={`Loading ${name}`} className="min-h-33 rounded-md" />;
   }
   if (cards.isError) {
     return (

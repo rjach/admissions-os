@@ -139,7 +139,10 @@ export function UploadControl({
           {label}
         </Button>
       )}
-      <UploadOutcome outcome={upload.isPending ? undefined : outcome} failure={failure} />
+      {/* A fixed width beside the row's title: a long message wraps here instead of squeezing the title. */}
+      <div className="w-full empty:hidden sm:w-64">
+        <UploadOutcome outcome={upload.isPending ? undefined : outcome} failure={failure} />
+      </div>
     </div>
   );
 }
@@ -169,14 +172,14 @@ function UploadOutcome({
   }
   if (outcome?.outcome === 'failed') {
     return (
-      <p role="status" className="text-muted-foreground max-w-xs text-xs leading-snug">
+      <p role="status" className="text-muted-foreground text-xs leading-snug">
         The check could not finish, so the file stays unusable. Check again to run it once more.
       </p>
     );
   }
   if (outcome?.outcome === 'pending') {
     return (
-      <p role="status" className="text-muted-foreground max-w-xs text-xs leading-snug">
+      <p role="status" className="text-muted-foreground text-xs leading-snug">
         The file arrived, but its check has not finished. It stays unusable until the check passes.
       </p>
     );

@@ -9,9 +9,11 @@ import { RecordTasks } from '@/components/tasks/record-tasks';
 import { formatDate, formatIntake } from '@/lib/format';
 import { DESTINATION_LABELS, STUDY_LEVEL_LABELS } from '@/lib/labels';
 import { studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 /** Overview: who works with the student, what they aim for, open tasks and a note. */
 export const Route = createFileRoute('/_authed/students/$studentId/')({
+  head: () => pageHead('Overview', 'Student'),
   component: StudentOverview,
 });
 

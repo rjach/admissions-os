@@ -1,9 +1,9 @@
 import { can } from '@aos/shared';
-import { Checkbox, Page, PageHeader } from '@aos/ui';
+import { Checkbox, Input, Page, PageHeader } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { FormPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import {
   FeeSection,
@@ -14,15 +14,21 @@ import {
 import { VISA_FEES_PAGE } from '@/lib/official-links';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
 import { formatMoney } from '@/lib/money';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/visa-charge')({
+  head: () => pageHead('Visa charge', 'Tools'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     if (!can(context.session.role, 'tool.read')) return;
     await context.queryClient.query(toolReferenceQueryOptions());
   },
   pendingComponent: () => (
-    <FormPageSkeleton crumbs={toolCrumbs('Visa charge')} label="Loading the visa charge" />
+    <PageLoading
+      crumbs={toolCrumbs('Visa charge')}
+      label="Loading the visa charge"
+      width="narrow"
+    />
   ),
   errorComponent: ({ error }) => (
     <PageError crumbs={toolCrumbs('Visa charge')} error={error} width="narrow" />
@@ -39,7 +45,7 @@ function VisaChargeScreen() {
   const allowed = can(role, 'tool.read');
   const { data } = useQuery({ ...toolReferenceQueryOptions(), enabled: allowed });
   if (!allowed) return <PageNoAccess crumbs={crumbs} />;
-  if (!data) return <FormPageSkeleton crumbs={crumbs} label="Loading the visa charge" />;
+  if (!data) return <PageLoading crumbs={crumbs} label="Loading the visa charge" width="narrow" />;
   const { visaCharge } = data;
   return (
     <Page crumbs={crumbs} width="narrow">
@@ -66,9 +72,11 @@ function VisaChargeScreen() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">
                 Additional adults
-                <input
-                  className="border rounded-md w-full p-2 mt-1"
+                <Input
+                  className="mt-1"
                   type="number"
+                  inputMode="numeric"
+                  placeholder="0"
                   min="0"
                   max="20"
                   value={adults}
@@ -81,9 +89,11 @@ function VisaChargeScreen() {
               </label>
               <label className="text-sm">
                 Children under 18
-                <input
-                  className="border rounded-md w-full p-2 mt-1"
+                <Input
+                  className="mt-1"
                   type="number"
+                  inputMode="numeric"
+                  placeholder="0"
                   min="0"
                   max="20"
                   value={children}

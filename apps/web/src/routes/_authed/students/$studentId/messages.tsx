@@ -2,6 +2,7 @@ import { can } from '@aos/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { StudentMessages } from '@/components/portal/student-messages';
 import { NoAccessState } from '@/components/states';
+import { pageHead } from '@/lib/page-title';
 
 /**
  * Messages: the conversation with the student through the portal (area 8).
@@ -9,6 +10,7 @@ import { NoAccessState } from '@/components/states';
  * read, and a loader also runs when a person only hovers over the tab.
  */
 export const Route = createFileRoute('/_authed/students/$studentId/messages')({
+  head: () => pageHead('Messages', 'Student'),
   component: StudentMessagesTab,
 });
 

@@ -36,7 +36,8 @@
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.962 0.003 264);
   --muted-foreground: oklch(0.51 0.01 264);
-  --faint-foreground: oklch(0.64 0.008 264);
+  /* At least 4.5:1 on background, card, frame and muted (WCAG 1.4.3). Was 0.64, 3.1 to 3.4:1 (QA B-018). */
+  --faint-foreground: oklch(0.54 0.008 264);
   --accent: oklch(0.948 0.004 264);
   --accent-foreground: var(--foreground);
   --border: oklch(0.918 0.004 264);
@@ -45,10 +46,11 @@
   --sidebar-foreground: oklch(0.36 0.008 264);
   --sidebar-active: oklch(0.925 0.005 264);
   --sidebar-border: oklch(0.915 0.004 264);
-  --destructive: oklch(0.555 0.2 25);
+  /* Status colours are also badge text on their own 10-12% tint: at least 4.5:1 there (QA B-018). */
+  --destructive: oklch(0.545 0.2 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.56 0.13 155);
-  --warning: oklch(0.6 0.13 65);
+  --success: oklch(0.51 0.13 155);
+  --warning: oklch(0.53 0.13 65);
 
   --shadow-panel: 0 0 0 1px var(--border), 0 1px 2px oklch(0.2 0.01 264 / 0.04);
   --shadow-raised:
@@ -78,14 +80,15 @@
   --secondary: oklch(1 0 0 / 0.06);
   --muted: oklch(1 0 0 / 0.05);
   --muted-foreground: oklch(0.7 0.008 264);
-  --faint-foreground: oklch(0.56 0.008 264);
+  /* At least 4.5:1 on every dark surface, muted and accent included (WCAG 1.4.3). Was 0.56 (QA B-018). */
+  --faint-foreground: oklch(0.64 0.008 264);
   --accent: oklch(1 0 0 / 0.06);
   --border: oklch(1 0 0 / 0.075);
   --input: oklch(1 0 0 / 0.12);
   --sidebar-foreground: oklch(0.78 0.006 264);
   --sidebar-active: oklch(1 0 0 / 0.075);
   --sidebar-border: oklch(1 0 0 / 0.06);
-  --destructive: oklch(0.64 0.19 25);
+  --destructive: oklch(0.655 0.19 25);
   --success: oklch(0.72 0.14 155);
   --warning: oklch(0.8 0.13 75);
 
@@ -97,7 +100,8 @@
   --overlay: oklch(0.1 0.004 264 / 0.6);
 }
 
-/* ---------- Accent themes. Fill colours keep white text at about 4.5:1. ---------- */
+/* ---------- Accent themes. Fill colours keep their button text at 4.5:1 or more (WCAG 1.4.3), dark mode included
+   (QA B-018: five dark fills had drifted to 3.9 to 4.5:1). Text in the accent colour uses --primary-ink. ---------- */
 
 :root,
 [data-theme='indigo'] {
@@ -108,7 +112,7 @@
 }
 [data-mode='dark'][data-theme='indigo'],
 [data-mode='dark']:not([data-theme]) {
-  --primary: oklch(0.585 0.19 274);
+  --primary: oklch(0.565 0.19 274);
   --primary-ink: oklch(0.76 0.12 274);
   --primary-soft: oklch(0.585 0.19 274 / 0.18);
 }
@@ -119,7 +123,7 @@
   --primary-soft: oklch(0.53 0.19 255 / 0.1);
 }
 [data-mode='dark'][data-theme='blue'] {
-  --primary: oklch(0.6 0.18 255);
+  --primary: oklch(0.555 0.18 255);
   --primary-ink: oklch(0.77 0.11 255);
   --primary-soft: oklch(0.6 0.18 255 / 0.18);
 }
@@ -130,7 +134,7 @@
   --primary-soft: oklch(0.5 0.09 192 / 0.1);
 }
 [data-mode='dark'][data-theme='teal'] {
-  --primary: oklch(0.55 0.095 192);
+  --primary: oklch(0.54 0.095 192);
   --primary-ink: oklch(0.8 0.1 190);
   --primary-soft: oklch(0.6 0.1 192 / 0.18);
 }
@@ -141,7 +145,7 @@
   --primary-soft: oklch(0.53 0.21 300 / 0.1);
 }
 [data-mode='dark'][data-theme='violet'] {
-  --primary: oklch(0.59 0.2 300);
+  --primary: oklch(0.575 0.2 300);
   --primary-ink: oklch(0.78 0.13 300);
   --primary-soft: oklch(0.59 0.2 300 / 0.18);
 }
@@ -165,7 +169,7 @@
   --primary-soft: oklch(0.55 0.2 12 / 0.1);
 }
 [data-mode='dark'][data-theme='rose'] {
-  --primary: oklch(0.6 0.19 12);
+  --primary: oklch(0.58 0.19 12);
   --primary-ink: oklch(0.78 0.12 12);
   --primary-soft: oklch(0.6 0.19 12 / 0.18);
 }
@@ -295,17 +299,6 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-
-  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
-  @keyframes skeleton {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.55;
-    }
-  }
 }
 
 @layer base {
@@ -355,6 +348,115 @@
   :root:not([data-motion='full']) *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Loading: the logo's a draws itself, then its destination point lands ---------- */
+
+/*
+ * One cycle: the bowl draws anticlockwise from where the stem meets it, the stem
+ * follows downwards, the point hops up from the top of the stem and settles, the
+ * mark holds, then fades and starts again. pathLength="100" on the shapes makes
+ * the dash lengths independent of size. Only opacity, transform and the dash
+ * offset move. With no animation the mark is whole.
+ */
+.aos-loader {
+  --aos-loader-cycle: 1.8s;
+}
+.aos-loader .aos-loader-bowl,
+.aos-loader .aos-loader-stem {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+.aos-loader .aos-loader-bowl {
+  transform-box: fill-box;
+  transform-origin: center;
+  /* Mirrored so the stroke runs anticlockwise from three o'clock, as the letter is written. */
+  transform: scaleY(-1);
+  animation: aos-loader-bowl var(--aos-loader-cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.aos-loader .aos-loader-stem {
+  animation: aos-loader-stem var(--aos-loader-cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.aos-loader .aos-loader-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aos-loader-dot var(--aos-loader-cycle) var(--ease-out-soft) infinite;
+}
+.aos-loader .aos-loader-glyph {
+  animation: aos-loader-glyph var(--aos-loader-cycle) linear infinite;
+}
+@keyframes aos-loader-bowl {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  38%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes aos-loader-stem {
+  0%,
+  28% {
+    stroke-dashoffset: 100;
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes aos-loader-dot {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translate(-4.3px, 4.5px) scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-1.4px, -1.6px) scale(0.85);
+  }
+  70% {
+    transform: translate(0, 0) scale(1.18);
+  }
+  78%,
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+@keyframes aos-loader-glyph {
+  0%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes aos-loader-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Motion reduced: the whole mark stands still and only the point breathes, slowly. */
+[data-motion='reduced'] .aos-loader *,
+[data-motion='off'] .aos-loader * {
+  animation: none !important;
+}
+[data-motion='reduced'] .aos-loader .aos-loader-dot {
+  animation: aos-loader-breathe 2.4s ease-in-out infinite !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .aos-loader * {
+    animation: none !important;
+  }
+  :root:not([data-motion='full'], [data-motion='off']) .aos-loader .aos-loader-dot {
+    animation: aos-loader-breathe 2.4s ease-in-out infinite !important;
   }
 }
 

@@ -6,7 +6,16 @@ import {
   type SecuritySettings,
   type StaffIdleTimeoutHours,
 } from '@aos/shared';
-import { Button, Field, FormMessage, Input, Select, toast, type SelectOption } from '@aos/ui';
+import {
+  Button,
+  Field,
+  FormMessage,
+  Input,
+  Select,
+  toast,
+  type SelectOption,
+  useLiveErrors,
+} from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { useState, type KeyboardEvent, type SubmitEvent } from 'react';
@@ -123,7 +132,11 @@ export function SecurityForm({ settings }: { settings: SecuritySettings }) {
   const [hours, setHours] = useState<StaffIdleTimeoutHours>(settings.staffIdleTimeoutHours);
   const [domains, setDomains] = useState<string[]>(settings.allowedEmailDomains);
   const [typed, setTyped] = useState('');
-  const [domainError, setDomainError] = useState<string>();
+  const [domainError, setDomainError] = useLiveErrors<string | undefined>(
+    undefined,
+    domainErrorNow,
+    [typed, domains],
+  );
   const unchanged =
     hours === settings.staffIdleTimeoutHours &&
     domains.length === settings.allowedEmailDomains.length &&
@@ -137,6 +150,13 @@ export function SecurityForm({ settings }: { settings: SecuritySettings }) {
       await queryClient.invalidateQueries({ queryKey: securityKeys.settings() });
     },
   });
+
+  /** The typed domain's problem, if it has one. An empty field is fine until Add or Save. */
+  function domainErrorNow(): string | undefined {
+    if (!typed.trim()) return undefined;
+    const checked = checkDomain(typed, domains);
+    return checked.ok ? undefined : checked.error;
+  }
 
   function addDomain() {
     const checked = checkDomain(typed, domains);

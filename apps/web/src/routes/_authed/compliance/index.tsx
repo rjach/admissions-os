@@ -4,7 +4,7 @@ import {
   buttonVariants,
   Crumb,
   formatIsoDate,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
@@ -12,8 +12,7 @@ import {
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import { BoardSkeleton } from '@/components/compliance/compliance-skeletons';
-import { PageError, PageNoAccess } from '@/components/page-states';
+import { PageError, PageNoAccess, PageLoading } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { ErrorState, NoRecordsState } from '@/components/states';
 import { boardQueryOptions, latestReportQueryOptions } from '@/lib/compliance-api';
@@ -24,12 +23,14 @@ import {
   REPORT_KIND_LABELS,
 } from '@/lib/compliance-labels';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Compliance</Crumb>;
 const LINK_CLASS = buttonVariants({ variant: 'secondary', size: 'sm' });
 
 /** `/compliance`: what the consultancy's records show today, and where to act. */
 export const Route = createFileRoute('/_authed/compliance/')({
+  head: () => pageHead('Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context }) => {
     const { role } = context.session;
@@ -40,7 +41,7 @@ export const Route = createFileRoute('/_authed/compliance/')({
     }
     await context.queryClient.query(boardQueryOptions);
   },
-  pendingComponent: () => <BoardSkeleton crumbs={crumbs} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading the compliance status" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: BoardScreen,
 });
@@ -238,7 +239,7 @@ function LatestReport() {
       }
     >
       {latest.isPending ? (
-        <ListSkeleton rows={1} label="Loading the last report" />
+        <ListLoading rows={1} label="Loading the last report" />
       ) : latest.isError ? (
         <ErrorState error={latest.error} onRetry={() => void latest.refetch()} />
       ) : latest.data.items[0] ? (

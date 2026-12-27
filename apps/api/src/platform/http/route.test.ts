@@ -7,6 +7,7 @@ import { currentContext } from '../context';
 import type { Database } from '../db/database';
 import { AppError } from '../errors';
 import { createLogger } from '../logger';
+import type { CaptureProductEvent } from '../product-analytics';
 import { buildApp } from './app';
 import { healthRoute } from './health';
 import { publicRoute, tenantRoute, type RegisteredRoute } from './route';
@@ -48,7 +49,12 @@ function fakeDatabase() {
   return { db, auditCreate, runTransaction: tenant.$transaction };
 }
 
-async function appWith(routes: RegisteredRoute[], actor: StaffSessionActor | null, db: Database) {
+async function appWith(
+  routes: RegisteredRoute[],
+  actor: StaffSessionActor | null,
+  db: Database,
+  captureProductEvent?: CaptureProductEvent,
+) {
   const resolveSession: SessionResolver = () => Promise.resolve(actor);
   return buildApp({
     env: { WEB_ORIGIN, COOKIE_SECRET: SYNTHETIC_SECRET, NODE_ENV: 'test' },
@@ -56,6 +62,7 @@ async function appWith(routes: RegisteredRoute[], actor: StaffSessionActor | nul
     db,
     resolveSession,
     routes,
+    ...(captureProductEvent ? { captureProductEvent } : {}),
   });
 }
 
@@ -83,6 +90,42 @@ const createRoute = tenantRoute({
 afterEach(() => vi.restoreAllMocks());
 
 describe('tenantRoute pipeline', () => {
+  it('captures a selected workflow only after the transaction commits', async () => {
+    const events: string[] = [];
+    const { db, runTransaction } = fakeDatabase();
+    const studentCreated = tenantRoute({
+      method: 'POST',
+      url: '/analytics-student',
+      action: 'student.create',
+      output: z.object({ studentId: z.string() }),
+      audit: {
+        action: 'student.create',
+        resource: (result) => ({ type: 'student', id: result.studentId }),
+      },
+      onCommitted: () => {
+        events.push('committed');
+      },
+      handler: () => Promise.resolve({ studentId: 'synthetic-id' }),
+    });
+    const app = await appWith([studentCreated], actorWithRole('owner'), db, (event) => {
+      events.push(event.action);
+    });
+    const success = await app.inject({
+      method: 'POST',
+      url: '/api/analytics-student',
+      headers: FROM_WEB_APP,
+    });
+    expect(success.statusCode).toBe(200);
+    expect(events).toEqual(['committed', 'student.create']);
+    runTransaction.mockRejectedValueOnce(new Error('synthetic commit failure'));
+    const failure = await app.inject({
+      method: 'POST',
+      url: '/api/analytics-student',
+      headers: FROM_WEB_APP,
+    });
+    expect(failure.statusCode).toBe(500);
+    expect(events).toEqual(['committed', 'student.create']);
+  });
   it('refuses a request with no session', async () => {
     const app = await appWith([readRoute], null, fakeDatabase().db);
     const response = await app.inject({ method: 'GET', url: '/api/organisation' });

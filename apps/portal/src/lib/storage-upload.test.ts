@@ -40,7 +40,8 @@ describe('sendToStorage', () => {
   });
 
   it.each([
-    ['refused', (request: FakeRequest) => request.finish(400)],
+    ['unreadable', (request: FakeRequest) => request.finish(400)],
+    ['refused', (request: FakeRequest) => request.finish(500)],
     ['network', (request: FakeRequest) => request.fail()],
   ] as const)('fails as %s', async (failure, act) => {
     vi.stubGlobal('XMLHttpRequest', FakeRequest);

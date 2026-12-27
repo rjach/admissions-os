@@ -15,7 +15,7 @@ export function LeadBoard({
   onShowStage: (stage: LeadStage) => void;
 }) {
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+    <div className="relative -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
       <ol className="flex min-w-max gap-3" aria-label="Leads by stage">
         {board.columns.map((column) => (
           <li key={column.stage} className="bg-muted/50 flex w-64 shrink-0 flex-col rounded-lg p-2">

@@ -1,5 +1,6 @@
 import { EmailSchema, PersonNameSchema } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   CopyOnce,
   Dialog,
@@ -11,6 +12,7 @@ import {
   Field,
   FormMessage,
   Input,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -61,7 +63,12 @@ export function InviteMemberDialog({
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<AssignableRole>(DEFAULT_ROLE);
   const [branchIds, setBranchIds] = useState<string[]>([]);
-  const [fieldErrors, setFieldErrors] = useState<InviteErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<InviteErrors>({}, errorsNow, [
+    name,
+    email,
+    role,
+    branchIds,
+  ]);
 
   const invite = useMutation({
     mutationFn: () => inviteMember({ name, email, role, branchIds }),
@@ -81,9 +88,14 @@ export function InviteMemberDialog({
     setFieldErrors({});
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): InviteErrors {
+    return validate(name, email);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(name, email);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (errors.name || errors.email) return;
     invite.mutate();
@@ -97,11 +109,18 @@ export function InviteMemberDialog({
             <DialogHeader>
               <DialogTitle>Send {name} their invite</DialogTitle>
               <DialogDescription>
-                Send it yourself, for example by email or WhatsApp. If it is lost, invite them
-                again: the old link then stops working.
+                {invite.data.inviteUrl
+                  ? 'Send the link yourself. Inviting them again replaces the old link.'
+                  : invite.data.emailStatus === 'queued'
+                    ? 'Their invitation is queued for email delivery. If it does not arrive, invite them again.'
+                    : invite.data.emailStatus === 'accepted'
+                      ? 'The invitation email was accepted for delivery. If it does not arrive, invite them again.'
+                      : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
               </DialogDescription>
             </DialogHeader>
-            <CopyOnce label={`Invite link for ${email}`} value={invite.data.inviteUrl} />
+            {invite.data.inviteUrl ? (
+              <CopyOnce label="Invite link" recipient={email} value={invite.data.inviteUrl} />
+            ) : null}
             <DialogFooter>
               <Button variant="secondary" onClick={() => handleOpenChange(false)}>
                 Done
@@ -113,12 +132,13 @@ export function InviteMemberDialog({
             <DialogHeader>
               <DialogTitle>Invite a member</DialogTitle>
               <DialogDescription>
-                You get a link to send them. They set their own password and two-factor.
+                They set their own password and two-factor from the invitation.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">
               <Field label="Full name" error={fieldErrors.name}>
                 <Input
+                  placeholder={FIELD_EXAMPLES.personName}
                   autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -126,6 +146,7 @@ export function InviteMemberDialog({
               </Field>
               <Field label="Email" error={fieldErrors.email}>
                 <Input
+                  placeholder={FIELD_EXAMPLES.email}
                   type="email"
                   autoComplete="off"
                   value={email}

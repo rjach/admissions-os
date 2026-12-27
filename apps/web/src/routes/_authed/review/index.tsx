@@ -1,10 +1,10 @@
 import { can, ObjectIdSchema, type QUEUED_FILE_REVIEW_STATES, type Role } from '@aos/shared';
-import { Button, Crumb, ListSkeleton, Page, PageHeader } from '@aos/ui';
+import { Button, Crumb, ListLoading, Page, PageHeader } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import * as z from 'zod/mini';
 import { ReviewQueueRow } from '@/components/documents/review-queue-row';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { BranchFilter, CodeFilter, MemberPicker, useBranchNames } from '@/components/pickers';
 import { FilterBar, RecordList, ShowMore } from '@/components/record-list';
 import { AllDoneState, ErrorState, NoResultsState } from '@/components/states';
@@ -14,6 +14,7 @@ import { directoryQueryOptions } from '@/lib/members-api';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Review</Crumb>;
 
@@ -44,6 +45,7 @@ const STATE_OPTIONS = Object.values(QUEUED_STATES).map((state) => ({
 
 /** `/review`: the files waiting for a reviewer or for file approval, longest wait first. */
 export const Route = createFileRoute('/_authed/review/')({
+  head: () => pageHead('Review'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -57,7 +59,7 @@ export const Route = createFileRoute('/_authed/review/')({
     await context.queryClient.infiniteQuery(reviewQueueQueryOptions(deps));
   },
   pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading the review queue" filters={3} />
+    <PageLoading crumbs={crumbs} label="Loading the review queue" />
   ),
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: ReviewQueueScreen,
@@ -127,7 +129,7 @@ function QueueList({
 }) {
   const queue = useInfiniteQuery(reviewQueueQueryOptions(filters));
   const branchName = useBranchNames();
-  if (queue.isPending) return <ListSkeleton rows={6} label="Loading the review queue" />;
+  if (queue.isPending) return <ListLoading rows={6} label="Loading the review queue" />;
   if (queue.isError) return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
   const files = queue.data.pages.flatMap((page) => page.items);
   if (files.length === 0) {

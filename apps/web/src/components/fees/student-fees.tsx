@@ -9,7 +9,7 @@ import { studentFeesQueryOptions } from '@/lib/fees-api';
 import { FEE_CURRENCY_CODE } from '@/lib/fees-labels';
 import { formatMoney } from '@/lib/money';
 import { InvoiceRow, ReceiptRow, RefundRow } from './fee-rows';
-import { StudentFeesSkeleton } from './student-fees-skeleton';
+import { StudentFeesLoading } from './student-fees-loading';
 
 /**
  * One student's fees: totals, any refund owed after a visa refusal, then
@@ -27,7 +27,7 @@ export function StudentFeesView({
   emptyAction?: ReactNode;
 }) {
   const fees = useQuery(studentFeesQueryOptions(studentId));
-  if (fees.isPending) return <StudentFeesSkeleton />;
+  if (fees.isPending) return <StudentFeesLoading />;
   if (fees.isError) return <ErrorState error={fees.error} onRetry={() => void fees.refetch()} />;
   const data = fees.data;
   if (data.invoices.length === 0 && data.refunds.length === 0) {

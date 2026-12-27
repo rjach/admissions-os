@@ -1,4 +1,4 @@
-import { Button, Crumb, ListSkeleton, Page, PageHeader, Skeleton } from '@aos/ui';
+import { Button, Crumb, Page, PageHeader, LoadingState } from '@aos/ui';
 import type { AdminPlatformInvoiceDetail } from '@aos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -78,11 +78,7 @@ export function InvoiceScreen({ invoiceId, canManage }: { invoiceId: string; can
   if (invoice.isPending) {
     return (
       <Page crumbs={crumbsFor(undefined)}>
-        <div className="mb-8 grid gap-2">
-          <Skeleton className="h-7 w-56 max-w-full" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
-        <ListSkeleton rows={6} label="Loading invoice" />
+        <LoadingState label="Loading invoice" size="lg" className="min-h-[60vh]" />
       </Page>
     );
   }

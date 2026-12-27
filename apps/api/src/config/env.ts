@@ -14,7 +14,7 @@ const DEVELOPMENT_PROXY_HOPS = 1;
 // Model IDs from the claude-api skill's model table (cached 2026-11-03), read 6 December 2026.
 // The smallest model that passes a purpose's evaluation is chosen per purpose; these are the defaults.
 const DEFAULT_AI_MODEL_FAST = 'claude-haiku-5-5';
-const DEFAULT_AI_MODEL_STRONG = 'claude-opus-5-5';
+const DEFAULT_AI_MODEL_STRONG = 'claude-sonnet-5-5';
 
 /** A comma-separated list, as written in an env file, read as trimmed non-empty items. */
 const CommaListSchema = z
@@ -204,7 +204,12 @@ const EnvSchema = z
     // How portal sign-in codes reach the student. `file`: a development fake that writes them
     // to aos-portal-codes.jsonl in the temp folder; refused in production. `none`: sign-in
     // answers `unavailable` (production until an email vendor is added in area 12).
-    PORTAL_CODE_DELIVERY: z.enum(['file', 'none']).optional(),
+    PORTAL_CODE_DELIVERY: z.enum(['file', 'none', 'resend']).optional(),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    RESEND_FROM: z.email().optional(),
+    // Signing secret from the Resend delivery-status webhook. In production,
+    // configuring email delivery also requires status reconciliation.
+    RESEND_WEBHOOK_SECRET: z.string().min(1).optional(),
     COOKIE_SECRET: z.string().min(MIN_COOKIE_SECRET_LENGTH),
     // Seals TOTP secrets at rest. 32 random bytes as base64: `openssl rand -base64 32`.
     AUTH_ENCRYPTION_KEY: EncryptionKeySchema,
@@ -244,6 +249,23 @@ const EnvSchema = z
       .default(DEFAULT_JOB_CONCURRENCY),
   })
   .superRefine((env, context) => {
+    if (env.PORTAL_CODE_DELIVERY === 'resend') {
+      if (env.NODE_ENV !== 'production') {
+        context.addIssue({
+          code: 'custom',
+          path: ['PORTAL_CODE_DELIVERY'],
+          message: 'Resend delivery is production only',
+        });
+      }
+      for (const key of ['RESEND_API_KEY', 'RESEND_FROM'] as const) {
+        if (!env[key])
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required for Resend delivery',
+          });
+      }
+    }
     if (env.ANTHROPIC_API_KEY !== undefined && env.AI_MONTHLY_BUDGET_MINOR_UNITS === undefined) {
       // A key without a cap would let one organisation spend without limit.
       context.addIssue({
@@ -265,6 +287,21 @@ const EnvSchema = z
       }
     }
     if (env.NODE_ENV !== 'production') return;
+    if (Boolean(env.RESEND_API_KEY) !== Boolean(env.RESEND_FROM)) {
+      const missing = env.RESEND_API_KEY ? 'RESEND_FROM' : 'RESEND_API_KEY';
+      context.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: 'Set both production Resend sender fields together',
+      });
+    }
+    if (env.RESEND_API_KEY && env.RESEND_FROM && !env.RESEND_WEBHOOK_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['RESEND_WEBHOOK_SECRET'],
+        message: 'Required when Resend email delivery is configured',
+      });
+    }
     for (const [key, placeholder] of Object.entries(SYNTHETIC_SELLER)) {
       if (env[key as keyof typeof SYNTHETIC_SELLER] === placeholder) {
         context.addIssue({ code: 'custom', path: [key], message: PLACEHOLDER_IN_PRODUCTION });

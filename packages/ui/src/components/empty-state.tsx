@@ -10,6 +10,11 @@ interface EmptyStateProps {
   description: string;
   /** The one thing to do next, usually a button or a link. */
   action?: ReactNode;
+  /**
+   * 1 when the state stands in for the whole page (a record that is not found, a screen the role cannot use), so
+   * the page still has its one level-one heading. 2 (the default) inside a page that already has one.
+   */
+  headingLevel?: 1 | 2;
   className?: string;
 }
 
@@ -23,8 +28,10 @@ export function EmptyState({
   title,
   description,
   action,
+  headingLevel = 2,
   className,
 }: EmptyStateProps) {
+  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
     <div
       role="status"
@@ -37,7 +44,7 @@ export function EmptyState({
         aria-hidden="true"
         className="text-muted-foreground mb-5 h-auto w-36 max-w-full opacity-90"
       />
-      <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
+      <Heading className="text-[15px] font-semibold tracking-[-0.01em]">{title}</Heading>
       <p className="text-muted-foreground mt-1.5 max-w-sm text-[13px] leading-relaxed text-pretty">
         {description}
       </p>

@@ -1,5 +1,5 @@
 import { type BillingInvoiceSummary, type BillingPlanChange } from '@aos/shared';
-import { Badge, formatIsoDate, ListSkeleton, Section } from '@aos/ui';
+import { Badge, formatIsoDate, ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
@@ -57,7 +57,7 @@ export function BillingInvoiceList() {
       card={false}
     >
       {invoices.isPending ? (
-        <ListSkeleton rows={3} label="Loading invoices" />
+        <ListLoading rows={3} label="Loading invoices" />
       ) : invoices.isError ? (
         <ErrorState error={invoices.error} onRetry={() => void invoices.refetch()} />
       ) : items.length === 0 ? (
@@ -129,7 +129,7 @@ export function PlanChangeList({ currency }: { currency: string }) {
       card={false}
     >
       {changes.isPending ? (
-        <ListSkeleton rows={2} label="Loading plan changes" />
+        <ListLoading rows={2} label="Loading plan changes" />
       ) : changes.isError ? (
         <ErrorState error={changes.error} onRetry={() => void changes.refetch()} />
       ) : items.length === 0 ? (

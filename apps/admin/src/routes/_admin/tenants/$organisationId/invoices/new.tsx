@@ -5,8 +5,10 @@ import { tenantQuery } from '@/lib/admin-api';
 import { tenantBillingQuery } from '@/lib/billing-api';
 import { startLoading } from '@/lib/query-client';
 import { DraftInvoiceScreen } from '@/screens/draft-invoice';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_admin/tenants/$organisationId/invoices/new')({
+  head: () => pageHead('New invoice', 'Tenant'),
   loader: ({ context, params }) => {
     if (!canAdmin(context.session.staff.roles, 'billing.manage')) return;
     startLoading(context.queryClient.query(tenantQuery(params.organisationId)));

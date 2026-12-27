@@ -1,4 +1,10 @@
-import { FileAiViewSchema, FindingSchema, pageOf, type FindingStatus } from '@aos/shared';
+import {
+  FileAiViewSchema,
+  FindingSchema,
+  pageOf,
+  type FindingStatus,
+  type ReadingJob,
+} from '@aos/shared';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { apiRequest } from './api-client';
 import { documentKeys } from './documents-api';
@@ -29,13 +35,30 @@ export const documentAiKeys = {
     [...documentAiKeys.all(studentId), 'findings', filters] as const,
 };
 
-/** Every current document of the file with its latest reading, and whether AI reading is on. */
+// A reading takes a few seconds to a minute. Asking again this often shows it soon after it is
+// saved, and stops as soon as nothing is waiting.
+const READING_POLL_MS = 3_000;
+
+/**
+ * Every current document of the file with its latest reading, and whether AI
+ * reading is on. While a reading is waiting or running, it is asked for again
+ * until the reading is saved or fails.
+ */
 export function fileAiQueryOptions(studentId: string) {
   return queryOptions({
     queryKey: documentAiKeys.file(studentId),
     queryFn: ({ signal }) =>
       apiRequest(`/students/${segment(studentId)}/document-ai`, FileAiViewSchema, { signal }),
+    refetchInterval: (query) =>
+      query.state.data?.documents.some((document) => isReadingUnderway(document.reading))
+        ? READING_POLL_MS
+        : false,
   });
+}
+
+/** Whether a reading was asked for and is not saved or failed yet. */
+export function isReadingUnderway(reading: ReadingJob | null | undefined): boolean {
+  return reading?.status === 'queued' || reading?.status === 'running';
 }
 
 /** The findings of the file, or of one document, newest first. */

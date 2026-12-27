@@ -73,7 +73,7 @@ describe('student visa tab', () => {
     expect(screen.queryByText(RAW_SERVER_MESSAGE)).not.toBeInTheDocument();
   });
 
-  it('shows a skeleton while the cases load', async () => {
+  it('shows the loading state while the cases load', async () => {
     fakeApi(routes({ [`GET ${CASES}`]: 'never' }));
     renderApp(`${STUDENT_PATH}/visa`);
     expect(

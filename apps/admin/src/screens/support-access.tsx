@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
-  ListSkeleton,
+  ListLoading,
   SegmentedControl,
   toast,
 } from '@aos/ui';
@@ -407,7 +407,7 @@ function SupportBody({
         {items.length ? askButton : null}
       </div>
       {requests.isPending ? (
-        <ListSkeleton rows={3} label="Loading support requests" />
+        <ListLoading rows={3} label="Loading support requests" />
       ) : requests.isError ? (
         <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
       ) : items.length === 0 ? (

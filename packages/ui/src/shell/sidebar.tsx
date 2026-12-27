@@ -65,7 +65,7 @@ export function SidebarBrand({ product }: { product?: string }) {
 
 export function SidebarContent({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2 py-2">
+    <div className="relative flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2 py-2">
       {children}
     </div>
   );

@@ -1,4 +1,5 @@
 import {
+  FIELD_EXAMPLES,
   addDays,
   Button,
   CopyOnce,
@@ -7,7 +8,7 @@ import {
   Field,
   FieldGroup,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   SegmentedControl,
@@ -100,6 +101,9 @@ export function CreateTenantScreen() {
     mutationFn: adminChanges.createTenant,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.tenantLists }),
   });
+  const reissue = useMutation({
+    mutationFn: (organisationId: string) => adminChanges.reissueOwnerInvite(organisationId),
+  });
 
   const set =
     <Key extends keyof Draft>(field: Key) =>
@@ -113,7 +117,7 @@ export function CreateTenantScreen() {
   if (plans.isPending) {
     return (
       <Page crumbs={crumbs} width="narrow">
-        <ListSkeleton rows={6} label="Loading plans" />
+        <ListLoading rows={6} label="Loading plans" />
       </Page>
     );
   }
@@ -146,11 +150,36 @@ export function CreateTenantScreen() {
                 {draft.organisationName} is set up
               </h1>
               <p className="text-muted-foreground mt-1.5 text-sm">
-                Send the owner their invite. They set their own password and two-factor.
+                {create.data.inviteUrl
+                  ? 'Send the owner their invite. They set their own password and two-factor.'
+                  : (reissue.data?.emailStatus ?? create.data.emailStatus) === 'queued'
+                    ? 'The owner invitation is queued for email delivery. Reissue a fresh link if it does not arrive.'
+                    : (reissue.data?.emailStatus ?? create.data.emailStatus) === 'accepted'
+                      ? 'The owner invitation email was accepted for delivery.'
+                      : 'Email delivery could not be confirmed. Reissue the owner invitation below.'}
               </p>
             </div>
           </div>
-          <CopyOnce label={`Owner invite for ${draft.ownerEmail}`} value={create.data.inviteUrl} />
+          {create.data.inviteUrl ? (
+            <CopyOnce
+              label="Owner invite link"
+              recipient={draft.ownerEmail}
+              value={create.data.inviteUrl}
+            />
+          ) : null}
+          {!create.data.inviteUrl &&
+          (reissue.data?.emailStatus ?? create.data.emailStatus) !== 'accepted' ? (
+            <div className="grid gap-2">
+              <Button
+                variant="secondary"
+                disabled={reissue.isPending}
+                onClick={() => reissue.mutate(create.data.organisationId)}
+              >
+                {reissue.isPending ? 'Reissuing…' : 'Reissue owner invitation'}
+              </Button>
+              {reissue.isError ? <FormError error={reissue.error} /> : null}
+            </div>
+          ) : null}
           <div>
             <Button variant="secondary" asChild>
               <Link
@@ -212,6 +241,7 @@ export function CreateTenantScreen() {
             </Field>
             <Field label="First branch" error={error('branchName')}>
               <Input
+                placeholder="For example: Head office"
                 value={draft.branchName}
                 onChange={(event) => set('branchName')(event.target.value)}
               />
@@ -266,6 +296,7 @@ export function CreateTenantScreen() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Owner's name" error={error('ownerName')}>
               <Input
+                placeholder={FIELD_EXAMPLES.personName}
                 autoComplete="off"
                 value={draft.ownerName}
                 onChange={(event) => set('ownerName')(event.target.value)}
@@ -273,6 +304,7 @@ export function CreateTenantScreen() {
             </Field>
             <Field label="Owner's email" error={error('ownerEmail')}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={draft.ownerEmail}

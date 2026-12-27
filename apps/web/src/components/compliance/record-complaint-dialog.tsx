@@ -1,5 +1,6 @@
 import { SearchTextSchema, STAFF_GRIEVANCE_CHANNELS } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Combobox,
   DatePicker,
@@ -20,6 +21,7 @@ import {
   useDebouncedValue,
   type ComboboxOption,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -150,7 +152,7 @@ export function RecordComplaintDialog({
     summary: '',
     assigneeId: null,
   });
-  const [errors, setErrors] = useState<ComplaintErrors>({});
+  const [errors, setErrors] = useLiveErrors<ComplaintErrors>({}, errorsNow, [draft]);
   const record = useMutation({
     mutationFn: createGrievance,
     onSuccess: async () => {
@@ -165,9 +167,14 @@ export function RecordComplaintDialog({
   });
   const set = (next: Partial<ComplaintDraft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ComplaintErrors {
+    return complaintErrorsOf(draft, todayIso());
+  }
+
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = complaintErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     const body = bodyOf(draft);
     if (Object.keys(next).length > 0 || !body) return;
@@ -227,6 +234,7 @@ export function RecordComplaintDialog({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Name" error={errors.name}>
                   <Input
+                    placeholder={FIELD_EXAMPLES.personName}
                     autoComplete="off"
                     value={draft.name}
                     onChange={(event) => set({ name: event.target.value })}
@@ -234,6 +242,7 @@ export function RecordComplaintDialog({
                 </Field>
                 <Field label="Phone or email" error={errors.contact}>
                   <Input
+                    placeholder="Phone number or email address"
                     autoComplete="off"
                     value={draft.contact}
                     onChange={(event) => set({ contact: event.target.value })}
@@ -243,6 +252,7 @@ export function RecordComplaintDialog({
             )}
             <Field label="What the complaint is about" error={errors.summary}>
               <Textarea
+                placeholder="What happened, in their words"
                 value={draft.summary}
                 onChange={(event) => set({ summary: event.target.value })}
               />

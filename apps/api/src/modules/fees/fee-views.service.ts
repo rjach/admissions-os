@@ -3,6 +3,7 @@ import {
   MAX_STUDENT_FEE_RECORDS,
   outstandingMinor,
   refusalRefundOwedMinor,
+  type FeeApplication,
   type FeeStudent,
   type FeeStudentSearchBody,
   type OwedAfterRefusalItem,
@@ -96,6 +97,7 @@ export async function readStudentFees(
   const refused = await db.visaCase.count({
     where: { studentId: student.id, stage: REFUSED_STAGE },
   });
+  const applications = await feeApplicationsOf(db, student.id);
   const names = new Map([[student.id, student.fullName]]);
   const members = await loadMemberNames(db, refundMemberIds(refunds));
   const invoicedMinor = live._sum.totalMinor ?? 0;
@@ -103,6 +105,7 @@ export async function readStudentFees(
   const shownInvoices = invoices.slice(0, MAX_STUDENT_FEE_RECORDS);
   return {
     student: { id: student.id, fullName: student.fullName },
+    applications,
     invoices: shownInvoices.map((row) => ({
       ...toInvoiceListItem(row, names),
       lines: row.lines.map(toInvoiceLine),
@@ -133,6 +136,37 @@ export async function readStudentFees(
     truncated,
     currency: FEE_CURRENCY,
   };
+}
+
+/**
+ * The student's applications as the fees page names them, for recording a
+ * remittance (QA B-015): provider, course, intake and whether the NOC is
+ * issued. The caller has already checked the student is in the person's fee
+ * scope, which is the scope remittances use for finance.
+ */
+async function feeApplicationsOf(
+  db: TenantTransaction,
+  studentId: string,
+): Promise<FeeApplication[]> {
+  const rows = await db.application.findMany({
+    where: { studentId },
+    orderBy: { id: 'desc' },
+    take: MAX_STUDENT_FEE_RECORDS,
+    select: { id: true, providerId: true, courseName: true, intake: true, nocStatus: true },
+  });
+  if (rows.length === 0) return [];
+  const providers = await db.provider.findMany({
+    where: { id: { in: [...new Set(rows.map((row) => row.providerId))] } },
+    select: { id: true, name: true },
+  });
+  const providerNames = new Map(providers.map((provider) => [provider.id, provider.name]));
+  return rows.map((row) => ({
+    id: row.id,
+    providerName: providerNames.get(row.providerId) ?? '',
+    courseName: row.courseName,
+    intake: row.intake,
+    nocIssued: row.nocStatus === 'issued',
+  }));
 }
 
 /** Invoices read per student on one page of the owed list; the Fees tab holds the same cap. */

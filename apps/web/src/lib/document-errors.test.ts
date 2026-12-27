@@ -27,6 +27,10 @@ describe('documentFailureMessage', () => {
       expect.stringContaining('Say what is missing'),
     ],
     [new StorageUploadError('network'), 'The upload stopped. Check your connection and try again.'],
+    [
+      new StorageUploadError('unreadable'),
+      'This file could not be stored. Check that it opens on your device, then save or scan it again and upload the new copy.',
+    ],
     [new StorageUploadError('aborted'), 'The upload was cancelled.'],
     [new Error('raw'), FALLBACK],
   ])('words %o without the server’s message', (error, expected) => {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { runWithContext, type Actor } from '../context';
 import type { Database } from '../db/database';
+import { productJobEventFor, type CaptureProductEvent } from '../product-analytics';
 import {
   LeaseLostError,
   parseJobPayload,
@@ -79,6 +80,7 @@ export interface JobRunnerDependencies {
   logger: JobLogger;
   /** Records an error nobody expected, scrubbed (platform/error-report.ts). */
   reportError: (error: unknown, kind: string) => Promise<void>;
+  captureProductEvent?: CaptureProductEvent;
   clock: () => Date;
   /**
    * Limits polling to these organisations; their status is still read through
@@ -414,6 +416,14 @@ export function createJobRunner(deps: JobRunnerDependencies, options: JobRunnerO
           });
           if (!completion.done && !(await store.complete(job.id, owner, clock()))) {
             throw new LeaseLostError(job.id);
+          }
+          const productEvent = productJobEventFor(job.kind, orgId, job.id);
+          if (productEvent && deps.captureProductEvent) {
+            try {
+              deps.captureProductEvent(productEvent);
+            } catch {
+              // Telemetry cannot turn a committed job into a failed retry.
+            }
           }
           logger.info({ ...fields, durationMs: clock().getTime() - startedAt }, 'job succeeded');
         } catch (error) {

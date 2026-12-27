@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  ListSkeleton,
+  ListLoading,
 } from '@aos/ui';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
@@ -106,7 +106,7 @@ export function ComplianceFilesDialog({
         ) : null}
         {blockedLink ? <BlockedLink url={blockedLink} onUsed={forgetBlockedLink} /> : null}
         {files.isPending ? (
-          <ListSkeleton rows={2} label="Loading files" />
+          <ListLoading rows={2} label="Loading files" />
         ) : files.isError ? (
           <ErrorState error={files.error} onRetry={() => void files.refetch()} />
         ) : items.length === 0 ? (

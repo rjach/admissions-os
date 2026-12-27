@@ -8,17 +8,16 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
-  Skeleton,
 } from '@aos/ui';
 import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Archive, ArchiveRestore, FilePlus2, MoreHorizontal, PencilLine } from 'lucide-react';
 import { useState } from 'react';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, RecordNotFoundState } from '@/components/states';
 import {
@@ -31,6 +30,7 @@ import { PLACEHOLDER_LABELS, TEMPLATE_KIND_LABELS } from '@/lib/document-labels'
 import { formatDateTime } from '@/lib/format';
 import { LANGUAGE_LABELS } from '@/lib/labels';
 import { templateQueryOptions, templateVersionsQueryOptions } from '@/lib/templates-api';
+import { pageHead } from '@/lib/page-title';
 
 const templatesCrumb = (
   <Crumb>
@@ -46,6 +46,7 @@ const loadingCrumbs = (
 
 /** `/templates/[id]`: one template's current text, its placeholders and its versions. */
 export const Route = createFileRoute('/_authed/templates/$templateId')({
+  head: () => pageHead('Template'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -53,12 +54,7 @@ export const Route = createFileRoute('/_authed/templates/$templateId')({
     if (!can(context.session.role, 'template.read')) return;
     await context.queryClient.query(templateQueryOptions(params.templateId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <Skeleton className="h-80 rounded-lg" />
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the template" />,
   errorComponent: TemplateError,
   component: TemplateScreen,
 });
@@ -125,10 +121,10 @@ function TemplateBody({ role }: { role: Role }) {
           lines, and have your lawyer approve agreement text before you use it.
         </p>
       ) : null}
-      <div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Section title="Text" description="As it reads before the placeholders are filled.">
           {/* Plain text, never markup: a template is shown exactly as written. */}
-          <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap">
+          <pre className="relative overflow-x-auto p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap">
             {template.body}
           </pre>
         </Section>
@@ -206,7 +202,7 @@ function VersionHistory({ templateId }: { templateId: string }) {
   return (
     <Section title="Versions" card={false}>
       {versions.isPending ? (
-        <ListSkeleton rows={2} label="Loading versions" />
+        <ListLoading rows={2} label="Loading versions" />
       ) : versions.isError ? (
         <ErrorState error={versions.error} onRetry={() => void versions.refetch()} />
       ) : (

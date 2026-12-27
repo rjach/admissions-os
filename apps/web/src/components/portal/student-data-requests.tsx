@@ -1,4 +1,4 @@
-import { ListSkeleton, Section } from '@aos/ui';
+import { ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState } from '@/components/states';
@@ -15,7 +15,7 @@ export function StudentDataRequests({ studentId }: { studentId: string }) {
       card={false}
     >
       {query.isPending ? (
-        <ListSkeleton rows={2} label="Loading data requests" />
+        <ListLoading rows={2} label="Loading data requests" />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.data.pages[0]?.items.length ? (

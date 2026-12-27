@@ -1,5 +1,5 @@
 import { type VisaStage, type VisaStages } from '@aos/shared';
-import { Badge, Button, formatIsoDate, Skeleton } from '@aos/ui';
+import { Badge, Button, formatIsoDate, LoadingState } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ShowMore } from '@/components/record-list';
@@ -8,8 +8,6 @@ import { visaColumnQueryOptions } from '@/lib/visa-api';
 import { VISA_STAGE_TONES } from '@/lib/visa-labels';
 
 type Column = VisaStages['stages'][number];
-
-const CARD_SKELETONS = 2;
 
 /**
  * The visa board: one column per stage of the destination pack's visa track.
@@ -62,13 +60,7 @@ function EmptyColumn() {
 function ColumnCards({ stage, name }: { stage: VisaStage; name: string }) {
   const cards = useInfiniteQuery(visaColumnQueryOptions(stage));
   if (cards.isPending) {
-    return (
-      <div role="status" aria-label={`Loading ${name}`} className="grid gap-1.5">
-        {Array.from({ length: CARD_SKELETONS }, (_, index) => (
-          <Skeleton key={index} className="h-16 rounded-md" />
-        ))}
-      </div>
-    );
+    return <LoadingState label={`Loading ${name}`} className="min-h-33 rounded-md" />;
   }
   if (cards.isError) {
     return (

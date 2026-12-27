@@ -15,7 +15,7 @@ import { first, illustrationIn, LEAD_ROW, LOOKUPS, page } from '@/test/synthetic
 const SESSION = { 'GET /auth/session': ok(OWNER_SESSION), ...LOOKUPS };
 
 describe('leads screen', () => {
-  it('shows a skeleton while leads load', async () => {
+  it('shows the loading state while leads load', async () => {
     fakeApi({ ...SESSION, 'GET /leads': 'never' });
     renderApp('/leads');
     expect(

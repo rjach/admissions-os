@@ -1,5 +1,6 @@
 import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createResendEmailSender, portalCodeEmail } from '../email/resend-email';
 
 /**
  * How a portal one-time code reaches the student (founder's decision, area 8).
@@ -14,6 +15,8 @@ export interface PortalCodeMessage {
   /** Personal data. The address the code goes to. */
   email: string;
   code: string;
+  /** Unique for this issuance; a repeated six-digit code must still be a new email. */
+  expiresAt?: Date;
 }
 
 export interface PortalCodeSender {
@@ -21,7 +24,7 @@ export interface PortalCodeSender {
 }
 
 /** `file`: the development fake. `none`: no sender, so sign-in is unavailable. */
-export const PORTAL_CODE_DELIVERIES = ['file', 'none'] as const;
+export const PORTAL_CODE_DELIVERIES = ['file', 'none', 'resend'] as const;
 export type PortalCodeDelivery = (typeof PORTAL_CODE_DELIVERIES)[number];
 
 /** In the operating system's temp folder, one JSON line per code. */
@@ -29,6 +32,14 @@ export const PORTAL_CODE_FILE_NAME = 'aos-portal-codes.jsonl';
 // Readable by the API's own user only.
 const OWNER_ONLY = 0o600;
 const PRODUCTION = 'production';
+
+/** A rejected request was not accepted by Resend; a timeout may have been accepted. */
+export class PortalCodeDeliveryError extends Error {
+  constructor(readonly definite: boolean) {
+    super('Portal code delivery failed');
+    this.name = 'PortalCodeDeliveryError';
+  }
+}
 
 /**
  * The development fake. Writes `{accountId, code, at}`: never the email, so
@@ -57,9 +68,28 @@ export function createFileCodeSender(directory: string, clock: () => Date): Port
  */
 export function portalCodeSenderFor(
   delivery: PortalCodeDelivery,
-  options: { nodeEnv: string; directory: string; clock: () => Date },
+  options: {
+    nodeEnv: string;
+    directory: string;
+    clock: () => Date;
+    resend?: { apiKey: string; from: string; fetch: typeof fetch };
+  },
 ): PortalCodeSender | null {
   if (delivery === 'none') return null;
+  if (delivery === 'resend') {
+    if (options.nodeEnv !== PRODUCTION || !options.resend) {
+      throw new Error('Resend code delivery requires production and a configured sender.');
+    }
+    const { apiKey, from, fetch: fetchImpl } = options.resend;
+    const email = createResendEmailSender({ apiKey, from, fetch: fetchImpl });
+    return {
+      send: async ({ orgId, accountId, email: to, code, expiresAt }) => {
+        const issuance = `${orgId}:${accountId}:${expiresAt?.toISOString() ?? ''}`;
+        const status = await email.send(portalCodeEmail(to, code, issuance));
+        if (status !== 'accepted') throw new PortalCodeDeliveryError(status === 'rejected');
+      },
+    };
+  }
   if (options.nodeEnv === PRODUCTION) {
     throw new Error('The file code sender is for development only and cannot run in production.');
   }

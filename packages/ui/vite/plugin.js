@@ -23,3 +23,5 @@ export function appearanceBoot() {
     },
   };
 }
+
+export { installableApp } from './installable-app.js';

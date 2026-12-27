@@ -2,11 +2,12 @@ import { can, type ChecklistItemView, type DocumentVersion, type Role } from '@a
 import {
   Badge,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  ListSkeleton,
+  ListLoading,
 } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
@@ -89,7 +90,7 @@ function VersionList({
   role: Role;
 }) {
   const versions = useInfiniteQuery(itemVersionsQueryOptions(studentId, itemId));
-  if (versions.isPending) return <ListSkeleton rows={2} label="Loading the versions" />;
+  if (versions.isPending) return <ListLoading rows={2} label="Loading the versions" />;
   if (versions.isError) {
     return <ErrorState error={versions.error} onRetry={() => void versions.refetch()} />;
   }
@@ -140,9 +141,9 @@ export function VersionsDialog({
             Each upload, its check and the review decision. Opening a file is recorded.
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto">
+        <DialogBody className="block">
           <VersionList studentId={studentId} itemId={item.id} role={role} />
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

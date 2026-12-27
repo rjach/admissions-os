@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { appearanceBoot } from '@aos/ui/vite';
+import { appearanceBoot, installableApp } from '@aos/ui/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -26,6 +26,12 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     // Applies the saved theme before first paint, so dark mode never flashes white.
     appearanceBoot(),
+    // Staff can add the app to their phone's home screen (founder, 13 December 2026).
+    installableApp({
+      name: 'Admissions OS',
+      shortName: 'Admissions OS',
+      description: 'Student files, documents and team for study-abroad consultancies.',
+    }),
     // Files in src/icons and src/illustrations become components at build time.
     svgr(),
   ],

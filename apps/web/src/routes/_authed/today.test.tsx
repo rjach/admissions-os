@@ -19,7 +19,7 @@ const BUSY_DAY = {
 };
 
 describe('today screen', () => {
-  it('shows a skeleton while the day loads', async () => {
+  it('shows the loading state while the day loads', async () => {
     fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /today': 'never' });
     renderApp('/today');
     expect(

@@ -7,7 +7,7 @@ import { auditEvent, page, STAFF_ID, staffMember } from '@/test/synthetic/fixtur
 const signedIn = { 'GET /admin/auth/session': { body: ownerSession } };
 
 describe('admin audit screen', () => {
-  it('shows a skeleton while the log loads', async () => {
+  it('shows the loading state while the log loads', async () => {
     renderApp('/audit', { ...signedIn, 'GET /admin/audit': NEVER });
     expect(await screen.findByLabelText('Loading the admin audit log')).toBeInTheDocument();
   });

@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { LoaderTile } from '../brand/loader';
 import { cn } from '../lib/cn';
 
 type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'outline';
@@ -56,32 +57,71 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
   );
 }
 
-/** A grey block in the shape of content that is still loading. */
-export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
+type LoadingSize = 'sm' | 'md' | 'lg';
+
+const LOADING_LAYOUTS: Record<LoadingSize, { box: string; tile: string }> = {
+  sm: { box: 'flex items-center justify-center gap-2.5 py-3', tile: 'size-6' },
+  md: { box: 'grid content-center justify-items-center gap-3 py-8', tile: 'size-10' },
+  lg: { box: 'grid content-center justify-items-center gap-4 py-16', tile: 'size-12' },
+};
+
+/**
+ * An area that is waiting for its data: our mark at work and a caption that
+ * says what is coming ("Loading remittances"). Give it the height of what it
+ * stands for with `className`, so nothing jumps when the data arrives.
+ *
+ * @param label - What is loading, in a few words; read out once by screen readers
+ * @param size - sm beside a line of text, md for a card, lg for a whole page
+ */
+export function LoadingState({
+  label,
+  size = 'md',
+  className,
+}: {
+  label: string;
+  size?: LoadingSize;
+  className?: string;
+}) {
+  const layout = LOADING_LAYOUTS[size];
   return (
     <div
-      data-slot="skeleton"
-      aria-hidden="true"
-      className={cn('bg-muted animate-skeleton rounded-md', className)}
-      {...props}
-    />
+      role="status"
+      aria-label={label}
+      data-slot="loading-state"
+      className={cn(layout.box, className)}
+    >
+      <LoaderTile className={layout.tile} />
+      <p aria-hidden="true" className="text-muted-foreground text-[13px]">
+        {label}
+      </p>
+    </div>
   );
 }
 
-/** Rows of skeletons for a list, with one label for screen readers. */
-export function ListSkeleton({ rows = 5, label }: { rows?: number; label: string }) {
+/** The height of a list of this many rows, so the loaded list takes the same room. */
+const LIST_HEIGHTS: Record<number, string> = {
+  1: 'min-h-16',
+  2: 'min-h-31',
+  3: 'min-h-46',
+  4: 'min-h-61',
+  5: 'min-h-76',
+  6: 'min-h-91',
+  7: 'min-h-106',
+  8: 'min-h-122',
+};
+const MAX_LIST_ROWS = 8;
+
+/**
+ * A list card waiting for its rows.
+ *
+ * @param rows - How many rows the loaded list usually shows (1 to 8)
+ * @param label - What is loading
+ */
+export function ListLoading({ rows = 5, label }: { rows?: number; label: string }) {
+  const height = LIST_HEIGHTS[Math.min(Math.max(rows, 1), MAX_LIST_ROWS)];
   return (
-    <div role="status" aria-label={label} className="bg-card shadow-raised rounded-lg">
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-center gap-3 border-b px-4 py-3.5 last:border-b-0">
-          <Skeleton className="size-8 rounded-full" />
-          <div className="grid flex-1 gap-2">
-            <Skeleton className="h-3.5 w-1/3" />
-            <Skeleton className="h-3 w-1/2 opacity-70" />
-          </div>
-          <Skeleton className="h-5 w-16 rounded-full" />
-        </div>
-      ))}
+    <div className={cn('bg-card shadow-raised grid rounded-lg', height)}>
+      <LoadingState label={label} size={rows > 2 ? 'md' : 'sm'} />
     </div>
   );
 }

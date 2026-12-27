@@ -217,7 +217,7 @@ describe('visa case page', () => {
     expect(screen.getByText('Synthetic bank statement')).toBeInTheDocument();
   });
 
-  it('shows a skeleton while the case loads', async () => {
+  it('shows the loading state while the case loads', async () => {
     fakeApi(routes({ [`GET ${DETAIL}`]: 'never' }));
     renderApp(CASE_PAGE);
     expect(

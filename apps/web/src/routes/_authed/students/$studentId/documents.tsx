@@ -1,13 +1,13 @@
 import { can, type Checklist, type ChecklistItemView, type Role } from '@aos/shared';
-import { Button, buttonVariants, ListSkeleton, Section, Skeleton } from '@aos/ui';
+import { Button, buttonVariants, ListLoading, Section } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { ListPlus, RefreshCw, SearchCheck } from 'lucide-react';
+import { ListPlus, RefreshCw, SearchCheck, UserPen } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { addableDocuments, AddItemDialog } from '@/components/documents/add-item-dialog';
 import { ChecklistItemRow, type ItemDialog } from '@/components/documents/checklist-item-row';
 import { groupChecklist } from '@/components/documents/checklist-groups';
-import { AiRegionSkeleton } from '@/components/documents/ai-parts';
+import { AiRegionLoading } from '@/components/documents/ai-parts';
 import { ChecklistSummary } from '@/components/documents/checklist-summary';
 import { NotApplicableDialog, ReopenDialog } from '@/components/documents/item-dialogs';
 import { useFileRefresh } from '@/components/documents/use-file-refresh';
@@ -17,6 +17,8 @@ import { ErrorState, NoAccessState, NoRecordsState } from '@/components/states';
 import { fileAiQueryOptions } from '@/lib/document-ai-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { checklistQueryOptions } from '@/lib/documents-api';
+import { studentQueryOptions } from '@/lib/students-api';
+import { pageHead } from '@/lib/page-title';
 
 // The file's findings load on first use, so the tab's chunk stays small and a failure in them
 // never blocks uploads (ai-guardrails.md, "Failure behaviour").
@@ -29,6 +31,7 @@ const GenerateChecklistDialog = lazy(
 
 /** `/students/[id]/documents`: the checklist from the country packs, uploads, versions and status. */
 export const Route = createFileRoute('/_authed/students/$studentId/documents')({
+  head: () => pageHead('Documents', 'Student'),
   // The loader is its own chunk, fetched beside the screen's, so the documents schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -42,23 +45,13 @@ export const Route = createFileRoute('/_authed/students/$studentId/documents')({
     }
     await context.queryClient.query(checklistQueryOptions(params.studentId));
   },
-  pendingComponent: DocumentsSkeleton,
+  pendingComponent: DocumentsLoading,
   errorComponent: ({ error, reset }) => <ErrorState error={error} onRetry={reset} />,
   component: DocumentsTab,
 });
 
-function DocumentsSkeleton() {
-  return (
-    <div>
-      <div className="mb-6 flex flex-wrap gap-3" aria-hidden="true">
-        <Skeleton className="h-5 w-40 rounded-full" />
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-4 w-56" />
-      </div>
-      <Skeleton className="mb-3 h-4 w-32" />
-      <ListSkeleton rows={5} label="Loading the checklist" />
-    </div>
-  );
+function DocumentsLoading() {
+  return <ListLoading rows={6} label="Loading the checklist" />;
 }
 
 function DocumentsTab() {
@@ -76,6 +69,9 @@ function DocumentsBody({ role }: { role: Role }) {
   const refresh = useFileRefresh(studentId);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const close = () => setDialog(null);
+  // Loaded by the student layout, so this reads the cache. The checklist comes from the
+  // destination's pack: without one the API refuses, so say it before the facts are typed.
+  const { data: student } = useSuspenseQuery(studentQueryOptions(studentId));
   const checklist = data.checklist;
   const canGenerate = can(role, 'checklist.generate');
 
@@ -88,6 +84,21 @@ function DocumentsBody({ role }: { role: Role }) {
           role={role}
           onDialog={setDialog}
           onChanged={refresh}
+        />
+      ) : canGenerate && student.destinationCountry === null ? (
+        <NoRecordsState
+          title="Record the destination first"
+          description="The checklist comes from the country pack for where the student plans to study. Record the destination on their profile, then build the checklist here."
+          action={
+            <Link
+              to="/students/$studentId/profile"
+              params={{ studentId }}
+              className={buttonVariants({ size: 'sm' })}
+            >
+              <UserPen aria-hidden="true" />
+              Open the profile
+            </Link>
+          }
         />
       ) : (
         <NoRecordsState
@@ -192,7 +203,7 @@ function ChecklistBody({
         </div>
       )}
       <div className="mt-8">
-        <Suspense fallback={<AiRegionSkeleton label="Loading the findings" />}>
+        <Suspense fallback={<AiRegionLoading label="Loading the findings" />}>
           <FindingsPanel studentId={studentId} role={role} />
         </Suspense>
       </div>

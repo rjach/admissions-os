@@ -2,7 +2,7 @@ import { Command as CommandPrimitive } from 'cmdk';
 import { Check, ChevronsUpDown, CornerDownLeft, Search, X } from 'lucide-react';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
-import { Spinner } from './button';
+import { Loader } from '../brand/loader';
 import { fieldSurface } from './input';
 import { Popover, PopoverContent, PopoverTrigger } from './overlays';
 
@@ -41,7 +41,10 @@ export function CommandInput({
 export function CommandList({ className, ...props }: ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
-      className={cn('max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1', className)}
+      className={cn(
+        'relative max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1',
+        className,
+      )}
       {...props}
     />
   );
@@ -223,7 +226,7 @@ export function Combobox({
             }}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            trailing={loading ? <Spinner className="text-faint-foreground" /> : null}
+            trailing={loading ? <Loader className="text-faint-foreground" /> : null}
           />
           <CommandList>
             {loading && options.length === 0 ? null : (

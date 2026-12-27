@@ -6,7 +6,7 @@ import {
   Crumb,
   DescriptionList,
   formatIsoDate,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
@@ -15,14 +15,13 @@ import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { CircleCheck, CircleX, Play, UserRoundPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { RecordSkeleton } from '@/components/compliance/compliance-skeletons';
 import {
   AddStepForm,
   AssignGrievanceDialog,
   GrievanceStatusDialog,
   ResolveGrievanceDialog,
 } from '@/components/compliance/grievance-actions';
-import { PageError, PageNoAccess } from '@/components/page-states';
+import { PageError, PageNoAccess, PageLoading } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
@@ -34,6 +33,7 @@ import {
 } from '@/lib/compliance-labels';
 import { formatDateTime } from '@/lib/format';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const listCrumbs = (
   <>
@@ -54,6 +54,7 @@ const loadingCrumbs = (
 
 /** `/compliance/grievances/[id]`: one complaint, its steps, and what a manager may do next. */
 export const Route = createFileRoute('/_authed/compliance/grievances/$grievanceId')({
+  head: () => pageHead('Grievance', 'Compliance'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   loader: async ({ context, params }) => {
     if (!can(context.session.role, 'grievance.work_assigned')) return;
@@ -62,7 +63,7 @@ export const Route = createFileRoute('/_authed/compliance/grievances/$grievanceI
       .catch(ignorePrefetchFailure);
     await context.queryClient.query(grievanceQueryOptions(params.grievanceId));
   },
-  pendingComponent: () => <RecordSkeleton crumbs={loadingCrumbs} label="Loading the complaint" />,
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the complaint" />,
   errorComponent: GrievanceError,
   component: GrievanceScreen,
 });
@@ -171,7 +172,7 @@ function GrievanceBody({ role }: { role: Role }) {
           ) : null
         }
       />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid content-start gap-8">
           <Section title="What the complaint is about">
             <p className="px-4 py-3 text-[13px] leading-relaxed break-words whitespace-pre-wrap">
@@ -303,7 +304,7 @@ function stepHeadline(step: {
 
 function StepList({ grievanceId }: { grievanceId: string }) {
   const steps = useInfiniteQuery(grievanceStepsQueryOptions(grievanceId));
-  if (steps.isPending) return <ListSkeleton rows={3} label="Loading the steps" />;
+  if (steps.isPending) return <ListLoading rows={3} label="Loading the steps" />;
   if (steps.isError) return <ErrorState error={steps.error} onRetry={() => void steps.refetch()} />;
   const items = steps.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {

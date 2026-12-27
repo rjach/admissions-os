@@ -1,12 +1,14 @@
 import { adToBs, bsToAdIso } from '@inicrea/bikram-sambat-core';
 import { can } from '@aos/shared';
-import { Page, PageHeader, Section, Select } from '@aos/ui';
+import { Input, Page, PageHeader, Section, Select } from '@aos/ui';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PageNoAccess } from '@/components/page-states';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/date-converter')({
+  head: () => pageHead('BS and AD dates', 'Tools'),
   component: DateConverterScreen,
 });
 
@@ -57,8 +59,8 @@ function DateConverterScreen() {
           </label>
           <label className="text-sm">
             {direction === 'ad-to-bs' ? 'AD date' : 'BS date'} (YYYY-MM-DD)
-            <input
-              className="border rounded-md w-full p-2 mt-1"
+            <Input
+              className="mt-1"
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder={direction === 'ad-to-bs' ? '2026-12-11' : '2083-08-25'}

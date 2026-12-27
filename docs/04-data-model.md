@@ -100,6 +100,7 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 ### Work
 - **task**: subject, owner, due date, source (manual, rule, pack), state.
 - **reminder_rule**, **notification**.
+- **email_outbox** (tenant, `orgId`): encrypted recipient and message body, opaque delivery key, provider message ID, delivery state, lease, attempt count and stable failure code. A notification is inserted with its business change. The worker deletes rows 30 days after creation.
 
 ### Platform
 - **country_pack_version**: pack code, version, effective dates, reviewed by, source list. Records that used a pack store its version.
@@ -108,6 +109,8 @@ Each column carries a class in the schema definition. Tooling reads it for loggi
 - **plan_change**: from, to, effective date, custom price and its end date, reason, changed by. Readable by the tenant.
 - **platform_invoice**, **platform_payment**, **platform_credit_note**, **platform_invoice_series**: our invoices to consultancies, the bank transfers recorded against them, credit notes, and their number series, in NPR. Built in area 11 (below).
 - **platform_staff**, **platform_audit_event**: our own admin users and every action they take in the admin portal.
+- **platform_email_outbox**: the platform-only notification queue. Message content is field-encrypted, and the admin route client cannot read it. The worker deletes rows 30 days after creation.
+- **resend_webhook_receipt**: Resend event ID, email ID and allowlisted event type for deduplication; no raw event body or recipient address. Receipts are deleted after 30 days.
 - **support_access_request**: reason, requested by, approved by (tenant owner), start, end. No student data is readable by our staff without an open one. Built in area 11 as the tenant model `SupportAccessRequest` (below).
 - **feature_flag**: feature, tenant, state, changed by.
 - **data_request**: access, correction, deletion; decision and reason.
@@ -654,6 +657,8 @@ Default schedule, configurable per organisation within legal minimums. Confirm w
 | WhatsApp webhook events (`WhatsAppWebhookEvent`) | Sealed batch until processed; the row 30 days | Delete. Not enforced until the retention service exists |
 | WhatsApp templates (`MessageTemplate`), with their wording warnings | While the organisation is a customer | Delete with the organisation |
 | AI run metadata | 13 months | Delete |
+| Email outboxes (`EmailOutbox`, `PlatformEmailOutbox`) | 30 days after creation | Worker deletes encrypted payload and metadata |
+| Resend webhook receipts (`ResendWebhookReceipt`) | 30 days after receipt | Worker deletes IDs and event metadata |
 | Background jobs (`Job`) | 30 days after the job finished | Delete. Not enforced until the retention service exists |
 | Providers and their registration checks | While the organisation is a customer | Delete with the organisation |
 | Applications and their stage changes | With the student record (commission and the quarterly report read them) | Keep with the minimal record |

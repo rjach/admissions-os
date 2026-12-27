@@ -1,5 +1,5 @@
 import { type ChannelTemplatePage } from '@aos/shared';
-import { Badge, EmptyState, ListSkeleton } from '@aos/ui';
+import { Badge, EmptyState, ListLoading } from '@aos/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ShowMore } from '@/components/record-list';
 import { ErrorState } from '@/components/states';
@@ -65,7 +65,7 @@ export function NumberTemplates({
   const items = templates.data?.pages.flatMap((page) => page.items) ?? [];
 
   if (sync.isPending || templates.isPending) {
-    return <ListSkeleton rows={2} label={`Loading the templates of ${displayNumber}`} />;
+    return <ListLoading rows={2} label={`Loading the templates of ${displayNumber}`} />;
   }
   if (templates.isError) {
     return <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;

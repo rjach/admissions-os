@@ -5,8 +5,10 @@ import { tenantQuery } from '@/lib/admin-api';
 import { startLoading } from '@/lib/query-client';
 import { supportRequestsQuery } from '@/lib/support-api';
 import { SupportAccessScreen } from '@/screens/support-access';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_admin/tenants/$organisationId/support')({
+  head: () => pageHead('Support access', 'Tenant'),
   loader: ({ context, params }) => {
     if (!canAdmin(context.session.staff.roles, 'support_access.read')) return;
     startLoading(context.queryClient.query(tenantQuery(params.organisationId)));

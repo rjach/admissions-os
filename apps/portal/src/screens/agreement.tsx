@@ -122,6 +122,7 @@ function SignForm({ agreement }: { agreement: Agreement }) {
           error={attempted && !nameValid ? t('form.required') : undefined}
         >
           <Input
+            placeholder={t('agreement.sign.placeholder')}
             autoComplete="name"
             value={typedName}
             onChange={(event) => setTypedName(event.target.value)}

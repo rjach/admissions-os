@@ -126,6 +126,20 @@ describe('documents', () => {
     expect(await screen.findByText(/The file is too large/)).toBeInTheDocument();
   });
 
+  it('says how to fix a file storage could not read, instead of asking to try the same file again', async () => {
+    vi.stubGlobal('XMLHttpRequest', FakeStorageRequest);
+    FakeStorageRequest.autoFinishWith = 400;
+    signedIn(uploadRoutes());
+    renderApp('/documents');
+    await screen.findByRole('heading', { name: 'Synthetic passport copy' });
+    chooseFile(itemRow('Synthetic passport copy'), PDF);
+    expect(
+      await screen.findByText(
+        'This file could not be stored. Check that it opens on your phone, then save or scan it again and upload the new copy.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('warns about a blurry photo and uploads it anyway when the student chooses', async () => {
     stubFlatImageDecoding();
     vi.stubGlobal('XMLHttpRequest', FakeStorageRequest);

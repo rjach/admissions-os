@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
+import { createRootRouteWithContext, HeadContent, Outlet } from '@tanstack/react-router';
 import { LazyNotFoundState } from '@/components/lazy-states';
 
 interface RouterContext {
@@ -8,6 +8,16 @@ interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  component: Outlet,
+  component: RootLayout,
   notFoundComponent: LazyNotFoundState,
 });
+
+function RootLayout() {
+  return (
+    <>
+      {/* Writes the deepest screen's title to the browser tab (each route's `head`). */}
+      <HeadContent />
+      <Outlet />
+    </>
+  );
+}

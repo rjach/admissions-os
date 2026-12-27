@@ -81,6 +81,19 @@ interface DueReminder {
   threshold: LicenceReminderThreshold;
 }
 
+export interface ComplianceReminderNotification {
+  orgId: string;
+  assigneeMemberId: string;
+  reminder: DueReminder;
+}
+
+export interface ComplianceNotificationDependencies {
+  enqueueReminderInTransaction?: (
+    transaction: TenantTransaction,
+    notification: ComplianceReminderNotification,
+  ) => Promise<void>;
+}
+
 const reminderKey = (licenceId: string, threshold: string, expiresOn: string) =>
   `${licenceId}:${threshold}:${expiresOn}`;
 
@@ -181,7 +194,10 @@ type DailyContext = JobContext<JobPayload<'organisationId'>>;
  *
  * @param context - The job
  */
-export async function runComplianceDaily(context: DailyContext): Promise<void> {
+export async function runComplianceDaily(
+  context: DailyContext,
+  notifications: ComplianceNotificationDependencies = {},
+): Promise<void> {
   const now = context.now();
   const today = utcDateOf(now);
   const due = await dueReminders(context, today);
@@ -196,7 +212,16 @@ export async function runComplianceDaily(context: DailyContext): Promise<void> {
   await context.db.$transaction(async (transaction) => {
     await context.holdLeaseIn(transaction);
     if (assignee !== null) {
-      for (const reminder of due) await createReminder(transaction, context, reminder, assignee);
+      for (const reminder of due) {
+        await createReminder(transaction, context, reminder, assignee);
+        if (notifications.enqueueReminderInTransaction) {
+          await notifications.enqueueReminderInTransaction(transaction, {
+            orgId: context.job.orgId,
+            assigneeMemberId: assignee,
+            reminder,
+          });
+        }
+      }
     }
     // Ended first, so this run no longer counts as pending when the next is queued.
     await context.completeIn(transaction);
@@ -226,11 +251,13 @@ export const complianceRecurringJobs: readonly RecurringJob[] = [
  * @param deps - Storage, scanner and logger for the file check
  * @returns The jobs, for the runner's registry
  */
-export function complianceJobs(deps: ComplianceCheckDependencies): RegisteredJob[] {
+export function complianceJobs(
+  deps: ComplianceCheckDependencies & ComplianceNotificationDependencies,
+): RegisteredJob[] {
   return [
     handleJob(COMPLIANCE_DOCUMENT_CHECK_JOB, (context) =>
       runComplianceDocumentCheck(context, deps),
     ),
-    handleJob(COMPLIANCE_DAILY_JOB, (context) => runComplianceDaily(context)),
+    handleJob(COMPLIANCE_DAILY_JOB, (context) => runComplianceDaily(context, deps)),
   ];
 }

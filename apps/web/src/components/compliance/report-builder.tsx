@@ -1,5 +1,6 @@
 import { daysFromTo, MAX_REPORT_PERIOD_DAYS, type ReportContent } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   addDays,
   Button,
   DatePicker,
@@ -8,7 +9,7 @@ import {
   FormMessage,
   formatIsoDate,
   Input,
-  ListSkeleton,
+  ListLoading,
   SegmentedControl,
   Section,
   Select,
@@ -240,7 +241,7 @@ function Preview({
   onSave: () => void;
 }) {
   const preview = useQuery(reportPreviewQueryOptions(period));
-  if (preview.isPending) return <ListSkeleton rows={5} label="Loading the preview" />;
+  if (preview.isPending) return <ListLoading rows={5} label="Loading the preview" />;
   if (preview.isError) {
     if (preview.error instanceof ApiError && preview.error.code === 'conflict') {
       return (
@@ -317,7 +318,7 @@ function IncomeRow({
   onRemove: () => void;
 }) {
   return (
-    <li className="grid gap-3 px-4 py-3 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+    <li className="grid gap-3 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
       <Field label={`Currency, line ${String(number)}`}>
         <Select<IncomeCurrency>
           value={line.currency}
@@ -328,6 +329,7 @@ function IncomeRow({
       </Field>
       <Field label={`Received, line ${String(number)}`}>
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"
@@ -337,6 +339,7 @@ function IncomeRow({
       </Field>
       <Field label={`Still owed, line ${String(number)}`}>
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"

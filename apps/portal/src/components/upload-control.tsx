@@ -24,6 +24,7 @@ const REJECTION_TEXT: Record<UploadRejectionReason, PlainKey> = {
 function failureText(error: unknown): string {
   if (error instanceof StorageUploadError) {
     if (error.failure === 'aborted') return t('documents.error.cancelled');
+    if (error.failure === 'unreadable') return t('documents.error.unreadable');
     if (error.failure === 'refused') return t('documents.error.refused');
     return t('documents.error.network');
   }

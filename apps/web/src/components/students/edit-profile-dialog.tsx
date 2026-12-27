@@ -10,6 +10,7 @@ import {
   type UpdateStudentProfileBody,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ import {
   SegmentedControl,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -107,7 +109,11 @@ export function EditProfileDialog({
   const [profile, setProfile] = useState(before);
   const [dateOfBirth, setDateOfBirth] = useState({ iso: '', incomplete: false });
   const [passportNumber, setPassportNumber] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<ProfileErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<ProfileErrors>({}, errorsNow, [
+    profile,
+    dateOfBirth,
+    passportNumber,
+  ]);
   const set = <Key extends keyof Profile>(key: Key, value: Profile[Key]) =>
     setProfile((previous) => ({ ...previous, [key]: value }));
 
@@ -141,9 +147,14 @@ export function EditProfileDialog({
     return errors;
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ProfileErrors {
+    return validate();
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate();
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     save.mutate();
@@ -164,6 +175,7 @@ export function EditProfileDialog({
           <div className="grid gap-4">
             <Field label="Full name" error={fieldErrors.fullName}>
               <Input
+                placeholder={FIELD_EXAMPLES.nameAsOnPassport}
                 autoComplete="off"
                 value={profile.fullName}
                 onChange={(event) => set('fullName', event.target.value)}
@@ -171,6 +183,7 @@ export function EditProfileDialog({
             </Field>
             <Field label="Phone" error={fieldErrors.phone}>
               <Input
+                placeholder={FIELD_EXAMPLES.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
@@ -180,6 +193,7 @@ export function EditProfileDialog({
             </Field>
             <Field label="Email" aside="Optional" error={fieldErrors.email}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={profile.email}
@@ -237,6 +251,7 @@ export function EditProfileDialog({
               error={fieldErrors.passportNumber}
             >
               <Input
+                placeholder="Type a new number to replace it"
                 autoComplete="off"
                 spellCheck={false}
                 className="font-mono uppercase"

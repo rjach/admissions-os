@@ -10,15 +10,17 @@ import { buttonVariants, Crumb, Page, PageHeader, Section, Select } from '@aos/u
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { NoRecordsState } from '@/components/states';
 import { dashboardQueryOptions } from '@/lib/home-api';
 import { LEAD_STAGE_LABELS, STUDENT_STAGE_LABELS } from '@/lib/labels';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Dashboard</Crumb>;
 const ALL_BRANCHES = 'all';
 
 export const Route = createFileRoute('/_authed/dashboard')({
+  head: () => pageHead('Dashboard'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -26,9 +28,7 @@ export const Route = createFileRoute('/_authed/dashboard')({
     if (!can(context.session.role, 'dashboard.read')) return;
     await context.queryClient.query(dashboardQueryOptions);
   },
-  pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading the dashboard" filters={1} />
-  ),
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading the dashboard" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: DashboardScreen,
 });

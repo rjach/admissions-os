@@ -83,7 +83,8 @@ describe('GET /audit-events', () => {
       expect.objectContaining({
         where: {
           actorUserId: ACTOR_USER,
-          actorKind: 'member',
+          // Member events are written with no actor kind; see audit.int.test.ts.
+          OR: [{ actorKind: { isSet: false } }, { actorKind: null }, { actorKind: 'member' }],
           action: 'student.create',
           resourceType: 'student',
           occurredAt: {

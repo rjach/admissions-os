@@ -78,6 +78,7 @@ export function PaymentFields({
         error={errors.reference}
       >
         <Input
+          placeholder="Transaction or voucher number"
           autoComplete="off"
           spellCheck={false}
           value={draft.reference}

@@ -1,4 +1,4 @@
-import { Button, Field, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, Input } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -34,6 +34,7 @@ export function SignInScreen() {
     >
       <Field label="Email" error={missing && !email.trim() ? 'Enter your email' : undefined}>
         <Input
+          placeholder={FIELD_EXAMPLES.email}
           type="email"
           autoComplete="username"
           value={email}
@@ -44,6 +45,7 @@ export function SignInScreen() {
       </Field>
       <Field label="Password" error={missing && !password ? 'Enter your password' : undefined}>
         <Input
+          placeholder="Your password"
           type="password"
           autoComplete="current-password"
           value={password}

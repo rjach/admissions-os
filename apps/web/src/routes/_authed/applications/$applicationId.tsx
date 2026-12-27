@@ -15,11 +15,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
-  Skeleton,
   toast,
 } from '@aos/ui';
 import {
@@ -40,7 +39,7 @@ import {
 } from '@/components/applications/application-refusal';
 import { useApplicationStageNames } from '@/components/applications/stage-names';
 import { useApplicationRefresh } from '@/components/applications/use-application-refresh';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { StageMenu } from '@/components/stage-menu';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
@@ -59,6 +58,7 @@ import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { openVisaCase } from '@/lib/visa-actions';
 import { visaKeys } from '@/lib/visa-api';
 import { visaFailureMessage } from '@/lib/visa-errors';
+import { pageHead } from '@/lib/page-title';
 
 const applicationsCrumb = (
   <Crumb>
@@ -77,6 +77,7 @@ const LINK_CLASS = 'text-primary-ink hover:underline';
 
 /** `/applications/[id]`: one application, its stage, what blocks submitting, and its history. */
 export const Route = createFileRoute('/_authed/applications/$applicationId')({
+  head: () => pageHead('Application'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -87,15 +88,7 @@ export const Route = createFileRoute('/_authed/applications/$applicationId')({
       .catch(ignorePrefetchFailure);
     await context.queryClient.query(applicationQueryOptions(params.applicationId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <Skeleton className="h-80 rounded-lg" />
-        <ListSkeleton rows={3} label="Loading the application" />
-      </div>
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the application" />,
   errorComponent: ApplicationError,
   component: ApplicationScreen,
 });
@@ -208,7 +201,7 @@ function ApplicationBody({ role }: { role: Role }) {
           <ProviderGateList gates={application.providerGates} providerId={refs.providerId} />
         </div>
       ) : null}
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Section title="Details">
           <DescriptionList items={detailsOf(application)} />
         </Section>
@@ -217,7 +210,11 @@ function ApplicationBody({ role }: { role: Role }) {
       <div className="mt-8 grid gap-8">
         <NocSection application={application} canManage={can(role, 'noc.manage')} />
         {can(role, 'remittance.read') ? (
-          <RemittanceSection application={application} canRecord={can(role, 'remittance.record')} />
+          <RemittanceSection
+            applicationId={application.id}
+            nocIssued={application.noc?.status === 'issued'}
+            canRecord={can(role, 'remittance.record')}
+          />
         ) : null}
       </div>
       {editing ? (
@@ -327,7 +324,7 @@ function StageHistory({
   return (
     <Section title="History" card={false}>
       {history.isPending ? (
-        <ListSkeleton rows={3} label="Loading the history" />
+        <ListLoading rows={3} label="Loading the history" />
       ) : history.isError ? (
         <ErrorState error={history.error} onRetry={() => void history.refetch()} />
       ) : history.data.pages[0]?.items.length === 0 ? (

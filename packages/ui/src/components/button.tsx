@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
 import type { ComponentProps } from 'react';
+import { Loader } from '../brand/loader';
 import { cn } from '../lib/cn';
 
 const buttonVariants = cva(
@@ -36,23 +37,10 @@ const buttonVariants = cva(
   },
 );
 
-/** A small spinning ring for work in progress. Hidden from screen readers; say it in text. */
-function Spinner({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'inline-block size-3.5 animate-spin rounded-full border-[1.5px] border-current border-r-transparent',
-        className,
-      )}
-    />
-  );
-}
-
 type ButtonProps = ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
-    /** Shows a spinner and blocks clicks. Keep the label: it tells a screen reader what is happening. */
+    /** Shows our loading mark and blocks clicks. Keep the label: it tells a screen reader what is happening. */
     pending?: boolean;
   };
 
@@ -91,10 +79,10 @@ function Button({
       aria-busy={pending || undefined}
       {...props}
     >
-      {pending ? <Spinner /> : null}
+      {pending ? <Loader /> : null}
       {children}
     </button>
   );
 }
 
-export { Button, buttonVariants, Spinner };
+export { Button, buttonVariants };

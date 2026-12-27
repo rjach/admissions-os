@@ -1,5 +1,5 @@
 import { ReviewReasonSchema } from '@aos/shared';
-import { ConfirmDialog, Field, FormMessage, Textarea } from '@aos/ui';
+import { ConfirmDialog, Field, FormMessage, Textarea, useLiveErrors } from '@aos/ui';
 import { useState } from 'react';
 
 /**
@@ -15,6 +15,7 @@ export function ReasonDialog({
   description,
   label,
   hint,
+  placeholder,
   confirmLabel,
   pendingLabel,
   tone = 'default',
@@ -28,6 +29,8 @@ export function ReasonDialog({
   description: string;
   label: string;
   hint: string;
+  /** A short prompt shown in the empty field (ui-craft, Controls). */
+  placeholder: string;
   confirmLabel: string;
   pendingLabel: string;
   tone?: 'default' | 'destructive';
@@ -37,19 +40,20 @@ export function ReasonDialog({
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [reason]);
+
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (ReviewReasonSchema.safeParse(reason).success) return undefined;
+    return reason.trim().length === 0
+      ? 'Write the reason.'
+      : 'Write between a few words and a short paragraph.';
+  }
 
   function confirm() {
     const parsed = ReviewReasonSchema.safeParse(reason);
-    if (!parsed.success) {
-      setError(
-        reason.trim().length === 0
-          ? 'Write the reason.'
-          : 'Write between a few words and a short paragraph.',
-      );
-      return;
-    }
-    setError(undefined);
+    setError(errorNow());
+    if (!parsed.success) return;
     onConfirm(parsed.data);
   }
 
@@ -73,7 +77,11 @@ export function ReasonDialog({
     >
       <div className="grid gap-3">
         <Field label={label} hint={hint} error={error}>
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Textarea
+            placeholder={placeholder}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
         </Field>
         {failure ? <FormMessage>{failure}</FormMessage> : null}
       </div>

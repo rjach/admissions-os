@@ -96,6 +96,8 @@ EDIT_CASES = [
     ("apps/api/src/modules/students/service.test.ts", "it.only('refuses', () => {});\n", CLEAN),
     ("apps/web/src/routes/students.tsx", "const response = await fetch('/api/students');\n", REPORTED),
     ("apps/web/src/lib/api-client.ts", "const response = await fetch(url, init);\n", CLEAN),
+    ("packages/ui/vite/service-worker.js", "const response = await fetch(request);\n", CLEAN),
+    ("packages/ui/vite/plugin.js", "const response = await fetch(request);\n", REPORTED),
     ("apps/web/src/routes/students.tsx", "import { z } from 'zod';\n", REPORTED),
     ("apps/web/src/routes/students.tsx", "import * as z from 'zod/mini';\n", CLEAN),
     ("apps/web/src/routes/students.tsx", "import axios from 'axios';\n", REPORTED),

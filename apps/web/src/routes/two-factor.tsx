@@ -3,16 +3,18 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
-import { Button, FormMessage } from '@aos/ui';
+import { Button, FormMessage, useLiveErrors } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { verifyTwoFactorCode } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/two-factor')({
+  head: () => pageHead('Enter your code'),
   component: TwoFactorScreen,
 });
 
-const LINK_CLASS = 'text-primary font-medium underline underline-offset-4';
+const LINK_CLASS = 'text-primary-ink font-medium underline underline-offset-4';
 
 function TwoFactorFailure({ error }: { error: unknown }) {
   if (error instanceof ApiError && error.code === 'conflict') {
@@ -49,7 +51,9 @@ function TwoFactorScreen() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState<string>();
+  const [codeError, setCodeError] = useLiveErrors<string | undefined>(undefined, codeErrorNow, [
+    code,
+  ]);
 
   const verify = useMutation({
     mutationFn: () => verifyTwoFactorCode(code),
@@ -61,13 +65,17 @@ function TwoFactorScreen() {
     onError: () => setCode(''),
   });
 
+  /** The check on what is on screen now. */
+  function codeErrorNow(): string | undefined {
+    if (!isCompleteCode(code)) return 'Enter the six digits shown in your authenticator app.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isCompleteCode(code)) {
-      setCodeError('Enter the six digits shown in your authenticator app.');
-      return;
-    }
-    setCodeError(undefined);
+    const next = codeErrorNow();
+    setCodeError(next);
+    if (next) return;
     verify.mutate();
   }
 

@@ -18,7 +18,7 @@ const api = {
 };
 
 describe('fiscal years screen', () => {
-  it('shows a skeleton while the years load', async () => {
+  it('shows the loading state while the years load', async () => {
     renderApp(path, { ...api, 'GET /admin/fiscal-years': NEVER });
     expect(await screen.findByLabelText('Loading fiscal years')).toBeInTheDocument();
   });

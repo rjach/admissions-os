@@ -130,6 +130,10 @@ export const post = <TResponse>(
 
 export const adminChanges = {
   createTenant: (body: unknown) => post('/admin/tenants', CreateTenantResultSchema, body),
+  reissueOwnerInvite: (organisationId: string) =>
+    post(`/admin/tenants/${organisationId}/reissue-owner-invite`, CreateTenantResultSchema, {
+      reason: 'Reissue owner invitation after delivery could not be confirmed',
+    }),
   changePlan: (organisationId: string, body: unknown) =>
     post(`/admin/tenants/${organisationId}/plan`, PlanChangeResultSchema, body),
   setCustomPrice: (organisationId: string, body: unknown) =>

@@ -531,6 +531,17 @@ describe('the fee cycle inside one organisation', () => {
     expect(response.json()).toEqual({ items: [] });
   });
 
+  it('names the student’s applications on the fees page for finance, with the NOC state', async () => {
+    const studentId = await student(orgA);
+    const applicationId = await application(orgA, studentId);
+    session.signInAs(orgA.finance);
+    const fees = await ok<{ applications: { id: string; nocIssued: boolean }[] }>(
+      'GET',
+      `/students/${studentId}/fees`,
+    );
+    expect(fees.applications).toMatchObject([{ id: applicationId, nocIssued: false }]);
+  });
+
   it('records a remittance only once the NOC is issued', async () => {
     const studentId = await student(orgA);
     const applicationId = await application(orgA, studentId);

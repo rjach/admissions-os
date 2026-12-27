@@ -20,6 +20,9 @@ import {
 } from '@aos/shared';
 import type { PackLibrary } from '@aos/shared/packs';
 import type { FieldKey } from '../../platform/field-encryption';
+import { portalInviteEmail, type EmailSender } from '../../platform/email/resend-email';
+import { enqueueTenantEmail } from '../../platform/email/email-outbox';
+import { AppError } from '../../platform/errors';
 import type { PortalRoutes } from '../../platform/http/portal-route';
 import { tenantRoute, type RegisteredRoute } from '../../platform/http/route';
 import type { PortalAuth } from '../../platform/portal-auth/portal-auth';
@@ -46,6 +49,8 @@ export interface PortalStaffDependencies {
   portalOrigin: string | undefined;
   /** Opens the sealed visa history for the audited reveal. */
   fieldKey: FieldKey;
+  emailSender?: EmailSender;
+  requireEmail?: boolean;
 }
 
 const studentResource = (result: { studentId: string }) => ({
@@ -61,7 +66,7 @@ const studentResource = (result: { studentId: string }) => ({
  * @returns The routes, for routes.ts
  */
 export function portalStaffRoutes(dependencies: PortalStaffDependencies): RegisteredRoute[] {
-  const { clock, portalOrigin, fieldKey } = dependencies;
+  const { clock, portalOrigin, fieldKey, emailSender, requireEmail } = dependencies;
   return [
     ...staffRecordRoutes({ clock, fieldKey }),
     tenantRoute({
@@ -71,13 +76,44 @@ export function portalStaffRoutes(dependencies: PortalStaffDependencies): Regist
       input: { params: StudentParamsSchema },
       output: PortalInviteResultSchema,
       audit: { action: 'portal.invite', resource: studentResource },
-      handler: async ({ db, actor, params }) =>
-        invitePortalAccount(
+      onInTransaction: emailSender
+        ? async ({ db, actor, result }) => {
+            const invite = result as unknown as {
+              inviteUrl?: string;
+              email: string;
+              emailStatus?: 'queued' | 'accepted' | 'rejected' | 'unknown';
+            };
+            const url = invite.inviteUrl;
+            if (url) {
+              await enqueueTenantEmail(
+                db,
+                fieldKey,
+                actor.orgId,
+                portalInviteEmail(invite.email, url),
+              );
+              invite.inviteUrl = undefined;
+              invite.emailStatus = 'queued';
+            }
+          }
+        : undefined,
+      handler: async ({ db, actor, params }) => {
+        if (requireEmail && !emailSender) {
+          throw new AppError('unavailable', 'Invitation email is not configured');
+        }
+        const invite = await invitePortalAccount(
           db,
           { actor, memberId: await findActorMemberId(db, actor) },
           params.studentId,
           { now: clock(), portalOrigin },
-        ),
+        );
+        if (!emailSender) return invite;
+        const account = await db.portalAccount.findUnique({
+          where: { id: invite.accountId },
+          select: { email: true },
+        });
+        if (!account) throw new Error('Invited portal account missing after creation');
+        return { ...invite, email: account.email };
+      },
     }),
     tenantRoute({
       method: 'GET',

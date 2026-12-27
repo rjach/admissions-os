@@ -104,8 +104,13 @@ export function createPreferencesStore() {
       commit(next);
     },
     reset: () => {
-      writeStored(DEFAULT_PREFERENCES);
-      commit(DEFAULT_PREFERENCES);
+      // Resetting the look does not bring back a card the person already closed.
+      const next = {
+        ...DEFAULT_PREFERENCES,
+        installPromptDismissals: current.installPromptDismissals,
+      };
+      writeStored(next);
+      commit(next);
     },
     subscribe,
   };

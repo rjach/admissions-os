@@ -32,6 +32,9 @@ export function documentFailureMessage(error: unknown, fallback: string): string
   if (restriction) return restriction;
   if (error instanceof StorageUploadError) {
     if (error.failure === 'aborted') return 'The upload was cancelled.';
+    if (error.failure === 'unreadable') {
+      return 'This file could not be stored. Check that it opens on your device, then save or scan it again and upload the new copy.';
+    }
     if (error.failure === 'refused') {
       return 'Storage refused the file. Try again; if it keeps happening, tell support.';
     }

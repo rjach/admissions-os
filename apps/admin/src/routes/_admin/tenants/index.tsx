@@ -3,8 +3,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { startLoading } from '@/lib/query-client';
 import { tenantsQuery } from '@/lib/admin-api';
 import { TenantsScreen } from '@/screens/tenants';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_admin/tenants/')({
+  head: () => pageHead('Tenants'),
   loader: ({ context }) => {
     startLoading(context.queryClient.infiniteQuery(tenantsQuery('')));
   },

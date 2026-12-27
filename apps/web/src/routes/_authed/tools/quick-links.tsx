@@ -6,8 +6,10 @@ import { PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import { LINK_GROUPS, LINKS_CHECKED_ON } from '@/lib/official-links';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/tools/quick-links')({
+  head: () => pageHead('Quick links', 'Tools'),
   component: QuickLinksScreen,
 });
 

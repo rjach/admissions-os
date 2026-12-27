@@ -5,6 +5,7 @@ import { recordAudit, studentAuditActor } from '../audit/audit';
 import { runWithContext, type StudentActor } from '../context';
 import type { DirectoryDb, TenantTransaction } from '../db/database';
 import { AppError } from '../errors';
+import { productEventFor } from '../product-analytics';
 import {
   portalCookieFor,
   type PortalCookie,
@@ -182,7 +183,7 @@ export function createPortalRoutes(pipeline: PortalPipelineDependencies) {
       );
     }
 
-    return (app, { db }) => {
+    return (app, { db, captureProductEvent }) => {
       app.route({
         method: definition.method,
         url: definition.url,
@@ -223,7 +224,13 @@ export function createPortalRoutes(pipeline: PortalPipelineDependencies) {
             });
           });
 
-          return parse(definition.output, output);
+          const parsed = parse(definition.output, output);
+          if (definition.audit && captureProductEvent) {
+            const event = productEventFor(definition.audit.action, student.orgId, requestId);
+            // After the commit. The sender never throws or waits.
+            if (event) captureProductEvent(event);
+          }
+          return parsed;
         },
       });
     };

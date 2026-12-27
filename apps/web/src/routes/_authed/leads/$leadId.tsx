@@ -9,7 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   Section,
@@ -24,7 +24,7 @@ import { EditLeadDialog } from '@/components/leads/edit-lead-dialog';
 import { RecordContactDialog } from '@/components/leads/record-contact-dialog';
 import { useLeadRefresh } from '@/components/leads/use-lead-refresh';
 import { NoteBody } from '@/components/notes/note-body';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { useBranchNames } from '@/components/pickers';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { StageMenu } from '@/components/stage-menu';
@@ -43,6 +43,7 @@ import { leadNotesQueryOptions, leadQueryOptions } from '@/lib/leads-api';
 import { changeLeadStage } from '@/lib/leads-actions';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 const leadsCrumb = (
   <Crumb>
@@ -57,6 +58,7 @@ const loadingCrumbs = (
 );
 
 export const Route = createFileRoute('/_authed/leads/$leadId')({
+  head: () => pageHead('Lead'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -68,21 +70,13 @@ export const Route = createFileRoute('/_authed/leads/$leadId')({
       .catch(ignorePrefetchFailure);
     await context.queryClient.query(leadQueryOptions(params.leadId));
   },
-  pendingComponent: LeadSkeleton,
+  pendingComponent: LeadLoading,
   errorComponent: LeadError,
   component: LeadScreen,
 });
 
-function LeadSkeleton() {
-  return (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <div className="grid gap-6 md:grid-cols-2">
-        <ListSkeleton rows={4} label="Loading the enquiry" />
-        <ListSkeleton rows={3} label="Loading notes" />
-      </div>
-    </Page>
-  );
+function LeadLoading() {
+  return <PageLoading crumbs={loadingCrumbs} label="Loading the enquiry" />;
 }
 
 function LeadError({ error }: { error: unknown }) {
@@ -289,7 +283,7 @@ function LeadNotes({
       card={false}
     >
       {notes.isPending ? (
-        <ListSkeleton rows={3} label="Loading notes" />
+        <ListLoading rows={3} label="Loading notes" />
       ) : notes.isError ? (
         <ErrorState error={notes.error} onRetry={() => void notes.refetch()} />
       ) : rows.length === 0 ? (

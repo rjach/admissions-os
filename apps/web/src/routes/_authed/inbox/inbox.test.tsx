@@ -37,7 +37,7 @@ function routes(overrides: Record<string, unknown> = {}) {
 }
 
 describe('inbox list', () => {
-  it('shows a skeleton while the conversations load', async () => {
+  it('shows the loading state while the conversations load', async () => {
     fakeApi(routes({ [DEFAULT_LIST]: 'never' }));
     renderApp('/inbox');
     expect(
@@ -129,7 +129,7 @@ function threadRoutes(overrides: Record<string, unknown> = {}) {
 }
 
 describe('inbox conversation', () => {
-  it('shows a skeleton while the conversation loads', async () => {
+  it('shows the loading state while the conversation loads', async () => {
     fakeApi(threadRoutes({ [DETAIL]: 'never' }));
     renderApp(`/inbox/${CONVERSATION_ID}`);
     expect(

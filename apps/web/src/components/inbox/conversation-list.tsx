@@ -18,7 +18,7 @@ import {
   type ConversationFilters,
 } from '@/lib/inbox-api';
 import { LAST_INBOUND_TEXT, replyWindowRowText } from '@/lib/inbox-labels';
-import { ConversationListSkeleton } from './inbox-skeletons';
+import { ConversationListLoading } from './inbox-loading';
 
 const VIEW_OPTIONS = [
   { value: 'mine', label: 'Mine' },
@@ -197,7 +197,7 @@ function EmptyList({ filters }: { filters: ConversationFilters }) {
  */
 function ConversationList({ filters }: { filters: ConversationFilters }) {
   const list = useInfiniteQuery(conversationListQueryOptions(filters));
-  if (list.isPending) return <ConversationListSkeleton />;
+  if (list.isPending) return <ConversationListLoading />;
   if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
   if (list.data.pages[0]?.items.length === 0) return <EmptyList filters={filters} />;
   return <ConversationRows query={list} filters={filters} />;
@@ -206,7 +206,7 @@ function ConversationList({ filters }: { filters: ConversationFilters }) {
 /** Conversations whose contact's WhatsApp name or number matches, open and closed. */
 function SearchResults({ text, filters }: { text: string; filters: ConversationFilters }) {
   const results = useInfiniteQuery(conversationSearchQueryOptions(text));
-  if (results.isPending) return <ConversationListSkeleton />;
+  if (results.isPending) return <ConversationListLoading />;
   if (results.isError) {
     return <ErrorState error={results.error} onRetry={() => void results.refetch()} />;
   }

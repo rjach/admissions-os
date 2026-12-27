@@ -11,16 +11,16 @@ import {
   buttonVariants,
   Crumb,
   DescriptionList,
-  ListSkeleton,
+  ListLoading,
+  LoadingState,
   Page,
   PageHeader,
   Section,
-  Skeleton,
 } from '@aos/ui';
 import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { lazy, Suspense, useState } from 'react';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { StageMenu } from '@/components/stage-menu';
 import { ErrorState, NoRecordsState, RecordNotFoundState } from '@/components/states';
@@ -47,6 +47,7 @@ import {
   visaStagesQueryOptions,
 } from '@/lib/visa-api';
 import { VISA_CONFIRM_STAGES, VISA_STAGE_TONES } from '@/lib/visa-labels';
+import { pageHead } from '@/lib/page-title';
 
 // The worksheet is the largest part of the page and is opened on request, so it loads on first use.
 const FundsWorksheetPanel = lazy(() => import('@/components/visa/funds-worksheet'));
@@ -66,6 +67,7 @@ const LINK_CLASS = 'text-primary-ink hover:underline';
 
 /** `/visa/[id]`: one visa case, its stage, key dates, checklist, funds worksheet and history. */
 export const Route = createFileRoute('/_authed/visa/$visaCaseId')({
+  head: () => pageHead('Visa case'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -82,15 +84,7 @@ export const Route = createFileRoute('/_authed/visa/$visaCaseId')({
       .catch(ignorePrefetchFailure);
     await Promise.all([visaCase, context.queryClient.query(visaStagesQueryOptions('AU'))]);
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <Skeleton className="h-80 rounded-lg" />
-        <ListSkeleton rows={3} label="Loading the visa case" />
-      </div>
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the visa case" />,
   errorComponent: VisaCaseError,
   component: VisaCaseScreen,
 });
@@ -175,10 +169,17 @@ function VisaCaseBody({ role }: { role: Role }) {
         }
       />
       <LodgeGateNote visaCase={visaCase} stageNames={stageNames} />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid min-w-0 content-start gap-8">
           <KeyDates visaCase={visaCase} role={role} isOpen={!isClosed(visaCase.stage)} />
-          <Suspense fallback={<Skeleton className="h-40 rounded-lg" />}>
+          <Suspense
+            fallback={
+              <LoadingState
+                label="Loading the funds worksheet"
+                className="bg-card shadow-raised min-h-40 rounded-lg"
+              />
+            }
+          >
             <FundsWorksheetPanel visaCase={visaCase} role={role} />
           </Suspense>
           {can(role, 'document.read') ? <VisaChecklist studentId={studentId} /> : null}
@@ -271,7 +272,7 @@ function StageHistory({
   return (
     <Section title="History" card={false}>
       {history.isPending ? (
-        <ListSkeleton rows={3} label="Loading the history" />
+        <ListLoading rows={3} label="Loading the history" />
       ) : history.isError ? (
         <ErrorState error={history.error} onRetry={() => void history.refetch()} />
       ) : history.data.pages[0]?.items.length === 0 ? (

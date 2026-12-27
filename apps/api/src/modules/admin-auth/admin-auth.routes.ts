@@ -49,8 +49,11 @@ export function adminAuthRoutes({ adminAccounts }: AdminAuthDependencies): Regis
     input: { body: TwoFactorCodeBodySchema },
     output: SignedInResultSchema,
     rateLimit: ADMIN_AUTH_RATE_LIMIT,
-    handler: async ({ body, adminCookie, requestId }) => {
-      const issued = await adminAccounts.verifyTwoFactor(adminCookie.read(), body.code, requestId);
+    handler: async ({ body, adminCookie, requestId, clientAddress, userAgent }) => {
+      const issued = await adminAccounts.verifyTwoFactor(adminCookie.read(), body.code, requestId, {
+        clientAddress,
+        userAgent,
+      });
       adminCookie.write(issued.token, issued.expiresAt);
       return { next: 'app' as const };
     },
@@ -70,8 +73,16 @@ export function adminAuthRoutes({ adminAccounts }: AdminAuthDependencies): Regis
     input: { body: TwoFactorCodeBodySchema },
     output: SignedInResultSchema,
     rateLimit: ADMIN_AUTH_RATE_LIMIT,
-    handler: async ({ body, adminCookie, requestId }) => {
-      const issued = await adminAccounts.confirmEnrolment(adminCookie.read(), body.code, requestId);
+    handler: async ({ body, adminCookie, requestId, clientAddress, userAgent }) => {
+      const issued = await adminAccounts.confirmEnrolment(
+        adminCookie.read(),
+        body.code,
+        requestId,
+        {
+          clientAddress,
+          userAgent,
+        },
+      );
       adminCookie.write(issued.token, issued.expiresAt);
       return { next: 'app' as const };
     },

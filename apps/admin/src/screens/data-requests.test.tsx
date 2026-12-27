@@ -11,7 +11,7 @@ const api = {
 };
 
 describe('data requests screen', () => {
-  it('shows a skeleton while requests load', async () => {
+  it('shows the loading state while requests load', async () => {
     renderApp(path, { ...api, 'GET /admin/organisation-data-requests': NEVER });
     expect(await screen.findByLabelText('Loading data requests')).toBeInTheDocument();
   });

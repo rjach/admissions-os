@@ -21,6 +21,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -91,7 +92,12 @@ export function RecordContactDialog({
   const [summary, setSummary] = useState('');
   const [nextAction, setNextAction] = useState('');
   const [due, setDue] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<ContactErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<ContactErrors>({}, errorsNow, [
+    channel,
+    summary,
+    nextAction,
+    due,
+  ]);
   const record = useMutation({
     mutationFn: () => recordLeadContact(leadId, bodyOf(channel, summary, nextAction, due)),
     onSuccess: async () => {
@@ -111,9 +117,14 @@ export function RecordContactDialog({
     setFieldErrors({});
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): ContactErrors {
+    return validate(summary, nextAction, due);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(summary, nextAction, due);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     record.mutate();
@@ -142,10 +153,15 @@ export function RecordContactDialog({
               />
             </Field>
             <Field label="What was said" aside="Optional" error={fieldErrors.summary}>
-              <Textarea value={summary} onChange={(event) => setSummary(event.target.value)} />
+              <Textarea
+                placeholder="What was discussed"
+                value={summary}
+                onChange={(event) => setSummary(event.target.value)}
+              />
             </Field>
             <Field label="Next action" aside="Optional" error={fieldErrors.nextAction}>
               <Input
+                placeholder="For example: send the course list"
                 autoComplete="off"
                 value={nextAction}
                 onChange={(event) => setNextAction(event.target.value)}

@@ -113,11 +113,15 @@ describe('/compliance', () => {
     expect(illustrationIn(stateOf(heading))).not.toBeNull();
   });
 
-  it('shows a skeleton while the board loads', async () => {
+  it('shows the loading state while the board loads', async () => {
     fakeApi(routes({ 'GET /compliance/board': 'never' }));
     renderApp('/compliance');
     expect(
-      await screen.findByRole('status', { name: 'Loading the checks' }, FIRST_RENDER_WAIT),
+      await screen.findByRole(
+        'status',
+        { name: 'Loading the compliance status' },
+        FIRST_RENDER_WAIT,
+      ),
     ).toBeInTheDocument();
   });
 

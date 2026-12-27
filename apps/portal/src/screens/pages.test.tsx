@@ -25,7 +25,7 @@ const PAGES = [
 ] as const;
 
 describe('every signed-in page', () => {
-  it.each(PAGES)('%s shows a skeleton while it loads', async (path, request) => {
+  it.each(PAGES)('%s shows the loading state while it loads', async (path, request) => {
     signedIn({ [request]: 'never' });
     renderApp(path);
     expect(await screen.findByRole('status', { name: 'Loading the page' })).toBeInTheDocument();

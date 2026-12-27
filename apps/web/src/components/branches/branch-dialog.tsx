@@ -12,6 +12,7 @@ import {
   Input,
   Textarea,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -31,7 +32,9 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
   const queryClient = useQueryClient();
   const [name, setName] = useState(branch?.name ?? '');
   const [address, setAddress] = useState(branch?.address ?? '');
-  const [nameError, setNameError] = useState<string | undefined>();
+  const [nameError, setNameError] = useLiveErrors<string | undefined>(undefined, nameErrorNow, [
+    name,
+  ]);
   const save = useMutation({
     mutationFn: () => {
       if (!branch) {
@@ -54,13 +57,17 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
   const unchanged =
     branch !== null && name.trim() === branch.name && address.trim() === (branch.address ?? '');
 
+  /** The check on what is on screen now. */
+  function nameErrorNow(): string | undefined {
+    if (!name.trim()) return 'Name the branch, for example by its town.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim()) {
-      setNameError('Name the branch, for example by its town.');
-      return;
-    }
-    setNameError(undefined);
+    const next = nameErrorNow();
+    setNameError(next);
+    if (next) return;
     save.mutate();
   }
 
@@ -75,13 +82,18 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
           <div className="grid gap-4">
             <Field label="Name" error={nameError}>
               <Input
+                placeholder="For example: Pokhara branch"
                 autoComplete="off"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
             <Field label="Address" aside="Optional">
-              <Textarea value={address} onChange={(event) => setAddress(event.target.value)} />
+              <Textarea
+                placeholder="Street, area and city"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+              />
             </Field>
           </div>
           {save.isError ? <FormMessage>{failureMessage(save.error)}</FormMessage> : null}

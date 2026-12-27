@@ -22,7 +22,7 @@ function routes(overrides: Record<string, unknown> = {}) {
 }
 
 describe('profile from the student', () => {
-  it('shows a skeleton while the student’s lists load', async () => {
+  it('shows the loading state while the student’s lists load', async () => {
     fakeApi(routes({ [PROFILE]: 'never' }));
     renderApp(`${PATH}/profile`);
     expect(

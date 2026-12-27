@@ -56,6 +56,17 @@ function assertEventCursor(cursor: string | undefined): void {
  *
  * @returns The filter, or null when it can match no event
  */
+/**
+ * A member's event. The audit writer leaves `actorKind` unset for members
+ * (only support, student and system events carry one), and on MongoDB an
+ * equality match on `'member'` misses an unset field.
+ */
+const MEMBER_EVENT = [
+  { actorKind: { isSet: false } },
+  { actorKind: null },
+  { actorKind: 'member' as const },
+];
+
 async function whereFor(db: TenantTransaction, filter: AuditFilter) {
   let actorUserId: string | undefined;
   if (filter.memberId !== undefined) {
@@ -71,7 +82,7 @@ async function whereFor(db: TenantTransaction, filter: AuditFilter) {
     ...(filter.to ? { lt: new Date(Date.parse(`${filter.to}T00:00:00.000Z`) + MS_PER_DAY) } : {}),
   };
   return {
-    ...(actorUserId ? { actorUserId, actorKind: 'member' as const } : {}),
+    ...(actorUserId ? { actorUserId, OR: MEMBER_EVENT } : {}),
     ...(filter.action ? { action: filter.action } : {}),
     ...(filter.resourceType ? { resourceType: filter.resourceType } : {}),
     ...(filter.from || filter.to ? { occurredAt } : {}),

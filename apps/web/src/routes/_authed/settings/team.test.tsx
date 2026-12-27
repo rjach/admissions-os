@@ -63,7 +63,7 @@ function rowOf(name: string): HTMLElement {
 }
 
 describe('team screen', () => {
-  it('shows a skeleton while the team loads', async () => {
+  it('shows the loading state while the team loads', async () => {
     fakeApi({ 'GET /auth/session': ok(OWNER_SESSION), 'GET /members': 'never' });
     renderApp('/settings/team');
     expect(
@@ -129,7 +129,7 @@ describe('team screen', () => {
     const api = fakeApi({ 'GET /auth/session': ok(sessionAs({ role: 'counsellor' })) });
     renderApp('/settings/team');
     expect(
-      await screen.findByRole('heading', { name: 'You do not have access to this' }),
+      await screen.findByRole('heading', { level: 1, name: 'You do not have access to this' }),
     ).toBeInTheDocument();
     expect(api.callsTo('GET /members')).toHaveLength(0);
   });

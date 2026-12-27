@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { PageNoAccess } from '@/components/page-states';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Tools</Crumb>;
 
@@ -133,6 +134,7 @@ const TOOLS: readonly Tool[] = [
 
 /** `/tools`: small lookups and calculators that need no student record. */
 export const Route = createFileRoute('/_authed/tools/')({
+  head: () => pageHead('Tools'),
   component: ToolsScreen,
 });
 

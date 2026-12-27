@@ -19,6 +19,16 @@ import { buildApp } from './platform/http/app';
 import { createLogger } from './platform/logger';
 import { loadPackLibrary } from './platform/packs/load-packs';
 import { createPostHogErrorSink } from './platform/posthog-errors';
+import { createPostHogProductAnalytics } from './platform/product-analytics';
+import {
+  complianceReminderEmail,
+  createResendEmailSender,
+  EmailNotAcceptedError,
+} from './platform/email/resend-email';
+import { createAdminSignInAlert } from './platform/email/admin-sign-in-alert';
+import { createEmailOutboxDispatcher } from './platform/email/email-outbox-dispatcher';
+import { enqueuePortalCodeEmail } from './platform/email/email-outbox';
+import { enqueueTenantEmail } from './platform/email/email-outbox';
 import { createScanner } from './platform/storage/clamav';
 import {
   createCloudinaryStorage,
@@ -51,6 +61,24 @@ async function main(): Promise<void> {
       ]
     : [];
   const reportError = createErrorReporter(errorSinks);
+  const captureProductEvent = env.POSTHOG_API_KEY
+    ? createPostHogProductAnalytics({
+        apiKey: env.POSTHOG_API_KEY,
+        host: env.POSTHOG_HOST,
+        fetch,
+        logger,
+      })
+    : undefined;
+  const emailSender =
+    env.NODE_ENV === 'production' && env.RESEND_API_KEY && env.RESEND_FROM
+      ? createResendEmailSender({
+          apiKey: env.RESEND_API_KEY,
+          from: env.RESEND_FROM,
+          fetch,
+          onNotAccepted: () =>
+            void reportError(logger, new EmailNotAcceptedError(), { route: 'email:send' }),
+        })
+      : undefined;
   // Node's default handler prints the message and stack, which can hold personal data.
   for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
     process.on(event, (error: unknown) => {
@@ -66,6 +94,7 @@ async function main(): Promise<void> {
   );
   const db = createDatabase(env.DATABASE_URL);
   const clock = () => new Date();
+  const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const resolveSession = createSessionResolver(db, clock, usesSecureCookies(env));
   const checkPasswordBreached = createBreachCheck({
     enabled: env.PASSWORD_BREACH_CHECK === 'on',
@@ -78,8 +107,16 @@ async function main(): Promise<void> {
         adminAuth: db.adminAuth,
         clock,
         encryptionKey: env.AUTH_ENCRYPTION_KEY,
+        ...(emailSender ? { emailOutboxKey: fieldKey } : {}),
         checkPasswordBreached,
         adminOrigin,
+        ...(emailSender
+          ? {
+              onSuccessfulSignIn: createAdminSignInAlert(fieldKey),
+              onSignInAlertFailure: (error: unknown) =>
+                void reportError(logger, error, { route: 'email:admin-sign-in' }),
+            }
+          : {}),
       })
     : undefined;
   // Both are required in production (config/env.ts). Elsewhere, without them, uploads report
@@ -115,7 +152,6 @@ async function main(): Promise<void> {
   // Required in production (config/env.ts); synthetic values elsewhere.
   const invoicing = platformInvoicingFrom(env);
   logger.info({ platformInvoicingApproved: invoicing.approved }, 'our invoicing configured');
-  const fieldKey = deriveFieldKey(env.AUTH_ENCRYPTION_KEY);
   const jobRunner = createJobRunner(
     {
       db,
@@ -127,13 +163,43 @@ async function main(): Promise<void> {
           fieldKey,
           ai,
         }),
-        ...complianceJobs({ storage, scan, logger }),
+        ...complianceJobs({
+          storage,
+          scan,
+          logger,
+          ...(emailSender
+            ? {
+                enqueueReminderInTransaction: async (
+                  transaction,
+                  { orgId, assigneeMemberId, reminder },
+                ) => {
+                  const member = await transaction.membership.findUnique({
+                    where: { id: assigneeMemberId },
+                    select: { userId: true },
+                  });
+                  if (!member) return;
+                  const user = await db.global.user.findUnique({
+                    where: { id: member.userId },
+                    select: { email: true },
+                  });
+                  if (!user) return;
+                  await enqueueTenantEmail(
+                    transaction,
+                    fieldKey,
+                    orgId,
+                    complianceReminderEmail(user.email, reminder),
+                  );
+                },
+              }
+            : {}),
+        }),
         ...messagingJobs({ setup: whatsApp, fieldKey, packs, ai }),
         ...organisationDataJobs({ storage, fieldKey }),
       ]),
       recurring: complianceRecurringJobs,
       logger,
       reportError: (error, kind) => reportError(logger, error, { route: `job:${kind}` }),
+      ...(captureProductEvent ? { captureProductEvent } : {}),
       clock,
     },
     {
@@ -145,6 +211,9 @@ async function main(): Promise<void> {
   );
   const routes = createRoutes({
     db,
+    ...(emailSender ? { emailSender } : {}),
+    ...(env.RESEND_WEBHOOK_SECRET ? { resendWebhookSecret: env.RESEND_WEBHOOK_SECRET } : {}),
+    requireEmail: env.NODE_ENV === 'production',
     storage,
     scan,
     logger,
@@ -164,10 +233,23 @@ async function main(): Promise<void> {
         nodeEnv: env.NODE_ENV,
         directory: tmpdir(),
         clock,
+        ...(env.RESEND_API_KEY && env.RESEND_FROM
+          ? { resend: { apiKey: env.RESEND_API_KEY, from: env.RESEND_FROM, fetch } }
+          : {}),
       }),
+      deliverSignInCodeInBackground: env.PORTAL_CODE_DELIVERY === 'resend',
+      onCodeDeliveryFailure: (error) =>
+        void reportError(logger, error, { route: 'portal:code-delivery' }),
+      ...(env.PORTAL_CODE_DELIVERY === 'resend'
+        ? {
+            enqueueCodeInTransaction: (transaction, message) =>
+              enqueuePortalCodeEmail(transaction, fieldKey, message),
+          }
+        : {}),
     },
   });
   const app = await buildApp({
+    ...(captureProductEvent ? { captureProductEvent } : {}),
     env,
     logger,
     db,
@@ -185,12 +267,16 @@ async function main(): Promise<void> {
     reportError,
   });
 
+  const emailOutbox = emailSender
+    ? createEmailOutboxDispatcher({ db, fieldKey, sender: emailSender, logger, clock })
+    : undefined;
+
   for (const signal of SHUTDOWN_SIGNALS) {
     // Finish requests in flight and let running jobs finish (or give back their
     // leases) before exiting, so a deploy never cuts a write in half.
     process.once(signal, () => {
       logger.info({ signal }, 'shutting down');
-      void Promise.all([app.close(), jobRunner.stop()])
+      void Promise.all([app.close(), jobRunner.stop(), emailOutbox?.stop()])
         .then(() => db.disconnect())
         .then(() => process.exit(0));
     });
@@ -199,6 +285,7 @@ async function main(): Promise<void> {
   await app.listen({ port: env.PORT, host: env.HOST });
   if (env.JOB_WORKERS === 'on') jobRunner.start();
   else logger.warn({ jobWorkers: 'off' }, 'background jobs are not run by this process');
+  emailOutbox?.start();
 }
 
 main().catch((error: unknown) => {

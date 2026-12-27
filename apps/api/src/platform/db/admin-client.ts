@@ -381,6 +381,39 @@ export const ADMIN_MODEL_ACCESS: Readonly<Record<string, ModelAccess>> = {
     filterable: fields('id', 'staffId', 'action', 'targetType', 'targetId'),
     writable: fields('staffId', 'action', 'targetType', 'targetId', 'reason', 'requestId'),
   },
+  // Platform outbox rows carry no clear message fields. The encrypted payload can be created
+  // and updated by notification code but is never readable through the admin route client.
+  PlatformEmailOutbox: {
+    operations: ops('findFirst', 'create', 'updateMany'),
+    readable: fields('id', 'deliveryKey', 'providerEmailId', 'status'),
+    filterable: fields('id', 'deliveryKey', 'providerEmailId', 'status', 'claimId'),
+    writable: fields(
+      'payloadSealed',
+      'deliveryKey',
+      'providerEmailId',
+      'status',
+      'claimId',
+      'claimedUntil',
+      'attempts',
+      'nextAttemptAt',
+      'lastFailureCode',
+    ),
+  },
+  // Cross-tenant delivery reconciliation reads and updates only metadata. The sealed payload
+  // remains inaccessible through this client.
+  EmailOutbox: {
+    operations: ops('findFirst', 'updateMany'),
+    readable: fields('id', 'orgId', 'providerEmailId', 'status'),
+    filterable: fields('id', 'orgId', 'providerEmailId', 'status'),
+    writable: fields('status', 'claimId', 'claimedUntil', 'lastFailureCode'),
+  },
+  // Append-only, allowlisted receipt IDs and statuses only; never retain raw webhook bodies.
+  ResendWebhookReceipt: {
+    operations: ops('findUnique', 'create'),
+    readable: fields('id', 'providerEventId', 'providerEmailId', 'eventType', 'receivedAt'),
+    filterable: fields('id', 'providerEventId'),
+    writable: fields('providerEventId', 'providerEmailId', 'eventType'),
+  },
 };
 
 /** The operations each model allows on the handlers' client. */
@@ -390,10 +423,53 @@ export const ADMIN_MODEL_OPERATIONS: Readonly<Record<string, Operations>> = Obje
 
 /** What platform/admin-auth may do: sign-in, two-factor, sessions, invites, lockout. */
 export const ADMIN_AUTH_MODEL_OPERATIONS: Readonly<Record<string, Operations>> = {
-  PlatformStaff: ops('findUnique', 'findFirst', 'count', 'create', 'update', 'updateMany'),
+  PlatformStaff: ops(
+    'findUnique',
+    'findFirst',
+    'findMany',
+    'count',
+    'create',
+    'update',
+    'updateMany',
+  ),
   PlatformSession: ops('findUnique', 'create', 'update', 'updateMany'),
   PlatformAuditEvent: ops('create'),
+  PlatformEmailOutbox: ops('create'),
 };
+
+/** The background sender alone may read sealed platform email payloads. */
+const EMAIL_OUTBOX_ACCESS: Readonly<Record<string, ModelAccess>> = {
+  Organisation: {
+    operations: ops('findMany'),
+    readable: fields('id'),
+    filterable: fields('status', 'id'),
+    writable: NOTHING,
+  },
+  PlatformEmailOutbox: {
+    operations: ops('findUnique', 'findMany', 'count', 'updateMany', 'deleteMany'),
+    readable: fields('id', 'status', 'payloadSealed', 'attempts', 'claimId'),
+    filterable: fields('id', 'status', 'nextAttemptAt', 'claimedUntil', 'updatedAt', 'createdAt'),
+    writable: fields(
+      'status',
+      'claimId',
+      'claimedUntil',
+      'attempts',
+      'nextAttemptAt',
+      'providerEmailId',
+      'lastFailureCode',
+    ),
+  },
+  ResendWebhookReceipt: {
+    operations: ops('deleteMany'),
+    readable: NOTHING,
+    filterable: fields('receivedAt'),
+    writable: NOTHING,
+  },
+};
+
+const EMAIL_OUTBOX_MODEL_OPERATIONS: Readonly<Record<string, Operations>> = Object.fromEntries(
+  Object.entries(EMAIL_OUTBOX_ACCESS).map(([model, access]) => [model, access.operations]),
+);
 
 // `create` and `update` are an upsert's two halves. Aggregates (_min, _max, _sum,
 // _avg), having, distinct, include, omit and skip are not used and are refused.
@@ -412,7 +488,7 @@ const ALLOWED_ARGUMENTS = new Set([
 const LOGICAL_OPERATORS = new Set(['AND', 'OR', 'NOT']);
 const COUNT_ALL = '_all';
 // These return counts or a number of rows changed, never rows, so they need no select.
-const OPERATIONS_WITHOUT_ROWS = new Set(['count', 'groupBy', 'updateMany']);
+const OPERATIONS_WITHOUT_ROWS = new Set(['count', 'groupBy', 'updateMany', 'deleteMany']);
 const WRITE_ARGUMENTS = ['data', 'create', 'update'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -498,8 +574,12 @@ function assertCount(
   assertKeysIn(call, count, allowed, 'count');
 }
 
-function assertModelCall(model: string, operation: string, args: unknown): void {
-  const access = ADMIN_MODEL_ACCESS[model];
+function assertModelCall(
+  model: string,
+  operation: string,
+  args: unknown,
+  access = ADMIN_MODEL_ACCESS[model],
+): void {
   if (!access) return;
   const call = { model, operation };
   const callArgs = isRecord(args) ? args : {};
@@ -587,11 +667,29 @@ export function createAdminAuthClient(base: PrismaClient) {
   });
 }
 
+/** @param base - The one PrismaClient, created in database.ts */
+export function createEmailOutboxClient(base: PrismaClient) {
+  return base.$extends({
+    name: 'email-outbox-worker-allow-list',
+    query: {
+      async $allOperations({ model, operation, args, query }) {
+        assertAllowedOperation(EMAIL_OUTBOX_MODEL_OPERATIONS, model, operation);
+        if (model) assertModelCall(model, operation, args, EMAIL_OUTBOX_ACCESS[model]);
+        const result: unknown = await query(args);
+        return result;
+      },
+    },
+  });
+}
+
 /** Account, plan, flag and admin audit models, across tenants. What admin handlers receive. */
 export type AdminDb = ReturnType<typeof createAdminClient>;
 
 /** Admin credentials and sessions. Used only inside platform/admin-auth. */
 export type AdminAuthDb = ReturnType<typeof createAdminAuthClient>;
+
+/** Background email worker client. Route handlers never receive this client. */
+export type EmailOutboxDb = ReturnType<typeof createEmailOutboxClient>;
 
 /** The admin auth client inside a transaction. Used only inside platform/admin-auth. */
 export type AdminAuthTransaction = Parameters<Parameters<AdminAuthDb['$transaction']>[0]>[0];

@@ -14,6 +14,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -83,7 +84,11 @@ export function NewTaskDialog({
   const [title, setTitle] = useState('');
   const [due, setDue] = useState('');
   const [assignee, setAssignee] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<TaskErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<TaskErrors>({}, errorsNow, [
+    title,
+    due,
+    assignee,
+  ]);
   const create = useMutation({
     mutationFn: () => createTask(bodyOf({ title, due, assignee }, subject)),
     onSuccess: async () => {
@@ -102,9 +107,14 @@ export function NewTaskDialog({
     setFieldErrors({});
   }
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): TaskErrors {
+    return validate(title, due);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(title, due);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (errors.title || errors.due) return;
     create.mutate();
@@ -130,6 +140,7 @@ export function NewTaskDialog({
           <div className="grid gap-4">
             <Field label="What needs doing" error={fieldErrors.title}>
               <Input
+                placeholder="For example: call about the bank statement"
                 autoComplete="off"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}

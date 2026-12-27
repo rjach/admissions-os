@@ -9,6 +9,7 @@ import {
   type Role,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Crumb,
   Field,
@@ -20,11 +21,12 @@ import {
   SegmentedControl,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
-import { FormPageSkeleton, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageNoAccess } from '@/components/page-states';
 import { BranchSelect, IntakePicker, MemberPicker } from '@/components/pickers';
 import { DateOfBirthField } from '@/components/students/date-of-birth-field';
 import { ApiError } from '@/lib/api-client';
@@ -36,6 +38,7 @@ import { studentKeys } from '@/lib/students-api';
 import { createStudent } from '@/lib/students-actions';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { failureSentence } from '@/lib/restricted-errors';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -53,6 +56,7 @@ const LANGUAGE_OPTIONS = [
 ] as const;
 
 export const Route = createFileRoute('/_authed/students/new')({
+  head: () => pageHead('New student', 'Students'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -61,7 +65,7 @@ export const Route = createFileRoute('/_authed/students/new')({
     void context.queryClient.query(directoryQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.query(branchPickerQueryOptions);
   },
-  pendingComponent: () => <FormPageSkeleton crumbs={crumbs} label="Loading the form" fields={6} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading the form" width="narrow" />,
   component: NewStudentScreen,
 });
 
@@ -149,7 +153,7 @@ function NewStudentForm({ role }: { role: Role }) {
     dateOfBirthIncomplete: false,
     passportNumber: '',
   });
-  const [fieldErrors, setFieldErrors] = useState<StudentErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<StudentErrors>({}, errorsNow, [form]);
   const set = <Key extends keyof StudentForm>(key: Key, value: StudentForm[Key]) =>
     setForm((previous) => ({ ...previous, [key]: value }));
 
@@ -165,9 +169,14 @@ function NewStudentForm({ role }: { role: Role }) {
     },
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): StudentErrors {
+    return validate(form);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(form);
+    const errors = errorsNow();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     create.mutate();
@@ -184,6 +193,7 @@ function NewStudentForm({ role }: { role: Role }) {
           <FieldGroup title="Contact" description="As the student gave it.">
             <Field label="Full name" error={fieldErrors.fullName}>
               <Input
+                placeholder={FIELD_EXAMPLES.nameAsOnPassport}
                 autoComplete="off"
                 value={form.fullName}
                 onChange={(event) => set('fullName', event.target.value)}
@@ -191,6 +201,7 @@ function NewStudentForm({ role }: { role: Role }) {
             </Field>
             <Field label="Phone" error={fieldErrors.phone}>
               <Input
+                placeholder={FIELD_EXAMPLES.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
@@ -200,6 +211,7 @@ function NewStudentForm({ role }: { role: Role }) {
             </Field>
             <Field label="Email" aside="Optional" error={fieldErrors.email}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={form.email}
@@ -269,6 +281,7 @@ function NewStudentForm({ role }: { role: Role }) {
             />
             <Field label="Passport number" aside="Optional" error={fieldErrors.passportNumber}>
               <Input
+                placeholder={FIELD_EXAMPLES.passportNumber}
                 autoComplete="off"
                 spellCheck={false}
                 className="font-mono uppercase"

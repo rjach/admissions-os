@@ -19,7 +19,7 @@ const change = (element: HTMLElement, value: string) => {
 };
 
 describe('change plan screen', () => {
-  it('shows a skeleton while the plan loads', async () => {
+  it('shows the loading state while the plan loads', async () => {
     renderApp(path, { ...api, 'GET /admin/plans': NEVER });
     expect(await screen.findByLabelText('Loading plan')).toBeInTheDocument();
   });
@@ -34,6 +34,16 @@ describe('change plan screen', () => {
     expect(
       await screen.findByRole('heading', { name: 'You do not have access to this' }),
     ).toBeInTheDocument();
+  });
+
+  it('names the current plan, not its code', async () => {
+    renderApp(path, api);
+    await loaded();
+    expect(screen.getByText(/is on Synthetic Office, /)).toBeInTheDocument();
+    expect(
+      within(region('Change plan')).getByText(/^Currently on Synthetic Office\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/np-office-monthly/)).not.toBeInTheDocument();
   });
 
   it('offers other plans in the same currency only', async () => {

@@ -12,6 +12,7 @@ import { hashPassword } from '../platform/auth/password';
 import { createSessionResolver } from '../platform/auth/session';
 import { totpAt } from '../platform/auth/totp';
 import type { Database } from '../platform/db/database';
+import type { AdminAuthTransaction } from '../platform/db/admin-client';
 import { buildApp } from '../platform/http/app';
 import { createLogger } from '../platform/logger';
 import { createRoutes, type BillingSetup } from '../routes';
@@ -31,7 +32,17 @@ export const FROM_ADMIN = { origin: ADMIN_ORIGIN };
 export async function buildAdminApp(
   db: Database,
   clock: TestClock,
-  options: { logger?: Logger; billing?: BillingSetup } = {},
+  options: {
+    logger?: Logger;
+    billing?: BillingSetup;
+    onSuccessfulSignIn?: (
+      transaction: AdminAuthTransaction,
+      staffId: string,
+      at: Date,
+      requestId: string,
+      context: { clientAddress: string; userAgent: string },
+    ) => Promise<void>;
+  } = {},
 ): Promise<FastifyInstance> {
   const encryptionKey = randomBytes(32);
   const checkPasswordBreached = () => Promise.resolve(false);
@@ -41,6 +52,7 @@ export async function buildAdminApp(
     encryptionKey,
     checkPasswordBreached,
     adminOrigin: ADMIN_ORIGIN,
+    ...(options.onSuccessfulSignIn ? { onSuccessfulSignIn: options.onSuccessfulSignIn } : {}),
   });
   await seedDraftPlans(db);
   const logger = options.logger ?? createLogger({ level: 'silent', pretty: false });

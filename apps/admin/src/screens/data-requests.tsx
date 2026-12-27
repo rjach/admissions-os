@@ -2,7 +2,7 @@ import {
   Badge,
   Button,
   Crumb,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   SegmentedControl,
@@ -113,7 +113,7 @@ export function DataRequestsScreen() {
         ) : null}
       </div>
       {requests.isPending ? (
-        <ListSkeleton label="Loading data requests" />
+        <ListLoading label="Loading data requests" />
       ) : requests.isError ? (
         <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
       ) : items.length === 0 ? (

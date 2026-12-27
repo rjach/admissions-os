@@ -6,6 +6,7 @@ import type {
   ExtractionReadability,
   FindingDecision,
   FindingStatus,
+  ReadingFailure,
 } from '@aos/shared';
 
 /*
@@ -117,3 +118,19 @@ export function describeEvidence(field: Pick<ExtractedField, 'page' | 'region'>)
   const area = PAGE_AREAS[thirdOf(y + height / 2)][thirdOf(x + width / 2)];
   return `${page}, ${area}`;
 }
+
+/** Why the last reading of a document did not finish, and what the person can do now. */
+export const READING_FAILURE_LABELS: Record<ReadingFailure, string> = {
+  turned_off: 'AI reading was turned off before this document was read. Read it by hand.',
+  not_set_up: 'AI reading is not set up. Read this document by hand.',
+  consent_missing: 'The student has not consented to AI reading. Read this document by hand.',
+  budget_used:
+    'Your organisation’s AI allowance for this month is used. Read this document by hand.',
+  ai_did_not_answer:
+    'The AI service did not answer in time. Try again, or read the document by hand.',
+  answer_not_usable: 'AI could not give a usable reading of this document. Read it by hand.',
+  file_not_readable: 'AI cannot read this file. Read it by hand.',
+  document_replaced: 'A newer file replaced this one before it was read.',
+  something_went_wrong:
+    'Something went wrong while reading this document. Try again, or read it by hand.',
+};

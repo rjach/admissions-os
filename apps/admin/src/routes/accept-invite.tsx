@@ -1,10 +1,14 @@
 import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useState } from 'react';
 import { AcceptInviteScreen } from '@/screens/accept-invite';
+import { pageHead } from '@/lib/page-title';
 
 const TOKEN_PREFIX = 'token=';
 
-export const Route = createFileRoute('/accept-invite')({ component: AcceptInvite });
+export const Route = createFileRoute('/accept-invite')({
+  head: () => pageHead('Join the admin portal'),
+  component: AcceptInvite,
+});
 
 /** The token travels in the fragment, so it never reaches a server or a log. */
 function tokenFromFragment(hash: string): string | null {

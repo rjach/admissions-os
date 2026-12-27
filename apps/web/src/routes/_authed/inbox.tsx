@@ -5,7 +5,7 @@ import * as z from 'zod/mini';
 import { ConversationsPane } from '@/components/inbox/conversation-list';
 import { HeldMessagesNotice } from '@/components/inbox/held-messages';
 import { PhoneAppNotice } from '@/components/inbox/phone-app-notice';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import {
   conversationListQueryOptions,
   heldMessagesQueryOptions,
@@ -14,6 +14,7 @@ import {
 } from '@/lib/inbox-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { pickValidSearch } from '@/lib/search-params';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Inbox</Crumb>;
 
@@ -31,6 +32,7 @@ const INBOX_SEARCH = {
  * the open one on a wide screen; on a phone they are separate views.
  */
 export const Route = createFileRoute('/_authed/inbox')({
+  head: () => pageHead('Inbox'),
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
   validateSearch: (raw: Record<string, unknown>): { view?: string; status?: string } =>
     pickValidSearch(INBOX_SEARCH, raw),
@@ -49,7 +51,7 @@ export const Route = createFileRoute('/_authed/inbox')({
     ]);
   },
   pendingComponent: () => (
-    <ListPageSkeleton crumbs={crumbs} label="Loading conversations" filters={2} width="wide" />
+    <PageLoading crumbs={crumbs} label="Loading conversations" width="wide" />
   ),
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} width="wide" />,
   component: InboxScreen,

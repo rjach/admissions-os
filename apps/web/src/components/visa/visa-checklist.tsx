@@ -1,4 +1,4 @@
-import { Badge, buttonVariants, ListSkeleton, Section } from '@aos/ui';
+import { Badge, buttonVariants, ListLoading, Section } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChecklistSummary } from '@/components/documents/checklist-summary';
@@ -29,7 +29,7 @@ export function VisaChecklist({ studentId }: { studentId: string }) {
   return (
     <Section title="Checklist" card={false} actions={documentsLink}>
       {checklist.isPending ? (
-        <ListSkeleton rows={4} label="Loading the checklist" />
+        <ListLoading rows={4} label="Loading the checklist" />
       ) : checklist.isError ? (
         <ErrorState error={checklist.error} onRetry={() => void checklist.refetch()} />
       ) : checklist.data.checklist === null ? (

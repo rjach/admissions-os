@@ -9,7 +9,7 @@ const SESSION = { 'GET /auth/session': ok(OWNER_SESSION), ...LOOKUPS };
 const SEARCH_TEXT = 'Synthetic';
 
 describe('students screen', () => {
-  it('shows a skeleton while students load', async () => {
+  it('shows the loading state while students load', async () => {
     fakeApi({ ...SESSION, 'GET /students': 'never' });
     renderApp('/students');
     expect(

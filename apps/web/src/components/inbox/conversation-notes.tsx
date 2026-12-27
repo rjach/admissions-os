@@ -1,5 +1,5 @@
 import { NoteTextSchema } from '@aos/shared';
-import { Button, Field, FormMessage, Textarea, toast } from '@aos/ui';
+import { Button, Field, FormMessage, Textarea, toast, useLiveErrors } from '@aos/ui';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { StickyNote } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
@@ -8,14 +8,14 @@ import { ErrorState, NoRecordsState } from '@/components/states';
 import { formatDateTime } from '@/lib/format';
 import { addConversationNote } from '@/lib/inbox-actions';
 import { conversationNotesQueryOptions, inboxKeys } from '@/lib/inbox-api';
-import { ThreadListSkeleton } from './inbox-skeletons';
+import { ThreadListLoading } from './inbox-loading';
 import { failureSentence } from '@/lib/restricted-errors';
 
 /** Its own component, so typing a note does not re-render the list. */
 function AddConversationNote({ conversationId }: { conversationId: string }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useLiveErrors<string | undefined>(undefined, errorNow, [text]);
   const add = useMutation({
     mutationFn: () => addConversationNote(conversationId, text.trim()),
     onSuccess: async () => {
@@ -25,13 +25,17 @@ function AddConversationNote({ conversationId }: { conversationId: string }) {
     },
   });
 
+  /** The check on what is on screen now. */
+  function errorNow(): string | undefined {
+    if (!NoteTextSchema.safeParse(text).success) return 'Write the note first.';
+    return undefined;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!NoteTextSchema.safeParse(text).success) {
-      setError('Write the note first.');
-      return;
-    }
-    setError(undefined);
+    const next = errorNow();
+    setError(next);
+    if (next) return;
     add.mutate();
   }
 
@@ -46,7 +50,11 @@ function AddConversationNote({ conversationId }: { conversationId: string }) {
         hint="For your colleagues. The contact never sees it."
         error={error}
       >
-        <Textarea value={text} onChange={(event) => setText(event.target.value)} />
+        <Textarea
+          placeholder="Write a note for colleagues"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
       </Field>
       {add.isError ? (
         <FormMessage>
@@ -77,7 +85,7 @@ export function ConversationNotes({
     <div className="grid gap-4">
       {canWrite ? <AddConversationNote conversationId={conversationId} /> : null}
       {notes.isPending ? (
-        <ThreadListSkeleton label="Loading notes" />
+        <ThreadListLoading label="Loading notes" />
       ) : notes.isError ? (
         <ErrorState error={notes.error} onRetry={() => void notes.refetch()} />
       ) : items.length === 0 ? (

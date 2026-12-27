@@ -16,9 +16,10 @@ import { restrictionMessage } from '@/lib/restricted-errors';
 const LINK_CLASS = buttonVariants({ variant: 'secondary', size: 'sm' });
 
 /** A page address that does not exist. Used by the router for every unknown path. */
-export function NotFoundState() {
+export function NotFoundState({ headingLevel = 1 }: { headingLevel?: 1 | 2 }) {
   return (
     <EmptyState
+      headingLevel={headingLevel}
       illustration={NotFoundIllustration}
       title="Page not found"
       description="This page does not exist or has been moved."
@@ -41,7 +42,8 @@ export function RecordNotFoundState(props: {
   description: string;
   action: ReactNode;
 }) {
-  return <EmptyState illustration={NotFoundIllustration} {...props} />;
+  // Always the whole page: the record's own title never loaded.
+  return <EmptyState illustration={NotFoundIllustration} headingLevel={1} {...props} />;
 }
 
 /** A list or table with nothing in it. Say what would appear here, and offer the way to add one. */
@@ -64,10 +66,15 @@ export function ComingLaterState(props: { title: string; description: string }) 
   return <EmptyState illustration={ComingLaterIllustration} {...props} />;
 }
 
-/** The person is signed in but their role does not allow this. */
-export function NoAccessState() {
+/**
+ * The person is signed in but their role does not allow this.
+ *
+ * @param headingLevel - 1 when it is the whole page (see `PageNoAccess`), 2 inside a page with its own title
+ */
+export function NoAccessState({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) {
   return (
     <EmptyState
+      headingLevel={headingLevel}
       illustration={NoAccessIllustration}
       title="You do not have access to this"
       description="Ask the owner of your organisation if you need it."
@@ -79,13 +86,27 @@ export function NoAccessState() {
  * Something failed. Shows what the person can do and the request ID to quote
  * to support. Never shows the raw error: it may contain internal detail.
  */
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  if (error instanceof ApiError && error.code === 'forbidden') return <NoAccessState />;
-  if (error instanceof ApiError && error.code === 'not_found') return <NotFoundState />;
+export function ErrorState({
+  error,
+  onRetry,
+  headingLevel = 2,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+  /** 1 when the error is the whole page (see `PageError`). */
+  headingLevel?: 1 | 2;
+}) {
+  if (error instanceof ApiError && error.code === 'forbidden') {
+    return <NoAccessState headingLevel={headingLevel} />;
+  }
+  if (error instanceof ApiError && error.code === 'not_found') {
+    return <NotFoundState headingLevel={headingLevel} />;
+  }
   const restriction = restrictionMessage(error);
   if (restriction) {
     return (
       <EmptyState
+        headingLevel={headingLevel}
         illustration={NoAccessIllustration}
         title="This cannot be done now"
         description={restriction}
@@ -96,6 +117,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const requestId = error instanceof ApiError ? error.requestId : undefined;
   return (
     <EmptyState
+      headingLevel={headingLevel}
       illustration={ErrorIllustration}
       title="Something went wrong"
       description={

@@ -277,6 +277,50 @@ describe('loadEnv', () => {
     );
   });
 
+  it('requires a sender configuration when Resend code delivery is selected', () => {
+    expect(() => loadEnv({ ...production, PORTAL_CODE_DELIVERY: 'resend' })).toThrow(
+      /RESEND_API_KEY/,
+    );
+    expect(() =>
+      loadEnv({ ...production, PORTAL_CODE_DELIVERY: 'resend', RESEND_API_KEY: 're_synthetic' }),
+    ).toThrow(/RESEND_FROM/);
+    expect(
+      loadEnv({
+        ...production,
+        PORTAL_CODE_DELIVERY: 'resend',
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+        RESEND_WEBHOOK_SECRET: 'whsec_synthetic',
+      }).PORTAL_CODE_DELIVERY,
+    ).toBe('resend');
+    expect(() =>
+      loadEnv({
+        ...validEnv,
+        PORTAL_CODE_DELIVERY: 'resend',
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+      }),
+    ).toThrow(/production only/);
+  });
+
+  it('requires signed delivery reconciliation when production email is configured', () => {
+    expect(() =>
+      loadEnv({
+        ...production,
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+      }),
+    ).toThrow(/RESEND_WEBHOOK_SECRET/);
+    expect(
+      loadEnv({
+        ...production,
+        RESEND_API_KEY: 're_synthetic',
+        RESEND_FROM: 'codes@synthetic.invalid',
+        RESEND_WEBHOOK_SECRET: 'whsec_synthetic',
+      }).RESEND_WEBHOOK_SECRET,
+    ).toBe('whsec_synthetic');
+  });
+
   it('refuses a portal origin that is not a URL', () => {
     expect(() => loadEnv({ ...validEnv, PORTAL_ORIGIN: 'portal' })).toThrow(/PORTAL_ORIGIN/);
   });
@@ -344,7 +388,7 @@ describe('loadAiEnv', () => {
   it('reads the AI settings without the server settings', () => {
     expect(loadAiEnv({})).toEqual({
       AI_MODEL_FAST: 'claude-haiku-5-5',
-      AI_MODEL_STRONG: 'claude-opus-5-5',
+      AI_MODEL_STRONG: 'claude-sonnet-5-5',
       AI_DISABLED_PURPOSES: [],
     });
   });

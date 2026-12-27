@@ -18,7 +18,7 @@ const api = {
 };
 
 describe('tenant billing tab', () => {
-  it('shows a skeleton while billing loads', async () => {
+  it('shows the loading state while billing loads', async () => {
     renderApp(path, { ...api, [`GET /admin/tenants/${ORG_ID}/billing`]: NEVER });
     expect(await screen.findByLabelText('Loading billing')).toBeInTheDocument();
   });

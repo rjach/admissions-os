@@ -4,8 +4,10 @@ import { NoAccessState } from '@/components/states';
 import { invoiceQuery } from '@/lib/billing-api';
 import { startLoading } from '@/lib/query-client';
 import { InvoiceScreen } from '@/screens/invoice';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_admin/invoices/$invoiceId')({
+  head: () => pageHead('Invoice', 'Invoices'),
   loader: ({ context, params }) => {
     if (!canAdmin(context.session.staff.roles, 'billing.read')) return;
     startLoading(context.queryClient.query(invoiceQuery(params.invoiceId)));

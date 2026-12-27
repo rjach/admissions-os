@@ -2,14 +2,18 @@ import { can } from '@aos/shared';
 import { Page, PageHeader, Section } from '@aos/ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { FormPageSkeleton, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageNoAccess } from '@/components/page-states';
 import { ShowMore } from '@/components/record-list';
 import { toolCrumbs } from '@/components/tools/tool-crumbs';
 import { PackNotice, SourcesSection } from '@/components/tools/tool-parts';
 import { toolReferenceQueryOptions } from '@/lib/tools-api';
 import { providerListQueryOptions } from '@/lib/providers-api';
+import { pageHead } from '@/lib/page-title';
 
-export const Route = createFileRoute('/_authed/tools/english')({ component: EnglishScreen });
+export const Route = createFileRoute('/_authed/tools/english')({
+  head: () => pageHead('English requirement', 'Tools'),
+  component: EnglishScreen,
+});
 
 function EnglishScreen() {
   const role = Route.useRouteContext({ select: (context) => context.session.role });
@@ -34,7 +38,8 @@ function EnglishScreen() {
         </p>
       </Page>
     );
-  if (!data) return <FormPageSkeleton crumbs={crumbs} label="Loading English requirements" />;
+  if (!data)
+    return <PageLoading crumbs={crumbs} label="Loading English requirements" width="narrow" />;
   const reference = data.englishScores;
   if (!reference) return <Page crumbs={crumbs}>Scores are unavailable in this country pack.</Page>;
   return (
@@ -54,7 +59,7 @@ function EnglishScreen() {
                 : 'Test taken on or after 7 August 2025'
             }
           >
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b">

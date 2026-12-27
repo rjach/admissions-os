@@ -12,7 +12,7 @@ import {
   aiOffDescription,
   AiNoAccessState,
   AiRegionError,
-  AiRegionSkeleton,
+  AiRegionLoading,
   FindingsDisclaimer,
 } from './ai-parts';
 import { FindingRow } from './finding-row';
@@ -137,7 +137,7 @@ function FindingsList({
         {can(role, 'document_ai.run') ? <ConsistencyCheckButton studentId={studentId} /> : null}
       </div>
       {findings.isPending ? (
-        <AiRegionSkeleton label="Loading the findings" rows={2} />
+        <AiRegionLoading label="Loading the findings" rows={2} />
       ) : findings.isError ? (
         <AiRegionError
           title="Could not load the findings"
@@ -194,7 +194,7 @@ export default function FindingsPanel({
 
   function body() {
     if (!canRead) return <AiNoAccessState />;
-    if (view.isPending) return <AiRegionSkeleton label="Loading the findings" />;
+    if (view.isPending) return <AiRegionLoading label="Loading the findings" />;
     if (view.isError) {
       return (
         <AiRegionError

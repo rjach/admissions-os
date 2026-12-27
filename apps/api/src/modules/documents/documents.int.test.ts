@@ -516,6 +516,42 @@ async function currentDocumentOf(itemId: string): Promise<string> {
   return current.id;
 }
 
+describe('a document never uploaded', () => {
+  // Items are created without currentDocumentId, so the field is absent in MongoDB, not null.
+  // A guard that matched only `null` refused every never-uploaded item (finding B-005).
+  let studentId = '';
+  let itemId = '';
+
+  beforeAll(async () => {
+    studentId = await createStudent(orgA);
+    await recordCurrentConsent(db, orgA, studentId);
+    await send(orgA.manager, 'POST', `/students/${studentId}/assign`, {
+      documentationOfficerMemberId: orgA.officer.memberId,
+    });
+    await send(orgA.owner, 'POST', `/students/${studentId}/checklist`, { facts: ALL_FACTS });
+    const [item] = (await checklistOf(orgA.owner, studentId)).checklist?.items ?? [];
+    if (!item) throw new Error('no item');
+    itemId = item.id;
+  });
+
+  it('can be marked not applicable with a reason', async () => {
+    await send(
+      orgA.officer,
+      'POST',
+      `/students/${studentId}/checklist/items/${itemId}/not-applicable`,
+      REASON,
+    );
+    const after = await checklistOf(orgA.owner, studentId);
+    expect(after.checklist?.items.find((row) => row.id === itemId)?.status).toBe('not_applicable');
+  });
+
+  it('can be put back on the list as missing', async () => {
+    await send(orgA.officer, 'POST', `/students/${studentId}/checklist/items/${itemId}/reopen`);
+    const after = await checklistOf(orgA.owner, studentId);
+    expect(after.checklist?.items.find((row) => row.id === itemId)?.status).toBe('missing');
+  });
+});
+
 describe('personal data sent through these routes never reaches the logs', () => {
   it('logs no synthetic value from reasons, template text or agreement details', async () => {
     const [item] = (await checklistOf(orgA.owner, studentOfA)).checklist?.items ?? [];

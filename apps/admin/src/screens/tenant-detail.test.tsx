@@ -17,7 +17,7 @@ const detailKey = `GET /admin/tenants/${ORG_ID}`;
 const signedIn = { 'GET /admin/auth/session': { body: ownerSession } };
 
 describe('tenant detail screen', () => {
-  it('shows a skeleton while the tenant loads', async () => {
+  it('shows the loading state while the tenant loads', async () => {
     renderApp(path, { ...signedIn, [detailKey]: NEVER });
     expect(await screen.findByLabelText('Loading tenant')).toBeInTheDocument();
   });
@@ -57,6 +57,18 @@ describe('tenant detail screen', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Plan and price' })).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, '1 active member in total.'],
+    [3, '3 active members in total.'],
+  ])('counts %i active members in plain words', async (count, words) => {
+    renderApp(path, {
+      ...signedIn,
+      [detailKey]: { body: { ...tenantDetail, activeMemberCount: count } },
+    });
+    const owner = await screen.findByRole('region', { name: 'Owner contact' });
+    expect(owner).toHaveTextContent(words);
   });
 
   it('hides the plan action from a role that cannot change plans', async () => {

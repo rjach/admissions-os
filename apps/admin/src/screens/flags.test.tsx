@@ -81,7 +81,7 @@ describe('feature switches', () => {
 });
 
 describe('flags screen', () => {
-  it('shows a skeleton while flags load', async () => {
+  it('shows the loading state while flags load', async () => {
     renderApp('/flags', { ...signedIn, 'GET /admin/flags': NEVER });
     expect(await screen.findByLabelText('Loading flags')).toBeInTheDocument();
   });

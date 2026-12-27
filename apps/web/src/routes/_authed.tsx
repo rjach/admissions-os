@@ -1,7 +1,19 @@
+import { InstallPrompt, type InstallPromptText } from '@aos/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate, Outlet, redirect } from '@tanstack/react-router';
 import { WebShell } from '@/components/web-shell';
 import { isSupportSessionEnded, sessionQueryOptions, signInAfterEnded } from '@/lib/session';
+
+/** The card that offers to add the app to a phone's home screen. */
+const INSTALL_TEXT: InstallPromptText = {
+  title: 'Add Admissions OS to your home screen',
+  description:
+    'Open your students, tasks and messages straight from your phone, full screen, like an app.',
+  shareSteps: 'In Safari, tap Share, then Add to Home Screen.',
+  install: 'Add to home screen',
+  installing: 'Adding',
+  notNow: 'Not now',
+};
 
 /**
  * Every screen behind sign-in sits under this route. It loads the session
@@ -44,6 +56,7 @@ function AuthedLayout() {
   return (
     <WebShell session={session}>
       <Outlet />
+      <InstallPrompt text={INSTALL_TEXT} />
     </WebShell>
   );
 }

@@ -42,6 +42,7 @@ src/illustrations/  SVG pictures for empty and error states
 - After a change, invalidate the smallest set of keys that changed. Never invalidate everything.
 - Lists use the cursor from `pageOf`. Never load "all" of anything.
 - Schemas come from `zod/mini`, never full `zod` (ESLint blocks it).
+- When a record carries the state of a background job (a reading, a suggestion, an upload check), show it: waiting and running with our mark, failed with the reason in plain words. Ask again with `refetchInterval` while it waits or runs, and stop when it ends. Never leave a screen that only a reload brings up to date.
 
 ## States
 
@@ -49,7 +50,7 @@ Every screen and every data region handles all of these. A screen without them i
 
 | State | What the person sees |
 |---|---|
-| Loading | A skeleton in the shape of the content. No spinner for a whole page, no layout jump when data arrives |
+| Loading | Our own mark: `Loader` in a button or field, `LoadingState` or `ListLoading` for an area, at the size of what it stands for. No generic spinner, no grey skeleton blocks, no layout jump when data arrives |
 | Empty | `NoRecordsState` or `EmptyState` with an illustration, what would appear here, and the way to add one |
 | Error | `ErrorState` with a retry. Never the raw error message |
 | No access | `NoAccessState` |
@@ -84,6 +85,7 @@ Checked by `pnpm size` and in the Docker build. Raising a budget needs the found
 | Initial style | 15 kB |
 | Any lazy chunk | 60 kB |
 
+- Never list `pendingComponent` in the router plugin's `codeSplittingOptions`: a split loading screen mounts through `use()` and React logs an error (learning log, 13 December 2026).
 - Every route is its own chunk (automatic). Anything heavy that is not needed at first paint is loaded with `React.lazy` or a dynamic import: editors, PDF viewers, charts, large dialogs.
 - Lists that can pass 100 rows are virtualised.
 - No work at module top level. No large constant tables in the initial chunk.
@@ -102,7 +104,7 @@ Checked by `pnpm size` and in the Docker build. Raising a budget needs the found
 ## Security
 
 - The web app holds no secrets. Anything in `apps/web` is public.
-- No tokens or personal data in `localStorage`, `sessionStorage`, URLs or the page title (ESLint blocks storage). The one exception is the appearance preferences in `packages/ui/src/preferences/store.ts` (mode, accent, font and the like), approved by the founder on 6 December 2026.
+- No tokens or personal data in `localStorage`, `sessionStorage`, URLs or the page title (ESLint blocks storage). The one exception is the appearance preferences in `packages/ui/src/preferences/store.ts` (mode, accent, font and the like), approved by the founder on 6 December 2026, and since 13 December 2026 how many times the "add to home screen" card was closed on this device.
 - Never render user or model text as HTML.
 - What a person may do is decided by the API. `can()` in the web app only hides what would be refused anyway.
 

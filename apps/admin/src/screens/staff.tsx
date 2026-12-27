@@ -1,4 +1,5 @@
 import {
+  FIELD_EXAMPLES,
   Avatar,
   Badge,
   Button,
@@ -19,7 +20,7 @@ import {
   DropdownMenuTrigger,
   Field,
   Input,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
   toast,
@@ -97,10 +98,18 @@ function InviteDialog({
             <DialogHeader>
               <DialogTitle>Send {name} their invite</DialogTitle>
               <DialogDescription>
-                They set their own password and two-factor when they open it.
+                {invite.data.inviteUrl
+                  ? 'Send the link to them. They set their own password and two-factor.'
+                  : invite.data.emailStatus === 'queued'
+                    ? 'Their invitation is queued for email delivery. If it does not arrive, invite them again.'
+                    : invite.data.emailStatus === 'accepted'
+                      ? 'Their invitation email was accepted for delivery.'
+                      : 'Email delivery could not be confirmed. Invite them again to send a new link.'}
               </DialogDescription>
             </DialogHeader>
-            <CopyOnce label={`Admin invite for ${email}`} value={invite.data.inviteUrl} />
+            {invite.data.inviteUrl ? (
+              <CopyOnce label="Admin invite link" recipient={email} value={invite.data.inviteUrl} />
+            ) : null}
             <DialogFooter>
               <Button variant="secondary" onClick={() => handleOpenChange(false)}>
                 Done
@@ -118,6 +127,7 @@ function InviteDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Name" error={checked && !name.trim() ? 'Enter their name' : undefined}>
                 <Input
+                  placeholder={FIELD_EXAMPLES.personName}
                   autoComplete="off"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -132,6 +142,7 @@ function InviteDialog({
                 }
               >
                 <Input
+                  placeholder={FIELD_EXAMPLES.email}
                   type="email"
                   autoComplete="off"
                   value={email}
@@ -294,7 +305,7 @@ export function StaffScreen({ startInvite = false }: { startInvite?: boolean }) 
         actions={inviteButton}
       />
       {staff.isPending ? (
-        <ListSkeleton label="Loading admin users" />
+        <ListLoading label="Loading admin users" />
       ) : staff.isError ? (
         <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
       ) : items.length === 0 ? (

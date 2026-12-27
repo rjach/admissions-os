@@ -20,7 +20,8 @@
   --sheet-under: oklch(0.985 0.002 264);
   --fg: oklch(0.205 0.006 264);
   --fg-2: oklch(0.42 0.01 264);
-  --fg-3: oklch(0.54 0.01 264);
+  /* 4.5:1 or more on paper, desk and the footer's sunk desk (WCAG 1.4.3). Was 0.54, 4.3:1 on the footer (QA B-018). */
+  --fg-3: oklch(0.52 0.01 264);
   --fg-faint: oklch(0.66 0.008 264);
   --line: oklch(0.2 0.01 264 / 0.1);
   --line-strong: oklch(0.2 0.01 264 / 0.2);
@@ -116,8 +117,9 @@
     --line-strong: oklch(1 0 0 / 0.2);
     --edge: oklch(0.11 0.004 264);
 
-    --primary: oklch(0.585 0.19 274);
-    --primary-hover: oklch(0.62 0.185 274);
+    /* Button text stays at 4.5:1 or more, hover included (WCAG 1.4.3; QA B-018). Was 0.585 and 0.62. */
+    --primary: oklch(0.555 0.19 274);
+    --primary-hover: oklch(0.57 0.185 274);
     --primary-edge: oklch(0.4 0.17 274);
     --primary-soft: oklch(0.585 0.19 274 / 0.18);
     --ink: oklch(0.78 0.12 274);
@@ -170,8 +172,9 @@
   --line-strong: oklch(1 0 0 / 0.2);
   --edge: oklch(0.11 0.004 264);
 
-  --primary: oklch(0.585 0.19 274);
-  --primary-hover: oklch(0.62 0.185 274);
+  /* Button text stays at 4.5:1 or more, hover included (WCAG 1.4.3; QA B-018). Was 0.585 and 0.62. */
+  --primary: oklch(0.555 0.19 274);
+  --primary-hover: oklch(0.57 0.185 274);
   --primary-edge: oklch(0.4 0.17 274);
   --primary-soft: oklch(0.585 0.19 274 / 0.18);
   --ink: oklch(0.78 0.12 274);
@@ -1150,6 +1153,8 @@ a.card:hover::after {
   margin-top: 6px;
   display: inline-flex;
   align-items: center;
+  /* WCAG 2.5.8: a standalone link is at least 24px tall, so a thumb can hit it at 360px. */
+  min-height: 24px;
   gap: 6px;
   width: fit-content;
   font-size: 0.9063rem;
@@ -2457,13 +2462,83 @@ td.num {
   }
 }
 
-.spin {
-  animation: spin 900ms linear infinite;
+/* The loading mark: the same movement as the product's Loader (packages/ui theme.css). */
+.loading-mark {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.loading-mark-bowl,
+.loading-mark-stem {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+.loading-mark-bowl {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(-1);
+  animation: loading-mark-bowl 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.loading-mark-stem {
+  animation: loading-mark-stem 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.loading-mark-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loading-mark-dot 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.loading-mark-glyph {
+  animation: loading-mark-glyph 1.8s linear infinite;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@keyframes loading-mark-bowl {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  38%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes loading-mark-stem {
+  0%,
+  28% {
+    stroke-dashoffset: 100;
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes loading-mark-dot {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translate(-4.3px, 4.5px) scale(0.3);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-1.4px, -1.6px) scale(0.85);
+  }
+  70% {
+    transform: translate(0, 0) scale(1.18);
+  }
+  78%,
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes loading-mark-glyph {
+  0%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

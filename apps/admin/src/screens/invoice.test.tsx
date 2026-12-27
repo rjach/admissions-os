@@ -18,7 +18,7 @@ const loaded = (name: string) => screen.findByRole('heading', { level: 1, name }
 const changeResult = { body: { organisationId: ORG_ID, invoiceId: INVOICE_ID } };
 
 describe('invoice screen', () => {
-  it('shows a skeleton while the invoice loads', async () => {
+  it('shows the loading state while the invoice loads', async () => {
     renderApp(path, { ...signedIn, [detailKey]: NEVER });
     expect(await screen.findByLabelText('Loading invoice')).toBeInTheDocument();
   });

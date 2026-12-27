@@ -1,5 +1,5 @@
 import { can, type TimelineEntry } from '@aos/shared';
-import { ListSkeleton, Section } from '@aos/ui';
+import { ListLoading, Section } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ArrowRight, History } from 'lucide-react';
@@ -11,12 +11,14 @@ import { formatDateTime } from '@/lib/format';
 import { STUDENT_STAGE_LABELS, timelineActionLabel } from '@/lib/labels';
 import { studentTimelineQueryOptions } from '@/lib/students-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 /**
  * Timeline: everything that happened to the student, newest first. Built by
  * the API from the audit log, stage changes and notes. Nothing in it is edited.
  */
 export const Route = createFileRoute('/_authed/students/$studentId/timeline')({
+  head: () => pageHead('Timeline', 'Student'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -73,7 +75,7 @@ function StudentTimeline() {
         card={false}
       >
         {timeline.isPending ? (
-          <ListSkeleton rows={5} label="Loading the timeline" />
+          <ListLoading rows={5} label="Loading the timeline" />
         ) : timeline.isError ? (
           <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
         ) : entries.length === 0 ? (

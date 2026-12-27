@@ -108,6 +108,28 @@ describe('remittances on the application', () => {
     );
   });
 
+  it('clears a field’s message as soon as the field is filled, without pressing the button again', async () => {
+    const api = fakeApi(routes());
+    renderApp(DETAIL);
+    await remittances();
+    fireEvent.click(screen.getByRole('button', { name: 'Record remittance' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record remittance' }));
+    expect(
+      await within(dialog).findByText('Name the bank that sent the money.'),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Bank'), {
+      target: { value: 'Synthetic Bank' },
+    });
+    expect(
+      within(dialog).queryByText('Name the bank that sent the money.'),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Write the reference on the bank’s advice.'),
+    ).toBeInTheDocument();
+    expect(api.callsTo(`POST ${REMITTANCES}`)).toHaveLength(0);
+  });
+
   it('words the NOC refusal from the API in a plain sentence', async () => {
     fakeApi(
       routes({

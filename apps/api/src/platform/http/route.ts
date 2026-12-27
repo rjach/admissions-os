@@ -17,6 +17,7 @@ import { runWithContext, TenantContextMissingError } from '../context';
 import type { Database, DirectoryDb, TenantTransaction } from '../db/database';
 import { TenantScopeError } from '../db/tenant-scope';
 import { AppError } from '../errors';
+import { productEventFor, type CaptureProductEvent } from '../product-analytics';
 
 /**
  * The request pipeline. Every route is declared with `tenantRoute` or
@@ -69,6 +70,7 @@ export interface RouteDependencies {
   resolveAdminSession?: AdminSessionResolver;
   /** Secure, `__Host-` admin cookie. True in production or when the portal is served over https. */
   secureAdminCookies?: boolean;
+  captureProductEvent?: CaptureProductEvent;
 }
 
 /** A route ready to be attached to the server. */
@@ -120,6 +122,23 @@ interface TenantRouteDefinition<TBody, TQuery, TParams, TOutput> {
     action: string;
     resource: (output: TOutput) => { type: string; id: string };
   };
+  /** IDs-only notification after the audited transaction commits. Never query or send secrets here. */
+  onCommitted?: (context: {
+    actor: StaffSessionActor;
+    body: TBody;
+    params: TParams;
+    /** Handler result before the output schema strips internal notification metadata. */
+    result: unknown;
+  }) => void | Promise<void>;
+  /** Durable side effects, such as an email outbox row, written with the audited change. */
+  onInTransaction?: (context: {
+    db: TenantTransaction;
+    actor: StaffSessionActor;
+    body: TBody;
+    params: TParams;
+    requestId: string;
+    result: TOutput;
+  }) => void | Promise<void>;
   /**
    * A change a suspended organisation may still make: leaving it, reading or
    * exporting through a POST, answering a data request, removing access.
@@ -376,8 +395,13 @@ export function tenantRoute<
       `Route ${definition.method} ${definition.url} changes data and must declare an audit event.`,
     );
   }
+  if ((definition.onCommitted || definition.onInTransaction) && !definition.audit) {
+    throw new Error(
+      `Route ${definition.method} ${definition.url} needs an audit to notify after commit.`,
+    );
+  }
 
-  return (app, { db, resolveSession, secureCookies }) => {
+  return (app, { db, resolveSession, secureCookies, captureProductEvent }) => {
     app.route({
       method: definition.method,
       url: definition.url,
@@ -431,6 +455,16 @@ export function tenantRoute<
           }
           return db.tenant.$transaction(async (transaction) => {
             const result = await definition.handler({ ...shared, db: transaction });
+            if (definition.onInTransaction) {
+              await definition.onInTransaction({
+                db: transaction,
+                actor,
+                body: input.body,
+                params: input.params,
+                requestId,
+                result,
+              });
+            }
             const resource = audit.resource(result);
             await recordAudit(transaction, actor, requestId, {
               action: audit.action,
@@ -441,7 +475,33 @@ export function tenantRoute<
           });
         });
 
-        return parse(definition.output, output);
+        if (definition.onCommitted) {
+          try {
+            await definition.onCommitted({
+              actor,
+              body: input.body,
+              params: input.params,
+              result: output,
+            });
+          } catch {
+            request.log.warn(
+              { action: definition.audit?.action },
+              'post-commit notification failed',
+            );
+          }
+        }
+        const parsed = parse(definition.output, output);
+        if (definition.audit && captureProductEvent) {
+          const event = productEventFor(definition.audit.action, actor.orgId, requestId);
+          if (event) {
+            try {
+              captureProductEvent(event);
+            } catch {
+              // A telemetry failure cannot turn a committed business change into an API failure.
+            }
+          }
+        }
+        return parsed;
       },
     });
   };

@@ -332,7 +332,9 @@ export const DOCUMENT_EXTRACT_CASES = [
       fields: {
         full_name: read('Synthetic Student Zero'),
         full_name_devanagari: NOT_PRESENT,
-        date_of_birth: read('2059/04/12', { date: bs(2059, 4, 12) }),
+        // The letter writes the calendar inside the value ("2059/04/12 B.S."), not in a
+        // label as the other documents do, so the value as written carries it.
+        date_of_birth: read('2059/04/12 B.S.', { date: bs(2059, 4, 12) }),
       },
     },
     [

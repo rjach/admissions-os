@@ -296,7 +296,7 @@ describe('/compliance/licences', () => {
     expect(illustrationIn(stateOf(heading))).not.toBeNull();
   });
 
-  it('shows a skeleton while the offices load', async () => {
+  it('shows the loading state while the offices load', async () => {
     fakeApi(routes({ 'GET /compliance/branches': 'never' }));
     renderApp('/compliance/licences');
     expect(

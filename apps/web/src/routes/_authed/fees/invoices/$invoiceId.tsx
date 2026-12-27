@@ -1,8 +1,8 @@
 import { can, type Invoice } from '@aos/shared';
-import { buttonVariants, Crumb, formatIsoDate, Page, PageHeader, Skeleton } from '@aos/ui';
+import { buttonVariants, Crumb, formatIsoDate, Page, PageHeader } from '@aos/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { HeaderSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { PrintableDocument, PrintButton } from '@/components/fees/printable';
 import { RecordNotFoundState } from '@/components/states';
 import { ApiError } from '@/lib/api-client';
@@ -15,6 +15,7 @@ import {
 } from '@/lib/fees-labels';
 import { formatDate } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
+import { pageHead } from '@/lib/page-title';
 
 const feesCrumb = (
   <Crumb>
@@ -32,6 +33,7 @@ const HEAD = 'text-muted-foreground px-3 py-2 text-right text-xs font-medium';
 
 /** `/fees/invoices/[id]`: one invoice as it prints, with its lines, VAT, totals and payments. */
 export const Route = createFileRoute('/_authed/fees/invoices/$invoiceId')({
+  head: () => pageHead('Invoice', 'Fees'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -39,12 +41,7 @@ export const Route = createFileRoute('/_authed/fees/invoices/$invoiceId')({
     if (!can(context.session.role, 'fee.read')) return;
     await context.queryClient.query(invoiceQueryOptions(params.invoiceId));
   },
-  pendingComponent: () => (
-    <Page crumbs={loadingCrumbs}>
-      <HeaderSkeleton />
-      <Skeleton className="h-[32rem] rounded-lg" />
-    </Page>
-  ),
+  pendingComponent: () => <PageLoading crumbs={loadingCrumbs} label="Loading the invoice" />,
   errorComponent: InvoiceError,
   component: InvoiceScreen,
 });

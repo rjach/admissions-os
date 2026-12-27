@@ -40,7 +40,7 @@ async function openForm() {
 }
 
 describe('the security page', () => {
-  it('shows a skeleton while the settings load', async () => {
+  it('shows the loading state while the settings load', async () => {
     fakeApi(routes({ [SETTINGS]: 'never' }));
     renderApp('/settings/security');
     expect(

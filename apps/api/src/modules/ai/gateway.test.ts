@@ -126,7 +126,7 @@ describe('runAi', () => {
       output: VALID_ANSWER,
       aiProduced: true,
       purposeId: 'rules.refusal_probe',
-      promptVersion: '2',
+      promptVersion: String(RULES_REFUSAL_PROBE.prompt.version),
       model: 'claude-haiku-5-5',
       aiRunId: '000000000000000000000001',
     });
@@ -134,7 +134,7 @@ describe('runAi', () => {
     expect(deps.runs.runs[0]).toEqual({
       orgId: ORG_A,
       purposeId: 'rules.refusal_probe',
-      promptVersion: '2',
+      promptVersion: String(RULES_REFUSAL_PROBE.prompt.version),
       model: 'claude-haiku-5-5',
       inputTokens: 1_000,
       outputTokens: 200,

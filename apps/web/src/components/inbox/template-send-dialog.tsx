@@ -11,7 +11,7 @@ import {
   Field,
   FormMessage,
   Input,
-  ListSkeleton,
+  ListLoading,
   Select,
   toast,
 } from '@aos/ui';
@@ -102,7 +102,7 @@ export function TemplateSendDialog({
             </DialogDescription>
           </DialogHeader>
           {templates.isPending ? (
-            <ListSkeleton rows={2} label="Loading templates" />
+            <ListLoading rows={2} label="Loading templates" />
           ) : templates.isError ? (
             <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />
           ) : approved.length === 0 ? (
@@ -145,6 +145,7 @@ export function TemplateSendDialog({
                   error={showErrors && value.trim() === '' ? 'Fill in this blank.' : undefined}
                 >
                   <Input
+                    placeholder="Text for this blank"
                     autoComplete="off"
                     maxLength={MAX_TEMPLATE_VALUE_LENGTH}
                     value={value}

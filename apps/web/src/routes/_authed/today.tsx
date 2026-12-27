@@ -4,7 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow } from '@/components/record-list';
 import { AllDoneState } from '@/components/states';
 import { NewTaskDialog } from '@/components/tasks/new-task-dialog';
@@ -12,11 +12,13 @@ import { TaskRow } from '@/components/tasks/task-row';
 import { describeDue } from '@/lib/format';
 import { todayQueryOptions } from '@/lib/home-api';
 import { STUDENT_STAGE_LABELS, STUDENT_STAGE_TONES } from '@/lib/labels';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = <Crumb current>Today</Crumb>;
 const DUE_TONES = { overdue: 'danger', today: 'warning', later: 'neutral' } as const;
 
 export const Route = createFileRoute('/_authed/today')({
+  head: () => pageHead('Today'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -24,7 +26,7 @@ export const Route = createFileRoute('/_authed/today')({
     if (!can(context.session.role, 'today.read')) return;
     await context.queryClient.query(todayQueryOptions);
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading your day" />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading your day" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: TodayScreen,
 });

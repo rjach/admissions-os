@@ -10,15 +10,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   FormMessage,
-  ListSkeleton,
+  ListLoading,
   Page,
   PageHeader,
 } from '@aos/ui';
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { ArrowRightLeft, MapPin, MoreHorizontal, UserCog, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
-import { ErrorState, NoAccessState, NoRecordsState } from '@/components/states';
+import { PageError, PageNoAccess } from '@/components/page-states';
+import { NoRecordsState } from '@/components/states';
 import { ChangeRoleDialog } from '@/components/team/change-role-dialog';
 import { DeactivateMemberDialog } from '@/components/team/deactivate-member-dialog';
 import { useBranchNames } from '@/components/pickers';
@@ -29,8 +30,10 @@ import { membersQueryOptions } from '@/lib/members-api';
 import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { ROLE_LABELS } from '@/lib/roles';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
+import { pageHead } from '@/lib/page-title';
 
 export const Route = createFileRoute('/_authed/settings/team')({
+  head: () => pageHead('Team', 'Settings'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -41,7 +44,7 @@ export const Route = createFileRoute('/_authed/settings/team')({
     void context.queryClient.query(branchPickerQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.infiniteQuery(membersQueryOptions);
   },
-  pendingComponent: TeamSkeleton,
+  pendingComponent: TeamLoading,
   errorComponent: TeamError,
   component: TeamScreen,
 });
@@ -61,32 +64,21 @@ const crumbs = (
   </>
 );
 
-function TeamSkeleton() {
+function TeamLoading() {
   return (
     <Page crumbs={crumbs}>
-      <ListSkeleton rows={3} label="Loading the team" />
+      <ListLoading rows={3} label="Loading the team" />
     </Page>
   );
 }
 
 function TeamError({ error }: { error: unknown }) {
-  const router = useRouter();
-  return (
-    <Page crumbs={crumbs}>
-      <ErrorState error={error} onRetry={() => void router.invalidate()} />
-    </Page>
-  );
+  return <PageError crumbs={crumbs} error={error} />;
 }
 
 function TeamScreen() {
   const session = Route.useRouteContext({ select: (context) => context.session });
-  if (!can(session.role, 'member.read')) {
-    return (
-      <Page crumbs={crumbs}>
-        <NoAccessState />
-      </Page>
-    );
-  }
+  if (!can(session.role, 'member.read')) return <PageNoAccess crumbs={crumbs} />;
   return <TeamList session={session} />;
 }
 

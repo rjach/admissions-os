@@ -43,7 +43,7 @@ export function createApp(history?: RouterHistory) {
     // Freshness is decided by TanStack Query alone; the router must not cache a second copy.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
-    defaultNotFoundComponent: NotFoundState,
+    defaultNotFoundComponent: () => <NotFoundState />,
     defaultErrorComponent: ({ error, reset }) => <ErrorState error={error} onRetry={reset} />,
   });
 

@@ -1,5 +1,6 @@
 import { DEPOSIT_FORMS, type DepositForm } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   addDays,
   Button,
   DatePicker,
@@ -17,6 +18,7 @@ import {
   todayIso,
   toast,
   type DatePreset,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
@@ -189,7 +191,7 @@ export function LicenceDialog({
     issuedOn: start?.issuedOn ?? '',
     expiresOn: start?.expiresOn ?? '',
   });
-  const [errors, setErrors] = useState<LicenceErrors>({});
+  const [errors, setErrors] = useLiveErrors<LicenceErrors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: async (body: RecordLicenceBody) => {
       if (start) {
@@ -207,13 +209,22 @@ export function LicenceDialog({
   const set = (next: Partial<RecordLicenceBody>) =>
     setDraft((previous) => ({ ...previous, ...next }));
 
-  function submit() {
-    const body = {
+  function bodyNow(): RecordLicenceBody {
+    return {
       ...draft,
       number: draft.number.trim(),
       issuingBody: draft.issuingBody.trim(),
     };
-    const next = licenceErrorsOf(body, todayIso());
+  }
+
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): LicenceErrors {
+    return licenceErrorsOf(bodyNow(), todayIso());
+  }
+
+  function submit() {
+    const body = bodyNow();
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     if (start && Object.keys(changedFields(body, start)).length === 0) {
@@ -251,6 +262,7 @@ export function LicenceDialog({
     >
       <Field label="Licence number" hint="As written on the licence." error={errors.number}>
         <Input
+          placeholder="Number on the licence"
           autoComplete="off"
           spellCheck={false}
           value={draft.number}
@@ -259,6 +271,7 @@ export function LicenceDialog({
       </Field>
       <Field label="Issuing body" hint="As written on the licence." error={errors.issuingBody}>
         <Input
+          placeholder="Name of the issuing office"
           autoComplete="off"
           value={draft.issuingBody}
           onChange={(event) => set({ issuingBody: event.target.value })}
@@ -360,7 +373,7 @@ export function DepositDialog({
   const refresh = useOfficeRefresh(branch.id);
   const start = mode === 'correct' && deposit ? deposit : null;
   const [draft, setDraft] = useState<DepositDraft>(depositDraftOf(start));
-  const [errors, setErrors] = useState<DepositErrors>({});
+  const [errors, setErrors] = useLiveErrors<DepositErrors>({}, errorsNow, [draft]);
   const save = useMutation({
     mutationFn: async (body: RecordDepositBody) => {
       if (start) {
@@ -377,8 +390,13 @@ export function DepositDialog({
   });
   const set = (next: Partial<DepositDraft>) => setDraft((previous) => ({ ...previous, ...next }));
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): DepositErrors {
+    return depositErrorsOf(draft, todayIso());
+  }
+
   function submit() {
-    const next = depositErrorsOf(draft, todayIso());
+    const next = errorsNow();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     const body = depositBodyOf(draft);
@@ -421,6 +439,7 @@ export function DepositDialog({
       </Field>
       <Field label="Bank" error={errors.bank}>
         <Input
+          placeholder="Name of the bank"
           autoComplete="off"
           value={draft.bank}
           onChange={(event) => set({ bank: event.target.value })}
@@ -428,6 +447,7 @@ export function DepositDialog({
       </Field>
       <Field label="Reference" hint="As printed by the bank." error={errors.reference}>
         <Input
+          placeholder="Reference from the bank"
           autoComplete="off"
           spellCheck={false}
           value={draft.reference}
@@ -436,6 +456,7 @@ export function DepositDialog({
       </Field>
       <Field label="Amount (NPR)" error={errors.amount}>
         <Input
+          placeholder={FIELD_EXAMPLES.amount}
           inputMode="decimal"
           autoComplete="off"
           className="tabular"

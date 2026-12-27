@@ -1,5 +1,5 @@
 import { MEMBER_SESSION_ACTIVE_MESSAGE, SUPPORT_HANDOFF_CODE_SECONDS } from '@aos/shared';
-import { AuthLayout, Button, Field, FormMessage, Input } from '@aos/ui';
+import { AuthLayout, Button, Field, FormMessage, Input, useLiveErrors } from '@aos/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api-client';
 import { signOut } from '@/lib/auth-api';
 import { parseSupportCode, startSupportSession } from '@/lib/auth-actions';
 import { sessionKeys, sessionQueryOptions } from '@/lib/session';
+import { pageHead } from '@/lib/page-title';
 
 interface SupportSignInSearch {
   /** Set when a support session ended and the app brought the person back here. */
@@ -19,6 +20,7 @@ interface SupportSignInSearch {
  * approval. Not linked from the ordinary sign-in screen.
  */
 export const Route = createFileRoute('/support/sign-in')({
+  head: () => pageHead('Support sign-in'),
   validateSearch: (raw: Record<string, unknown>): SupportSignInSearch =>
     raw.ended === true ? { ended: true } : {},
   component: SupportSignInScreen,
@@ -81,7 +83,9 @@ function SupportCodeForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState('');
-  const [codeError, setCodeError] = useState<string>();
+  const [codeError, setCodeError] = useLiveErrors<string | undefined>(undefined, codeErrorNow, [
+    typed,
+  ]);
   const start = useMutation({
     mutationFn: startSupportSession,
     onSuccess: async () => {
@@ -98,14 +102,17 @@ function SupportCodeForm() {
     },
   });
 
+  /** The check on what is on screen now. */
+  function codeErrorNow(): string | undefined {
+    return parseSupportCode(typed) ? undefined : CODE_FORMAT_ERROR;
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = parseSupportCode(typed);
-    if (!code) {
-      setCodeError(CODE_FORMAT_ERROR);
-      return;
-    }
-    setCodeError(undefined);
+    const next = codeErrorNow();
+    setCodeError(next);
+    if (!code) return;
     start.mutate(code);
   }
 

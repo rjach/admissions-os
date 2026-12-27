@@ -17,7 +17,7 @@ Fill in this table in the reply before writing anything:
 
 | State | Shown |
 |---|---|
-| Loading | Skeleton shaped like: ... |
+| Loading | `LoadingState` or `ListLoading` with a caption, at the size of: ... |
 | Empty | Illustration: ... Title: ... Description: ... Action: ... |
 | Error | `ErrorState` with retry |
 | No access | `NoAccessState` |
@@ -35,7 +35,7 @@ If no illustration in `src/illustrations` fits the empty state, run `add-illustr
 
 ## 4. Route file
 
-`src/routes/<path>.tsx` with `createFileRoute`. Set `pendingComponent` (the skeleton) and `errorComponent`. Keep the file to wiring; move reusable parts to `src/components`.
+`src/routes/<path>.tsx` with `createFileRoute`. Set `pendingComponent` (a `LoadingState` at the page's size) and `errorComponent`. Keep the file to wiring; move reusable parts to `src/components`.
 
 ## 5. Components
 

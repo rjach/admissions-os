@@ -17,10 +17,11 @@ import { DoorClosed, MapPin, MoreHorizontal, PencilLine, Plus } from 'lucide-rea
 import { useState } from 'react';
 import { BranchDialog } from '@/components/branches/branch-dialog';
 import { CloseBranchDialog } from '@/components/branches/close-branch-dialog';
-import { ListPageSkeleton, PageError, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageError, PageNoAccess } from '@/components/page-states';
 import { RecordList, RecordRow, ShowMore } from '@/components/record-list';
 import { NoRecordsState } from '@/components/states';
 import { branchListQueryOptions } from '@/lib/organisation-api';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -30,6 +31,7 @@ const crumbs = (
 );
 
 export const Route = createFileRoute('/_authed/settings/branches')({
+  head: () => pageHead('Branches', 'Settings'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -37,7 +39,7 @@ export const Route = createFileRoute('/_authed/settings/branches')({
     if (!can(context.session.role, 'branch.read')) return;
     await context.queryClient.infiniteQuery(branchListQueryOptions);
   },
-  pendingComponent: () => <ListPageSkeleton crumbs={crumbs} label="Loading branches" />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading branches" />,
   errorComponent: ({ error }) => <PageError crumbs={crumbs} error={error} />,
   component: BranchesScreen,
 });

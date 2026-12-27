@@ -108,6 +108,7 @@ const LINE = {
 export function studentFeesOf(overrides: Record<string, unknown> = {}) {
   return {
     student: FEE_STUDENT,
+    applications: [],
     invoices: [{ ...invoiceRowOf(), lines: [LINE] }],
     receipts: [receiptRowOf()],
     refunds: [],

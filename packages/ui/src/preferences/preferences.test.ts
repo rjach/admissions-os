@@ -17,6 +17,7 @@ const CHOSEN: Preferences = {
   textSize: 'large',
   sidebar: 'collapsed',
   motion: 'off',
+  installPromptDismissals: 2,
 };
 
 describe('parsePreferences', () => {

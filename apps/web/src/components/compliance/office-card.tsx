@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   formatIsoDate,
-  ListSkeleton,
+  ListLoading,
   Section,
 } from '@aos/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -350,7 +350,7 @@ function replacedText(replacedAt: string | null, recordedBy: { name: string } | 
 
 function LicenceHistory({ branchId }: { branchId: string }) {
   const history = useInfiniteQuery(licenceHistoryQueryOptions(branchId));
-  if (history.isPending) return <ListSkeleton rows={2} label="Loading the history" />;
+  if (history.isPending) return <ListLoading rows={2} label="Loading the history" />;
   if (history.isError) {
     return <ErrorState error={history.error} onRetry={() => void history.refetch()} />;
   }
@@ -385,7 +385,7 @@ function LicenceHistory({ branchId }: { branchId: string }) {
 
 function DepositHistory({ branchId }: { branchId: string }) {
   const history = useInfiniteQuery(depositHistoryQueryOptions(branchId));
-  if (history.isPending) return <ListSkeleton rows={2} label="Loading the history" />;
+  if (history.isPending) return <ListLoading rows={2} label="Loading the history" />;
   if (history.isError) {
     return <ErrorState error={history.error} onRetry={() => void history.refetch()} />;
   }

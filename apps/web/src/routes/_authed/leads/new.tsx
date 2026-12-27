@@ -9,6 +9,7 @@ import {
   type Role,
 } from '@aos/shared';
 import {
+  FIELD_EXAMPLES,
   Button,
   Crumb,
   Field,
@@ -19,11 +20,12 @@ import {
   PageHeader,
   Select,
   toast,
+  useLiveErrors,
 } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
-import { FormPageSkeleton, PageNoAccess } from '@/components/page-states';
+import { PageLoading, PageNoAccess } from '@/components/page-states';
 import { BranchSelect, IntakePicker, MemberPicker } from '@/components/pickers';
 import { ApiError } from '@/lib/api-client';
 import { LEAD_SOURCE_LABELS, optionsOf, STUDY_LEVEL_LABELS } from '@/lib/labels';
@@ -34,6 +36,7 @@ import { branchPickerQueryOptions } from '@/lib/organisation-api';
 import { homeKeys } from '@/lib/home-api';
 import { ignorePrefetchFailure } from '@/lib/prefetch';
 import { failureSentence } from '@/lib/restricted-errors';
+import { pageHead } from '@/lib/page-title';
 
 const crumbs = (
   <>
@@ -48,6 +51,7 @@ const crumbs = (
 const LEAD_OWNER_ROLES: readonly Role[] = ['owner', 'branch_manager', 'counsellor'];
 
 export const Route = createFileRoute('/_authed/leads/new')({
+  head: () => pageHead('New enquiry', 'Leads'),
   // The loader is its own chunk, fetched beside the screen's, so this area's schemas stay
   // out of the first download (initial script budget, frontend.md).
   codeSplitGroupings: [['loader'], ['component'], ['errorComponent']],
@@ -56,7 +60,7 @@ export const Route = createFileRoute('/_authed/leads/new')({
     void context.queryClient.query(directoryQueryOptions).catch(ignorePrefetchFailure);
     await context.queryClient.query(branchPickerQueryOptions);
   },
-  pendingComponent: () => <FormPageSkeleton crumbs={crumbs} label="Loading the form" fields={6} />,
+  pendingComponent: () => <PageLoading crumbs={crumbs} label="Loading the form" width="narrow" />,
   component: NewLeadScreen,
 });
 
@@ -140,7 +144,7 @@ function NewLeadForm({ role }: { role: Role }) {
     preferredIntake: null,
     levelSought: '',
   });
-  const [fieldErrors, setFieldErrors] = useState<LeadErrors>({});
+  const [fieldErrors, setFieldErrors] = useLiveErrors<LeadErrors>({}, errorsNow, [form]);
   const [hiddenDuplicate, setHiddenDuplicate] = useState(false);
   const set = <Key extends keyof LeadForm>(key: Key, value: LeadForm[Key]) =>
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -167,9 +171,14 @@ function NewLeadForm({ role }: { role: Role }) {
     },
   });
 
+  /** The form's checks on what is on screen now. */
+  function errorsNow(): LeadErrors {
+    return validate(form);
+  }
+
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate(form);
+    const errors = errorsNow();
     setFieldErrors(errors);
     setHiddenDuplicate(false);
     if (Object.keys(errors).length > 0) return;
@@ -189,6 +198,7 @@ function NewLeadForm({ role }: { role: Role }) {
           <FieldGroup title="Who" description="As they gave it.">
             <Field label="Full name" error={fieldErrors.fullName}>
               <Input
+                placeholder={FIELD_EXAMPLES.personName}
                 autoComplete="off"
                 value={form.fullName}
                 onChange={(event) => set('fullName', event.target.value)}
@@ -196,6 +206,7 @@ function NewLeadForm({ role }: { role: Role }) {
             </Field>
             <Field label="Phone" error={fieldErrors.phone}>
               <Input
+                placeholder={FIELD_EXAMPLES.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
@@ -205,6 +216,7 @@ function NewLeadForm({ role }: { role: Role }) {
             </Field>
             <Field label="Email" aside="Optional" error={fieldErrors.email}>
               <Input
+                placeholder={FIELD_EXAMPLES.email}
                 type="email"
                 autoComplete="off"
                 value={form.email}
