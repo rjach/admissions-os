@@ -15,12 +15,14 @@ name: admissions-os
 # once its signatures are loaded, and twice that for a moment while freshclam
 # reloads them. Shared by the two clamav services below.
 x-clamav: &clamav
-  image: clamav/clamav:1.5.5-debian13-slim
+  # The image with our limits and alerts in it (config/clamav/clamd.conf), the
+  # same image the hosted scanner runs.
+  build:
+    context: .
+    dockerfile: config/clamav/Dockerfile
   volumes:
     # Keeps downloaded signatures between restarts.
     - clamav-db:/var/lib/clamav
-    # Our limits and alerts. Read-only: nothing in the container may change them.
-    - ./config/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
   healthcheck:
     # The image's own check: clamd answers PING with PONG once signatures are loaded.
     test: ['CMD-SHELL', 'clamdcheck.sh']
@@ -111,6 +113,9 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    environment:
+      # Where nginx forwards /api. In production, the API's private address on the host.
+      API_UPSTREAM: api:4000
     ports:
       - '127.0.0.1:8080:8080'
     depends_on:
@@ -125,6 +130,9 @@ services:
     build:
       context: .
       dockerfile: apps/admin/Dockerfile
+    environment:
+      # Where nginx forwards /api. In production, the API's private address on the host.
+      API_UPSTREAM: api:4000
     ports:
       - '127.0.0.1:8081:8081'
     depends_on:
@@ -140,6 +148,9 @@ services:
     build:
       context: .
       dockerfile: apps/portal/Dockerfile
+    environment:
+      # Where nginx forwards /api. In production, the API's private address on the host.
+      API_UPSTREAM: api:4000
     ports:
       - '127.0.0.1:8083:8080'
     depends_on:

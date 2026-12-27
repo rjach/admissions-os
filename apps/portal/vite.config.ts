@@ -8,7 +8,7 @@ import { defineConfig } from 'vitest/config';
 
 const API_DEV_ORIGIN = 'http://localhost:4000';
 
-/** The portal reaches only the portal's own API routes, as in nginx.conf. */
+/** The portal reaches only the portal's own API routes, as in nginx.conf.template. */
 const PORTAL_API_PREFIX = '/api/portal/';
 
 export default defineConfig(({ mode }) => ({

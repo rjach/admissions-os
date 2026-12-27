@@ -1,11 +1,19 @@
-# Serves the built web app and forwards /api to the API, so the browser sees
-# one origin. One origin means no CORS preflight requests and a SameSite=Strict
-# session cookie.
+# Serves the student portal on its own origin (the my. subdomain in production)
+# and forwards only /api/portal/ to the API. Staff and admin routes are not
+# reachable from this origin, and the API accepts portal changes only from it.
+
+# A template. Before nginx starts, the image's entrypoint fills in
+# ${API_UPSTREAM} (the API's host:port, set per deployment) and
+# ${NGINX_LOCAL_RESOLVERS} (this container's DNS servers). See the Dockerfile.
+
+# The API's name is looked up again while running, so a redeployed API with a
+# new address is found without restarting this server.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
 
 upstream api {
-  server api:4000;
-  # Reuse connections to the API instead of opening one per request.
-  keepalive 32;
+  zone api 64k;
+  server ${API_UPSTREAM} resolve;
+  keepalive 16;
 }
 
 server {
@@ -25,16 +33,8 @@ server {
     return 200 "ok";
   }
 
-  # The admin API is served only on the admin origin (apps/admin/nginx.conf).
-  # Staff browsers never reach it, so a staff page cannot be used against it.
-  location ^~ /api/admin {
-    add_header Cache-Control "no-store" always;
-    return 404;
-  }
-
-  location /api/ {
-    # The API sets its own security headers, so they are not added again here.
-    # API answers hold personal data and must never be stored by a shared cache.
+  location /api/portal/ {
+    # Portal answers hold a student's personal data and must never be stored by a shared cache.
     add_header Cache-Control "no-store" always;
     proxy_pass http://api;
     proxy_http_version 1.1;
@@ -42,6 +42,11 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  location /api/ {
+    add_header Cache-Control "no-store" always;
+    return 404;
   }
 
   # File names contain a hash of their content, so a file never changes and
@@ -61,7 +66,7 @@ server {
     try_files $uri =404;
   }
 
-  # The page itself is always revalidated, so a release reaches people on their next visit.
+  # The page itself is always revalidated, so a release reaches students on their next visit.
   location / {
     include /etc/nginx/snippets/security-headers.conf;
     add_header Cache-Control "no-cache" always;

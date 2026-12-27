@@ -3,9 +3,9 @@ import { z } from 'zod';
 import type { Database } from '../src/platform/db/database';
 
 /**
- * Draft plans for local development, read from plans.draft.json. Prices are
- * data: they live in that file (sourced from marketing/02-pricing.md) and in
- * the database, never in module code.
+ * Plan files: plans.draft.json for local development, and the founder's price
+ * file for staging and production (load-plans.ts). Prices are data: they live
+ * in those files and in the database, never in module code.
  */
 
 const PlanSeedSchema = z.strictObject({
@@ -23,17 +23,32 @@ const PlanFileSchema = z.strictObject({
   plans: z.array(PlanSeedSchema).min(1),
 });
 
+export type PlanFile = z.infer<typeof PlanFileSchema>;
+
+/**
+ * Reads and validates a plan file.
+ *
+ * @param path - The file's path or URL
+ * @throws ZodError when the file does not have the shape of plans.draft.json
+ */
+export function readPlanFile(path: string | URL): PlanFile {
+  return PlanFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+}
+
+/** The row written for one plan: the file's figures, its source note, and active. */
+export function planValues(plan: PlanFile['plans'][number], sourceNote: string) {
+  return { ...plan, sourceNote, active: true };
+}
+
 /**
  * Creates or updates every draft plan. Safe to run again.
  *
  * @returns How many plans were written
  */
 export async function seedDraftPlans(db: Database): Promise<number> {
-  const file = PlanFileSchema.parse(
-    JSON.parse(readFileSync(new URL('./plans.draft.json', import.meta.url), 'utf8')),
-  );
+  const file = readPlanFile(new URL('./plans.draft.json', import.meta.url));
   for (const plan of file.plans) {
-    const values = { ...plan, sourceNote: file._source, active: true };
+    const values = planValues(plan, file._source);
     await db.admin.plan.upsert({
       where: { code: plan.code },
       create: values,

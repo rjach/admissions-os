@@ -25,7 +25,14 @@ RUN pnpm --filter @aos/web build && pnpm --filter @aos/web size
 
 # ---------- run: static files behind nginx, as a non-root user ----------
 FROM nginxinc/nginx-unprivileged:1.29-alpine AS run
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# The entrypoint writes conf.d/default.conf from the template, replacing only
+# these two names: API_UPSTREAM, which each deployment sets, and the DNS
+# servers it reads from /etc/resolv.conf. Without API_UPSTREAM the container
+# refuses to start (require-api-upstream.sh, executable in git).
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|NGINX_LOCAL_RESOLVERS)\$"
+COPY config/nginx/require-api-upstream.sh /docker-entrypoint.d/05-require-api-upstream.sh
+COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/web/nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

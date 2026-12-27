@@ -34,6 +34,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'admin.invite_accept': 'Accepted an invite',
   'admin.two_factor_enrol': 'Set up two-factor',
   'admin.owner_bootstrap': 'First owner created',
+  'plan.load': 'Loaded a plan',
 };
 
 export const auditActionLabel = (action: string): string => AUDIT_ACTION_LABELS[action] ?? action;

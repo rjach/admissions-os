@@ -1,0 +1,145 @@
+# The hosted stack on Render (https://render.com/docs/blueprint-spec).
+#
+#   app.  admin.  my.   public web services: nginx serving each app and
+#                       forwarding its own /api paths to the API
+#   aos-api             private service: no public address
+#   aos-clamav          private service: the virus scanner the API calls
+#
+# The website stays on Vercel. MongoDB is on Atlas, documents on Cloudinary.
+# Secrets are never in this file: every `sync: false` value is typed into the
+# Render dashboard by the founder when the Blueprint is created. Deploys are by
+# hand (autoDeployTrigger off) until releases have a track record.
+#
+# Region: Singapore, the closest Render region to Nepal. Atlas runs in the same region.
+
+projects:
+  - name: admissions-os
+    environments:
+      - name: production
+        # Nothing can be deleted or have its settings changed without an admin role.
+        permissions:
+          protection: enabled
+        services:
+          - type: pserv
+            name: aos-clamav
+            runtime: docker
+            region: singapore
+            # clamd holds 1 to 2 GB of signatures and about twice that while reloading them.
+            plan: 2c-4g
+            dockerfilePath: ./config/clamav/Dockerfile
+            dockerContext: .
+            autoDeployTrigger: 'off'
+            # Signatures survive restarts. A disk means one instance and a short
+            # gap on each deploy: uploads wait in quarantine and are retried.
+            disk:
+              name: clamav-signatures
+              mountPath: /var/lib/clamav
+              sizeGB: 2
+
+          - type: pserv
+            name: aos-api
+            runtime: docker
+            region: singapore
+            plan: 1c-2g
+            # One instance: sign-in rate limits are kept in memory, per instance.
+            numInstances: 1
+            dockerfilePath: ./apps/api/Dockerfile
+            dockerContext: .
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: PORT
+                value: '4000'
+              - key: LOG_LEVEL
+                value: info
+              - key: DATABASE_URL
+                sync: false
+              - key: WEB_ORIGIN
+                sync: false
+              - key: ADMIN_ORIGIN
+                sync: false
+              - key: PORTAL_ORIGIN
+                sync: false
+              # Signs cookies. Losing it only signs everyone out, so Render generates it.
+              - key: COOKIE_SECRET
+                generateValue: true
+              # Seals two-factor secrets and sensitive fields. Losing it loses that
+              # data, so the founder generates it and keeps a copy.
+              - key: AUTH_ENCRYPTION_KEY
+                sync: false
+              - key: PASSWORD_BREACH_CHECK
+                value: 'on'
+              # Render's proxy and the app's nginx. Checked after the first deploy:
+              # see docs/deployment.md.
+              - key: TRUST_PROXY_HOPS
+                value: '2'
+              - key: JOB_WORKERS
+                value: 'on'
+              - key: CLOUDINARY_CLOUD_NAME
+                sync: false
+              - key: CLOUDINARY_API_KEY
+                sync: false
+              - key: CLOUDINARY_API_SECRET
+                sync: false
+              - key: CLAMAV_HOST
+                fromService:
+                  type: pserv
+                  name: aos-clamav
+                  property: host
+              - key: CLAMAV_PORT
+                value: '3310'
+              - key: POSTHOG_API_KEY
+                sync: false
+
+          - type: web
+            name: aos-web
+            runtime: docker
+            region: singapore
+            plan: 0.5c-512mb
+            dockerfilePath: ./apps/web/Dockerfile
+            dockerContext: .
+            healthCheckPath: /healthz
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: PORT
+                value: '8080'
+              - key: API_UPSTREAM
+                fromService:
+                  type: pserv
+                  name: aos-api
+                  property: hostport
+
+          - type: web
+            name: aos-admin
+            runtime: docker
+            region: singapore
+            plan: 0.5c-512mb
+            dockerfilePath: ./apps/admin/Dockerfile
+            dockerContext: .
+            healthCheckPath: /healthz
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: PORT
+                value: '8081'
+              - key: API_UPSTREAM
+                fromService:
+                  type: pserv
+                  name: aos-api
+                  property: hostport
+
+          - type: web
+            name: aos-portal
+            runtime: docker
+            region: singapore
+            plan: 0.5c-512mb
+            dockerfilePath: ./apps/portal/Dockerfile
+            dockerContext: .
+            healthCheckPath: /healthz
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: PORT
+                value: '8080'
+              - key: API_UPSTREAM
+                fromService:
+                  type: pserv
+                  name: aos-api
+                  property: hostport
