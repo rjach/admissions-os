@@ -2,6 +2,10 @@
 
 How the product runs outside a laptop. Written 12 December 2026, before the first deploy. The founder owns the accounts, the secrets and the production deploy.
 
+## The test copy
+
+`render.yaml` is a free test copy, for made-up data only: three free Render services, each running one app and its own API in one container (`config/render-test/`). It has no virus scanner, so uploads stay in quarantine. The rest of this page is about production, whose blueprint is kept in `config/render.production.yaml` until it is needed. To use it, create a Blueprint in Render with that file as the Blueprint Path.
+
 ## Where each part runs
 
 | Part | Where | Why |
@@ -13,13 +17,13 @@ How the product runs outside a laptop. Written 12 December 2026, before the firs
 | Database | MongoDB Atlas, AWS Singapore, dedicated cluster | Continuous backup and point-in-time restore need a dedicated cluster |
 | Documents | Cloudinary | Browsers upload to it directly with a signed ticket |
 
-`render.yaml` describes the five Render services. The API's settings are listed there by name; every secret is `sync: false` and typed into the Render dashboard.
+`config/render.production.yaml` describes the five Render services. The API's settings are listed there by name; every secret is `sync: false` and typed into the Render dashboard.
 
 Why not Vercel for the apps: Vercel would need a public address for the API, so anyone could call it directly and send a made-up `X-Forwarded-For` to get around the sign-in rate limit. Vercel also replaces that header on traffic it forwards.
 
 ## Settings the containers read
 
-- **API**: see `render.yaml` and `apps/api/src/config/env.ts`. Production refuses to start without `TRUST_PROXY_HOPS`, `JOB_WORKERS`, the three `CLOUDINARY_*` values and `CLAMAV_HOST`/`CLAMAV_PORT`, and refuses the development `COOKIE_SECRET` and `AUTH_ENCRYPTION_KEY`.
+- **API**: see `config/render.production.yaml` and `apps/api/src/config/env.ts`. Production refuses to start without `TRUST_PROXY_HOPS`, `JOB_WORKERS`, the three `CLOUDINARY_*` values and `CLAMAV_HOST`/`CLAMAV_PORT`, and refuses the development `COOKIE_SECRET` and `AUTH_ENCRYPTION_KEY`.
 - **Apps**: `API_UPSTREAM`, the API's `host:port`. nginx looks the name up again every 10 seconds, so a redeployed API with a new address is found. Without it the container does not start.
 - **Not set at first**: `PORTAL_CODE_DELIVERY` (portal sign-in answers "unavailable" until email exists), `WHATSAPP_MODE`, `ANTHROPIC_API_KEY`, `PLATFORM_SELLER_*` and `PLATFORM_INVOICING_APPROVED` (invoicing refused until the accountant signs off the format).
 
@@ -68,6 +72,6 @@ Deploys are by hand (`autoDeployTrigger: off`). CI passes on `main`; schema chan
 
 ## Not settled yet
 
-- **Staging.** `render.yaml` has one environment. Until the first customer, the production stack is tested before anyone is invited. A separate staging environment is added before the first release that has customers on it.
+- **Staging.** `config/render.production.yaml` has one environment. Until the first customer, the production stack is tested before anyone is invited. A separate staging environment is added before the first release that has customers on it.
 - Whether the Render shell has the service's settings in it: check with `env | cut -d= -f1` before running the scripts.
 - Render's outbound addresses for the Atlas access list: read them from the service's Connect menu.
