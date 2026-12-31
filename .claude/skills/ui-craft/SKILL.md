@@ -32,6 +32,7 @@ The same comment twice means step 2 was skipped.
 - Dates have presets ("In 30 days") and a minimum when the past makes no sense.
 - Filters apply as you choose them. A text search is debounced. "Clear filters" appears only when a filter is set.
 - Buttons show `pending`, which draws `Loader`, with a present-tense label ("Saving role"). A dialog cannot be closed while its action is pending.
+- Anything a person must carry to their phone (a two-factor setup link) is a `QrCode` with the same thing as text beside it (founder, 31 December 2026). It is drawn on the device, never by an image service.
 - Row actions sit behind a `⋯` menu named "Manage <name>". Your own row has none.
 
 **Feedback**
