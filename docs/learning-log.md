@@ -27,6 +27,13 @@ Use the `log-learning` skill to add entries.
 
 ## Entries
 
+### 2026-12-31: Two-factor setup had no QR code to scan
+- **We believed:** a setup key to type and an "Open in authenticator app" link were enough. The screen itself said "A QR code is not shown yet".
+- **We learned:** the founder set up two-factor on the deployed app and asked for "scanning-based as well, so that people can scan and set the authenticator app". Staff sign in on an office computer with the app on their phone, so the link does not help and the key is 32 characters to type.
+- **Source of correction:** founder
+- **Changed:** `QrCode` in `@aos/ui`, drawn in the browser by our own encoder (`packages/ui/src/lib/qr-matrix.ts`) with no new package; the two-factor setup screens in `apps/web` and `apps/admin`; the ui-craft skill.
+- **Rule going forward:** anything a person must carry from this screen to their phone is shown as a `QrCode`, with the same thing as text beside it. A code that holds a secret is drawn on the device and never requested from an image service.
+
 ### 2026-12-14: Prompts that pass a fake model fail the real one in their wording
 - **We believed:** the five prompts were ready: every set passed against fake providers that behave as the prompts ask.
 - **We learned:** the first real-model eval run failed four of five sets, almost never on the decision itself. The model chose the right outcome but wrote the request's own words back: a summary said "chances of getting a visa" (held back by the wording filter, B-024), refusal notes said "approval", a summary repeated injected text. Where a prompt gave two rules for one input (v1 consistency: "cannot_tell" for a value that is not a name, and refuse a list that is not names), the model picked the softer one. A prompt that forbade a topic (permanent residence) without saying what to do instead got a referral, and a fee list in the context got quoted unasked.
@@ -396,6 +403,9 @@ Use the `log-learning` skill to add entries.
 ## Founder corrections
 
 Entries where the founder's own research overrode ours go here as well as above, so the pattern is visible.
+
+### 2026-12-31: Founder asked for two-factor setup by scanning
+- See the entry of the same date under Entries and `.claude/skills/ui-craft` (Controls).
 
 ### 2026-12-14: Founder found a long document name printed over the review pane
 - See the entry of the same date under Entries. Rule and ESLint check added.

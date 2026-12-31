@@ -4,7 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 import { AuthCard } from '@/components/auth-card';
 import { CodeField, isCompleteCode } from '@/components/code-field';
 import { CopyButton } from '@/components/copy-button';
-import { Button, FormMessage, useLiveErrors } from '@aos/ui';
+import { Button, FormMessage, QrCode, useLiveErrors } from '@aos/ui';
 import { ApiError } from '@/lib/api-client';
 import { confirmTwoFactorEnrolment, startTwoFactorEnrolment } from '@/lib/auth-actions';
 import { pathAfterSignIn } from '@/lib/held-invite';
@@ -128,8 +128,17 @@ function EnrolTwoFactorScreen() {
             1. Add the account to your app
           </h2>
           <p className="text-muted-foreground text-sm">
-            On this phone, open the link. On another device, choose to enter a setup key in your app
-            and type the key below. A QR code is not shown yet. This key is shown only now.
+            In your authenticator app, choose to scan a QR code and point your phone at this one. It
+            is shown only now.
+          </p>
+          <QrCode
+            value={start.data.otpauthUri}
+            label="QR code that adds Admissions OS to your authenticator app"
+            className="mx-auto"
+          />
+          <p className="text-muted-foreground text-sm">
+            If your app is on this device, open the link. If you cannot scan, type the setup key
+            into your app.
           </p>
           <Button asChild variant="secondary">
             <a href={start.data.otpauthUri}>Open in authenticator app</a>

@@ -83,7 +83,7 @@ describe('two-factor screen', () => {
 });
 
 describe('enrol screen', () => {
-  it('shows the setup key, then turns two-factor on', async () => {
+  it('shows a QR code and the setup key, then turns two-factor on', async () => {
     const { changes } = renderApp('/enrol', {
       ...signedInApi,
       'POST /admin/auth/two-factor/enrol': {
@@ -97,6 +97,11 @@ describe('enrol screen', () => {
     await screen.findByRole('heading', { name: 'Set up two-factor' });
     press('Show my setup key');
     expect(await screen.findByText('JBSW Y3DP EHPK 3PXP')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', {
+        name: 'QR code that adds Admissions OS to your authenticator app',
+      }),
+    ).toBeInTheDocument();
     fill('Code from the app', '654321');
     press('Turn on two-factor');
     expect(await screen.findByRole('heading', { name: 'Tenants' })).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { FIELD_EXAMPLES, Button, Field, Input } from '@aos/ui';
+import { FIELD_EXAMPLES, Button, Field, Input, QrCode } from '@aos/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -52,8 +52,16 @@ export function EnrolScreen() {
         <>
           <div className="bg-muted space-y-2 rounded-md p-3">
             <p className="text-sm">
-              In your authenticator app, add an account with this key, or open the link on this
-              device.
+              In your authenticator app, choose to scan a QR code and point your phone at this one.
+              It is shown only now.
+            </p>
+            <QrCode
+              value={start.data.otpauthUri}
+              label="QR code that adds Admissions OS to your authenticator app"
+              className="mx-auto"
+            />
+            <p className="text-sm">
+              If you cannot scan, type this key into your app, or open the link on this device.
             </p>
             <code className="bg-background block rounded border p-2 font-mono text-sm break-all">
               {groupKey(start.data.secret)}
