@@ -24,7 +24,7 @@ describe('enrol two-factor screen', () => {
     expect(api.callsTo('POST /auth/two-factor/enrol')[0]?.body).toEqual({});
   });
 
-  it('links to the authenticator app and says no QR code is shown', async () => {
+  it('shows a QR code to scan and a link for an app on the same device', async () => {
     fakeApi({ 'POST /auth/two-factor/enrol': ok(ENROLMENT) });
     renderApp('/enrol-two-factor');
     await showKey();
@@ -32,7 +32,11 @@ describe('enrol two-factor screen', () => {
       'href',
       ENROLMENT.otpauthUri,
     );
-    expect(screen.getByText(/A QR code is not shown yet/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', {
+        name: 'QR code that adds Admissions OS to your authenticator app',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('copies the key without spaces', async () => {
